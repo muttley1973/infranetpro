@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **A card when you rest the pointer on a device of the floor plan.** The logo of the operating system you declared comes before the name; below it, type, brand and model, the assigned user, address, MAC, VLAN, and where the cable ends: the device or switch port it is plugged into, found through wall outlets and patch panels, not the outlet in the middle. The state line appears only when something measured it (the verification or the SNMP poll), with a word and the reason, never a colour alone; a device nothing has measured has no state line, and a field the project does not know is not shown. Read-only: it does not change the selection and writes nothing to the project. On a device with several ports, the pointer over a port keeps that port's own hint.
+
 ## [2.17.0] — 2026-11-26
 
 How your devices are doing, read at every Sync, and Discover that takes several networks at once.

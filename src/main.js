@@ -29,6 +29,7 @@ import './app-pointer.js';
 import './app-touch.js';   // pinch a due dita (mappa e rack): ascolta in cattura, prima di app-pointer
 import './app-render-core.js';
 import './app-popup.js';
+import './app-floor-tip.js';   // scheda al passaggio del puntatore su un apparato della planimetria (sola lettura)
 import './app-core.js';
 import './app-cabling-editor.js';
 import './app-audit.js';

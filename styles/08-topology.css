@@ -50,6 +50,69 @@
         .topotip-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; border-top: 1px solid var(--panel-border); padding-top: 9px; }
         #topo-tip .toolbar-btn { font-size:var(--fs-xs) !important; padding:5px 10px !important; }
 
+        /* Scheda al passaggio del puntatore su un apparato della planimetria
+           (src/app-floor-tip.js). Stessa famiglia di #topo-tip — bordo sottile, raggio
+           e ombra dei token, colori del tooltip dell'app (--popup-*) — ma compatta:
+           compare e sparisce da sola. Non prende mai il puntatore. Sta SOTTO #topo-tip
+           (449 contro 450): se le due si incontrano vince la scheda del cavo, che
+           ha dei bottoni. Le righe attenuate usano l'opacita', non un colore: restano
+           leggibili su qualunque tema scelto per il tooltip. */
+        #floor-tip {
+            --ftip-bd: var(--popup-border, var(--hairline, var(--panel-border)));
+            position: fixed; left: 0; top: 0; z-index: 449;
+            min-width: 230px; max-width: 360px;
+            padding: 12px 15px 11px;
+            background: var(--popup-bg, rgba(19,25,34,.96));
+            color: var(--popup-fg, var(--text-main));
+            border: 1px solid var(--ftip-bd);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            font-size: var(--fs-md); line-height: 1.4;
+            pointer-events: none;
+            opacity: 0; visibility: hidden; transform: translateY(3px);
+            transition: opacity .12s ease, transform .12s ease, visibility 0s linear .12s;
+        }
+        #floor-tip.ftip-below { transform: translateY(-3px); }
+        #floor-tip.ftip-on { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+        /* La freccia punta al centro dell'apparato (--ftip-ax la mette JS) anche quando
+           la scheda e' spinta dal bordo della finestra. */
+        #floor-tip::after {
+            content: ''; position: absolute; left: var(--ftip-ax, 50%); bottom: -5px;
+            width: 8px; height: 8px; margin-left: -4px; transform: rotate(45deg);
+            background: inherit; border-right: 1px solid var(--ftip-bd); border-bottom: 1px solid var(--ftip-bd);
+        }
+        #floor-tip.ftip-below::after {
+            bottom: auto; top: -5px; border: 0;
+            border-left: 1px solid var(--ftip-bd); border-top: 1px solid var(--ftip-bd);
+        }
+        /* Il logo del sistema operativo (se dichiarato) PRIMA del nome, sulla stessa riga:
+           il colore e' quello ufficiale del brand, messo inline da lib/os-icon.js. */
+        .ftip-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-lg); }
+        .ftip-name { min-width: 0; overflow-wrap: anywhere; }
+        .ftip-os { display: inline-flex; flex: none; }
+        .ftip-os .os-ico { vertical-align: 0; }
+        .ftip-sub { opacity: .72; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+        /* UNA griglia per tutte le righe (e le righe «display: contents»): la colonna
+           delle etichette prende la larghezza della piu' lunga («Collegato a») e i
+           valori restano allineati fra loro, invece di una colonna fissa che va a capo. */
+        .ftip-rows { margin-top: 8px; display: grid; grid-template-columns: max-content minmax(0, 1fr);
+                     column-gap: 12px; row-gap: 3px; align-items: baseline; }
+        .ftip-row { display: contents; }
+        .ftip-k { opacity: .6; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .03em; }
+        .ftip-v { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+        .ftip-port { opacity: .72; font-size: var(--fs-sm); font-weight: 600; }
+        .ftip-more { opacity: .6; font-size: var(--fs-sm); }
+        .ftip-state { --ftip-c: var(--inactive-color); margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--ftip-bd);
+                      display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
+        .ftip-ok    { --ftip-c: var(--active-color); }
+        .ftip-warn  { --ftip-c: var(--probe-warn, var(--idle-color)); }
+        .ftip-bad   { --ftip-c: var(--fault-color); }
+        .ftip-muted { --ftip-c: var(--inactive-color); }
+        .ftip-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--ftip-c); }
+        .ftip-word { font-weight: 600; }
+        .ftip-why { flex-basis: 100%; opacity: .7; font-size: var(--fs-sm); }
+        @media (prefers-reduced-motion: reduce) { #floor-tip { transition: none; } }
+
         /* Toast — PILA persistente in basso al centro (31/08). I messaggi non
            scadono: si chiudono con la X, e finche' non lo fai restano tutti.
            ⚠️ `pointer-events`: none sul contenitore E sulle schede, auto SOLO sulla X.

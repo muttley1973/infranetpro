@@ -118,6 +118,16 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // progetti del campione aveva compilato un accesso di gestione. Campi veri che
     // il campione non conteneva, non campi finti.
     'mgmtProto', 'mgmtUrl', 'mgmtVlan',
+    // L'utente assegnato a un PC o a un telefono (27/11): un campo di testo del pannello che esiste solo dopo che
+    // una persona lo compila. Lo ha trovato il guard sui progetti veri di questa installazione; nel campione del
+    // censimento nessun nodo lo aveva. `document`, come `osType` che gli sta accanto. Campo vero, non finto.
+    'assignedUser',
+    // Tipo e protocollo di un dispositivo IoT (27/11): stessa storia, due scelte del pannello che esistono solo dopo
+    // che qualcuno le fa. Trovati dal guard sui progetti veri. `document`. Campi veri, non finti.
+    'iotType', 'iotProto',
+    // Formato e proprieta' di un telefono/tablet (27/11): due select del pannello scritte sul NODE (non in `spec`),
+    // che esistono solo dopo che qualcuno le sceglie. Trovati dal guard sui progetti veri. `document`.
+    'formFactor', 'ownership',
     // Il separatore delle descrizioni di porta (03/10): lo scrive il report «Descrizioni di porta»
     // SOLO quando la persona sceglie un carattere diverso da `|`, e con `|` il campo SPARISCE dal
     // progetto invece di portarsi dietro un valore uguale al predefinito. Quindi nessun progetto
@@ -267,16 +277,16 @@ test('GUARDIA ALIAS — la normalizzazione di un cavo non lascia NESSUN campo li
     'campi che la normalizzazione produce su un link e che lo schema non classifica:\n  ' + orfani.join('\n  '));
 });
 
-test('spec: piattaforma, RAM e storage dell\'hypervisor, VLAN di gestione e sistema operativo sono DOCUMENTO e restano nell\'export', () => {
-  for (const k of ['hvPlatform', 'hvRamGb', 'hvStorageTb', 'mgmtVlan', 'osType']) {
+test('spec: piattaforma, RAM e storage dell\'hypervisor, VLAN di gestione, sistema operativo e utente assegnato sono DOCUMENTO e restano nell\'export', () => {
+  for (const k of ['hvPlatform', 'hvRamGb', 'hvStorageTb', 'mgmtVlan', 'osType', 'assignedUser']) {
     assert.strictEqual(classifyField('spec', k), 'document', `spec.${k} lo scrive una persona`);
   }
   const { sanitizePortableState } = require('../lib/project-format.js');
   const out = sanitizePortableState({
-    nodes: [{ id: 'hv1', type: 'hypervisor', name: 'ESX1', spec: { hvPlatform: 'vmware', hvRamGb: 256, hvStorageTb: 12, mgmtVlan: 10, osType: 'win11' } }],
+    nodes: [{ id: 'hv1', type: 'hypervisor', name: 'ESX1', spec: { hvPlatform: 'vmware', hvRamGb: 256, hvStorageTb: 12, mgmtVlan: 10, osType: 'win11', assignedUser: 'Mario Rossi' } }],
     links: [], ports: {},
   });
-  assert.deepStrictEqual(out.nodes[0].spec, { hvPlatform: 'vmware', hvRamGb: 256, hvStorageTb: 12, mgmtVlan: 10, osType: 'win11' },
+  assert.deepStrictEqual(out.nodes[0].spec, { hvPlatform: 'vmware', hvRamGb: 256, hvStorageTb: 12, mgmtVlan: 10, osType: 'win11', assignedUser: 'Mario Rossi' },
     'una dichiarazione esce: sono i dati che l\'utente ha compilato');
 });
 
