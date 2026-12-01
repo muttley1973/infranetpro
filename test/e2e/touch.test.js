@@ -578,6 +578,80 @@ test('E2E tocco: pan, pinch, tap e divisori col dito (tablet, Chrome emulato)', 
       await frames();
     });
 
+    await t.test('Multisito col dito: la maniglia del cassetto risponde su almeno 24 px (e si trascina), e il fumetto di un bottone svanisce da solo', async () => {
+      // Due ritocchi trovati con una prova sul tablet emulato (01/12): la maniglia e' una riga di 9px, e il fumetto di un bottone
+      // (`data-tip`) restava appiccicato dopo il tocco e copriva la briciola «dove sono». Qui si prova che col dito la maniglia
+      // RISPONDE su 28px (verso l'alto e al centro, senza coprire l'attribuzione di Leaflet) e che il fumetto compare e se ne va.
+      // ⚠️ Una PAGINA NUOVA: dopo i flussi col mouse di questo file il `:hover` non si accende piu' con un tocco (il fumetto
+      // e' tutto cio' che lo mostra), e la prova passerebbe o fallirebbe per il motivo sbagliato.
+      const put = await page.evaluate(async () => (await fetch('/api/organization', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: 'e2e-tocco', name: 'E2E Tocco',
+          sites: [{ id: 'mi', name: 'Milano', role: 'hub', geo: { lat: 45.46, lng: 9.19, source: 'manual' } },
+                  { id: 'rm', name: 'Roma', role: 'spoke', geo: { lat: 41.9, lng: 12.5, source: 'manual' } }],
+          uplinks: [],
+          links: [{ id: 'l1', aSiteId: 'mi', bSiteId: 'rm', transport: 'mpls', state: { origin: 'declared', value: 'up' } }],
+        }),
+      })).status);
+      assert.equal(put, 200, "l'organizzazione di prova viene scritta");
+
+      const p2 = await ctx.newPage();
+      p2.on('pageerror', (e) => errs.push(String(e)));
+      p2.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+      try {
+        await p2.goto(srv.baseURL, { waitUntil: 'load' });
+        await p2.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes); } catch (e) { return false; } }, null, { timeout: 15000 });
+        await p2.waitForTimeout(800);
+        const cdp2 = await ctx.newCDPSession(p2);
+        const touch2 = (type, pts) => cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+
+        const tip = () => p2.evaluate(() => {
+          const c = getComputedStyle(document.getElementById('btn-org'), '::after');
+          return { contenuto: c.content, opacita: Number(c.opacity) };
+        });
+        // Il tocco sul bottone Multisito (un tocco vero: touchStart + touchEnd) accende la vista E il fumetto del bottone.
+        const bo = await p2.evaluate(() => { const r = document.getElementById('btn-org').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+        await touch2('touchStart', [{ x: bo.x, y: bo.y, id: 1 }]);
+        await touch2('touchEnd', []);
+        await p2.waitForTimeout(600);
+        const subito = await tip();
+        assert.match(subito.contenuto, /Sedi|Sites/, "col dito il fumetto del bottone c'e' (sui bottoni solo-icona e' l'unico modo di sapere cosa si e' premuto): " + JSON.stringify(subito));
+        assert.ok(subito.opacita > 0.5, 'subito dopo il tocco il fumetto si vede: ' + JSON.stringify(subito));
+        await p2.waitForSelector('body.view-multisite #ms-dock-grip', { timeout: 8000 });
+        await p2.waitForSelector('#org-geo-map .leaflet-pane', { state: 'attached', timeout: 15000 });
+        await p2.waitForTimeout(2600);
+        assert.equal((await tip()).opacita, 0, "dopo un paio di secondi il fumetto se n'e' andato da solo (non resta sopra la briciola)");
+
+        // La zona che RISPONDE alla maniglia: da quanti px sopra il bordo alto `elementFromPoint` dice ancora «maniglia».
+        const zona = await p2.evaluate(() => {
+          const g = document.getElementById('ms-dock-grip'); const r = g.getBoundingClientRect();
+          const dentro = (x, y) => { const e = document.elementFromPoint(x, y); return !!(e && (e === g || g.contains(e))); };
+          const su = (x) => { let k = 0; while (k < 60 && dentro(x, r.top - 1 - k)) k++; return k; };
+          const at = document.querySelector('.leaflet-control-attribution a');
+          let attribuzione = null;
+          if (at) { const a = at.getBoundingClientRect(); const e = document.elementFromPoint(a.x + a.width / 2, a.y + a.height / 2); attribuzione = !!(e && (e === at || at.contains(e))); }
+          return { riga: Math.round(r.height), alCentro: su(r.left + r.width / 2), alBordo: su(r.left + 10), x: r.left + r.width / 2, y: r.top, attribuzione };
+        });
+        assert.ok(zona.riga + zona.alCentro >= 24, 'la maniglia risponde su almeno 24px di altezza (un dito): ' + JSON.stringify(zona));
+        assert.equal(zona.alBordo, 0, "la zona in piu' sta al centro: al bordo la carta resta la carta: " + JSON.stringify(zona));
+        assert.notEqual(zona.attribuzione, false, "l'attribuzione di Leaflet (un link) resta toccabile");
+
+        // E si TRASCINA partendo dalla zona in piu' (12px sopra la riga di 9): il cassetto cala quanto si muove il dito.
+        const altezza = () => p2.evaluate(() => Math.round(document.getElementById('ms-dock').getBoundingClientRect().height));
+        const h0 = await altezza();
+        const da = { x: zona.x, y: zona.y - 12 };
+        await touch2('touchStart', [{ x: da.x, y: da.y, id: 1 }]);
+        for (let i = 1; i <= 6; i++) { await touch2('touchMove', [{ x: da.x, y: da.y + 60 * i / 6, id: 1 }]); await p2.waitForTimeout(40); }
+        await touch2('touchEnd', []);
+        await p2.waitForTimeout(300);
+        const h1 = await altezza();
+        assert.ok(near(h0 - h1, 60, 6), "trascinata dalla zona in piu', la maniglia accorcia il cassetto di ~60px: " + h0 + ' → ' + h1);
+      } finally {
+        await p2.close();
+      }
+    });
+
     assert.deepEqual(errs, [], 'errori JS/console durante i gesti: ' + errs.join(' | '));
   } finally {
     await browser.close();

@@ -53,4 +53,12 @@ html, body { overscroll-behavior: none; }
    elemento toccato finché non se ne tocca un altro. */
 @media (hover: none) {
     .equip-item:hover { transform: none; }
+
+    /* Lo stesso vale per il fumetto dei bottoni (`data-tip`, styles/09-user-theme.css): dopo un tocco restava acceso finche'
+       non se ne toccava un altro punto, e sotto la testata copriva la briciola «dove sono». Sui bottoni solo-icona il fumetto
+       e' pero' l'unico modo di sapere cosa si e' premuto, quindi non si toglie: compare e SVANISCE DA SOLO (circa due
+       secondi). Da tastiera (`:focus-visible`, un tablet con la sua tastiera) resta com'e'. L'animazione batte le dichiarazioni
+       normali delle varianti di posizione, che hanno una specificita' piu' alta e sono molte: niente `!important`. */
+    [data-tip]:hover:not(:focus-visible)::after { animation: tip-touch-fade 2.4s ease-out forwards; }
 }
+@keyframes tip-touch-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
