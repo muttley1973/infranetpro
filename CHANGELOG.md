@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **The properties panel is read-only for a viewer account.** A viewer could type into the fields on the right: nothing was ever sent to the server, but the document was marked as modified in memory and nobody said the change would not be kept. Now the text fields are read-only (you can still select and copy an IP or a MAC), every other control is switched off, and a line at the top says "Read-only: an administrator account is required to make changes", the same words as the Multi-site view. Only the buttons that merely move around stay alive: open a VM and come back, open a management address, expand or collapse the folds, show a password field. The lock is re-applied after every redraw of the panel, and a second guard in the event delegation stops a click or an edit coming from the panel even if a control slipped through. A new control in the panel is locked until someone decides it only navigates.
 - **Two touch-screen rough edges in the Multi-site view, found trying it on a tablet.** The drawer handle was a 9 px strip, too thin for a finger: it now answers on a 28 px zone, upwards and only around the centre mark, so the map's own attribution link stays tappable. And the hint of a toolbar button used to stay on screen after a tap, covering the breadcrumb that tells you where you are: it now appears and fades away by itself after about two seconds. Neither changes anything with a mouse.
 
 ## [2.17.0] — 2026-11-26

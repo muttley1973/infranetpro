@@ -39,6 +39,8 @@
 // frontend nato SENZA ponte (obiettivo finale della migrazione).
 // ============================================================
 
+import { viewerBlocksPanelEvent } from '../lib/viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
+
 // Un registro per tipo di evento + l'attributo HTML che ne porta la chiave.
 const _reg = {
     click:     new Map(),
@@ -111,10 +113,22 @@ function _dispatch(type, target, ev) {
     const attr = _attr[type];
     const el = (target && typeof target.closest === 'function') ? target.closest('[' + attr + ']') : null;
     if (!el) return false;
-    const fn = _reg[type].get(el.getAttribute(attr));
+    const key = el.getAttribute(attr);
+    const fn = _reg[type].get(key);
     if (!fn) return false;
+    if (_viewerBlocks(type, key, el)) return true;   // un visualizzatore non scrive dal pannello: l'evento si ferma qui
     fn(el, ev);
     return true;
+}
+
+// GUARDIA del visualizzatore (v. lib/viewer-lock.js). Il blocco VISIBILE del pannello (app-viewer-lock.js) mette i
+// campi in sola lettura e spegne i bottoni; questa e' la rete sotto: se un controllo del pannello sfuggisse al blocco
+// (un frammento ridisegnato, un bottone aggiunto domani) il suo gestore NON parte, e il documento non si sporca.
+// Vale solo DENTRO #props-panel e solo con `body.viewer-mode`: tutto il resto dell'app e' invariato.
+function _viewerBlocks(type, key, el) {
+    if (typeof document === 'undefined' || !document.body || !document.body.classList.contains('viewer-mode')) return false;
+    if (typeof el.closest !== 'function' || !el.closest('#props-panel')) return false;
+    return viewerBlocksPanelEvent(type, key);
 }
 
 // Esposti per test/diagnostica (uno per tipo).

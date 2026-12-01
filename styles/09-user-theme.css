@@ -14,6 +14,18 @@
         body.viewer-mode .admin-only { opacity:.38; pointer-events:none; cursor:not-allowed; }
         body.viewer-mode [data-admin-only] { opacity:.38; pointer-events:none; }
 
+        /* Pannello delle proprieta' per un visualizzatore (src/app-viewer-lock.js, regola in lib/viewer-lock.js): i campi di
+           testo restano LEGGIBILI e copiabili (readonly), tutto il resto si spegne; in cima la stessa riga del Multisito. */
+        .props-readonly-note { display:flex; align-items:center; gap:7px; margin:0 0 10px; padding:6px 9px; font-size:var(--fs-sm); line-height:1.35; color:var(--text-muted); background:var(--hairline); border-radius:var(--radius-md); }
+        .props-readonly-note i { flex-shrink:0; font-size:var(--fs-xs); }
+        body.viewer-mode #props-panel :is(input:not([type="checkbox"], [type="radio"], [type="color"]), textarea)[readonly] { cursor:default; }
+        /* I bottoni bloccati si spengono TUTTI allo stesso modo (prima: alcuni a .35, altri a piena luce pur essendo inerti). I menu, le
+           spunte e i colori portano un VALORE da leggere: restano com'e' il loro aspetto da disabilitati. L'interruttore personalizzato
+           (.toggle-sw, la spunta vera e' nascosta) non cambierebbe aspetto da solo: si attenua il componente. */
+        body.viewer-mode #props-panel button:disabled { opacity:.4; cursor:not-allowed; }
+        body.viewer-mode #props-panel .toggle-sw:has(> input:disabled) { opacity:.5; cursor:not-allowed; }
+        body.viewer-mode #props-panel .viewer-locked { opacity:.4; pointer-events:none; cursor:not-allowed; }
+
         /* ===== MODAL UTENTI =====
            Container/header/body/footer ora ereditati da .tool-modal-* (vedi blocco "Tool modal").
            Le classi .um-header / .um-body / .um-footer restano come MARKER usati da JS

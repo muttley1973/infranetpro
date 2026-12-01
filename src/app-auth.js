@@ -8,6 +8,7 @@ import { expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
 import { versionLabel } from '../lib/app-version.js';   // «v2.13.1» o '': la versione sotto il logo (pura, testata)
+import { installViewerPanelLock } from './app-viewer-lock.js';   // il pannello delle proprieta' in sola lettura per un visualizzatore
 import { closeFloorMenu, closeRackMenu } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { switchLang } from './app.js';   // ASSE B: menu utente via data-act (ex win.switchLang)
 import { registerClickActions } from './app-delegation.js';   // ASSE B: event delegation (data-act) — menu utente
@@ -78,6 +79,7 @@ function _applyRoleUI(){
             if(!el.classList.contains('viewer-ok')) el.style.display='none';
         });
         document.querySelectorAll('[class*="viewer-ok"]').forEach(el=>el.style.display='');
+        installViewerPanelLock();   // il pannello a destra non si scrive: campi bloccati, scritta «Sola lettura», e a ogni riscrittura di nuovo
     }
 }
 
