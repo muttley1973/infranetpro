@@ -39,7 +39,7 @@
 // frontend nato SENZA ponte (obiettivo finale della migrazione).
 // ============================================================
 
-import { viewerBlocksPanelEvent } from '../lib/viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
+import { viewerBlocksEvent, LOCKED_REGIONS_SELECTOR } from '../lib/viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
 
 // Un registro per tipo di evento + l'attributo HTML che ne porta la chiave.
 const _reg = {
@@ -121,14 +121,15 @@ function _dispatch(type, target, ev) {
     return true;
 }
 
-// GUARDIA del visualizzatore (v. lib/viewer-lock.js). Il blocco VISIBILE del pannello (app-viewer-lock.js) mette i
-// campi in sola lettura e spegne i bottoni; questa e' la rete sotto: se un controllo del pannello sfuggisse al blocco
-// (un frammento ridisegnato, un bottone aggiunto domani) il suo gestore NON parte, e il documento non si sporca.
-// Vale solo DENTRO #props-panel e solo con `body.viewer-mode`: tutto il resto dell'app e' invariato.
+// GUARDIA del visualizzatore (v. lib/viewer-lock.js). Il blocco VISIBILE (app-viewer-lock.js) mette i campi in sola lettura e
+// spegne i bottoni; questa e' la rete sotto: se un controllo sfuggisse al blocco (un frammento ridisegnato, un bottone aggiunto
+// domani) il suo gestore NON parte, e il documento non si sporca. Vale solo con `body.viewer-mode`: un click su un comando che
+// SCRIVE (Annulla, rack, progetti, importazioni…) si ferma ovunque; dentro il pannello delle proprieta' e il popover delle
+// automazioni si ferma tutto tranne le azioni consentite. Il resto dell'app e' invariato.
 function _viewerBlocks(type, key, el) {
     if (typeof document === 'undefined' || !document.body || !document.body.classList.contains('viewer-mode')) return false;
-    if (typeof el.closest !== 'function' || !el.closest('#props-panel')) return false;
-    return viewerBlocksPanelEvent(type, key);
+    const dentro = typeof el.closest === 'function' && !!el.closest(LOCKED_REGIONS_SELECTOR);
+    return viewerBlocksEvent(type, key, dentro);
 }
 
 // Esposti per test/diagnostica (uno per tipo).

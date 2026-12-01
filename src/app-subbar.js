@@ -21,6 +21,7 @@ import { expose, t } from './_bridge.js';
 import { store } from './store.js';
 import { TYPES } from './app-types.js';
 import { _snmpFreshness } from './app-snmp.js';   // età "adesso/min/h/gg" per l'esito auto-link
+import { isViewer } from './app-viewer-lock.js';   // il segno «Sola lettura» accanto al percorso, sempre visibile a un visualizzatore
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: stessa regola del drag (rispetta gridHidden)
 import { FILTER_ROUTED } from './app-popup.js';     // il valore «instradato» del filtro ha UNA definizione, non una stringa ricopiata qui
 import { orgContextFor, orgContextReady, orgContextLoad } from './app-org-context.js';
@@ -123,6 +124,14 @@ function _crumbEl() {
     : store._viewMode === 'topology' ? t('f.topology')
     : t('subbar.floor');
   const view = document.createElement('span'); view.textContent = viewLabel; wrap.appendChild(view);
+  // Un account che guarda e basta lo vede SEMPRE, in ogni vista e col pannello chiuso: la riga lunga sta nel pannello e nel suggerimento.
+  if (isViewer()) {
+    const ro = document.createElement('span'); ro.className = 'msb-ro';
+    const lk = document.createElement('i'); lk.className = 'fas fa-lock'; lk.setAttribute('aria-hidden', 'true'); ro.appendChild(lk);
+    ro.appendChild(document.createTextNode(t('subbar.readOnly')));
+    ro.title = t('props.readOnly');
+    wrap.appendChild(ro);
+  }
   return wrap;
 }
 

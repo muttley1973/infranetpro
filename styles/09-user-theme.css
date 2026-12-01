@@ -25,6 +25,9 @@
         body.viewer-mode #props-panel button:disabled { opacity:.4; cursor:not-allowed; }
         body.viewer-mode #props-panel .toggle-sw:has(> input:disabled) { opacity:.5; cursor:not-allowed; }
         body.viewer-mode #props-panel .viewer-locked { opacity:.4; pointer-events:none; cursor:not-allowed; }
+        /* L'ossatura (testata, menu del rack, progetti, importazioni, libreria): i comandi che scrivono si vedono SPENTI, non spariti. Il
+           puntatore resta attivo: il suggerimento di un bottone spento (es. «Salva») continua a dire perche' non si puo'. */
+        body.viewer-mode .viewer-off { opacity:.4; cursor:not-allowed; }
 
         /* ===== MODAL UTENTI =====
            Container/header/body/footer ora ereditati da .tool-modal-* (vedi blocco "Tool modal").

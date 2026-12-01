@@ -9,6 +9,7 @@ import { expose } from "./_bridge.js";
 import { store } from "./store.js";   // currentProjectId per persistAuditEntries
 import { _invalidateIdx } from "./app.js";   // ciclo benigno: uso solo a runtime
 import { renderAll } from "./app-render-core.js";
+import { isViewer } from "./app-viewer-lock.js";   // un visualizzatore non annulla, non ripete e non sporca: non puo' salvare
 import { saveProject } from "./app-core.js";   // ciclo benigno: solo a runtime (autosave debounced)
 import { photo, outsidePhoto, rebuild, record, undo as _undoStep, redo as _redoStep, canUndo, canRedo } from "../lib/undo-history.js";   // il modello di annulla/ripeti (puro, provato a parte)
 // Bare globals (no-undef OFF): _history/_histIdx/state/_isDirty/selId/selType/highPath
@@ -117,6 +118,7 @@ function _moveTo(r, cur) {
 }
 
 export function undo() {
+    if (isViewer()) return;   // il giro della storia cambierebbe il documento in memoria
     const cur = _currentForCompare();
     const r = _undoStep(_history, _histIdx, cur);
     if (!r) { _pending = false; _updateHistoryBtns(); return; }      // niente prima: il pulsante non resta acceso a vuoto
@@ -124,6 +126,7 @@ export function undo() {
 }
 
 export function redo() {
+    if (isViewer()) return;
     // Lo stato corrente va confrontato col punto: una modifica non registrata dopo l'annulla (un campo del pannello, un
     // giro silenzioso del monitor) la tiene da parte il modello, come fa undo(), invece di sovrascriverla.
     const cur = _currentForCompare();
@@ -172,6 +175,10 @@ export function isDirty() { return !!_isDirty; }
 
 export function markDirty() {
     _invalidateIdx();
+    // Un visualizzatore non puo' salvare: «modificato» non ha senso per lui (e mostrava «da salvare» a chi panoramica la mappa, e
+    // faceva partire l'autosave — che da lui fallisce — su un progetto che lo ha acceso). Le modifiche vere sono fermate dove
+    // partono; qui si tace solo il segnale. Le prove misurano lo STATO, non questo segnale.
+    if (isViewer()) return;
     if (!_restoring && !_pending) { _pending = true; _updateHistoryBtns(); }   // una modifica dopo l'ultimo punto: ora si puo' annullare
     _isDirty = true;
     _dirtyEpoch++;

@@ -139,8 +139,12 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
     await page.evaluate(() => { ['zz-nuovo', 'zz-btn', 'zz-div'].forEach((id) => document.getElementById(id).remove()); });
 
     // ── 3 · la GUARDIA da sola: si riapre a forza un controllo bloccato e si prova a usarlo ─────────────────────
-    const pulito = () => page.evaluate(() => { document.getElementById('btn-save').classList.remove('save-dirty'); });
-    const sporco = () => page.evaluate(() => document.getElementById('btn-save').classList.contains('save-dirty'));
+    // «Il documento e' cambiato?» si misura sullo STATO, non sul segnale «modificato»: per un visualizzatore `markDirty` tace (non puo'
+    // salvare), quindi quel segnale non proverebbe piu' niente. La vista (pan/zoom) non e' una modifica del progetto: resta fuori.
+    let base;
+    const stato = () => page.evaluate(() => JSON.stringify(state, (k, v) => (k === 'floorView' || k === 'rackView') ? undefined : v));
+    const pulito = async () => { base = await stato(); };
+    const sporco = async () => (await stato()) !== base;
     await scegli(page, "selType = 'port'; selId = 'sw1-1';");
     await pulito();
     const campo = '#props-panel input[placeholder="Gi0/1"]';
@@ -203,6 +207,168 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
 
     assert.deepStrictEqual(errs, [], 'nessun errore di pagina/console (visualizzatore): ' + errs.join(' | '));
     await ctx.close();
+  } finally {
+    await browser.close().catch(() => {});
+    await srv.close();
+  }
+});
+
+// ============================================================
+// PLANIMETRIA E RACK: lo stesso gesto, con l'amministratore CAMBIA il progetto, con un visualizzatore NO
+// ============================================================
+// Il pannello e' solo una parte: sulla planimetria un visualizzatore trascinava gli apparati, ne aggiungeva dalla libreria, li
+// cancellava con Canc (senza una domanda), annullava, apriva il menu del rack. Nulla partiva verso il server, ma il documento
+// in memoria cambiava. Ogni gesto qui si fa DUE volte sullo stesso banco: con l'amministratore (deve cambiare lo stato — cosi'
+// si sa che il gesto funziona davvero) e con un visualizzatore (non deve cambiare niente). La vista (pan/zoom) non e' una
+// modifica: resta fuori dal confronto e deve continuare a funzionare.
+const SEME_PIANTA = () => {
+  setLang('it');
+  state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+  state.nodes.length = 0; state.links.length = 0; state.ports = {};
+  state.racks = [{ id: 'rk1', name: 'Rack 1', sizeU: 42, x: 560, y: 360 }]; state.currentRack = 'rk1';
+  state.nodes.push(
+    { id: 'room1', type: 'room', x: 60, y: 320, w: 240, h: 170, name: 'Sala' },
+    { id: 'pcA', type: 'pc', x: 120, y: 120, name: 'PC-A', ip: '10.0.0.50', ports: 1 },
+    { id: 'pcB', type: 'pc', x: 360, y: 120, name: 'PC-B', ip: '10.0.0.51', ports: 1 },
+    { id: 'sw1', type: 'switch', rackU: 40, sizeU: 1, ports: 8, name: 'SW-1', rackId: 'rk1' },
+    { id: 'sw2', type: 'switch', rackU: 30, sizeU: 1, ports: 8, name: 'SW-2', rackId: 'rk1' },
+  );
+  state.links.push({ id: 'l1', src: 'sw1-1', dst: 'sw2-1' });
+  selType = null; selId = null;
+  // La VISTA riparte da zero: un gesto di panoramica fatto prima (anche da un visualizzatore, che scorre la vista al posto di spostare
+  // un apparato) lascia la trasformazione nel DOM, e senza questo il gesto dopo cercherebbe un bersaglio che non sta piu' li'.
+  state.floorView = { x: 0, y: 0, zoom: 1 }; state.rackView = { zoom: 1 };
+  if (typeof updateTransforms === 'function') updateTransforms();
+  if (typeof _invalidateIdx === 'function') _invalidateIdx();
+  renderAll();
+};
+
+// I gesti. Ognuno riceve la pagina; `cambia` dice se con l'amministratore lo stato DEVE cambiare.
+// Il centro di un elemento. Un nodo RICREATO a meta' lettura non ha riquadro (il render ridisegna il DOM): si riprova finche' ne ha uno stabile.
+const centro = async (page, sel) => {
+  let b = null;
+  for (let k = 0; k < 15 && !b; k++) {
+    await page.waitForSelector(sel, { state: 'visible', timeout: 1500 }).catch(() => {});
+    const el = await page.$(sel);
+    b = el ? await el.boundingBox().catch(() => null) : null;
+    if (!b) await page.waitForTimeout(120);
+  }
+  assert.ok(b, 'senza riquadro (non visibile?): ' + sel);
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2, b };
+};
+const trascina = async (page, da, dx, dy) => { await page.mouse.move(da.x, da.y); await page.mouse.down(); await page.mouse.move(da.x + dx, da.y + dy, { steps: 10 }); await page.mouse.up(); };
+const GESTI = [
+  { nome: 'trascinare un PC sulla planimetria', cambia: true, fa: async (p) => { const c = await centro(p, '.floor-node[data-id="pcA"]'); await trascina(p, c, 150, 90); } },
+  { nome: "trascinare l'icona del rack sulla planimetria", cambia: true, fa: async (p) => { const c = await centro(p, '.floor-rack[data-rackid="rk1"]'); await trascina(p, c, -120, -60); } },
+  { nome: 'ridimensionare una stanza dalla maniglia', cambia: true, fa: async (p) => {
+    await p.evaluate(() => { selType = 'node'; selId = 'room1'; renderAll(); });
+    const c = await centro(p, '[data-id="room1"] .resize-handle'); await trascina(p, c, 60, 50); } },
+  { nome: 'portare un elemento dalla libreria sulla planimetria', cambia: true, fa: async (p) => { await p.dragAndDrop('.equip-item[data-type="webcam"]', '#floorplan', { targetPosition: { x: 520, y: 220 } }); } },
+  { nome: 'portare uno switch dalla libreria nel rack', cambia: true, fa: async (p) => {
+    await p.click('#tab-rack').catch(() => {});
+    await p.dragAndDrop('.equip-item[data-type="switch"]', '#rack-chassis', { targetPosition: { x: 150, y: 400 } }); } },
+  { nome: 'Canc su un apparato scelto', cambia: true, fa: async (p) => { await p.evaluate(() => { selType = 'node'; selId = 'pcB'; renderAll(); }); await p.keyboard.press('Delete'); } },
+  { nome: 'Canc su un cavo scelto', cambia: true, fa: async (p) => { await p.evaluate(() => { selType = 'link'; selId = 'l1'; renderAll(); }); await p.keyboard.press('Delete'); } },
+  { nome: 'collegare due porte col tasto destro', cambia: true, fa: async (p) => {
+    const a = await centro(p, '.floor-node[data-id="pcA"] [data-pid]'), b = await centro(p, '.floor-node[data-id="pcB"] [data-pid]');
+    await p.mouse.click(a.x, a.y, { button: 'right' }); await p.mouse.click(b.x, b.y, { button: 'right' }); } },
+  { nome: 'spostare un apparato dentro il rack', cambia: true, fa: async (p) => {
+    await p.click('#tab-rack').catch(() => {});
+    const c = await centro(p, '.rack-device[data-id="sw1"]'); await trascina(p, { x: c.b.x + 5, y: c.y }, 0, 120); } },   // dal bordo sinistro: il centro e' coperto da un LED di porta
+  // Annulla ha un punto da annullare solo se prima qualcuno ha modificato: `prepara` lo crea (pushHistory + una modifica) PRIMA della
+  // foto di partenza, quindi il confronto misura solo cio' che fa il tasto. Senza, un Ctrl+Z a vuoto passerebbe anche senza la guardia.
+  { nome: 'Annulla da tastiera', cambia: true,
+    prepara: async (p) => { await p.evaluate(() => { pushHistory(); state.nodes.find((n) => n.id === 'pcA').name = 'PC-rinominato'; markDirty(); }); },
+    fa: async (p) => { await p.keyboard.press('Control+z'); } },
+];
+
+test('E2E planimetria e rack: lo stesso gesto cambia il progetto per un amministratore, NON per un visualizzatore', { skip: SKIP }, async () => {
+  const srv = await startServer();
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
+  try {
+    const A = await apri(browser, srv, 'admin');
+    const V = await apri(browser, srv, 'viewer');
+    for (const { page } of [A, V]) page.on('dialog', (d) => d.accept().catch(() => {}));
+    const stato = (p) => p.evaluate(() => JSON.stringify(state, (k, v) => (k === 'floorView' || k === 'rackView') ? undefined : v));
+    const rimetti = async (p) => { await p.evaluate(SEME_PIANTA); await p.click('#tab-props').catch(() => {}); await p.waitForTimeout(150); };
+
+    // ── 0 · il segno e la libreria: un visualizzatore li vede spenti, un amministratore no ─────────────────────
+    const aspetto = (p) => p.evaluate(() => ({
+      segno: (document.querySelector('#modern-subbar .msb-ro') || {}).textContent || null,
+      libreriaFerma: Array.from(document.querySelectorAll('.equip-item')).every((e) => e.getAttribute('draggable') === 'false' && e.classList.contains('viewer-off')),
+      libreriaLibera: Array.from(document.querySelectorAll('.equip-item')).every((e) => e.getAttribute('draggable') === 'true'),
+      spenti: Array.from(document.querySelectorAll('.viewer-off[data-act]')).map((e) => e.getAttribute('data-act')),
+      undoOff: (() => { const b = document.getElementById('btn-undo'); return !!b && b.classList.contains('viewer-off') && b.disabled; })(),
+      opacita: (() => { const e = document.querySelector('.equip-item'); return e ? +getComputedStyle(e).opacity : null; })(),
+    }));
+    await rimetti(A.page); await rimetti(V.page);
+    const av = await aspetto(V.page), aa = await aspetto(A.page);
+    assert.match(av.segno || '', /Sola lettura/, 'un visualizzatore vede «Sola lettura» accanto al percorso, anche col pannello chiuso');
+    assert.strictEqual(aa.segno, null, 'un amministratore non lo vede');
+    assert.ok(av.libreriaFerma && av.opacita <= 0.45, "la libreria di un visualizzatore e' ferma e spenta (opacita' " + av.opacita + ')');
+    assert.ok(aa.libreriaLibera && aa.spenti.length === 0, "la libreria e i comandi di un amministratore sono quelli di sempre");
+    assert.ok(av.undoOff && ['rack-add', 'project-delete', 'disc-open', 'impexp-import-csv'].every((a) => av.spenti.includes(a)), 'Annulla, rack, progetti, Scopri e importazioni sono spenti: ' + av.spenti.length + ' comandi');
+
+    // ── 1 · ogni gesto, due volte ───────────────────────────────────────────────────────────────────────────
+    for (const g of GESTI) {
+      await rimetti(A.page);
+      if (g.prepara) await g.prepara(A.page);
+      const a0 = await stato(A.page);
+      await g.fa(A.page); await A.page.waitForTimeout(350);
+      const a1 = await stato(A.page);
+      if (g.cambia) assert.notStrictEqual(a1, a0, g.nome + ": con l'AMMINISTRATORE il gesto deve cambiare il progetto (altrimenti il test non prova niente)");
+
+      await rimetti(V.page);
+      if (g.prepara) await g.prepara(V.page);
+      const v0 = await stato(V.page);
+      await g.fa(V.page); await V.page.waitForTimeout(350);
+      assert.strictEqual(await stato(V.page), v0, g.nome + ': con un VISUALIZZATORE il progetto NON deve cambiare');
+    }
+
+    // ── 2 · i comandi di scrittura dell'ossatura, cliccati a forza: nessuna finestra, nessun cambiamento ────────────
+    await rimetti(V.page);
+    const spenti = Array.from(new Set(await V.page.evaluate(() => Array.from(document.querySelectorAll('.viewer-off[data-act]')).map((e) => e.getAttribute('data-act'))))).filter((a) => a !== 'project-save');
+    assert.ok(spenti.length >= 30, 'i comandi spenti sono tanti: ' + spenti.length);
+    const v0 = await stato(V.page);
+    for (const act of spenti) {
+      await V.page.evaluate((a) => { document.querySelectorAll('[data-act="' + a + '"]').forEach((e) => { e.disabled = false; }); }, act);
+      await V.page.click('[data-act="' + act + '"]', { force: true, timeout: 2000 }).catch(() => {});
+      await V.page.waitForTimeout(40);
+      const finestre = await V.page.evaluate(() => document.querySelectorAll('.tool-modal-overlay.open, .tool-modal-overlay[style*="flex"], #modal-overlay.open, .drift-overlay').length);
+      assert.strictEqual(finestre, 0, '«' + act + '» a forza non deve aprire nessuna finestra');
+      await V.page.keyboard.press('Escape');
+    }
+    assert.strictEqual(await stato(V.page), v0, "dopo tutti i comandi cliccati a forza il progetto e' identico");
+
+    // ── 3 · cio' che a un visualizzatore DEVE restare: selezionare, aprire, panoramica, zoom, rack ───────────────
+    await rimetti(V.page);
+    const c = await centro(V.page, '.floor-node[data-id="pcA"]');
+    await V.page.mouse.click(c.x, c.y);
+    assert.strictEqual(await V.page.evaluate(() => selId), 'pcA', 'cliccare un apparato lo seleziona');
+    // il click sull'icona del rack lo apre ancora (prima dello zoom: dopo la rotellina l'icona non sta piu' dove la si cerca)
+    await rimetti(V.page);
+    const r = await centro(V.page, '.floor-rack[data-rackid="rk1"]'); await V.page.mouse.click(r.x, r.y); await V.page.waitForTimeout(250);
+    const tabAttiva = (p) => p.evaluate(() => ({ rack: (document.getElementById('tab-rack') || {}).className, props: (document.getElementById('tab-props') || {}).className, scheda: typeof _rightTab !== 'undefined' ? _rightTab : null }));
+    const viewerTab = await tabAttiva(V.page);
+    await rimetti(A.page); const ra = await centro(A.page, '.floor-rack[data-rackid="rk1"]'); await A.page.mouse.click(ra.x, ra.y); await A.page.waitForTimeout(250);
+    const adminTab = await tabAttiva(A.page);
+    assert.ok(/rack/.test(String(viewerTab.scheda)), "un click sull'icona del rack apre la scheda Rack (visualizzatore: " + JSON.stringify(viewerTab) + ' · amministratore: ' + JSON.stringify(adminTab) + ')');
+    const vista0 = await V.page.evaluate(() => ({ x: state.floorView.x, y: state.floorView.y, z: state.floorView.zoom }));
+    await V.page.mouse.move(700, 560); await V.page.mouse.down(); await V.page.mouse.move(780, 610, { steps: 6 }); await V.page.mouse.up();
+    await V.page.mouse.move(700, 500); await V.page.mouse.wheel(0, -300); await V.page.waitForTimeout(200);
+    const vista1 = await V.page.evaluate(() => ({ x: state.floorView.x, y: state.floorView.y, z: state.floorView.zoom }));
+    assert.ok(vista1.x !== vista0.x || vista1.y !== vista0.y, 'la panoramica della mappa funziona');
+    assert.notStrictEqual(vista1.z, vista0.z, 'lo zoom con la rotellina funziona');
+    // un trascinamento che parte DA un apparato non lo sposta: scorre la vista (come col dito)
+    await rimetti(V.page);
+    const p0 = await V.page.evaluate(() => ({ x: state.nodes.find((n) => n.id === 'pcA').x, vx: state.floorView.x }));
+    const c2 = await centro(V.page, '.floor-node[data-id="pcA"]'); await trascina(V.page, c2, 140, 80); await V.page.waitForTimeout(200);
+    const p1 = await V.page.evaluate(() => ({ x: state.nodes.find((n) => n.id === 'pcA').x, vx: state.floorView.x }));
+    assert.strictEqual(p1.x, p0.x, "l'apparato non si sposta");
+    assert.notStrictEqual(p1.vx, p0.vx, 'ma il gesto scorre la vista');
+    const vErr = V.errs.concat(A.errs);
+    assert.deepStrictEqual(vErr, [], 'nessun errore di pagina/console: ' + vErr.join(' | '));
+    await A.ctx.close(); await V.ctx.close();
   } finally {
     await browser.close().catch(() => {});
     await srv.close();

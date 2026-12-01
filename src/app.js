@@ -24,6 +24,7 @@ import { renderProps } from './app-properties.js';   // idem
 import { showAlert, saveProject } from './app-core.js';   // saveProject: ASSE B, scorciatoia Ctrl+S (ex win.saveProject)
 import { createSnapshot } from './app-snapshots.js';   // snapshot pre-import (ciclo benigno: solo a runtime)
 import { registerClickActions, registerChangeActions, initDelegation } from './app-delegation.js';   // ASSE B: event delegation (ritiro onclick/onchange inline)
+import { isViewer } from './app-viewer-lock.js';   // un visualizzatore non cancella, non salva con Ctrl+S
 import { clearSearch } from './app-search-zoom-rack.js';   // ramo Escape: era una chiamata bare a una fn module-local → ReferenceError
 import { closeTopToolModal, initModalA11y } from './app-modal-a11y.js';   // M9: a11y dei tool-modal (Esc chiude, focus-trap)
 // ============================================================
@@ -692,7 +693,7 @@ export function bindEventsOnce() {
             if (_histKey === 'undo') undo(); else redo();
             return;
         }
-        if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); saveProject(); return; }
+        if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); if(!isViewer()) saveProject(); return; }
         if (e.key==='Delete' && !inInput && selId && selType==='node') { deleteNode(); return; }
         if (e.key==='Delete' && !inInput && selId && selType==='link') { deleteLink(selId); return; }
         if (e.code==='Space' && !inInput && !e.repeat) {
@@ -2112,7 +2113,7 @@ export function _removeNodeById(rid){
     }
 }
 function deleteNode(){
-    if(!selId) return;
+    if(!selId || isViewer()) return;   // un visualizzatore non cancella (nemmeno col tasto Canc)
     pushHistory();
     const rid=selId;
     const _dn=nodeById(rid);
@@ -2121,6 +2122,7 @@ function deleteNode(){
     selId=null;selType=null; renderAll(); markDirty();
 }
 export function deleteLink(id){
+    if(isViewer()) return;
     const lid=id||selId; if(!lid) return;
     const link=state.links.find(x=>x.id===lid);
     pushHistory();

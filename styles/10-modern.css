@@ -458,6 +458,10 @@ header {
 #modern-subbar .msb-crumb > span { flex-shrink:0; white-space:nowrap; }
 #modern-subbar .msb-crumb i { color:#4d5560; font-size:var(--fs-2xs); }
 #modern-subbar .msb-crumb .sep { color:#3d444d; }
+/* «Sola lettura»: il segno per un account visualizzatore, accanto alla vista. Una pillola quieta, non un allarme: dice cosa e' questa
+   sessione, non che qualcosa e' andato storto. */
+#modern-subbar .msb-crumb .msb-ro { display:inline-flex; align-items:center; gap:5px; padding:1px 8px; border-radius:var(--radius-md); background:var(--hairline); color:var(--text-muted); }
+#modern-subbar .msb-crumb .msb-ro i { color:inherit; }
 #modern-subbar .msb-crumb b { flex:0 1 auto; min-width:0; color:var(--text-main); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* Il segmento ORGANIZZAZIONE: l'unico cliccabile del percorso, perché è l'unico
    che porta ALTROVE (riapre «Sedi e collegamenti»). Si comporta da link — non da
