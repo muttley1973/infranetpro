@@ -269,6 +269,13 @@ lib/                   Shared browser + test modules (the heart of the app)
   app-version.js    The version under the logo and where its click goes: `versionLabel` ("v2.17.0" or '' —
                     never "vundefined") and the changelog URL. The server says the version
                     (`/api/auth/me`, from package.json): not a fifth place to touch at a release  (pure)
+  viewer-lock.js    What a VIEWER account may do, as one rule: `PANEL_READONLY_ACTS` (the few panel buttons that only
+                    navigate), `VIEWER_OFF_ACTS` (every command of the page shell that writes), `viewerBlocksEvent`
+                    (what the event delegation asks before a handler runs) and `fieldLockKind` (text → read-only, so it
+                    can still be copied; the rest → disabled). Inside the panel it lists what is ALLOWED, outside it
+                    what WRITES  (pure)
+  floor-tip.js      The card on a floor-plan device: `farEnds` (where a cable really ends, beyond wall sockets and
+                    patch panels) and `floorTipModel` (the rows, and the state line only when something measured it)  (pure)
   topo-lines.js frontpanel.js stack.js ha-pair.js
   fiber-slot.js     The fiber drawer, planned one slot at a time: the openings of each connector
                     (LC duplex/quad, SC, SC duplex, ST, FC, MTP/MPO), `fiberNodeLayout` — a uniform
@@ -658,6 +665,11 @@ src/app-org-context.js "Where am I": answers whether the OPEN project is a site 
                        surfaces as an `undefined` at runtime, not as a build error. Tells "not
                        loaded yet" apart from "not a site": announcing the second while the first
                        is true would flash a false statement on every cold start.
+src/app-viewer-lock.js `isViewer()` and the page lock for a viewer account: the properties panel and the automation popover
+                       read-only, the shell's writing commands switched off, the library not draggable, and a MutationObserver
+                       that applies it again after every redraw. The rule itself is lib/viewer-lock.js.
+src/app-floor-tip.js   The card on a floor-plan device: reads the project, draws `#floor-tip`, places it. Read-only — it never
+                       touches the selection or the document.
 src/_bridge.js         Migration bridge: win.* read, expose() publish (sparirà a fine migrazione)
 src/store.js           Shared mutable view-state behind a proxy (state/selId/… ex-win.*)
 src/app-delegation.js  Delegated click/change/input listeners: data-act/change/input="key" → imported fn
@@ -1948,12 +1960,27 @@ with an X button and a `*-title` id.
 `innerHTML` / `textContent` / `.title` **ignore `data-i18n`** — translate them with
 `t()` at the JS source, or the translation gets overwritten. See the PDF manual (i18n chapter).
 
+### The card on a floor-plan device
+
+Resting the pointer on a device of the floor plan opens `#floor-tip` (styles in `styles/08-topology.css`, `.ftip-*`, the family of
+`#topo-tip`). The *model* is pure — `lib/floor-tip.js`: `farEnds` follows a cable through wall sockets and patch panels to the
+device or switch port it really reaches (the socket in the middle is not where it ends), `floorTipModel` lists the rows. The glue —
+`src/app-floor-tip.js` — reads the project, draws and places the card, and touches nothing: not the selection, not the document.
+
+Rules worth keeping: a state is said **only when it was measured** (a Verification proof or an SNMP poll), as a word with its reason
+and never the colour alone; a missing fact is not drawn; on a device with several ports the pointer on a port leaves that port's own
+native hint and the card withdraws; the tile's own `title` is taken off while the card is its, and put back. The assigned user and the
+OS logo (`osType`, `srvOs`, `tvOs`, `hvPlatform`) live in **`node.spec`**, not on the node: read them through `_nodeSpecView(n)`. The
+first version read them from the node, its own tests passed with fixtures written the same way, and on a real project it showed
+neither — a function that reads the user's data has to be tried at least once on a REAL project, not only on fixtures its author
+wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a real pointer).
+
 ---
 
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,640 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,670 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -2049,6 +2076,15 @@ with an X button and a `*-title` id.
   resuming a pinch, rack, dividers, `pointercancel`, and the mouse left unchanged. To lift ONE finger
   send `touchEnd` with that point; a `touchMove` with a single point does not lift anything.
   It lives in its own file so the flow count quoted in the README stays that of `critical-flows`.
+- **Viewer E2E** (`test/e2e/viewer-panel.test.js`, same helpers). The e2e server has the login off, so the viewer role is made to
+  arrive by answering `/api/auth/me`. Two flows: the properties panel in every kind of selection (nothing writable, only the
+  navigation buttons alive, the lock back after a redraw, the guard alone with a locked field and a locked Delete forced open), and
+  the floor plan and the rack, where **every gesture runs twice on the same bench** — as an administrator the state MUST change
+  (otherwise the gesture was wrong and the test proves nothing) and as a viewer it must not. It measures the project's STATE, not
+  the "modified" signal, which is silent for a viewer. A unit test (`test/viewer-lock.test.js`) pins the rule and requires every
+  `data-act` of `netmapper.html` to be classified as writing or not.
+- Which files `npm run e2e` runs: `critical-flows`, `touch` and `xss-fuzz`. The others (`device-type-list`, `discover-ranges`,
+  `fiberdrawer-composer`, `floor-tip-hover`, `viewer-panel`) are run by name: `RUN_E2E=1 node --test test/e2e/<file>.test.js`.
 - `test/smoke-ui.test.js` still asserts UX markers in the rendered HTML inside the
   DOM stub. For *manual* visual inspection in dev, `INFRANET_DEV_NO_AUTH=1` (see
   auth.js) lets the preview tooling reach the UI without a login — off by default,
@@ -2064,7 +2100,7 @@ E2E), `npm start` (server on `http://localhost:8421`). CI runs all of them.
 
 bcrypt-hashed passwords (cost 12), server-side sessions (httpOnly, sameSite=strict;
 `secure` behind a TLS proxy via `INFRANET_TRUST_PROXY=1`), a rate-limited login,
-admin/viewer roles, and **scan/poll routes gated to admin**. `execFile` is always
+admin/viewer roles, and **scan/poll routes gated to admin**. A viewer's page is read-only as well, not only the server (see *The viewer role* in §9). `execFile` is always
 called with an argument array (no shell → no injection). The session secret and the
 first-run admin password are generated with a **CSPRNG** (`crypto.randomBytes` /
 `crypto.randomInt`), never `Math.random`. Every `projectId` reaching the filesystem
@@ -2635,6 +2671,39 @@ What is not obvious from the code:
     after the points and goes back to the one before), and redo then keeps it instead of overwriting it.
   Giving each panel edit its own step would mean recording from `markDirty()`: a bigger change, not done.
 
+### The viewer role: read-only in the page, not only at the server
+
+A `viewer` account reads. The server already refused every write and switched "Save" off, but the page used to let a viewer edit the
+document **in memory**: type in the panel, drag a device, drop one from the library, delete it with Delete — with no question —, undo,
+draw a cable with the right button. Nothing reached the server, the document said "modified", and the change vanished on reload.
+The Multi-site view was locked and said so; the rest was not. The rule lives in one pure file, `lib/viewer-lock.js`, and has three
+layers, because the mouse and the keyboard do not go through the event delegation:
+
+- **The visible lock** (`src/app-viewer-lock.js`, installed by `_applyRoleUI`): inside `#props-panel` and `#automation-dropdown` a text
+  field becomes `readOnly` (still selectable and copyable), every other control `disabled`, an action carried by a non-control gets
+  `.viewer-locked`, and a *Read-only* line sits on top of the panel; the shell's writing commands (`VIEWER_OFF_ACTS`) and the library
+  items get `.viewer-off` (dimmed, `aria-disabled`, `draggable=false`). A `MutationObserver` applies it again after every redraw in the
+  same microtask — before the browser paints, so a free field is never seen. A *Read-only* mark sits next to the breadcrumb
+  (`src/app-subbar.js`) in every view, with the panel open or not.
+- **The guard in the delegation** (`_dispatch` in `src/app-delegation.js`): with `body.viewer-mode`, a click on a writing command stops
+  everywhere, and inside the two locked regions anything that is not an allowed click stops before its handler runs. It is the net
+  under the first layer: a redrawn fragment, a button added tomorrow.
+- **A guard where each gesture starts**, for what does not pass through the delegation: `onDragStart` and `handleDrop` (library), the
+  right button on a port and `_tryFinishLink` (cables), the room's resize handle, `deleteNode` / `deleteLink` (Delete), `undo` / `redo`,
+  Ctrl+S, and `handlePointerMove`: a drag that starts on a device or on a rack icon is turned into a pan of the view — the same
+  conversion a finger gets before the long press — while a plain click (select, open the rack) is unchanged.
+
+Two rules to keep. **Inside the panel the list says what is ALLOWED** (`PANEL_READONLY_ACTS`, thirteen buttons that only navigate or
+redraw the panel): a new control is born locked until somebody reads its handler and decides it does not write — a wrong choice costs
+one button switched off too many, the other way costs a viewer who "writes" again. **Outside it the list says what WRITES**
+(there are hundreds of actions, nearly all navigation), and `test/viewer-lock.test.js` requires every `data-act` of the HTML shell to
+be in one list or the other, so a new button cannot arrive unclassified.
+
+`markDirty()` is **silent for a viewer**: a viewer cannot save, so "modified" means nothing to them — panning the map used to light it,
+and an autosave on a project that had it on would have failed. The consequence is for the tests: they measure the project's STATE
+(`JSON.stringify(state)` without `floorView` / `rackView`), because the signal proves nothing for a viewer. Not verified: a real
+tablet (the long-press guard is in the code, the finger is emulated in Chrome).
+
 ### Touch input (tablet)
 
 The canvases are driven by **Pointer Events**, so one finger already behaves like the mouse
@@ -2664,6 +2733,11 @@ so the rest of the app keeps thinking in terms of one pointer. Rules worth knowi
   the VLAN filter of someone who is only zooming. The drag threshold is 10 px instead of 5.
 - `pointercancel` is handled (closes the gesture as a release at the last known point).
 - Sizes that only make sense for a finger are behind `(pointer: coarse)`; the desktop does not change by a pixel.
+- Two details only a finger needs, both behind `(pointer: coarse)` / `(hover: none)`: the Multi-site drawer's handle is drawn as a 9 px
+  strip but answers on a 28 px zone above its centre mark (`styles/13-multisite.css`; only around the centre, so the map's attribution
+  link stays tappable); and a `data-tip` hint, which on a finger stays after the tap because `:hover` sticks, fades by itself after
+  about two seconds (`tip-touch-fade`, `styles/12-touch.css`) instead of covering the breadcrumb that says where you are. A keyboard
+  user keeps the hint for as long as the focus is there.
 - On iPad the same pinch also arrives as Safari `gesture*` events; the old handler yields while the
   Pointer-Events pinch is active (`setTouchPinchActive`) to avoid zooming twice. **Not verified on a
   real iPad** — the tests emulate touch in Chrome (`test/e2e/touch.test.js`).

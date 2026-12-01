@@ -10,8 +10,8 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="5,640 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C640%20%C2%B7%200%20failing-3fb950"></a>
-  <a href="#testing"><img alt="163 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-163%20real--browser%20flows-3fb950"></a>
+  <a href="#testing"><img alt="5,670 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C670%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="174 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-174%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 57,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~57k-8957e5"></a>
   <img alt="No database" src="https://img.shields.io/badge/database-none-8b949e">
@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>77 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>78 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>79 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>81 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -121,7 +121,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 22 illustrated chapters — 77 pages in Italian, 79 in English.</sub>
+  <sub>Dark cover, white printable interior, 22 illustrated chapters — 78 pages in Italian, 81 in English.</sub>
 </p>
 
 <p align="center">
@@ -189,7 +189,8 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - A declared life-cycle status (planned, in service, out of service…) that changes how silence is read: a planned device that stays quiet is expected, not a fault.
 - **VMs under their host** — hypervisor, home lab, storage array or NAS: a VM list plus a VM card (identity, network, resources, handover), several vNICs, optional SNMP polling kept apart from what you declared. The Verify run records beside the state you declared whether the network sees the VM (an answer is proof, silence is not), and a yellow icon says when the two disagree; an optional switch lets the run set the state, never over one you set by hand. A VM can declare its life cycle (planned, staged, failed, decommissioning), and the Verify run does not accuse one of vanishing from the network. Drag a discovered tile onto its host to absorb it; a machine is documented once.
 - Operating-system logos, only from an authoritative source; nothing when the OS is unknown.
-- Sub-header with breadcrumb, active VLAN filter and project stats; multiple projects; a focused dark UI.
+- **A card when you rest the pointer on a floor-plan device** — the logo of the OS you declared before the name; then type, brand and model, the assigned user, address, MAC, VLAN and **where the cable ends**: the device or switch port it reaches through wall sockets and patch panels, not the socket in the middle. A state line appears only when something measured it, with the word and the reason; a missing fact is simply not shown. Read-only: it changes neither the selection nor the project.
+- Sub-header with breadcrumb, active VLAN filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
 
 **🏢 Multi-site**
 - The floor above a project: an organisation with its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
@@ -256,8 +257,8 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - A read-only REST API and a ready-made Ansible inventory.
 
 **🔒 Security & 🌍 Bilingual**
-- Session auth with admin and viewer roles, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~77-page manual, guarded by an `it ↔ en` key-parity test.
+- Session auth with admin and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
+- Complete Italian and English interface, onboarding and a ~78-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -416,6 +417,7 @@ Plugin contract and a worked example: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Authentication & Roles
 
 - **admin** — full control: projects, polling, users. **viewer** — read-only, with SNMP secrets redacted.
+- **What a viewer sees.** The server refuses every write, and the page agrees with it: the properties panel and the automation menu open read-only (text stays selectable, so an IP or a MAC can be copied), the library and the commands that write — Undo, the projects, the rack menu, the imports, Discover — are switched off, Delete does nothing, and a drag that starts on a device scrolls the view instead of moving it. A small *Read-only* mark next to the breadcrumb says so in every view. Selecting, opening a device, panning, zooming and opening the rack keep working. The server stays the authority; the lock in the page keeps a viewer from editing, by mistake, a document that cannot be saved.
 - Users live in `users.json` (bcrypt, cost 12); login is rate-limited per address and account. Admins manage users in **Settings → Users**.
 
 **Security hardening.** Designed for a trusted LAN behind login, bound to `127.0.0.1` by default; the code has been through an application-security audit with no critical findings, and the follow-up measures are enforced by tests.
@@ -534,7 +536,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **692** of them.
-- `npm test` runs the full regression suite (currently **5,640 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **174 flows**).
+- `npm test` runs the full regression suite (currently **5,670 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **174 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.
