@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "manual": "2.17.0",
+  "manual": "2.18.0",
   "pages": {
     "it": 80,
     "en": 83
@@ -316,7 +316,7 @@
     },
     "bilingue": {
       "num": 23,
-      "stamp": "1ee8e14911",
+      "stamp": "b963063072",
       "it": {
         "title": "Bilingue IT / EN",
         "desc": "Interfaccia in italiano o inglese, con i termini di rete che restano sempre in chiaro.",

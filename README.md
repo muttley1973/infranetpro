@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="5,670 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C670%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="5,839 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C839%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="174 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-174%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 57,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~57k-8957e5"></a>
@@ -99,17 +99,17 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - 🖥️ **Windows:** double-click `avvia.bat`. Details in [Installation](#installation) and [Configuration](#configuration).
 - **Your first five minutes:** *New project* → **Add device** → give it an IP → **Properties → Integration** → community → **Poll**. Then **Discover subnet** on your LAN, and press **Verify** to see your document compared against the live network, row by row.
 
-> 📰 **What's new (v2.17.0) — See how your devices are doing, and scan several networks in one go.**
+> 📰 **What's new (v2.18.0) — See how your network was, get help on the panel you are in, and know which spanning-tree a switch runs.**
 >
-> - Every Sync now reads each device's interface errors, environmental sensors and the neighbours it stopped reporting. They show in two folds of the device and in the verification, with the tolerances set in one table — and what a device does not publish is "not read", never zero.
-> - Discover takes a list of networks, ticked from the ones the server is connected to and the subnets you declared, scanned one after the other; each can have its own community, and the one your documented devices already use is offered for you to confirm.
+> - The Time Machine draws devices and cables over time. Click a snapshot and the plan, the rack and the properties show the project as it was, read-only, with what changed since highlighted and listed field by field — and restore it if you want.
+> - A Guide tab opens on the panel you come from, with the manual's page one click away. The spanning-tree card says which version a switch speaks (STP, RSTP, MSTP, PVST+, Rapid-PVST+, MST); an Aruba CX in RPVST is read VLAN by VLAN, and Zyxel, FS and Ubiquiti switches are read too.
 >
 > Earlier:
+> - **v2.17.0** — device health read at every Sync, and Discover that scans several networks in one go.
 > - **v2.16.0** — click a switch port and read its traffic, errors and state live, in one panel order every properties panel shares.
 > - **v2.15.0** — Multi-site is a view of the workspace: the map takes the place of the floor plan, and the search finds the jack, the interface and the serial number.
 > - **v2.14.0** — what NetBox declares now comes in as fields: virtual machines, Wi-Fi, port speed, duplex and PoE.
 > - **v2.13.0** — a fiber drawer you can compose slot by slot, sites on a real map, spanning-tree read and shown, and a FortiGate cluster read as evidence.
-> - **v2.12.0** — the Verify run looks at your virtual machines, a VM's state is the colour of its icon, and Undo and Redo keep what you did.
 >
 > Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 
@@ -122,6 +122,16 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
   <sub>Dark cover, white printable interior, 23 illustrated chapters — 80 pages in Italian, 83 in English.</sub>
+</p>
+
+<p align="center">
+  <img src="GitHub%20Images/Time%20Machine.png" alt="InfraNet Pro — the Time Machine: under the floor plan a bar draws six months of the project, devices and cables over time, every snapshot with two named moments, the changes and the Verify runs; on the right the Guide, open on its Time Machine topic" width="900"><br>
+  <em>The Time Machine: under the map, six months of the project — devices and cables, every snapshot (two of them named), the changes and the Verify runs. The Guide on the right opens on the topic of the panel you come from.</em>
+</p>
+
+<p align="center">
+  <img src="GitHub%20Images/Time%20Machine%20passato.png" alt="InfraNet Pro — looking at the past: the production floor as it was three weeks earlier, read-only, with what changed since highlighted — changed in amber, removed in red, added since as green ghosts — and the Changes tab listing it, one row opened on the old and the new address" width="900"><br>
+  <em>Click a snapshot and the plan, the rack and the properties show the project as it was, read-only. <b>Only changes</b> highlights what is different now — changed in amber, removed in red, added since as green ghosts — and the Changes tab tells it field by field, before → after.</em>
 </p>
 
 <p align="center">
@@ -537,7 +547,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **714** of them.
-- `npm test` runs the full regression suite (currently **5,670 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **174 flows**).
+- `npm test` runs the full regression suite (currently **5,839 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **174 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.
