@@ -443,7 +443,7 @@ async function runDriftCheck(opts = {}){
 // lascia il badge a «0s»: resta dovuto e parte appena il campo è libero.
 const _monitor = createMonitorScheduler({
     getConfig: () => effAutoConfig(store.state.autoPoll),
-    isBlocked: () => _driftRunning || !!store._snmpSyncing,            // non sovrapporre a Sync/Verifica (mai due sweep SNMP insieme)
+    isBlocked: () => _driftRunning || !!store._snmpSyncing || !!store._timeTravel,   // non sovrapporre a Sync/Verifica (mai due sweep SNMP insieme); e non mentre si guarda il PASSATO: scriverebbe misure di adesso su nodi di allora
     run: async (cfg) => {
         if(cfg.depth === 'full') await runDriftCheck({ silent: true });   // include SNMP + storico
         else await win.pollAllSNMP({ dataOnly: true });                   // 'light': solo dati SNMP (come runDriftCheck, non guardato)
@@ -499,7 +499,8 @@ function _appendVerifyTimeline(silent){
         fetch(`/api/projects/${store.currentProjectId}/history/timeline`, {
             method:'POST', headers:{'Content-Type':'application/json'},
             body: JSON.stringify(body),
-        }).catch(()=>{});   // lo storico è un di più: mai disturbare la Verifica
+        }).then(() => { document.dispatchEvent(new CustomEvent('inp:timeline-appended')); })   // la Time Machine rilegge le Verifiche
+          .catch(()=>{});   // lo storico è un di più: mai disturbare la Verifica
     } catch(_){ /* best-effort */ }
 }
 

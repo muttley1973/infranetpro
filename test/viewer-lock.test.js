@@ -123,7 +123,10 @@ test('il COLLEGAMENTO: la guardia sta nella delegazione PRIMA del gestore, e il 
   assert.ok(iGuardia > 0 && iGestore > iGuardia, 'in _dispatch la guardia viene PRIMA di fn(el, ev)');
   assert.match(del, /viewerBlocksEvent\(type, key, dentro\)/, 'la guardia chiede alla regola pura');
   assert.match(del, /closest\(LOCKED_REGIONS_SELECTOR\)/, 'i contenitori bloccati sono quelli della regola');
-  assert.match(del, /classList\.contains\('viewer-mode'\)/, 'la guardia vale solo con body.viewer-mode');
+  assert.match(del, /const cl = document\.body\.classList;/, 'la guardia legge le classi del body…');
+  assert.match(del, /cl\.contains\('viewer-mode'\)/, '…vale con body.viewer-mode…');
+  assert.match(del, /cl\.contains\('time-travel'\)/, '…e con body.time-travel (la pagina mostra il passato)');
+  assert.match(del, /pastBlocksEvent\(type, key, dentro\)/, 'per il passato la regola e\' quella con l\'elenco in piu\'');
 
   const auth = leggi('src/app-auth.js');
   const ramo = auth.slice(auth.indexOf("role === 'viewer'"), auth.indexOf('async function doLogout'));
@@ -141,20 +144,20 @@ test('i PUNTI D\'INGRESSO di una modifica si chiedono «sono un visualizzatore?�
   const ptr = leggi('src/app-pointer.js');
   for (const nome of ['onDragStart', 'handleDrop', '_tryFinishLink']) {
     const c = corpo(ptr, nome);
-    assert.ok(/isViewer\(\)/.test(c.split('\n').slice(0, 4).join('\n')), nome + ': la guardia sta nelle prime righe');
+    assert.ok(/isReadOnly\(\)/.test(c.split('\n').slice(0, 4).join('\n')), nome + ': la guardia sta nelle prime righe');
   }
-  assert.match(corpo(ptr, '_startTouchHold'), /isViewer\(\)/, 'il dito non solleva un apparato');
-  assert.match(corpo(ptr, 'handlePointerMove'), /\(!_holdReady \|\| isViewer\(\)\) && \(store\.dragNode \|\| store\.dragRack\)\) _dragBecomesPan\(\)/, 'il gesto che spostava un apparato diventa la panoramica della vista');
+  assert.match(corpo(ptr, '_startTouchHold'), /isReadOnly\(\)/, 'il dito non solleva un apparato');
+  assert.match(corpo(ptr, 'handlePointerMove'), /\(!_holdReady \|\| isReadOnly\(\)\) && \(store\.dragNode \|\| store\.dragRack\)\) _dragBecomesPan\(\)/, 'il gesto che spostava un apparato diventa la panoramica della vista');
   const down = corpo(ptr, 'handlePointerDown');
-  assert.match(down, /if\(RMB\)\{[\s\S]{0,120}isViewer\(\)\) return;/, 'il tasto destro su una porta non avvia un collegamento');
-  assert.match(down, /if\(resize\)\{[\s\S]{0,120}isViewer\(\)\) return;/, 'la maniglia di una stanza non si afferra');
+  assert.match(down, /if\(RMB\)\{[\s\S]{0,120}isReadOnly\(\)\) return;/, 'il tasto destro su una porta non avvia un collegamento');
+  assert.match(down, /if\(resize\)\{[\s\S]{0,120}isReadOnly\(\)\) return;/, 'la maniglia di una stanza non si afferra');
 
   const hist = leggi('src/app-history.js');
-  for (const nome of ['undo', 'redo', 'markDirty']) assert.match(corpo(hist, nome), /isViewer\(\)\) return;/, nome + ': guardia');
+  for (const nome of ['undo', 'redo', 'markDirty']) assert.match(corpo(hist, nome), /isReadOnly\(\)\) return;/, nome + ': guardia');
   const app = leggi('src/app.js');
-  assert.match(corpo(app, 'deleteNode'), /isViewer\(\)/, 'deleteNode');
-  assert.match(corpo(app, 'deleteLink'), /isViewer\(\)\) return;/, 'deleteLink');
-  assert.match(app, /e\.key==='s'\) \{ e\.preventDefault\(\); if\(!isViewer\(\)\) saveProject\(\)/, 'Ctrl+S non salva da un visualizzatore');
+  assert.match(corpo(app, 'deleteNode'), /isReadOnly\(\)/, 'deleteNode');
+  assert.match(corpo(app, 'deleteLink'), /isReadOnly\(\)\) return;/, 'deleteLink');
+  assert.match(app, /e\.key==='s'\) \{ e\.preventDefault\(\); if\(!isReadOnly\(\)\) saveProject\(\)/, 'Ctrl+S non salva da un visualizzatore');
 });
 
 test('il segno «Sola lettura» sta accanto al percorso, e le due righe sono tradotte', () => {

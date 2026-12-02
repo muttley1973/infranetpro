@@ -21,7 +21,7 @@ import { expose, t } from './_bridge.js';
 import { store } from './store.js';
 import { TYPES } from './app-types.js';
 import { _snmpFreshness } from './app-snmp.js';   // età "adesso/min/h/gg" per l'esito auto-link
-import { isViewer } from './app-viewer-lock.js';   // il segno «Sola lettura» accanto al percorso, sempre visibile a un visualizzatore
+import { isViewer, isTimeTravel } from './app-viewer-lock.js';   // il segno «Sola lettura» accanto al percorso, sempre visibile a un visualizzatore
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: stessa regola del drag (rispetta gridHidden)
 import { FILTER_ROUTED } from './app-popup.js';     // il valore «instradato» del filtro ha UNA definizione, non una stringa ricopiata qui
 import { orgContextFor, orgContextReady, orgContextLoad } from './app-org-context.js';
@@ -130,6 +130,18 @@ function _crumbEl() {
     const lk = document.createElement('i'); lk.className = 'fas fa-lock'; lk.setAttribute('aria-hidden', 'true'); ro.appendChild(lk);
     ro.appendChild(document.createTextNode(t('subbar.readOnly')));
     ro.title = t('props.readOnly');
+    wrap.appendChild(ro);
+  }
+  // La pagina sta mostrando il PASSATO (Time Machine): lo stesso segno, con la data, in ogni vista e col pannello chiuso.
+  if (isTimeTravel()) {
+    const ro = document.createElement('span'); ro.className = 'msb-ro msb-past';
+    const lk = document.createElement('i'); lk.className = 'fas fa-clock-rotate-left'; lk.setAttribute('aria-hidden', 'true'); ro.appendChild(lk);
+    ro.appendChild(document.createTextNode(t('tm.subPill', { when: store._timeTravel.whenShort || '' })));
+    ro.title = t('tm.panelNote') + ' — ' + t('tm.nowTip');
+    ro.setAttribute('role', 'button'); ro.tabIndex = 0;
+    const esci = () => { const tt = store._timeTravel; if (tt && typeof tt.exit === 'function') tt.exit(); };
+    ro.addEventListener('click', esci);
+    ro.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); esci(); } });
     wrap.appendChild(ro);
   }
   return wrap;

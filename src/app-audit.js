@@ -18,11 +18,15 @@ import { nodeById, getNodeDisplayName } from './app.js';
 import { registerClickActions, registerInputActions } from './app-delegation.js';
 import { closeReportMenu } from './app-auth.js';
 import { fetchTimeline, fetchSnapshots, restoreSnapshot, createManualPoint } from './app-snapshots.js';
+import { showConfirm } from './app-core.js';
+import { isReadOnly } from './app-viewer-lock.js';
+import { _showToast } from './app.js';
+import { tmParseAt } from '../lib/time-machine.js';   // il timbro del server e' UTC: una sola lettura
 
 let _auditFilter = '';
 let _activeTab = 'audit';   // 'audit' | 'timeline' | 'snapshots'
 
-function openAuditLog(tab){ _auditFilter = ''; _activeTab = (tab === 'timeline' || tab === 'snapshots') ? tab : 'audit'; _renderStoria(); }
+export function openAuditLog(tab){ _auditFilter = ''; _activeTab = (tab === 'timeline' || tab === 'snapshots') ? tab : 'audit'; _renderStoria(); }
 function _closeAuditLog(){ const ov = document.getElementById('audit-overlay'); if(ov) ov.style.display = 'none'; }
 
 function _auditEnsureOverlay(){
@@ -34,15 +38,19 @@ function _auditEnsureOverlay(){
         ov.innerHTML =
             '<div class="drift-modal">' +
               '<div class="drift-head"><span><i class="fas fa-clock-rotate-left"></i> <span id="audit-title"></span></span>' +
-                '<button class="toolbar-btn" data-act="audit-close" data-tip="' + _tA('common.close','Chiudi') + '"><i class="fas fa-times"></i></button></div>' +
+                // ⚠️ I tre controlli sul bordo DESTRO della finestra (chiudi, cestino, Esporta CSV) aprono il suggerimento a SINISTRA (`data-tip-pos="left"`): il
+                // suggerimento di default si centra SOPRA l'elemento e la finestra (overflow:hidden) lo taglierebbe sul bordo, come succedeva al cestino.
+                '<button class="toolbar-btn" data-act="audit-close" data-tip-pos="left" data-tip="' + _tA('common.close','Chiudi') + '"><i class="fas fa-times"></i></button></div>' +
               '<div class="storia-tabs" style="display:flex;gap:6px;padding:8px 12px 0">' +
                 '<button class="toolbar-btn" data-act="storia-tab" data-tab="audit" id="storia-tab-audit"></button>' +
                 '<button class="toolbar-btn" data-act="storia-tab" data-tab="timeline" id="storia-tab-timeline"></button>' +
                 '<button class="toolbar-btn" data-act="storia-tab" data-tab="snapshots" id="storia-tab-snapshots"></button>' +
+                // Il CESTINO, a destra della riga: azzera la lista della scheda in vista (il testo cambia con la scheda, v. _setClearBtn).
+                '<button class="toolbar-btn storia-clear" data-act="storia-clear" id="storia-clear" data-tip-pos="left" style="margin-left:auto"><i class="fas fa-trash" aria-hidden="true"></i></button>' +
               '</div>' +
               '<div class="audit-toolbar" id="audit-toolbar">' +
                 '<input id="audit-filter" type="text" data-input="audit-filter">' +
-                '<button id="audit-export" class="toolbar-btn soft" data-act="audit-export"><i class="fas fa-file-csv"></i> <span id="audit-export-lbl"></span></button>' +
+                '<button id="audit-export" class="toolbar-btn soft" data-act="audit-export" data-tip-pos="left"><i class="fas fa-file-csv"></i> <span id="audit-export-lbl"></span></button>' +
               '</div>' +
               '<div class="drift-body"><div id="storia-body"></div></div>' +
             '</div>';
@@ -91,7 +99,7 @@ const _AUDIT_ICONS = {
     'device-add':'fa-plus', 'device-remove':'fa-trash', 'device-rename':'fa-pen',
     'cable-add':'fa-link', 'cable-remove':'fa-link-slash', 'vlan-change':'fa-tag',
     'snmp-sync':'fa-network-wired', 'drift-apply':'fa-arrows-rotate', 'restore':'fa-clock-rotate-left',
-    'project-create':'fa-folder-plus', 'project-rename':'fa-folder',
+    'project-create':'fa-folder-plus', 'project-rename':'fa-folder', 'history-clear':'fa-trash',
 };
 
 // ── Shell + routing schede ───────────────────────────────────────────
@@ -109,6 +117,53 @@ function _setActiveTabUi(){
     });
     const tb = document.getElementById('audit-toolbar');
     if(tb) tb.style.display = (_activeTab === 'audit') ? '' : 'none';   // filtro/CSV solo per Modifiche
+    _setClearBtn();
+}
+
+// ── il CESTINO: azzera la lista della scheda in vista ────────────────────────────────────────────────────────────────────────
+// Le tre liste hanno dati e rotte diverse (il giornale, la timeline, le fotografie) ma lo stesso gesto: conferma con i NUMERI, poi la DELETE
+// del server (solo amministratori) e il disegno si rifa. Non esiste «annulla»: per questo la conferma dice quante voci vanno e, per le fotografie,
+// quante hanno un nome. ⚠️ Il server lascia UNA riga di traccia nel giornale («Storia azzerata», chi, quando): un giornale che si svuota senza
+// lasciare niente e' un buco, e la riga la timbra il server, non il client.
+// I numeri li conosce chi disegna la scheda (`_clearInfo`): il cestino resta spento finche' la lista non e' arrivata o se non ha niente.
+const _clearInfo = { audit: 0, timeline: null, snapshots: null, named: 0, more: '' };
+const _TL_VIEW_MAX = 500;      // quante righe di Verifiche si mostrano (le ultime): oltre, il numero della conferma dice «500+»
+const _CLEAR = {
+    audit:     { tip: 'storia.clear.tipAudit',    confirm: 'storia.clear.confirmAudit',    sum: 'storia.clear.sumAudit',    path: 'audit' },
+    timeline:  { tip: 'storia.clear.tipTimeline', confirm: 'storia.clear.confirmTimeline', sum: 'storia.clear.sumTimeline', path: 'timeline' },
+    snapshots: { tip: 'storia.clear.tipSnaps',    confirm: 'storia.clear.confirmSnaps',    sum: 'storia.clear.sumSnaps',    path: 'snapshots' },
+};
+function _setClearBtn(){
+    const b = document.getElementById('storia-clear');
+    if(!b) return;
+    const c = _CLEAR[_activeTab], n = _clearInfo[_activeTab];
+    const tip = t(c.tip);
+    b.style.display = isReadOnly() ? 'none' : '';                          // un visualizzatore, o chi guarda il passato, non azzera niente
+    b.setAttribute('data-tip', tip); b.setAttribute('aria-label', tip); b.title = tip;
+    b.disabled = !(n > 0);
+}
+function _clearActiveTab(){
+    if(isReadOnly() || !store.currentProjectId) return;
+    const tab = _activeTab, c = _CLEAR[tab], n = _clearInfo[tab];
+    if(!(n > 0)) return;
+    const vars = { n, k: _clearInfo.named, more: tab === 'timeline' ? _clearInfo.more : '' };
+    showConfirm(t(c.confirm, vars), async () => {
+        try {
+            const r = await fetch(`/api/projects/${store.currentProjectId}/history/${c.path}`, {
+                method:'DELETE', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({ summary: t(c.sum, vars) }),
+            });
+            const d = r.ok ? await r.json() : null;
+            if(!d || !d.ok){ _showToast(t('storia.clear.failed'), 'err'); return; }
+            // Il giornale che la pagina tiene in mano si allinea al server: vuoto (Modifiche) con la sola riga di traccia, o com'era piu' la traccia.
+            const log = Array.isArray(store.state.auditLog) ? store.state.auditLog : (store.state.auditLog = []);
+            if(tab === 'audit') log.length = 0;
+            if(d.entry) log.push(d.entry);
+            _showToast(t('storia.clear.done'), 'ok');
+            document.dispatchEvent(new CustomEvent('inp:history-cleared'));   // la Time Machine rilegge fotografie e Verifiche
+        } catch(_){ _showToast(t('storia.clear.failed'), 'err'); }
+        if(document.getElementById('audit-overlay') && document.getElementById('audit-overlay').style.display !== 'none') _renderActiveTab();
+    });
 }
 function _setTab(tab){
     _activeTab = (tab === 'timeline' || tab === 'snapshots') ? tab : 'audit';
@@ -121,9 +176,11 @@ function _renderActiveTab(){
     else _renderAuditList();
 }
 
+// ⚠️ Il timbro `at` («YYYY-MM-DD HH:MM:SS») lo scrive il server in UTC senza fuso: `tmParseAt` lo legge come UTC. Letto come ora locale
+// (come faceva prima) mostrava l'ora di Greenwich come se fosse la tua: 1-2 ore indietro.
 function _fmtWhen(at){
     if(!at) return '';
-    try { return new Date(String(at).replace(' ', 'T')).toLocaleString(getLang()); } catch(_){ return String(at); }
+    try { const ms = tmParseAt(at); return (Number.isFinite(ms) ? new Date(ms) : new Date(String(at))).toLocaleString(getLang()); } catch(_){ return String(at); }
 }
 
 // ── Scheda MODIFICHE (audit journal) ─────────────────────────────────
@@ -131,6 +188,7 @@ function _renderAuditList(){
     const box = document.getElementById('storia-body');
     if(!box) return;
     const log = Array.isArray(store.state.auditLog) ? store.state.auditLog : [];
+    _clearInfo.audit = log.length; _setClearBtn();                          // il cestino azzera TUTTO il giornale, non solo cio' che il filtro mostra
     const locale = getLang();
     const sysLbl = _tA('audit.system','sistema');
     const q = _auditFilter.trim().toLowerCase();
@@ -316,8 +374,10 @@ function _tlTrendHtml(rows){
 async function _renderTimelineTab(){
     const box = document.getElementById('storia-body'); if(!box) return;
     box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('common.loading','Carico…'))}</div>`;
-    const rows = await fetchTimeline(500);
+    _clearInfo.timeline = null; _setClearBtn();                             // finche' la lista non e' arrivata il cestino resta spento
+    const rows = await fetchTimeline(_TL_VIEW_MAX);
     if(_activeTab !== 'timeline') return;
+    _clearInfo.timeline = rows.length; _clearInfo.more = rows.length >= _TL_VIEW_MAX ? '+' : ''; _setClearBtn();   // «500+»: la lista ne mostra le ultime 500, il server ne ha di piu'
     if(!rows.length){ box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('storia.tlEmpty','Nessuna verifica registrata. La linea del tempo parte dalla prossima Verifica.'))}</div>`; return; }
     const testa = _tlTrendHtml(rows);
     box.innerHTML = testa + rows.slice().reverse().map(e => {
@@ -349,8 +409,10 @@ function _snapNotice(n){
 async function _renderSnapshotsTab(notice){
     const box = document.getElementById('storia-body'); if(!box) return;
     box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('common.loading','Carico…'))}</div>`;
+    _clearInfo.snapshots = null; _setClearBtn();
     const rows = await fetchSnapshots();
     if(_activeTab !== 'snapshots') return;
+    _clearInfo.snapshots = rows.length; _clearInfo.named = rows.filter(m => m && m.label).length; _setClearBtn();
     const head = `${_snapNotice(notice)}<div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="toolbar-btn primary" data-act="snap-create"><i class="fas fa-camera"></i> ${escapeHTML(_tA('storia.snapCreate','Crea punto di ripristino'))}</button>
         <span class="autom-desc" style="margin:0">${escapeHTML(_tA('storia.snapHint','Le fotografie vivono fuori dal file di progetto. Ripristinare crea prima un punto di sicurezza.'))}</span></div>`;
@@ -390,6 +452,7 @@ registerClickActions({
     'audit-close':  () => _closeAuditLog(),
     'audit-export': () => exportAuditCsv(),
     'storia-tab':   (el) => _setTab(el.dataset.tab),
+    'storia-clear': () => _clearActiveTab(),
     'snap-create':  () => createManualPoint((rec) => { if(_activeTab === 'snapshots') _renderSnapshotsTab(rec ? { type:'ok', msg: t('snap.pointCreated') } : { type:'err', msg: t('snap.pointFailed') }); }),
     'snap-restore': (el) => { const at = el.dataset.at; restoreSnapshot(el.dataset.sid, { at }, (ok) => { if(_activeTab === 'snapshots') _renderSnapshotsTab(ok ? { type:'ok', msg: t('snap.restoreDone', { when: at }) } : { type:'err', msg: t('snap.restoreFailed') }); }); },
 });

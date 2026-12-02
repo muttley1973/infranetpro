@@ -129,6 +129,9 @@ async function loadProjectList() {
 
 async function loadProject(id) {
     const proj = await apiFetch(`${API}/${id}`, { onResponse: _onProjectGet });
+    // Se la pagina mostrava il PASSATO, lo stato sta per essere sostituito: il passato si congeda (blocco, cartello, fantasmi) senza
+    // rimettere lo stato vivo, che questo caricamento butta via. Il custode e' l'oggetto in `_timeTravel` (nessun import: niente cicli).
+    if (store._timeTravel && typeof store._timeTravel.abandon === 'function') store._timeTravel.abandon();
     store.currentProjectId = proj.id;
     store.state = _migrateState(proj.state);
     resetProjectRuntime();
@@ -140,6 +143,7 @@ async function loadProject(id) {
     _startAutoMonitor();   // rearm del monitoraggio automatico sul progetto caricato (stop+start idempotente)
     renderRackTabs(); updateTransforms(); renderAll();
     document.title = `InfraNet Pro — ${proj.name}`;
+    document.dispatchEvent(new CustomEvent('inp:project-loaded'));   // la Time Machine rilegge la storia del progetto appena aperto
 }
 
 // Applica uno stato RIPRISTINATO (snapshot) al progetto CORRENTE, in memoria —
@@ -266,6 +270,11 @@ async function deleteProject() {
 export async function saveProject(opts = {}) {   // ASSE B: importata da app.js (scorciatoia Ctrl+S), non più su window
     if (!store.currentProjectId) return;
     if (store._snmpSyncing) return;
+    // ⚠️ MAI scrivere il PASSATO sul progetto: mentre la pagina mostra una fotografia (Time Machine, src/app-time-travel.js)
+    // `store.state` e' lo stato di ALLORA; salvarlo sostituirebbe il progetto vero con una versione vecchia, e l'ETag combacerebbe.
+    // La guardia sta qui, in fondo a tutto, e non nei chiamanti: Ctrl+S, l'autosave gia' armato e qualunque funzione di domani
+    // passano da questa riga.
+    if (store._timeTravel) return;
     // ⭐ L'epoca si legge PRIMA di serializzare: da questa riga in poi ciò che
     // l'utente tocca non entra nel corpo che sta per partire, e quindi non è
     // coperto da questo salvataggio. La si ripresenta a `_clearDirty` alla
@@ -328,12 +337,26 @@ function _progettoSuperato(err, opts) {
     });
 }
 
-// Throttle degli snapshot su Salva: al massimo uno ogni 10 minuti (best-effort).
-let _lastSaveSnapAt = 0;
+// Throttle degli snapshot su Salva: al massimo uno ogni 10 minuti (best-effort; lo stesso numero e' SNAP_MIN_GAP_MS in
+// lib/snapshot-retention.js, da cui si ricava il tetto delle fotografie).
+// ⭐ Un Salva dentro la finestra non resta senza fotografia: ne nasce una ALLA FINE della finestra, se nel frattempo il documento non
+// si e' sporcato di nuovo (uno stato non salvato non va fotografato come «salvato»). Prima l'ultimo stato salvato poteva non comparire
+// mai nella storia, e la Time Machine avrebbe mostrato un'evoluzione che si ferma un po' prima di quella vera.
+let _lastSaveSnapAt = 0, _trailingSnap = 0;
 const _SAVE_SNAP_THROTTLE_MS = 10 * 60 * 1000;
 function _maybeSnapshotOnSave(){
     const now = Date.now();
-    if(now - _lastSaveSnapAt < _SAVE_SNAP_THROTTLE_MS) return;
+    if(now - _lastSaveSnapAt < _SAVE_SNAP_THROTTLE_MS){
+        if(_trailingSnap) return;
+        const pid = store.currentProjectId;
+        _trailingSnap = setTimeout(() => {
+            _trailingSnap = 0;
+            if(store.currentProjectId !== pid || store._isDirty || store._timeTravel) return;   // un altro progetto, o c'e' gia' altro da salvare, o si guarda il passato
+            _lastSaveSnapAt = Date.now();
+            createSnapshot('', 'save');
+        }, _SAVE_SNAP_THROTTLE_MS - (now - _lastSaveSnapAt) + 250);
+        return;
+    }
     _lastSaveSnapAt = now;
     createSnapshot('', 'save');   // fire-and-forget: non blocca il salvataggio
 }

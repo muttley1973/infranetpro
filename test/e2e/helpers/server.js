@@ -174,6 +174,8 @@ async function _startOnce(opts, port) {
     baseURL,
     proc,
     logs,
+    // La cartella dei progetti di QUESTA istanza (temporanea): serve a chi deve seminare lo STORICO (le fotografie con la data voluta) senza passare dal server.
+    projectsDir,
     /**
      * null se il server è ancora vivo; altrimenti il MOTIVO, col suo output.
      * Serve a chi fallisce PIÙ TARDI (una navigazione che si becca un

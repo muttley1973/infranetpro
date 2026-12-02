@@ -6,6 +6,9 @@
         /* ---- WORKSPACE ---- */
         #workspace { display:flex; flex:1; position:relative; overflow:hidden; }
         #export-area { display:flex; width:100%; height:100%; position:relative; }
+        /* La colonna centrale: la mappa (#floorplan, che cresce) e, sotto, la Time Machine. La barra e' ALLINEATA alla mappa e non toglie altezza
+           al rack ne' alla palette, che restano a tutta altezza ai lati. */
+        #floor-col { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; position:relative; }
         /* (Regole #ui-mode-indicator e .ui-mode-* rimosse: il pannello
            "Modalità" in basso a destra non viene piu' renderizzato. La funzione
            _renderModeIndicator() ha gia' null-check e diventa no-op.) */

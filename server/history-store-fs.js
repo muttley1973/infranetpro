@@ -12,6 +12,21 @@
 //   • SNAPSHOT completo RIPRISTINABILE (Fase 4): lo stato intero gzip, di rado
 //     (Salva/on-demand/pre-rischiose). Restore = torni a una versione.
 //
+// ── CONTRATTO delle fotografie (cio' che un backend SQLite deve rispettare per subentrare) ───────────────
+//   putSnapshot(id, { at, by, label?, reason? }, stato) → record
+//   listSnapshots(id, { withCounts? })                  → record[] in ordine cronologico
+//   getSnapshot(id, snapId)                             → stato | null        (snapId: solo cifre, altrimenti null)
+//   pruneSnapshots(id, { now? })                        → quante ne restano
+//   clearSnapshots(id)                                  → quante ne ha eliminate (TUTTE, anche quelle con nome: e' un gesto esplicito dell'amministratore)
+// e, per le altre due liste che la finestra Storia mostra: clearTimeline(id) → quante righe, clearAudit(id) → quante voci. Eliminano e basta: la RIGA
+// DI TRACCIA («Storia azzerata», chi, quando) la scrive la rotta con saveAudit, mai l'archivio.
+// Il record e' PIATTO e fatto di scalari: { id, at, by, label, reason, sizeGz, nodes, links } = una riga di tabella.
+// `nodes` e `links` (i conteggi grezzi di state.nodes e state.links) li calcola `tmStateCounts` (lib/time-machine.js) AL PUT:
+// la curva della Time Machine non apre ogni blob. Le fotografie nate prima li ricevono da `listSnapshots(id, { withCounts: true })`,
+// una volta sola (in SQL: un UPDATE sulle righe con nodes NULL). `at` e' UTC senza fuso: si legge con `tmParseAt`.
+// La POLITICA di conservazione non e' qui: e' `snapThin` in lib/snapshot-retention.js, uguale per ogni archivio; l'archivio la applica
+// (a ogni putSnapshot e su richiesta) e cancella i record scartati. Le route NON toccano file: parlano solo con quest'interfaccia.
+//
 // Layout su disco (baseDir = projects/history, gitignored con projects/):
 //   <baseDir>/<id>/timeline.jsonl                 — righe di timeline
 //   <baseDir>/<id>/snapshots.jsonl                — indice meta degli snapshot
@@ -23,8 +38,12 @@
 //   <baseDir>/<id>/neighbors.json                 — i vicini LLDP/CDP riferiti da ogni apparato, e da quante letture non si sentono
 const fs = require('fs');
 const { PRIVATE_MODE } = require('./projects-store');
+const RENAME_RETRIES = 6;       // nuovi tentativi del rename atomico su Windows (EPERM/EBUSY/EACCES transitori); attese 20+40+…+120 ms = 420 ms al massimo
+const RENAME_WAIT_MS = 20;
 const path = require('path');
 const zlib = require('zlib');
+const { tmStateCounts } = require('../lib/time-machine.js');   // i conteggi (nodi, cavi) di una fotografia: una definizione sola
+const { SNAPSHOT_CAP, SNAP_KEEP_ALL_MS, SNAP_HOURLY_MS, SNAP_DAILY_MS, SNAP_WEEKLY_MS, SNAP_MIN_GAP_MS, snapThin } = require('../lib/snapshot-retention.js');
 
 function removeProjectHistory(baseDir, projectId) {
   const rawBaseDir = String(baseDir == null ? '' : baseDir).trim();
@@ -49,12 +68,8 @@ function removeProjectHistory(baseDir, projectId) {
 const TIMELINE_CAP = 10000;                              // > 8.760 = un anno di Verifiche orarie
 const TIMELINE_MAX_AGE_MS = 365 * 24 * 3600 * 1000;      // 1 anno
 
-// Retention SNAPSHOT: cap + assottigliamento (le etichettate sono esenti, mai
-// cancellate). Finestre: < 48h tutte · 48h→7g una/ora · 7g→30g una/giorno · oltre 30g via.
-const SNAPSHOT_CAP     = 100;
-const SNAP_KEEP_ALL_MS = 48 * 3600 * 1000;
-const SNAP_HOURLY_MS   = 7  * 24 * 3600 * 1000;
-const SNAP_DAILY_MS    = 30 * 24 * 3600 * 1000;
+// Retention SNAPSHOT: la politica (finestre, tetto, etichettate esenti) sta in lib/snapshot-retention.js — una decisione sul tempo,
+// non un dettaglio del disco: il giorno che lo storico passa a SQLite (ADR D7) il nuovo archivio chiama la stessa `snapThin`.
 
 function createFsHistoryStore(opts = {}) {
   const baseDir = opts.baseDir;
@@ -81,7 +96,21 @@ function createFsHistoryStore(opts = {}) {
     const fd = fs.openSync(tmp, 'w', PRIVATE_MODE);
     try { fs.writeSync(fd, data); fs.fsyncSync(fd); }
     finally { fs.closeSync(fd); }
-    fs.renameSync(tmp, file);
+    _renameRetry(tmp, file);
+  }
+  // ⚠️ Su Windows `rename` SOPRA un file che un altro handle ha aperto (un antivirus, l'indicizzatore, un altro processo che lo sta leggendo in quel
+  // momento) fallisce con EPERM/EBUSY/EACCES — per un istante, non per sempre. Senza un nuovo tentativo, un Salva sfortunato perdeva la fotografia
+  // (e l'e2e della Time Machine, che semina lo storico mentre il server lo legge, cadeva una volta ogni tanto). Pochi tentativi brevi e SOLO per
+  // questi tre codici: ENOENT, ENOSPC… sono errori veri e escono subito.
+  function _renameRetry(from, to) {
+    const TRANSIENT = new Set(['EPERM', 'EBUSY', 'EACCES']);
+    for (let i = 0; ; i++) {
+      try { fs.renameSync(from, to); return; }
+      catch (e) {
+        if (!(e && TRANSIENT.has(e.code)) || i >= RENAME_RETRIES) throw e;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, RENAME_WAIT_MS * (i + 1));     // attesa breve e crescente, senza occupare la CPU
+      }
+    }
   }
   // Legge un JSONL tollerando righe corrotte (le salta).
   function _readLines(file) {
@@ -108,39 +137,25 @@ function createFsHistoryStore(opts = {}) {
     return arr;
   }
 
-  // ── SNAPSHOT — assottigliamento ─────────────────────────────────────
-  // Ritorna { keep:Set(id), drop:[id] }. Etichettate sempre tenute (esenti da
-  // thinning e cap). Le altre: tenute per finestra d'età, poi cap sulle più recenti.
-  function _thinSnapshots(metas, now, cap) {
-    const labeled   = metas.filter(m => m.label);
-    const unlabeled = metas.filter(m => !m.label);
-    const keep = new Set(labeled.map(m => m.id));
-    // Ordina per data ASC; itera dal PIÙ RECENTE per tenere il più nuovo di ogni bucket.
-    const asc = unlabeled.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
-    const hourSeen = new Set(), daySeen = new Set();
-    const kept = [];
-    for (let i = asc.length - 1; i >= 0; i--) {
-      const m = asc[i];
-      const age = now - (Date.parse(m.at) || 0);
-      if (age < SNAP_KEEP_ALL_MS) { kept.push(m); continue; }              // < 48h: tutte
-      if (age < SNAP_HOURLY_MS)   { const k = String(m.at).slice(0, 13); if (!hourSeen.has(k)) { hourSeen.add(k); kept.push(m); } continue; }
-      if (age < SNAP_DAILY_MS)    { const k = String(m.at).slice(0, 10); if (!daySeen.has(k))  { daySeen.add(k);  kept.push(m); } continue; }
-      // oltre 30g: scartata
-    }
-    // Cap sulle NON etichettate (le etichettate non contano nel taglio, ma occupano il tetto).
-    const allow = Math.max(0, cap - labeled.length);
-    let capped = kept.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));  // ASC
-    if (capped.length > allow) capped = capped.slice(capped.length - allow);             // tieni le più recenti
-    capped.forEach(m => keep.add(m.id));
-    const drop = metas.filter(m => !keep.has(m.id)).map(m => m.id);
-    return { keep, drop };
-  }
+  // ── SNAPSHOT — assottigliamento: la regola e' in lib/snapshot-retention.js (snapThin), qui si applica al disco ──
   function _applySnapPrune(projectId, metas, now) {
-    const { keep, drop } = _thinSnapshots(metas, now, snapCap);
+    const { keep, drop } = snapThin(metas, now, snapCap);
     const kept = metas.filter(m => keep.has(m.id));
     _atomicWrite(_snapIndex(projectId), kept.map(m => JSON.stringify(m)).join('\n') + '\n');
     for (const id of drop) { try { fs.unlinkSync(path.join(_snapDir(projectId), id + '.json.gz')); } catch (_) { /* best-effort */ } }
     return kept;
+  }
+
+  // Lo stato di una fotografia, o null. :sid arriva grezzo dall'URL. Gli id sono SEMPRE numerici (String(Date.now())
+  // eventualmente +1 in caso di collisione), quindi qualunque cosa fuori da [0-9] è ostile: un id con separatori o «..»
+  // potrebbe uscire dalla cartella snapshots/ (path traversal; admin-only, ma comunque da chiudere). Fuori formato → niente,
+  // come un id inesistente.
+  function _readBlob(projectId, id) {
+    const sid = String(id);
+    if (!/^\d+$/.test(sid)) return null;
+    let buf;
+    try { buf = fs.readFileSync(path.join(_snapDir(projectId), sid + '.json.gz')); } catch (_) { return null; }
+    try { return JSON.parse(zlib.gunzipSync(buf).toString('utf8')); } catch (_) { return null; }
   }
 
   return {
@@ -160,6 +175,12 @@ function createFsHistoryStore(opts = {}) {
       if (lim > 0 && entries.length > lim) entries = entries.slice(entries.length - lim);
       return entries;
     },
+    // Azzera la timeline: il file sparisce. Ritorna quante righe c'erano. Idempotente (su una timeline vuota/assente ritorna 0).
+    clearTimeline(projectId) {
+      const n = _readLines(_timelineFile(projectId)).length;
+      fs.rmSync(_timelineFile(projectId), { force: true });
+      return n;
+    },
     pruneTimeline(projectId) {
       const entries = _pruneTimeline(_readLines(_timelineFile(projectId)));
       _atomicWrite(_timelineFile(projectId), entries.map(e => JSON.stringify(e)).join('\n') + '\n');
@@ -169,34 +190,50 @@ function createFsHistoryStore(opts = {}) {
     // ── SNAPSHOT completi ripristinabili (Fase 4) ─────────────────────
     // Salva lo `stateObj` INTERO gzip + una riga meta nell'indice, poi assottiglia.
     // meta = { at, by, label?, reason? }; ritorna il record salvato (con id, sizeGz).
-    putSnapshot(projectId, meta, stateObj) {
+    putSnapshot(projectId, meta, stateObj) {   // il record porta anche i conteggi (nodes, links): la curva della Time Machine non apre ogni blob
       fs.mkdirSync(_snapDir(projectId), { recursive: true });
       let id = String(Date.now());
       let blob = path.join(_snapDir(projectId), id + '.json.gz');
       while (fs.existsSync(blob)) { id = String(Number(id) + 1); blob = path.join(_snapDir(projectId), id + '.json.gz'); }
       const gz = zlib.gzipSync(Buffer.from(JSON.stringify(stateObj)));
       _atomicWrite(blob, gz);
+      const counts = tmStateCounts(stateObj);
       const rec = { id, at: (meta && meta.at) || '', by: (meta && meta.by) || 'sistema',
-                    label: (meta && meta.label) || '', reason: (meta && meta.reason) || '', sizeGz: gz.length };
+                    label: (meta && meta.label) || '', reason: (meta && meta.reason) || '', sizeGz: gz.length,
+                    nodes: counts.nodes, links: counts.links };
       const metas = _readLines(_snapIndex(projectId)).concat([rec]);
       _applySnapPrune(projectId, metas, Date.now());
       return rec;
     },
-    listSnapshots(projectId) {
+    // Con `{ withCounts: true }` le fotografie nate PRIMA dei conteggi (nodes, links) li ricevono ora, una volta per tutte: si
+    // legge il loro blob, si scrive il numero nell'indice. Un blob illeggibile resta senza (e si riprova alla prossima richiesta).
+    listSnapshots(projectId, o = {}) {
       // Indice cronologico (ASC). Filtra i record il cui blob è sparito (coerenza).
-      return _readLines(_snapIndex(projectId)).filter(m => fs.existsSync(path.join(_snapDir(projectId), m.id + '.json.gz')));
+      const metas = _readLines(_snapIndex(projectId));
+      if (o && o.withCounts && metas.some(m => !(Number.isFinite(m.nodes) && Number.isFinite(m.links)))) {
+        let changed = false;
+        for (const m of metas) {
+          if (Number.isFinite(m.nodes) && Number.isFinite(m.links)) continue;
+          const st = _readBlob(projectId, m.id);
+          if (!st) continue;
+          const c = tmStateCounts(st); m.nodes = c.nodes; m.links = c.links; changed = true;
+        }
+        if (changed) _atomicWrite(_snapIndex(projectId), metas.map(m => JSON.stringify(m)).join('\n') + '\n');
+      }
+      return metas.filter(m => fs.existsSync(path.join(_snapDir(projectId), m.id + '.json.gz')));
     },
     getSnapshot(projectId, id) {
-      const sid = String(id);
-      // :sid arriva grezzo dall'URL. Gli id sono SEMPRE numerici (String(Date.now())
-      // eventualmente +1 in caso di collisione), quindi qualunque cosa fuori da
-      // [0-9] è ostile: un id con separatori o «..» potrebbe uscire dalla cartella
-      // snapshots/ (path traversal; admin-only, ma comunque da chiudere). Fuori
-      // formato → niente, come un id inesistente.
-      if (!/^\d+$/.test(sid)) return null;
-      let buf;
-      try { buf = fs.readFileSync(path.join(_snapDir(projectId), sid + '.json.gz')); } catch (_) { return null; }
-      try { return JSON.parse(zlib.gunzipSync(buf).toString('utf8')); } catch (_) { return null; }
+      return _readBlob(projectId, id);
+    },
+    // Elimina TUTTE le fotografie del progetto: l'indice e ogni blob `<cifre>.json.gz` (anche quelli orfani, senza riga nell'indice). Tocca solo la
+    // cartella snapshots/ e l'indice di QUESTO progetto, mai gli altri file dello storico. Ritorna quante righe aveva l'indice.
+    clearSnapshots(projectId) {
+      const n = _readLines(_snapIndex(projectId)).length;
+      let files = [];
+      try { files = fs.readdirSync(_snapDir(projectId)); } catch (_) { /* nessuna cartella: niente da eliminare */ }
+      for (const f of files) if (/^\d+\.json\.gz$/.test(f)) { try { fs.rmSync(path.join(_snapDir(projectId), f), { force: true }); } catch (_) { /* best-effort */ } }
+      fs.rmSync(_snapIndex(projectId), { force: true });
+      return n;
     },
     // Prune on-demand (now iniettabile per test deterministici dell'assottigliamento).
     pruneSnapshots(projectId, o = {}) {
@@ -252,6 +289,12 @@ function createFsHistoryStore(opts = {}) {
       try { return JSON.parse(fs.readFileSync(_auditFile(projectId), 'utf8')); }
       catch (_) { return null; }   // assente o illeggibile = nessun giornale salvato
     },
+    // Azzera il giornale delle modifiche: il file sparisce. Ritorna quante voci c'erano (0 se assente/illeggibile).
+    clearAudit(projectId) {
+      const j = this.readAudit(projectId), n = (j && Array.isArray(j.entries)) ? j.entries.length : 0;
+      fs.rmSync(_auditFile(projectId), { force: true });
+      return n;
+    },
     // ── SALUTE delle interfacce (errori, scarti, stato: ultima lettura e quella di prima) ──
     // Una MISURA come presenza e osservazioni, e come loro sta fuori dal documento: cambia a ogni Sync e
     // cresce con gli apparati. File singolo sovrascritto; la fusione (la lettura nuova scorre quella di
@@ -291,4 +334,5 @@ function createFsHistoryStore(opts = {}) {
 
 // TIMELINE_CAP/TIMELINE_MAX_AGE_MS sono esportate perché il loro ACCORDO è un
 // invariante sotto test: il tetto sul numero non deve mai anticipare l'età.
-module.exports = { createFsHistoryStore, removeProjectHistory, TIMELINE_CAP, TIMELINE_MAX_AGE_MS };
+module.exports = { createFsHistoryStore, removeProjectHistory, TIMELINE_CAP, TIMELINE_MAX_AGE_MS,
+  SNAPSHOT_CAP, SNAP_KEEP_ALL_MS, SNAP_HOURLY_MS, SNAP_DAILY_MS, SNAP_WEEKLY_MS, SNAP_MIN_GAP_MS };

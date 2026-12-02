@@ -1,0 +1,242 @@
+/* ============================================================
+   InfraNet Pro — styles/14-time-machine.css
+   La Time Machine: la barra sotto la mappa (src/app-time-machine.js) e il PASSATO in sola lettura (src/app-time-travel.js).
+   · barra: un bordo con la linguetta (nasconde/mostra), sotto l'orologio, i nomi delle corsie (colonna fissa) e l'asse a cinque corsie divise da linee sottili;
+   · passato (`body.time-travel`): lo stesso aspetto «spento» del visualizzatore (v. 09-user-theme.css), la striscia sotto la barra
+     e i fantasmi di cio' che e' stato aggiunto o tolto dopo.
+   Nascosta in Panoramica e Multisito (vedono tutto il centro), sotto i 1100×680 px (non c'e' posto) e per un visualizzatore.
+   ============================================================ */
+
+/* ── il bordo e la linguetta ── */
+/* z-index sopra #cable-overlay (60): i cavi tracciati sulla pagina intera non passano sopra la barra. */
+.tm-div { position:relative; flex:0 0 auto; z-index:65; }
+.tm-div[hidden], .time-machine[hidden] { display:none; }
+.tm-div.open { height:14px; background:var(--bg-color); border-top:1px solid var(--panel-border); cursor:row-resize; touch-action:none; }
+.tm-div.open::before { content:''; position:absolute; left:50%; top:5px; width:44px; height:3px; margin-left:-22px; border-radius:var(--radius-xs); background:var(--panel-border); transition:background .15s; }
+.tm-div.open:hover::before { background:var(--accent); }
+.tm-div.closed { height:0; }
+.tm-toggle { position:absolute; left:50%; transform:translateX(-50%); display:inline-flex; align-items:center; justify-content:center; gap:8px; height:22px; padding:0 12px;
+  background:var(--surface-1); border:1px solid var(--panel-border); border-radius:var(--radius-md); color:var(--text-muted); font:inherit; font-size:var(--fs-xs); cursor:pointer; white-space:nowrap; transition:color .15s, border-color .15s; }
+.tm-div.open .tm-toggle { top:-4px; width:64px; padding:0; }
+.tm-div.closed .tm-toggle { bottom:0; border-bottom:0; border-radius:var(--radius-md) var(--radius-md) 0 0; color:var(--text-main); font-weight:600; }
+.tm-div.closed .tm-toggle > i:first-child { color:var(--accent); }
+.tm-toggle:hover, .tm-toggle:focus-visible { color:var(--accent); border-color:var(--accent); }
+
+/* ── la barra ── */
+.time-machine { --tm-col:132px; position:relative; z-index:65; flex:0 0 auto; height:200px; display:flex; flex-direction:column; background:var(--surface-1); border-top:1px solid var(--panel-border);
+  color:var(--text-main); font-size:var(--fs-sm); user-select:none; }
+.tm-head { flex:none; height:46px; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px; border-bottom:1px solid var(--hairline); }
+.tm-title { flex:none; width:calc(var(--tm-col) - 10px); display:flex; align-items:center; gap:8px; white-space:nowrap; }
+.tm-title > i { color:var(--accent); }
+.tm-title b { font-size:var(--fs-md); }
+.tm-count { font-size:var(--fs-2xs); font-weight:700; color:var(--text-muted); border:1px solid var(--panel-border); border-radius:9px; padding:0 6px; }
+.tm-tools .tm-btn { position:relative; }
+.tm-tools .tm-count { position:absolute; top:-7px; right:-8px; min-width:16px; box-sizing:border-box; padding:0 4px; line-height:14px; text-align:center; background:var(--surface-1); pointer-events:none; }
+.tm-sep { flex:none; width:1px; height:22px; background:var(--hairline); }
+.tm-zoom { flex:none; display:flex; align-items:center; height:30px; box-sizing:border-box; border:1px solid var(--panel-border); border-radius:var(--radius-md); background:var(--surface-2); }
+.tm-scale { min-width:80px; text-align:center; font-size:var(--fs-xs); font-weight:600; }
+.tm-btn { width:28px; height:28px; display:inline-grid; place-items:center; background:none; border:0; color:var(--text-main); cursor:pointer; border-radius:var(--radius-md); }
+.tm-btn:hover:not(:disabled), .tm-btn:focus-visible { color:var(--accent); background:var(--surface-hover); }
+.tm-btn:disabled { opacity:.35; cursor:default; }
+.tm-tools { flex:none; display:flex; gap:4px; }
+.tm-tools .tm-btn { width:30px; height:30px; box-sizing:border-box; border:1px solid var(--panel-border); background:var(--surface-2); }
+/* La sintesi sta su UNA riga e in carattere grande (--fs-md): quando · chi · quanti nodi e cavi · cosa e' cambiato, separati da un punto.
+   Se non c'e' posto si taglia con «…» e il tooltip la dice intera. */
+.tm-sum { flex:0 100 auto; min-width:0; font-size:var(--fs-md); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text-muted); }
+.tm-sum .tm-sum1 { color:var(--text-main); }
+.tm-sum > span + span::before { content:'·'; margin:0 7px; color:var(--text-muted); font-weight:400; }
+.tm-sum .pos { color:var(--active-color); font-weight:600; }
+.tm-sum .neg { color:var(--fault-color); font-weight:600; }
+.tm-now { flex:none; display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 11px; box-sizing:border-box; border-radius:15px; background:transparent; color:var(--text-muted);
+  border:1px solid var(--panel-border); font:inherit; font-size:var(--fs-xs); font-weight:700; letter-spacing:.08em; cursor:pointer; }
+.tm-now .tm-dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
+.tm-now.on { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }
+.tm-now:hover { color:var(--accent); border-color:var(--accent); }
+
+.tm-body { flex:1 1 auto; min-height:0; display:flex; padding:8px 14px 0; }
+.tm-clock { flex:none; width:var(--tm-col); box-sizing:border-box; padding-right:12px; border-right:1px solid var(--hairline); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; color:var(--accent); }
+.tm-clock.past { color:var(--idle-color); }
+.tm-time { display:flex; align-items:center; gap:8px; }
+.tm-time b { font-size:var(--fs-xl); white-space:nowrap; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+.tm-date { font-size:var(--fs-xs); letter-spacing:.06em; text-transform:uppercase; }
+.tm-note { font-size:var(--fs-2xs); color:var(--text-muted); text-align:center; }
+
+/* i nomi delle corsie: una colonna fissa fuori dall'asse, cosi' nessuna linea o barra passa sopra una scritta */
+.tm-lanes { position:relative; flex:none; width:112px; margin-left:16px; border-right:1px solid var(--hairline); }
+.tm-lanes > * { position:absolute; }
+.tm-hsep { left:0; right:0; height:1px; background:var(--text-muted); opacity:.35; }
+.tm-axis { position:relative; flex:1 1 auto; min-width:0; overflow:hidden; cursor:grab; outline-offset:-2px; touch-action:none; }
+.tm-axis.drag { cursor:grabbing; }
+.tm-axis:focus-visible { outline:2px solid var(--accent); }
+.tm-axis > * { position:absolute; }
+.tm-grid { top:0; bottom:20px; width:1px; background:var(--surface-hover); }
+.tm-grid.major { background:var(--panel-border); }
+.tm-tick { bottom:0; transform:translateX(-50%); font-size:var(--fs-2xs); color:var(--text-muted); white-space:nowrap; }
+.tm-tick.major { color:var(--text-main); font-weight:700; }
+.tm-lane { left:0; right:10px; display:flex; align-items:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-2xs); font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-muted); }
+.tm-curve { left:0; overflow:visible; pointer-events:none; }
+.tm-curve path { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
+.tm-curve .n { stroke:var(--accent); }
+.tm-curve .c { stroke:var(--text-main); stroke-opacity:.7; }
+.tm-end { font-size:var(--fs-xs); font-weight:700; font-variant-numeric:tabular-nums; }
+.tm-end.n { color:var(--accent); }
+.tm-end.c { color:var(--text-main); }
+.tm-rail { left:0; right:64px; height:1px; background:var(--panel-border); }
+
+/* le fotografie: un pallino per una, un numero per più di una vicine */
+.tm-mk, .tm-grp { transform:translate(-50%,-50%); padding:0; background:none; border:0; cursor:pointer; display:grid; place-items:center; }
+.tm-mk { width:30px; height:30px; }
+.tm-mk i { display:block; width:14px; height:14px; box-sizing:border-box; border-radius:50%; background:var(--surface-1); border:2px solid var(--accent); transition:transform .12s; }
+.tm-mk.named i { background:var(--accent); }
+.tm-mk:hover i { transform:scale(1.3); }
+.tm-mk.sel i { transform:scale(1.35); border-color:var(--idle-color); box-shadow:0 0 0 4px rgba(245,166,35,.28); }
+.tm-grp { min-width:24px; height:20px; padding:0 6px; box-sizing:border-box; border-radius:10px; background:var(--surface-1); border:2px solid var(--accent); color:var(--text-main); font:inherit; font-size:var(--fs-2xs); font-weight:700; }
+.tm-grp.named { background:var(--accent-soft); }
+.tm-grp:hover { background:var(--surface-hover); }
+.tm-grp.sel { border-color:var(--idle-color); box-shadow:0 0 0 4px rgba(245,166,35,.28); }
+.tm-mk:focus-visible, .tm-grp:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.tm-mk-label { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-2xs); font-weight:600; color:var(--accent); pointer-events:none; }
+.tm-mk-label i { margin-right:5px; }
+
+/* le modifiche del giornale e le Verifiche */
+.tm-chg, .tm-ver { width:4px; margin-left:-2px; border-radius:1px; }
+.tm-chg.k-add { background:var(--active-color); }
+.tm-chg.k-remove { background:var(--fault-color); }
+.tm-chg.k-change { background:var(--idle-color); }
+.tm-chg.k-restore { background:var(--derived-color); }
+.tm-ver.ok { background:var(--active-color); opacity:.8; }
+.tm-ver.warn { background:var(--idle-color); }
+
+.tm-nowline { top:6px; bottom:20px; width:1px; background:var(--accent); opacity:.6; pointer-events:none; }
+.tm-nowlbl { font-size:var(--fs-2xs); font-weight:700; color:var(--accent); pointer-events:none; }
+.tm-playhead { top:0; bottom:20px; width:2px; margin-left:-1px; background:var(--idle-color); border-radius:1px; pointer-events:none; }
+.tm-playdot { top:-3px; width:12px; height:12px; margin-left:-6px; box-sizing:border-box; border-radius:50%; background:var(--idle-color); border:2px solid var(--surface-1); pointer-events:none; }
+
+/* ── il PASSATO: la striscia sotto la barra, nella colonna della mappa (FUORI dalla pianta: il filtro VLAN, in alto a destra, copriva il cartello) ── */
+.tt-banner { position:relative; z-index:65; flex:0 0 auto; box-sizing:border-box; display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; padding:7px 14px; background:rgba(32,26,12,.96);
+  border-top:1px solid rgba(245,166,35,.55); color:var(--text-main); font-size:var(--fs-xs); }
+.tt-banner .tt-lock { color:var(--idle-color); font-size:var(--fs-lg); flex:none; }
+/* Il testo vuole almeno ~280px: se accanto ai bottoni non ci stanno, i bottoni vanno a capo (a destra) invece di finire SOTTO il titolo. */
+.tt-banner .tt-text { flex:1 1 280px; min-width:0; line-height:1.4; }
+.tt-banner .tt-actions { flex:0 0 auto; margin-left:auto; display:flex; align-items:center; gap:8px; }
+.tt-banner .tt-head { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; min-width:0; }
+.tt-banner .tt-title { font-size:var(--fs-md); font-weight:700; color:var(--idle-color); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.tt-banner .toolbar-btn { flex:none; }
+.tt-banner .toolbar-btn .tm-count { margin-left:2px; }
+/* Colonna della mappa stretta (< 860 px, v. _watchColumn): i bottoni diventano icone — il nome resta nel suggerimento e per chi legge lo schermo. «Torna al live» tiene la parola. */
+#floor-col[data-tm-compact] .tt-banner .tt-lbl { display:none; }
+/* La striscia apre e chiude CON la barra: e' la sua riga di stato. Chiusa la barra (la linguetta), resta il segno «Passato» nella
+   sotto-header, che riporta al live con un clic. Nascosta dalla pagina stretta/bassa, invece, la striscia resta: e' l'uscita. */
+.time-machine[hidden] + .tt-banner { display:none; }
+
+/* i fantasmi sulla pianta (dentro #floor-canvas: seguono pan e zoom) */
+.tt-ghosts { position:absolute; inset:0; pointer-events:none; z-index:6; }
+.tt-ghost { position:absolute; width:64px; height:64px; box-sizing:border-box; border:2px dashed; border-radius:10px; }
+.tt-ghost.added { border-color:var(--active-color); background:rgba(57,211,83,.08); opacity:.8; }
+.tt-ghost.removed { border-color:var(--fault-color); }
+.tt-ghost span { position:absolute; top:100%; left:50%; transform:translateX(-50%); margin-top:3px; white-space:nowrap; font-size:var(--fs-2xs); font-weight:600; padding:1px 6px; border-radius:var(--radius-md); background:var(--surface-1); }
+.tt-ghost.added span { color:var(--active-color); }
+.tt-ghost.removed span { color:var(--fault-color); }
+
+/* ── il PASSATO in sola lettura: lo stesso aspetto «spento» del visualizzatore (09-user-theme.css) ── */
+body.time-travel .past-off { opacity:.4; cursor:not-allowed; }
+body.time-travel #props-panel :is(input:not([type="checkbox"], [type="radio"], [type="color"]), textarea)[readonly] { cursor:default; }
+body.time-travel #props-panel button:disabled { opacity:.4; cursor:not-allowed; }
+body.time-travel #props-panel .toggle-sw:has(> input:disabled) { opacity:.5; cursor:not-allowed; }
+body.time-travel #props-panel .past-locked { opacity:.4; pointer-events:none; cursor:not-allowed; }
+#modern-subbar .msb-crumb .msb-past { background:rgba(245,166,35,.14); color:var(--idle-color); font-weight:600; cursor:pointer; }
+#modern-subbar .msb-crumb .msb-past:hover { background:rgba(245,166,35,.26); }
+
+/* ── dove non c'e' posto, o non serve ── */
+body.view-overview #tm-div, body.view-overview #time-machine, body.view-multisite #tm-div, body.view-multisite #time-machine,
+body.viewer-mode #tm-div, body.viewer-mode #time-machine { display:none !important; }
+@media (max-width:1100px), (max-height:680px) { #tm-div, #time-machine { display:none !important; } }
+/* …e quando la colonna della mappa e' troppo stretta per l'asse (rack e palette aperti su uno schermo piccolo): v. _watchColumn */
+#floor-col[data-tm-narrow] #tm-div, #floor-col[data-tm-narrow] #time-machine { display:none !important; }
+@media (prefers-reduced-motion:reduce) { .tm-mk i { transition:none; } }
+
+/* ── «Solo cambiamenti» (nel passato): cio' che e' cambiato dopo risalta, il resto si attenua ──
+   tolto dopo = rosso · modificato dopo = ambra (gli aggiunti dopo non esistono nella fotografia: sono i fantasmi verdi sulla pianta). */
+.tt-banner .toolbar-btn.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+.tt-dim { opacity:.2; filter:grayscale(.85); }
+.floor-node.tt-chg-removed, .rack-device.tt-chg-removed { outline:2px solid var(--fault-color); outline-offset:2px; }
+.floor-node.tt-chg-mod, .rack-device.tt-chg-mod { outline:2px solid var(--idle-color); outline-offset:2px; }
+path.cable.tt-dim { opacity:.12; filter:none; }
+path.cable.tt-chg-removed, path.cable.tt-chg-mod { stroke-width:4px; stroke-dasharray:none; }
+path.cable.tt-chg-removed { filter:drop-shadow(0 0 4px var(--fault-color)); }
+path.cable.tt-chg-mod { filter:drop-shadow(0 0 4px var(--idle-color)); }
+
+/* ── «completato dal Sync»: cio' che una lettura ha solo RIEMPITO. Si evidenzia piano (stesso ambra, piu' tenue) solo se lo si chiede. */
+.floor-node.tt-chg-learned, .rack-device.tt-chg-learned { outline:2px solid color-mix(in srgb, var(--idle-color) 45%, transparent); outline-offset:2px; }
+
+/* ── l'ELENCO dei cambiamenti: un pannello che si apre SOPRA la striscia (src/app-time-changes.js) ── */
+.tt-changes { box-sizing:border-box; display:flex; flex-direction:column; min-height:100%; color:var(--text-main); font-size:var(--fs-xs); }
+.tt-c-h { flex:none; display:flex; align-items:center; gap:8px; padding:8px 10px 8px 12px; border-bottom:1px solid var(--panel-border); }
+.tt-c-title { flex:1; font-size:var(--fs-sm); font-weight:700; }
+.tt-c-when { flex:none; color:var(--text-muted); font-size:var(--fs-2xs); }
+.tt-c-opt { flex:none; display:flex; align-items:center; gap:8px; padding:7px 12px; color:var(--text-muted); border-bottom:1px solid var(--panel-border); cursor:pointer; }
+.tt-c-list { flex:1 1 auto; padding:4px 0 10px; }
+.tt-c-empty { padding:16px 12px; color:var(--text-muted); text-align:center; }
+.tt-c-sec-h { display:flex; align-items:center; gap:6px; padding:8px 12px 4px; font-size:var(--fs-2xs); font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--text-muted); }
+.tt-c-row { position:relative; }
+.tt-c-row.open { background:var(--surface-2); }
+.tt-c-head { width:100%; box-sizing:border-box; display:flex; align-items:center; gap:8px; padding:5px 40px 5px 12px; background:none; border:0; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.tt-c-head:hover { background:var(--accent-soft); }
+.tt-c-chev { flex:none; width:10px; font-size:var(--fs-2xs); color:var(--text-muted); transition:transform .12s; }
+.tt-c-chev.open { transform:rotate(90deg); }
+.tt-c-chev.none { visibility:hidden; }
+.tt-c-k { flex:none; width:10px; height:10px; border-radius:2px; background:var(--text-muted); }
+.tt-c-k.added { background:var(--active-color); }
+.tt-c-k.removed { background:var(--fault-color); }
+.tt-c-k.mod { background:var(--idle-color); }
+.tt-c-k.learned { background:color-mix(in srgb, var(--idle-color) 45%, transparent); }
+.tt-c-name { flex:none; max-width:46%; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tt-c-sum { flex:1 1 0; min-width:0; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tt-c-loc { position:absolute; top:3px; right:8px; width:26px; height:24px; display:grid; place-items:center; background:none; border:0; border-radius:4px; color:var(--text-muted); cursor:pointer; }
+.tt-c-loc:hover { background:var(--accent-soft); color:var(--accent); }
+.tt-c-body { padding:2px 12px 8px 40px; }
+
+/* ── le righe «campo: prima → dopo» (nell'elenco e nella scheda del pannello proprieta') ── */
+.tt-d-row.go { margin:0 -6px; padding:2px 6px; border-radius:4px; cursor:pointer; }
+.tt-d-row.go:hover { background:var(--accent-soft); }
+.tt-d-row.go:focus-visible { outline:2px solid var(--accent); outline-offset:0; }
+.tt-d-row { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; padding:2px 0; line-height:1.4; }
+.tt-d-k { flex:none; min-width:0; color:var(--text-muted); }
+.tt-d-v { min-width:0; display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:2px 6px; }
+.tt-d-old { color:var(--text-muted); text-decoration:line-through; text-decoration-color:color-mix(in srgb, var(--text-muted) 55%, transparent); overflow-wrap:anywhere; }
+.tt-d-old.none { text-decoration:none; }
+.tt-d-new { color:var(--text-main); font-weight:600; overflow-wrap:anywhere; }
+.tt-d-arr { font-size:var(--fs-2xs); color:var(--text-muted); }
+.tt-d-tag { flex:none; padding:0 6px; border:1px solid var(--panel-border); border-radius:9px; font-size:var(--fs-2xs); color:var(--text-muted); }
+.tt-d-more { padding:2px 0; color:var(--text-muted); font-style:italic; }
+.tt-d-card { margin:8px 0; padding:8px 10px; border:1px solid color-mix(in srgb, var(--idle-color) 55%, transparent); border-left-width:3px; border-radius:6px; background:color-mix(in srgb, var(--idle-color) 8%, var(--surface-1)); font-size:var(--fs-xs); }
+.tt-d-card-h { display:flex; align-items:center; gap:6px; margin-bottom:4px; font-weight:700; color:var(--idle-color); }
+.tt-d-plain { color:var(--fault-color); font-weight:600; }
+
+/* Il lampo sul campo a cui si e' arrivati dall'elenco (si spegne da solo; senza animazioni resta un anello fermo per lo stesso tempo). */
+.tt-flash { border-radius:6px; animation:tt-flash 2s ease-out; }
+@keyframes tt-flash { 0%, 55% { box-shadow:0 0 0 3px var(--accent); background:var(--accent-soft); } 100% { box-shadow:0 0 0 3px transparent; background:transparent; } }
+@media (prefers-reduced-motion:reduce) { .tt-flash { animation:none; box-shadow:0 0 0 3px var(--accent); } }
+
+/* ── la LEGENDA dei colori del passato: nell'INTESTAZIONE della finestra Time Machine, dopo la sintesi e prima di LIVE. I quadratini sono PIENI (sulla
+   pianta il fantasma e' tratteggiato, qui basta il colore). Se non c'e' posto si taglia (la sintesi, che ha l'ellissi, cede per prima). ── */
+/* flex-shrink quasi nullo: a cedere e' la sintesi (shrink 100); la legenda si accorcia solo se la sintesi e' gia' a zero (prima perdeva un pixel o due e tagliava l'ultima voce). */
+.tm-legend { flex:0 .01 auto; min-width:0; overflow:hidden; display:flex; align-items:center; gap:12px; font-size:var(--fs-xs); color:var(--text-muted); white-space:nowrap; }
+.tm-legend::before { content:''; flex:none; width:1px; height:14px; background:var(--text-muted); opacity:.5; }
+.tm-legend span { flex:none; white-space:nowrap; }
+.tm-legend em { font-style:normal; }
+.tm-legend em.s { display:none; }
+/* colonna della mappa stretta (< 960 px, v. _watchColumn): etichette corte, senza «com'era», e il titolo diventa la sola icona */
+#floor-col[data-tm-compact] .tm-legend { gap:10px; }
+#floor-col[data-tm-compact] .tm-sum.lg { display:none; }   /* nel passato, a colonna stretta, la sintesi (motivo, conteggi) non ha posto: resterebbe una «S…»; il motivo sta gia' sull'orologio */
+#floor-col[data-tm-compact] .tm-legend em.l { display:none; }
+#floor-col[data-tm-compact] .tm-legend em.s { display:inline; }
+#floor-col[data-tm-compact] .tm-legend .same { display:none; }
+#floor-col[data-tm-compact] .tm-title b { display:none; }
+.tm-legend span::before { content:''; display:inline-block; width:10px; height:10px; margin-right:6px; vertical-align:-1px; border-radius:2px; background:var(--text-muted); }
+.tm-legend .added::before { background:var(--active-color); }
+.tm-legend .removed::before { background:var(--fault-color); }
+.tm-legend .mod::before { background:var(--idle-color); }
+
+/* La legenda sta a SINISTRA, subito dopo la sintesi («… +1 device»), non spinta contro LIVE: la sintesi (che ha l'ellissi) cede per prima, LIVE resta a destra. */
+.tm-head .tm-now { margin-left:auto; }

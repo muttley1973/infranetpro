@@ -6,6 +6,7 @@ import { win, projectFormat, expose, t, mergeLeaseSources } from './_bridge.js';
 // comunque su window (UMD) per eventuali consumatori classic.
 import { canonicalizeIpv6 } from '../lib/ipv6.js';
 import { nodeIdOfPort } from '../lib/port-id.js';
+import { tmMarkClass, tmLinkKey } from '../lib/time-machine.js';   // «solo i cambiamenti» nel passato: evidenzia i cavi cambiati, attenua gli altri
 import { numericPortCeiling, orphansIfPortCount } from '../lib/port-inventory.js';   // quali porte ESISTONO: serve a dire cosa resta scollegato abbassando il conteggio
 import { migrateIpam } from '../lib/ipam-model.js';   // la subnet esce dalla VLAN e diventa un prefisso: migrazione idempotente al load
 import { migrateVmNics, VM_FLAT_NET_FIELDS } from '../lib/vm-nics.js';   // migrazione vm.ip/mac/vlan → vm.nics[]; vmIps = IPv4 di tutte le vNIC
@@ -24,7 +25,7 @@ import { renderProps } from './app-properties.js';   // idem
 import { showAlert, saveProject } from './app-core.js';   // saveProject: ASSE B, scorciatoia Ctrl+S (ex win.saveProject)
 import { createSnapshot } from './app-snapshots.js';   // snapshot pre-import (ciclo benigno: solo a runtime)
 import { registerClickActions, registerChangeActions, initDelegation } from './app-delegation.js';   // ASSE B: event delegation (ritiro onclick/onchange inline)
-import { isViewer } from './app-viewer-lock.js';   // un visualizzatore non cancella, non salva con Ctrl+S
+import { isReadOnly } from './app-viewer-lock.js';   // un visualizzatore (o chi guarda il PASSATO) non cancella, non salva con Ctrl+S
 import { clearSearch } from './app-search-zoom-rack.js';   // ramo Escape: era una chiamata bare a una fn module-local → ReferenceError
 import { closeTopToolModal, initModalA11y } from './app-modal-a11y.js';   // M9: a11y dei tool-modal (Esc chiude, focus-trap)
 // ============================================================
@@ -693,7 +694,7 @@ export function bindEventsOnce() {
             if (_histKey === 'undo') undo(); else redo();
             return;
         }
-        if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); if(!isViewer()) saveProject(); return; }
+        if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); if(!isReadOnly()) saveProject(); return; }
         if (e.key==='Delete' && !inInput && selId && selType==='node') { deleteNode(); return; }
         if (e.key==='Delete' && !inInput && selId && selType==='link') { deleteLink(selId); return; }
         if (e.code==='Space' && !inInput && !e.repeat) {
@@ -1587,7 +1588,8 @@ function _renderCablesNow(){
         const _proofCls = _proofOn
             ? (_CABLE_PROOF_CLS[cableProof(l, (nodeById(_snId)||{}).proof, (nodeById(_dnId)||{}).proof)] || '')
             : '';
-        const cls=`cable${_amb}${_wl}${_emph}${_modeEmph?' mode-emph':''}${_proofCls}`;
+        const _ttOn = store._timeTravel && store._timeTravel.only ? store._timeTravel.marks : null;   // Time Machine, «solo i cambiamenti»
+        const cls=`cable${_amb}${_wl}${_emph}${_modeEmph?' mode-emph':''}${_proofCls}${tmMarkClass(_ttOn, 'links', tmLinkKey(l))}`;
         const path=document.createElementNS('http://www.w3.org/2000/svg','path');
         path.setAttribute('class',cls);
         path.setAttribute('stroke',color);
@@ -2113,7 +2115,7 @@ export function _removeNodeById(rid){
     }
 }
 function deleteNode(){
-    if(!selId || isViewer()) return;   // un visualizzatore non cancella (nemmeno col tasto Canc)
+    if(!selId || isReadOnly()) return;   // un visualizzatore non cancella (nemmeno col tasto Canc)
     pushHistory();
     const rid=selId;
     const _dn=nodeById(rid);
@@ -2122,7 +2124,7 @@ function deleteNode(){
     selId=null;selType=null; renderAll(); markDirty();
 }
 export function deleteLink(id){
-    if(isViewer()) return;
+    if(isReadOnly()) return;
     const lid=id||selId; if(!lid) return;
     const link=state.links.find(x=>x.id===lid);
     pushHistory();

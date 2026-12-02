@@ -58,7 +58,7 @@ export const store = proxy([
     // cache FDB-VLAN topo, mappa-tipo discovery, gruppo-LAG focalizzato.
     'resizeNode', 'isPanningFloor', 'isPanningRack', 'rackPanStart', '_spaceDown',
     '_dragDownPt', '_hoverRackId', '_propsTabHold', '_floorPortClick',
-    '_physicalTraceActive', '_propsExplicit', '_rightTab', '_snmpSyncing',
+    '_physicalTraceActive', '_propsExplicit', '_rightTab', '_snmpSyncing', '_timeTravel',
     '_topoHideEndpoints', '_topoMedium', '_topoFdbVlanCache', '_discTypeMap',
     '_focusedLagGroup', '_topoArpCache', '_topoNdCache', '_topoWifiIfsCache', '_topoWifiNbrCache',
     // ── coda-stato di INTERAZIONE, 3º giro (ritiro ponte 2026-07-11) ──────────

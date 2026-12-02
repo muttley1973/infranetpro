@@ -33,6 +33,9 @@ import './app-floor-tip.js';   // scheda al passaggio del puntatore su un appara
 import './app-core.js';
 import './app-cabling-editor.js';
 import './app-audit.js';
+import './app-time-travel.js';   // la pagina mostra il PASSATO (una fotografia) in sola lettura
+import './app-time-machine.js';   // la barra Time Machine: l'evoluzione del progetto nel tempo
+import './app-guide.js';   // la scheda «Guida» del pannello destro: orientamento rapido in sei passi
 import './app-spare.js';
 import './app-port-desc.js';
 import './app-management.js';

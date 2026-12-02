@@ -176,9 +176,9 @@ test('listSnapshots elenca i meta e ignora i record col blob mancante', () => {
   assert.deepEqual(store.listSnapshots(9).map(m => m.id), [b.id]);
 });
 
-test('assottigliamento: <48h tutte · 48h-7g una/ora · 7g-30g una/giorno · >30g via', () => {
+test('assottigliamento: <48h tutte · 7g una/ora · 90g una/giorno · 1 anno una/settimana · oltre una/mese', () => {
   const { store, baseDir } = freshStore();
-  const now = Date.parse('2026-08-10 00:00:00');
+  const now = Date.UTC(2026, 7, 10, 0, 0, 0);   // 2026-08-10 00:00 UTC: i timbri del server sono UTC
   seedSnaps(baseDir, 3, [
     { id: 'keepA',   at: '2026-08-09 12:00:00' },   // <48h → tenuta
     { id: 'keepB',   at: '2026-08-09 18:00:00' },   // <48h → tenuta
@@ -187,18 +187,72 @@ test('assottigliamento: <48h tutte · 48h-7g una/ora · 7g-30g una/giorno · >30
     { id: 'hour2',   at: '2026-08-06 11:00:00' },   // altra ora → tenuta
     { id: 'dayOld',  at: '2026-07-25 09:00:00' },   // stesso giorno di dayNew → via
     { id: 'dayNew',  at: '2026-07-25 20:00:00' },   // vince il bucket giorno → tenuta
-    { id: 'ancient', at: '2026-05-01 00:00:00' },   // >30g → via
+    { id: 'weekOld', at: '2026-04-06 08:00:00' },   // 126 giorni: stessa settimana (lun 6/4) di weekNew → via
+    { id: 'weekNew', at: '2026-04-09 08:00:00' },   // vince il bucket settimana → tenuta
+    { id: 'monthOld', at: '2025-03-02 08:00:00' },  // oltre un anno: stesso mese di monthNew → via
+    { id: 'monthNew', at: '2025-03-20 08:00:00' },  // vince il bucket mese → tenuta
+    { id: 'monthOth', at: '2025-02-10 08:00:00' },  // un altro mese, ancora più vecchio → TENUTA (la storia si dirada, non finisce)
   ]);
   store.pruneSnapshots(3, { now });
   assert.deepEqual(store.listSnapshots(3).map(m => m.id).sort(),
-    ['dayNew', 'hour2', 'hourNew', 'keepA', 'keepB'].sort());
-  assert.ok(!fs.existsSync(path.join(baseDir, '3', 'snapshots', 'ancient.json.gz')), 'blob >30g eliminato');
-  assert.ok(!fs.existsSync(path.join(baseDir, '3', 'snapshots', 'hourOld.json.gz')), 'blob perdente eliminato');
+    ['dayNew', 'hour2', 'hourNew', 'keepA', 'keepB', 'monthNew', 'monthOth', 'weekNew'].sort());
+  assert.ok(!fs.existsSync(path.join(baseDir, '3', 'snapshots', 'monthOld.json.gz')), 'blob perdente eliminato dal disco');
+  assert.ok(!fs.existsSync(path.join(baseDir, '3', 'snapshots', 'hourOld.json.gz')), 'blob perdente eliminato dal disco');
+  assert.ok(fs.existsSync(path.join(baseDir, '3', 'snapshots', 'monthOth.json.gz')), 'una fotografia di oltre un anno fa NON si butta');
+});
+
+test('⚠️ il tetto sulle fotografie non anticipa le finestre della conservazione', () => {
+  const { SNAPSHOT_CAP } = require('../server/history-store-fs.js');
+  const { snapWorstCase } = require('../lib/snapshot-retention.js');
+  assert.ok(SNAPSHOT_CAP >= snapWorstCase(),
+    `tetto ${SNAPSHOT_CAP} < ${snapWorstCase()} fotografie nel caso peggiore: il tetto diventerebbe la regola vera e le finestre una promessa`);
+});
+
+// ── i CONTEGGI nel record (la curva della Time Machine non apre ogni blob) ──────────────────────────
+// Il record e' piatto e di scalari: e' la forma che un backend SQLite avrebbe come riga. Il test parla all'interfaccia.
+test('putSnapshot scrive nodi e cavi nel record, e listSnapshots li restituisce', () => {
+  const { store } = freshStore();
+  const rec = store.putSnapshot(11, { at: '2999-01-01 10:00:00', by: 'me', reason: 'save' }, { nodes: [{ id: 'a' }, { id: 'b' }, { id: 'c' }], links: [{ src: 'a-1', dst: 'b-1' }] });
+  assert.equal(rec.nodes, 3);
+  assert.equal(rec.links, 1);
+  const [m] = store.listSnapshots(11);
+  assert.deepEqual(Object.keys(m).sort(), ['at', 'by', 'id', 'label', 'links', 'nodes', 'reason', 'sizeGz'], 'riga piatta, solo scalari');
+  for (const k of Object.keys(m)) assert.notEqual(typeof m[k], 'object', k + ' non e\' un oggetto');
+  assert.equal(m.nodes, 3);
+});
+
+test('listSnapshots({ withCounts }) dà i conteggi alle fotografie nate prima, UNA volta, senza toccare le altre', () => {
+  const { store, baseDir } = freshStore();
+  const vecchia = store.putSnapshot(12, { at: '2999-01-01 10:00:00', by: 'me' }, { nodes: [{ id: 'a' }, { id: 'b' }], links: [] });
+  const nuova = store.putSnapshot(12, { at: '2999-01-01 10:05:00', by: 'me' }, { nodes: [{ id: 'a' }], links: [{ src: 'x', dst: 'y' }, { src: 'z', dst: 'w' }] });
+  // si riporta l'indice a com'era PRIMA dei conteggi (una fotografia dei tempi della 2.17)
+  const idx = path.join(baseDir, '12', 'snapshots.jsonl');
+  const righe = fs.readFileSync(idx, 'utf8').trim().split('\n').map(JSON.parse);
+  righe[0] = Object.assign({}, righe[0]); delete righe[0].nodes; delete righe[0].links;
+  fs.writeFileSync(idx, righe.map(r => JSON.stringify(r)).join('\n') + '\n');
+  assert.equal(store.listSnapshots(12)[0].nodes, undefined, 'senza la richiesta, l\'elenco non lavora');
+  const l = store.listSnapshots(12, { withCounts: true });
+  assert.deepEqual([l[0].id, l[0].nodes, l[0].links], [vecchia.id, 2, 0], 'la vecchia riceve i suoi conteggi, letti dal blob');
+  assert.deepEqual([l[1].id, l[1].nodes, l[1].links], [nuova.id, 1, 2], 'la nuova resta com\'era');
+  const sulDisco = fs.readFileSync(idx, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.equal(sulDisco[0].nodes, 2, 'e il numero e\' scritto nell\'indice: la prossima volta non si riapre il blob');
+});
+
+test('listSnapshots({ withCounts }) con un blob illeggibile non crolla e non inventa un numero', () => {
+  const { store, baseDir } = freshStore();
+  const r = store.putSnapshot(13, { at: '2999-01-01 10:00:00', by: 'me' }, { nodes: [{ id: 'a' }], links: [] });
+  fs.writeFileSync(path.join(baseDir, '13', 'snapshots', r.id + '.json.gz'), 'non e\' gzip');
+  const idx = path.join(baseDir, '13', 'snapshots.jsonl');
+  const m = JSON.parse(fs.readFileSync(idx, 'utf8').trim()); delete m.nodes; delete m.links;
+  fs.writeFileSync(idx, JSON.stringify(m) + '\n');
+  const l = store.listSnapshots(13, { withCounts: true });
+  assert.equal(l.length, 1);
+  assert.equal(l[0].nodes, undefined, 'niente numero inventato');
 });
 
 test('cap: oltre il tetto restano le più recenti; le etichettate sono ESENTI', () => {
   const { store, baseDir } = freshStore({ snapshotCap: 3 });
-  const now = Date.parse('2026-08-10 00:00:00');
+  const now = Date.UTC(2026, 7, 10, 0, 0, 0);
   seedSnaps(baseDir, 4, [
     { id: 'lab', at: '2026-01-01 00:00:00', label: 'milestone' },   // vecchia + etichettata → SEMPRE tenuta
     { id: 'r1',  at: '2026-08-09 10:00:00' },
@@ -241,4 +295,81 @@ test('presenza: cancellare il progetto porta via anche la sua presenza', () => {
   store.removeProject(3);
   assert.equal(store.readPresence(3), null);
   assert.equal(fs.existsSync(path.join(baseDir, '3')), false);
+});
+
+// ── il CESTINO della finestra Storia: azzerare una lista ────────────────────────────────────────────────────────────────────────────
+// Ognuna elimina SOLO la sua lista, di QUEL progetto, e ritorna quante voci c'erano. Il contratto vale per ogni archivio (anche SQLite).
+test('clearTimeline: elimina le righe di quel progetto, ritorna quante erano, tocca solo la timeline', () => {
+  const { store, baseDir } = freshStore();
+  store.appendTimeline(1, entry('2026-01-01 10:00:00')); store.appendTimeline(1, entry('2026-01-02 10:00:00')); store.appendTimeline(2, entry('2026-01-01 10:00:00'));
+  store.savePresence(1, { nodes: { a: { status: 'proven' } } });
+  assert.equal(store.clearTimeline(1), 2);
+  assert.deepEqual(store.listTimeline(1), []);
+  assert.equal(store.listTimeline(2).length, 1, 'un altro progetto non si tocca');
+  assert.ok(store.readPresence(1), 'la presenza dello stesso progetto nemmeno');
+  assert.equal(store.clearTimeline(1), 0, 'idempotente: su una timeline gia vuota ritorna 0');
+  assert.equal(fs.existsSync(path.join(baseDir, '1', 'timeline.jsonl')), false);
+});
+
+test('clearSnapshots: elimina indice E blob, anche quelli con nome e gli orfani; ritorna quante erano; tocca solo le fotografie', () => {
+  const { store, baseDir } = freshStore();
+  seedSnaps(baseDir, 1, [{ id: 1700000000000, at: '2026-01-01 10:00:00' }, { id: 1700000001000, at: '2026-01-02 10:00:00', label: 'Prima del cambio' }]);
+  seedSnaps(baseDir, 2, [{ id: 1700000002000, at: '2026-01-03 10:00:00' }]);
+  fs.writeFileSync(path.join(baseDir, '1', 'snapshots', '1700000009999.json.gz'), '');     // un blob orfano (nessuna riga nell indice)
+  fs.writeFileSync(path.join(baseDir, '1', 'snapshots', 'note.txt'), 'non e una fotografia');
+  store.appendTimeline(1, entry('2026-01-01 10:00:00'));
+  assert.equal(store.clearSnapshots(1), 2, 'due righe nell indice (con nome comprese)');
+  assert.deepEqual(store.listSnapshots(1), []);
+  assert.deepEqual(fs.readdirSync(path.join(baseDir, '1', 'snapshots')), ['note.txt'], 'via ogni <cifre>.json.gz, anche l orfano; un file che non e una fotografia resta');
+  assert.equal(fs.existsSync(path.join(baseDir, '1', 'snapshots.jsonl')), false, 'e l indice');
+  assert.equal(store.listSnapshots(2).length, 1, 'un altro progetto non si tocca');
+  assert.equal(store.listTimeline(1).length, 1, 'la timeline dello stesso progetto nemmeno');
+  assert.equal(store.clearSnapshots(1), 0, 'idempotente');
+  assert.equal(store.clearSnapshots(99), 0, 'un progetto senza storico: niente da eliminare, nessun errore');
+});
+
+test('clearAudit: elimina il giornale, ritorna quante voci c era, tocca solo il giornale', () => {
+  const { store, baseDir } = freshStore();
+  store.saveAudit(1, { entries: [{ ts: 'a', user: 'u', action: 'device-add' }, { ts: 'b', user: 'u', action: 'device-remove' }] });
+  store.saveAudit(2, { entries: [{ ts: 'a', user: 'u', action: 'device-add' }] });
+  store.savePresence(1, { nodes: {} });
+  assert.equal(store.clearAudit(1), 2);
+  assert.equal(store.readAudit(1), null);
+  assert.equal(store.readAudit(2).entries.length, 1, 'un altro progetto non si tocca');
+  assert.ok(store.readPresence(1), 'la presenza dello stesso progetto nemmeno');
+  assert.equal(store.clearAudit(1), 0, 'idempotente');
+  fs.writeFileSync(path.join(baseDir, '3'), 'x'); store.clearAudit(3);   // un progetto senza cartella non fa errori
+});
+
+// ── Windows: rename sopra un file che un altro handle tiene aperto (EPERM/EBUSY/EACCES) e' un istante, non per sempre ─────────────────────────
+function conRenameCheFallisce(codici, fn) {
+  const reale = fs.renameSync;
+  let chiamate = 0;
+  fs.renameSync = (a, b) => { chiamate++; const c = codici[chiamate - 1]; if (c) { const e = new Error(c + ': simulato'); e.code = c; throw e; } return reale(a, b); };
+  try { fn(); } finally { fs.renameSync = reale; }
+  return chiamate;
+}
+test('scrittura atomica: un EPERM/EBUSY/EACCES transitorio si RIPROVA e la fotografia non si perde', () => {
+  for (const codice of ['EPERM', 'EBUSY', 'EACCES']) {
+    const { store } = freshStore();
+    const n = conRenameCheFallisce([codice, codice], () => { store.saveHealth(1, { nodes: { a: 1 } }); });
+    assert.equal(n, 3, codice + ': due fallimenti, poi il terzo tentativo riesce');
+    assert.deepEqual(store.readHealth(1).nodes, { a: 1 }, codice + ': il dato e arrivato');
+  }
+});
+test('scrittura atomica: i tentativi sono LIMITATI, e un errore vero (ENOENT, ENOSPC) esce subito senza riprovare', () => {
+  const { store } = freshStore();
+  let err = null;
+  try { conRenameCheFallisce(Array(50).fill('EPERM'), () => { store.saveHealth(1, { nodes: {} }); }); } catch (e) { err = e; }
+  assert.ok(err && err.code === 'EPERM', 'dopo i tentativi l errore esce, non si nasconde');
+  const sorgente = fs.readFileSync(path.join(__dirname, '..', 'server', 'history-store-fs.js'), 'utf8');
+  assert.match(sorgente, /const RENAME_RETRIES = 6;/);
+  for (const codice of ['ENOENT', 'ENOSPC']) {
+    const { store: s2 } = freshStore();
+    let chiamate = 0, e2 = null;
+    const reale = fs.renameSync;
+    fs.renameSync = () => { chiamate++; const e = new Error(codice); e.code = codice; throw e; };
+    try { s2.saveHealth(1, { nodes: {} }); } catch (e) { e2 = e; } finally { fs.renameSync = reale; }
+    assert.ok(e2 && e2.code === codice && chiamate === 1, codice + ': un solo tentativo, nessuna attesa inutile (' + chiamate + ')');
+  }
 });

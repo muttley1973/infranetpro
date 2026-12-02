@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="/styles/11-overview.css">
     <link rel="stylesheet" href="/styles/12-touch.css">
     <link rel="stylesheet" href="/styles/13-multisite.css">
+    <link rel="stylesheet" href="/styles/14-time-machine.css">
 </head>
 
 <body>
@@ -378,6 +379,11 @@
             </div>
         </div>
 
+        <!-- Colonna centrale: la mappa e, SOTTO, la Time Machine (bordo con linguetta, barra) e la striscia del passato. Cosi' la barra e'
+             allineata alla mappa e il rack a destra (e la palette a sinistra) restano a tutta altezza. Li riempie src/app-time-machine.js
+             (solo per un amministratore con un progetto aperto); la logica pura sta in lib/time-machine.js. Nessun export legge il DOM: nascono
+             dai dati del progetto, quindi la barra non vi entra. In Panoramica (#export-area nascosta) sparisce con la mappa. -->
+        <div id="floor-col">
         <main id="floorplan" ondragover="event.preventDefault();" ondrop="handleDrop(event,'floor')" onwheel="handleFloorZoom(event)">
             <div class="zoom-controls" style="left:14px;right:auto">
                 <button class="zoom-btn" data-act="zoom-floor" data-delta="-0.1"><i class="fas fa-minus"></i></button>
@@ -466,6 +472,9 @@
                 </button>
             </div>
         </main>
+        <div id="tm-div" class="tm-div" hidden></div>
+        <section id="time-machine" class="time-machine" hidden aria-label="Time Machine"></section>
+        </div>
 
         <div id="floor-rack-divider" data-tip="Trascina per ridimensionare · Clic per nascondere/mostrare rack">
             <div id="rack-collapse-btn" data-act="rack-panel-toggle" data-tip="Nascondi/mostra rack">
@@ -488,12 +497,31 @@
                     <i class="fas fa-robot" style="font-size:var(--fs-xs)"></i> <span data-i18n="tab.ai">Assistente</span>
                     <span class="tab-badge" id="ai-tab-badge"></span>
                 </div>
+                <!-- 4ª tab «Cambiamenti»: visibile SOLO mentre si guarda il passato (src/app-time-changes.js) -->
+                <div class="right-tab" id="tab-changes" role="tab" aria-selected="false" aria-controls="changes-panel-wrap" tabindex="0" hidden data-act="right-tab" data-tab="changes"
+                     data-i18n-tip="tm.chg.tabTip" data-tip="Cosa è cambiato rispetto al momento che stai guardando">
+                    <i class="fas fa-clock-rotate-left" style="font-size:var(--fs-xs)"></i> <span data-i18n="tab.changes">Cambiamenti</span>
+                    <span class="tab-badge" id="changes-tab-badge"></span>
+                </div>
+                <!-- Scheda «Guida»: completa, con la scritta sempre visibile come le altre (il suggerimento si apre a SINISTRA: sta sul bordo destro dello schermo): orientamento rapido, src/app-guide.js -->
+                <div class="right-tab" id="tab-guide" role="tab" aria-selected="false" aria-controls="guide-panel-wrap" tabindex="0" data-act="right-tab" data-tab="guide" data-tip-pos="left"
+                     data-i18n-tip="guide.tabTip" data-tip="Guida rapida: come orientarsi in InfraNet Pro">
+                    <i class="fas fa-circle-question" style="font-size:var(--fs-xs)"></i> <span data-i18n="tab.guide">Guida</span>
+                </div>
             </div>
 
             <!-- Pannello Proprietà (nascosto di default) -->
             <div id="props-panel-wrap">
                 <div id="props-panel"><p style="color:var(--text-muted);font-size:var(--fs-sm)">Seleziona un elemento per modificarne le proprietà.</p></div>
             </div>
+
+            <!-- Pannello Cambiamenti (nascosto di default): l'elenco di cio' che e' cambiato rispetto al passato che si sta guardando -->
+            <div id="changes-panel-wrap" role="tabpanel" aria-labelledby="tab-changes">
+                <div id="tt-changes" class="tt-changes"></div>
+            </div>
+
+            <!-- Pannello Guida (nascosto di default): si disegna in src/app-guide.js quando la scheda e' in vista -->
+            <div id="guide-panel-wrap" role="tabpanel" aria-labelledby="tab-guide"></div>
 
             <!-- Pannello Assistente AI (nascosto di default). Due stati gestiti da
                  app-ai.js: #ai-empty (non configurato, statico bilingue + ruolo via

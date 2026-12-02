@@ -25,6 +25,16 @@ export function isViewer() {
     return !!(store._currentUser && store._currentUser.role === 'viewer');
 }
 
+/** La pagina sta mostrando il PASSATO (una fotografia, v. src/app-time-travel.js)? Il flag lo tiene l'oggetto che custodisce lo stato vivo. */
+export function isTimeTravel() {
+    return !!store._timeTravel;
+}
+
+/** Niente si scrive: un visualizzatore, oppure la pagina mostra il passato. I punti d'ingresso di una modifica si fanno QUESTA domanda. */
+export function isReadOnly() {
+    return isViewer() || isTimeTravel();
+}
+
 const NOTE_ATTR = 'data-viewer-note';
 const _consentite = new Set(PANEL_READONLY_ACTS);
 // Tutto ciò che può scrivere: campi, bottoni, e qualunque elemento che porti un'azione delegata.
@@ -103,6 +113,106 @@ function _osserva(region, conNota) {
     });
     obs.observe(region, { childList: true, subtree: true });
     _osservatori.push(obs);
+}
+
+// ── il blocco del PASSATO ────────────────────────────────────────────────────────────────────────────────────────────────
+// Stessa regola del visualizzatore (stessi elenchi in lib/viewer-lock.js), ma REVERSIBILE: finito il passato, ogni controllo torna
+// com'era. Per questo non si tocca `disabled` dei bottoni dell'ossatura (si ricalcola da solo: Annulla, Salva…): basta la classe
+// `past-off`, che spegne il clic, e la guardia nella delegazione fa il resto. Dei campi si ricorda com'erano prima.
+const PAST_ATTR = 'data-past-lock', PAST_NOTE_ATTR = 'data-past-note';
+const _prima = new WeakMap();   // elemento → { ro, aria } | { dis } | { drag }  (com'era prima del blocco)
+let _passatoOn = false;
+const _osservatoriPassato = [];
+
+function _bloccaPassato(el) {
+    const act = el.getAttribute('data-act');
+    if (act && _consentite.has(act)) return;
+    if (el.hasAttribute(PAST_ATTR)) return;
+    const kind = fieldLockKind(el.tagName, el.type);
+    if (kind === 'readonly') {
+        _prima.set(el, { ro: el.readOnly, aria: el.getAttribute('aria-readonly') });
+        el.readOnly = true; el.setAttribute('aria-readonly', 'true'); el.setAttribute(PAST_ATTR, 'ro');
+    } else if (kind === 'disabled') {
+        _prima.set(el, { dis: el.disabled });
+        el.disabled = true; el.setAttribute(PAST_ATTR, 'dis');
+    } else {
+        el.classList.add('past-locked'); el.setAttribute('aria-disabled', 'true'); el.setAttribute(PAST_ATTR, 'cls');
+    }
+}
+function _sbloccaPassato(el) {
+    const kind = el.getAttribute(PAST_ATTR), p = _prima.get(el) || {};
+    if (kind === 'ro') {
+        el.readOnly = !!p.ro;
+        if (p.aria == null) el.removeAttribute('aria-readonly'); else el.setAttribute('aria-readonly', p.aria);
+    } else if (kind === 'dis') {
+        el.disabled = !!p.dis;
+    } else {
+        el.classList.remove('past-locked'); el.removeAttribute('aria-disabled');
+    }
+    el.removeAttribute(PAST_ATTR); _prima.delete(el);
+}
+function _notaPassato() {
+    const note = document.createElement('div');
+    note.className = 'props-readonly-note';
+    note.setAttribute(PAST_NOTE_ATTR, '');
+    note.setAttribute('role', 'note');
+    const ico = document.createElement('i'); ico.className = 'fas fa-lock'; ico.setAttribute('aria-hidden', 'true');
+    const txt = document.createElement('span'); txt.textContent = t('tm.panelNote');
+    note.appendChild(ico); note.appendChild(txt);
+    return note;
+}
+function _lockRegionePassato(region, conNota) {
+    if (!region || typeof region.querySelectorAll !== 'function') return;
+    if (conNota) {
+        const first = region.firstElementChild;
+        if (!first || !first.hasAttribute(PAST_NOTE_ATTR)) region.insertBefore(_notaPassato(), region.firstChild);
+    }
+    region.querySelectorAll(_SEL).forEach(_bloccaPassato);
+}
+function _osservaPassato(region, conNota) {
+    if (!region) return;
+    _lockRegionePassato(region, conNota);
+    if (typeof MutationObserver !== 'function') return;
+    let inAttesa = false;
+    const obs = new MutationObserver(() => {
+        if (inAttesa) return;
+        inAttesa = true;
+        Promise.resolve().then(() => { inAttesa = false; if (_passatoOn) _lockRegionePassato(region, conNota); });
+    });
+    obs.observe(region, { childList: true, subtree: true });
+    _osservatoriPassato.push(obs);
+}
+
+/** Si entra nel passato: i comandi che scrivono si spengono, la libreria non si afferra, il pannello diventa di sola lettura. */
+export function enterPastLock() {
+    if (_passatoOn) return;
+    _passatoOn = true;
+    document.body.classList.add('time-travel');
+    VIEWER_OFF_ACTS.forEach((act) => document.querySelectorAll('[data-act="' + act + '"]').forEach((el) => { el.classList.add('past-off'); el.setAttribute('aria-disabled', 'true'); }));
+    document.querySelectorAll('.equip-item').forEach((el) => {
+        if (!_prima.has(el)) _prima.set(el, { drag: el.getAttribute('draggable') });
+        el.setAttribute('draggable', 'false'); el.classList.add('past-off'); el.setAttribute('aria-disabled', 'true');
+    });
+    _osservaPassato(document.getElementById('props-panel'), true);
+    _osservaPassato(document.getElementById('automation-dropdown'), false);
+}
+
+/** Si torna all'adesso: tutto com'era. Idempotente. */
+export function leavePastLock() {
+    if (!_passatoOn) return;
+    _passatoOn = false;
+    _osservatoriPassato.splice(0).forEach((o) => o.disconnect());
+    document.body.classList.remove('time-travel');
+    document.querySelectorAll('.past-off').forEach((el) => {
+        el.classList.remove('past-off'); el.removeAttribute('aria-disabled');
+        if (el.classList.contains('equip-item')) {
+            const p = _prima.get(el);
+            if (p && p.drag != null) el.setAttribute('draggable', p.drag); else el.removeAttribute('draggable');
+            _prima.delete(el);
+        }
+    });
+    document.querySelectorAll('[' + PAST_ATTR + ']').forEach(_sbloccaPassato);
+    document.querySelectorAll('[' + PAST_NOTE_ATTR + ']').forEach((n) => n.remove());
 }
 
 let _installato = false;

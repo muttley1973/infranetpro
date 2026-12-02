@@ -24,13 +24,19 @@ export function switchRightTab(tab){
     const tabRack = document.getElementById('tab-rack');
     const tabProps = document.getElementById('tab-props');
     const tabAi = document.getElementById('tab-ai');   // 3ª tab «Assistente» (può mancare in HTML vecchio)
+    const tabCh = document.getElementById('tab-changes');   // 4ª tab «Cambiamenti» (solo guardando il passato, src/app-time-changes.js)
+    const tabGu = document.getElementById('tab-guide');     // «Guida» (a icona, src/app-guide.js)
     tabRack.classList.toggle('active', tab==='rack');
     tabProps.classList.toggle('active', tab==='props');
     if(tabAi) tabAi.classList.toggle('active', tab==='ai');
+    if(tabCh) tabCh.classList.toggle('active', tab==='changes');
+    if(tabGu) tabGu.classList.toggle('active', tab==='guide');
     // a11y: role="tab" → aria-selected segue lo stato visivo.
     tabRack.setAttribute('aria-selected', String(tab==='rack'));
     tabProps.setAttribute('aria-selected', String(tab==='props'));
     if(tabAi) tabAi.setAttribute('aria-selected', String(tab==='ai'));
+    if(tabCh) tabCh.setAttribute('aria-selected', String(tab==='changes'));
+    if(tabGu) tabGu.setAttribute('aria-selected', String(tab==='guide'));
     document.getElementById('rack-viewport').style.display = tab==='rack' ? '' : 'none';
     // Il layer cavi (#cable-overlay, z-index 60) sta SOPRA il pannello destro
     // (#rack-view, 50) di proposito: sulla tab Rack i cavi cross-rack devono
@@ -42,6 +48,10 @@ export function switchRightTab(tab){
     pw.classList.toggle('active', tab==='props');
     const aw = document.getElementById('ai-panel-wrap');
     if(aw) aw.classList.toggle('active', tab==='ai');
+    const cw = document.getElementById('changes-panel-wrap');
+    if(cw) cw.classList.toggle('active', tab==='changes');
+    const gw = document.getElementById('guide-panel-wrap');
+    if(gw) gw.classList.toggle('active', tab==='guide');
     // Tab Assistente: carica config + sincronizza empty-state/chat (glue app-ai.js,
     // bundle → chiamata bare con guardia typeof; no win.* sul ratchet).
     if(tab === 'ai' && typeof _aiPanelOpen === 'function') _aiPanelOpen();
@@ -49,6 +59,9 @@ export function switchRightTab(tab){
     renderCables();
     // INT-4: chi switcha a 'props' deve sempre vedere il pannello popolato.
     // INT-5: switchRightTab('props') = intent esplicito "voglio vedere".
+    // Tab Cambiamenti: chi l'ha costruita (src/app-time-changes.js) disegna l'elenco; un evento, per non importarla da qui (ciclo).
+    // (guardia: il DOM finto dei test non ha CustomEvent ne' dispatchEvent; nel browser ci sono sempre)
+    if(typeof CustomEvent === 'function' && typeof document.dispatchEvent === 'function') document.dispatchEvent(new CustomEvent('inp:right-tab', { detail: { tab } }));
     if(tab === 'props'){
         _propsExplicit = true;
         if(typeof renderProps === 'function') renderProps();

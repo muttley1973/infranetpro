@@ -1,0 +1,239 @@
+'use strict';
+// ============================================================
+// GUIDA — la scheda «Guida» del pannello destro (src/app-guide.js) e il manuale a cui porta (server/routes/manual.js)
+// ============================================================
+// Il disegno nel browser sta in test/e2e/time-machine-flows.test.js («E2E Guida»). Qui si tengono ferme le cose che una guida puo' perdere in
+// silenzio: gli argomenti sono tutti tradotti, i comandi che nominano ESISTONO con quel nome, la regola che sceglie l'argomento dal pannello
+// di provenienza, il manuale si sceglie solo da una whitelist. Il legame coi CAPITOLI del manuale (i timbri) e' in test/guide-manual.test.js.
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const http = require('node:http');
+
+const ROOT = path.join(__dirname, '..');
+const leggi = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const { _i18nDict } = require('../lib/i18n.js');
+const { GUIDE_TOPICS, guideTopic, guideKey, guideTopicFor } = require('../lib/guide-topics.js');
+
+test('la scheda c e: quinta nella barra, COMPLETA (icona + scritta sempre), col suo pannello; switchRightTab la conosce; main.js carica il modulo', () => {
+  const html = leggi('netmapper.html');
+  assert.ok(/id="tab-guide"[^>]*data-act="right-tab" data-tab="guide"/.test(html) && /class="right-tab" id="tab-guide"/.test(html), 'una scheda come le altre');
+  assert.ok(/id="tab-guide"[\s\S]{0,400}fa-circle-question[\s\S]{0,120}data-i18n="tab\.guide">Guida</.test(html), 'con il punto interrogativo E la scritta «Guida»');
+  assert.ok(!html.includes('right-tab-icon') && !leggi('styles/06-panels.css').includes('.right-tab-icon'), 'non e piu a sola icona: la scritta si vede sempre');
+  assert.ok(/id="tab-guide"[^>]*data-tip-pos="left"/.test(html), 'e sta sul bordo destro dello schermo: il suggerimento si apre a sinistra (al centro verrebbe tagliato)');
+  assert.ok(html.indexOf('id="tab-guide"') > html.indexOf('id="tab-changes"'), 'dopo le altre');
+  assert.ok(/id="guide-panel-wrap" role="tabpanel" aria-labelledby="tab-guide"/.test(html), 'e il suo pannello');
+  const tabs = leggi('src/app-props-tabs.js');
+  assert.ok(tabs.includes("getElementById('tab-guide')") && tabs.includes("tab==='guide'") && tabs.includes("getElementById('guide-panel-wrap')"), 'switchRightTab accende scheda e pannello');
+  assert.ok(/typeof CustomEvent === 'function' && typeof document\.dispatchEvent === 'function'\) document\.dispatchEvent\(new CustomEvent\('inp:right-tab'/.test(tabs), 'l avviso a ogni cambio di scheda e guardato: il DOM finto dei test non ha CustomEvent (senza guardia cadevano 30 test)');
+  assert.ok(leggi('src/main.js').includes("import './app-guide.js'"), 'main.js carica il modulo');
+  const css = leggi('styles/06-panels.css');
+  assert.ok(css.includes('#right-tab-bar .right-tab { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }'), 'con cinque schede le etichette non vanno a capo ne escono dalla barra');
+});
+
+test('i suggerimenti sul bordo destro non si tagliano: la finestra Storia apre a SINISTRA chiudi, cestino ed Esporta CSV (il default si centra sopra e la finestra lo taglia)', () => {
+  const a = leggi('src/app-audit.js');
+  for (const id of ['data-act="audit-close"', 'id="storia-clear"', 'id="audit-export"']) {
+    const i = a.indexOf(id);
+    assert.ok(i > 0, id);
+    const tag = a.slice(a.lastIndexOf('<button', i), a.indexOf('>', i));
+    assert.ok(/data-tip-pos="left"/.test(tag), id + ': suggerimento a sinistra');
+  }
+  // i testi del cestino sono i NOMI delle schede: brevi, e non c e niente da tagliare
+  assert.strictEqual(_i18nDict.it['storia.clear.tipAudit'], 'Azzera ' + _i18nDict.it['storia.tabChanges']);
+  assert.strictEqual(_i18nDict.it['storia.clear.tipTimeline'], 'Azzera ' + _i18nDict.it['storia.tabTimeline']);
+  assert.strictEqual(_i18nDict.it['storia.clear.tipSnaps'], 'Azzera ' + _i18nDict.it['storia.tabSnapshots']);
+  assert.strictEqual(_i18nDict.en['storia.clear.tipAudit'], 'Clear ' + _i18nDict.en['storia.tabChanges']);
+  assert.strictEqual(_i18nDict.en['storia.clear.tipTimeline'], 'Clear ' + _i18nDict.en['storia.tabTimeline']);
+  assert.strictEqual(_i18nDict.en['storia.clear.tipSnaps'], 'Clear ' + _i18nDict.en['storia.tabSnapshots']);
+  const css = leggi('styles/09-user-theme.css');
+  assert.ok(/\[data-tip\]\[data-tip-pos="left"\]::after \{[^}]*right: calc\(100% \+ 6px\)/.test(css), 'la variante «sinistra» del suggerimento esiste');
+});
+
+// ── gli argomenti ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+test('sette argomenti, nell ordine; ognuno ha capitoli del manuale, un timbro per capitolo, icona e punti; il modulo li conosce solo per nome (niente prototype)', () => {
+  assert.deepStrictEqual(GUIDE_TOPICS.map((x) => x.id), ['general', 'rack', 'device', 'port', 'cable', 'ai', 'time']);
+  for (const tp of GUIDE_TOPICS) {
+    assert.ok(Array.isArray(tp.chapters) && tp.chapters.length > 0 && tp.chapters.every((c) => /^[a-z0-9-]+$/.test(c)), tp.id + ': capitoli');
+    assert.deepStrictEqual(Object.keys(tp.reviewed).sort(), tp.chapters.slice().sort(), tp.id + ': un timbro per ogni capitolo, e nessuno in piu');
+    assert.ok(/^fa-[a-z-]+$/.test(tp.icon), tp.id + ': icona');
+    assert.ok(Number.isInteger(tp.points) && tp.points >= 3 && tp.points <= 6, tp.id + ': punti');
+  }
+  assert.strictEqual(guideTopic('rack').id, 'rack');
+  for (const x of ['constructor', '__proto__', 'toString', 'nope', '', undefined, null]) assert.strictEqual(guideTopic(x), null, String(x));
+  assert.strictEqual(guideKey('rack', 2, 't'), 'guide.rack.2.t');
+  // la regola dei timbri sta su UNA riga per argomento: tools/guide-stamp.js la riscrive con una regex
+  const src = leggi('lib/guide-topics.js');
+  for (const tp of GUIDE_TOPICS) assert.ok(new RegExp("\\{ id: '" + tp.id + "',[^\\n]*\\n\\s*reviewed: \\{[^}\\n]*\\} \\}").test(src), tp.id + ': riga reviewed');
+});
+
+test('argomenti tutti tradotti: etichetta, titolo, frase d apertura, e per ogni punto titolo e corpo, in italiano e in inglese; il modulo disegna esattamente quanti ce ne sono', () => {
+  for (const lang of ['it', 'en']) {
+    const d = _i18nDict[lang];
+    for (const tp of GUIDE_TOPICS) {
+      for (const k of ['chip', 'title', 'lead']) assert.ok(typeof d['guide.' + tp.id + '.' + k] === 'string' && d['guide.' + tp.id + '.' + k].length >= 3, lang + ' guide.' + tp.id + '.' + k);
+      assert.ok(d['guide.' + tp.id + '.chip'].length <= 16, lang + ' ' + tp.id + ': l etichetta sta in un pulsante stretto');
+      for (let i = 1; i <= tp.points; i++) for (const part of ['t', 'b']) {
+        const v = d[guideKey(tp.id, i, part)];
+        assert.ok(typeof v === 'string' && v.length > (part === 't' ? 5 : 40), lang + ' ' + guideKey(tp.id, i, part));
+        if (part === 'b') assert.ok(v.length <= 330, lang + ' ' + guideKey(tp.id, i, part) + ': un punto e breve (' + v.length + ' caratteri)');
+      }
+      assert.strictEqual(d[guideKey(tp.id, tp.points + 1, 't')], undefined, lang + ' ' + tp.id + ': nessun punto in piu nel dizionario (il modulo non lo disegnerebbe)');
+    }
+    for (const k of ['tab.guide', 'guide.tabTip', 'guide.kicker', 'guide.sub', 'guide.openFull', 'guide.close', 'guide.openChapter', 'guide.topicsAria']) assert.ok(d[k], lang + ' ' + k);
+    assert.match(d['guide.sub'], /\{project\}.*\{n\}/, lang + ': il sottotitolo porta progetto e numero di device');
+    assert.match(d['guide.openChapter'], /\{title\}/, lang + ': il pulsante del capitolo nomina il capitolo');
+    // le chiavi del vecchio testo unico non devono restare: nessuno le legge piu e un test che le vuole ancora direbbe il falso
+    for (const k of ['guide.title', 'guide.lead', 'guide.s1.t', 'guide.s6.b']) assert.strictEqual(d[k], undefined, lang + ' ' + k + ' e sparita');
+  }
+});
+
+test('la regola: dalla scheda di provenienza (e da cosa e selezionato) all argomento — dalla planimetria la guida generale', () => {
+  const T = (tab, selType) => guideTopicFor({ tab, selType });
+  assert.strictEqual(T(null, null), 'general', 'nessuna scheda scelta ancora (all avvio c e il Rack, ma per default): generale');
+  assert.strictEqual(guideTopicFor(), 'general'); assert.strictEqual(guideTopicFor(null), 'general'); assert.strictEqual(guideTopicFor({}), 'general');
+  assert.strictEqual(T('rack', null), 'rack');
+  assert.strictEqual(T('rack', 'port'), 'rack', 'sul Rack conta il pannello, non la selezione');
+  assert.strictEqual(T('ai', null), 'ai');
+  assert.strictEqual(T('changes', null), 'time', 'la scheda Cambiamenti e della Time Machine');
+  assert.strictEqual(T('props', 'node'), 'device');
+  assert.strictEqual(T('props', 'vm'), 'device', 'una VM e una scheda del dispositivo');
+  assert.strictEqual(T('props', 'pdu-outlet'), 'device');
+  assert.strictEqual(T('props', 'port'), 'port');
+  assert.strictEqual(T('props', 'link'), 'cable');
+  assert.strictEqual(T('props', null), 'general', 'Proprieta senza selezione (contesto del progetto): generale');
+  assert.strictEqual(T('props', 'sconosciuto'), 'general');
+  assert.strictEqual(T('guide', 'port'), 'general', 'la guida non e una provenienza');
+  assert.strictEqual(T('zzz', 'port'), 'general');
+});
+
+test('il modulo: l argomento si sceglie quando la scheda si apre (provenienza + selezione VERA), la riga degli argomenti passa dall uno all altro, niente window.addEventListener', () => {
+  const g = leggi('src/app-guide.js');
+  assert.ok(/guideTopicFor\(\{ tab: _prev, selType: store\.selId \? store\.selType : null \}\)/.test(g), 'la selezione conta solo se c e un selId (un selType rimasto da prima non e una selezione)');
+  assert.ok(/let _prev = null;/.test(g), 'all inizio nessuna scheda scelta: generale, non Rack');
+  assert.ok(g.includes("document.addEventListener('inp:right-tab'") && !/window\.addEventListener/.test(g), 'si disegna quando tocca a lei; il DOM finto dei test non ha window.addEventListener');
+  assert.ok(/'guide-topic':\s*\(el\) => \{ const id = el && el\.dataset && el\.dataset\.topic; if \(guideTopic\(id\)\)/.test(g), 'un argomento si sceglie solo fra quelli che esistono');
+  assert.ok(g.includes('data-act="guide-topic" data-topic="') && g.includes('aria-pressed='), 'i pulsanti degli argomenti dicono quale e acceso');
+  assert.ok(/focus\(\)/.test(g), 'dopo il ridisegno la tastiera resta sul pulsante');
+});
+
+test('i comandi che la guida nomina esistono davvero con quel nome (una guida che nomina un tasto cambiato mente)', () => {
+  const it = _i18nDict.it, en = _i18nDict.en;
+  // il testo di un punto, o dell'argomento intero
+  const corpo = (lang, id, n) => _i18nDict[lang][guideKey(id, n, 'b')];
+  const tutto = (lang, id) => { let s = ''; const tp = guideTopic(id); for (let i = 1; i <= tp.points; i++) s += ' ' + corpo(lang, id, i); return s; };
+  // il nome di un pulsante, fra virgolette (« » in italiano, “ ” in inglese): la stringa del dizionario, parola per parola
+  const nomina = (id, chiave, n) => {
+    const a = String(it[chiave]).trim(), b = String(en[chiave]).trim();
+    const dove = (lang) => (n ? corpo(lang, id, n) : tutto(lang, id));
+    assert.ok(dove('it').includes('«' + a + '»'), 'it ' + id + ': «' + a + '» (' + chiave + ')');
+    assert.ok(dove('en').includes('“' + b + '”'), 'en ' + id + ': “' + b + '” (' + chiave + ')');
+  };
+  // Generale: Scopri / Verifica (le etichette dei due pulsanti della testata), Topologia, Time Machine
+  assert.strictEqual(String(it['discover.label']).trim(), 'Scopri'); assert.strictEqual(String(it['verify.label']).trim(), 'Verifica');
+  assert.strictEqual(String(en['discover.label']).trim(), 'Discover'); assert.strictEqual(String(en['verify.label']).trim(), 'Verify');
+  nomina('general', 'discover.label', 3); nomina('general', 'verify.label', 3); nomina('general', 'f.topology', 4);
+  assert.strictEqual(it['tm.title'], 'Time Machine'); assert.strictEqual(en['tm.title'], 'Time Machine');
+  nomina('general', 'tm.list', 6); nomina('general', 'tm.now', 6);
+  assert.ok(/e\.key==='s'/.test(leggi('src/app.js')), 'Ctrl+S esiste (scorciatoia in app.js)');
+  assert.strictEqual(it['storia.title'], 'Storia'); assert.strictEqual(en['storia.title'], 'History');
+  assert.ok(corpo('it', 'general', 5).includes('Storia') && corpo('it', 'general', 5).includes('Ctrl+S') && corpo('en', 'general', 5).includes('History') && corpo('en', 'general', 5).includes('Ctrl+Z'));
+  assert.ok(/TASTO DESTRO: crea collegamento/.test(leggi('src/app-pointer.js')), 'il cavo nasce col tasto destro');
+  assert.ok(corpo('it', 'general', 2).includes('Tasto destro') && corpo('en', 'general', 2).includes('Right-click'));
+  // Rack
+  nomina('rack', 'rack.new', 1); nomina('rack', 'rack.onFloor', 1); nomina('rack', 'report.spare', 4); nomina('rack', 'report.l3', 4);
+  assert.ok(/e === 'r' \|\| e\.key === 'R'/.test(leggi('src/app.js')) || /e\.key === 'r'/.test(leggi('src/app.js')), 'il tasto R apre il Rack');
+  // Dispositivo
+  nomina('device', 'devtype.apply', 3); nomina('device', 'verify.label', 4);
+  for (const k of ['cty.measured', 'cty.declared', 'cty.derived', 'cty.contradicted', 'cty.undeclared', 'cty.unread']) {
+    assert.ok(corpo('it', 'device', 2).includes(it[k]), 'it device: segno «' + it[k] + '»');
+    assert.ok(corpo('en', 'device', 2).includes(en[k]), 'en device: segno «' + en[k] + '»');
+  }
+  // Porta
+  nomina('port', 'pnl.misc.addToLag', 2); nomina('port', 'portLive.title', 4); nomina('port', 'portLive.refresh', 4);
+  // Cavo: il filtro e la vista Topologia
+  assert.ok(corpo('it', 'cable', 4).includes(it['f.topology']) && corpo('en', 'cable', 4).includes(en['f.topology']), 'cavo: la vista Topologia');
+  // Assistente: il percorso di configurazione e i pulsanti
+  assert.ok(tutto('it', 'ai').includes(it['user.manage'] + ' → ' + it['um.tabAi']), 'it: Utenti e accessi → Assistente AI');
+  assert.ok(tutto('en', 'ai').includes(en['user.manage'] + ' → ' + en['um.tabAi']), 'en: Users and access → AI assistant');
+  nomina('ai', 'ai.cfgPreview', 2); nomina('ai', 'assistant.explain', 4);
+  assert.ok(/e\.key === 'a' \|\| e\.key === 'A'/.test(leggi('src/app.js')), 'il tasto A apre l Assistente');
+  // Time Machine
+  nomina('time', 'tm.nameBtn', 1); nomina('time', 'tm.back', 2); nomina('time', 'tm.only', 3); nomina('time', 'tm.list', 3); nomina('time', 'tm.restoreShort', 4);
+  assert.strictEqual(it['tab.changes'], 'Cambiamenti'); assert.strictEqual(en['tab.changes'], 'Changes');
+  assert.ok(corpo('it', 'time', 3).includes(it['tab.changes']) && corpo('en', 'time', 3).includes(en['tab.changes']), 'time: la scheda Cambiamenti');
+  assert.ok(corpo('it', 'time', 4).includes(it['storia.tabChanges']) && corpo('it', 'time', 4).includes(it['storia.tabTimeline']) && corpo('it', 'time', 4).includes(it['storia.tabSnapshots']), 'it time: le tre liste che il cestino azzera');
+  assert.ok(corpo('en', 'time', 4).includes(en['storia.tabChanges']) && corpo('en', 'time', 4).includes(en['storia.tabTimeline']) && corpo('en', 'time', 4).includes(en['storia.tabSnapshots']), 'en time: le tre liste che il cestino azzera');
+});
+
+test('i pulsanti: «Apri il capitolo» apre il manuale alla PAGINA del capitolo, «Apri la guida completa» dall inizio, «Chiudi la guida» torna alla scheda di prima', () => {
+  const g = leggi('src/app-guide.js');
+  assert.ok(g.includes("const _manualUrl = (page) => '/manual/' + _lang() + (page ? '#page=' + page : '');"), 'l indirizzo: /manual/<lingua>, e #page=N solo se la pagina c e');
+  assert.ok(/'guide-full':\s*\(\) => \{ window\.open\(_manualUrl\(0\), '_blank', 'noopener'\); \}/.test(g), 'la guida completa si apre dall inizio, in una scheda nuova, senza opener');
+  assert.ok(/'guide-chapter': \(\) => \{[\s\S]{0,160}window\.open\(_manualUrl\(c\.page\), '_blank', 'noopener'\)/.test(g), 'il capitolo si apre alla sua pagina');
+  assert.ok(/'guide-close':\s*\(\) => _back\(\)/.test(g));
+  assert.ok(/switchRightTab\(tab && !tab\.hidden \? _prev : 'rack'\)/.test(g), 'torna a dove si era; se quella scheda non c e piu (le Cambiamenti), al Rack');
+  assert.ok(/fetch\('\/manual\/index\.json'/.test(g) && g.includes('typeof fetch !== \'function\''), 'l indice dei capitoli si chiede UNA volta, e il DOM finto dei test non ha fetch');
+  assert.ok(g.includes("(ch ? _chapterBtnHtml(ch) : '')"), 'senza indice niente pulsante del capitolo (la guida funziona lo stesso)');
+  // quando l indice ARRIVA la guida e gia in vista: si aggiunge il pulsante, NON si ridisegna il pannello (staccava dal DOM i pulsanti su cui si stava gia agendo)
+  const arrivo = g.slice(g.indexOf('.then((j) =>'), g.indexOf('.catch(() =>'));
+  assert.ok(arrivo.includes('_addChapterBtn()') && !arrivo.includes('_draw('), 'l arrivo dell indice non ridisegna');
+  assert.ok(/acts\.insertAdjacentHTML\('afterbegin', _chapterBtnHtml\(ch\)\)/.test(g) && g.includes("acts.querySelector('[data-act=\"guide-chapter\"]')"), 'aggiunge in testa, una volta sola');
+});
+
+// ── il manuale: una whitelist di due PDF, mai un percorso preso dall URL ─────────────────────────────────────────────────────────────
+function prova(root, urlPath) {
+  const { createManualRouter } = require('../server/routes/manual.js');
+  const express = require('express');
+  const app = express(); app.use(createManualRouter({ root }));
+  return new Promise((resolve, reject) => {
+    const srv = app.listen(0, '127.0.0.1', () => {
+      const port = srv.address().port;
+      http.get({ host: '127.0.0.1', port, path: urlPath }, (res) => {
+        const chunks = []; res.on('data', (c) => chunks.push(c));
+        res.on('end', () => { srv.close(); resolve({ status: res.statusCode, type: res.headers['content-type'], loc: res.headers.location, disp: res.headers['content-disposition'], cache: res.headers['cache-control'], body: Buffer.concat(chunks).toString('latin1') }); });
+      }).on('error', (e) => { srv.close(); reject(e); });
+    });
+  });
+}
+
+test('manuale: la lingua sceglie fra DUE file fissi; il PDF c e → si serve inline; non c e (immagine Docker) → si rimanda al repository pubblico', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inp-man-'));
+  fs.writeFileSync(path.join(dir, 'MANUALE_TECNICO_IT.pdf'), '%PDF-1.4 italiano');
+  fs.writeFileSync(path.join(dir, 'TECHNICAL_MANUAL_EN.pdf'), '%PDF-1.4 english');
+  let r = await prova(dir, '/manual/it');
+  assert.strictEqual(r.status, 200); assert.match(r.type, /application\/pdf/); assert.match(r.disp, /inline; filename="MANUALE_TECNICO_IT\.pdf"/); assert.match(r.body, /italiano/);
+  r = await prova(dir, '/manual/en');
+  assert.match(r.body, /english/, 'in inglese, il manuale inglese');
+  const vuota = fs.mkdtempSync(path.join(os.tmpdir(), 'inp-man-vuota-'));
+  r = await prova(vuota, '/manual/en');
+  assert.strictEqual(r.status, 302);
+  assert.strictEqual(r.loc, 'https://github.com/muttley1973/infranetpro/blob/main/TECHNICAL_MANUAL_EN.pdf', 'senza il file locale: la stessa pagina del repository pubblico');
+});
+
+test('manuale: l INDICE dei capitoli si serve (JSON, senza cache) se c e, e non e una lingua: senza file e 404', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inp-man-idx-'));
+  let r = await prova(dir, '/manual/index.json');
+  assert.strictEqual(r.status, 404, 'senza manual-index.json: 404, non un redirect al repository');
+  fs.writeFileSync(path.join(dir, 'manual-index.json'), JSON.stringify({ version: 1, chapters: { rack: { num: 6 } } }));
+  r = await prova(dir, '/manual/index.json');
+  assert.strictEqual(r.status, 200); assert.match(r.type, /application\/json/); assert.strictEqual(r.cache, 'no-cache');
+  assert.strictEqual(JSON.parse(r.body).chapters.rack.num, 6);
+  const src = leggi('server/routes/manual.js');
+  assert.ok(src.indexOf("'/manual/index.json'") < src.indexOf("'/manual/:lang'"), 'l indice sta PRIMA della rotta delle lingue');
+});
+
+test('manuale: ogni altra lingua o percorso e 404 (niente path traversal: il nome del file non viene mai dall URL)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inp-man2-'));
+  fs.writeFileSync(path.join(dir, 'MANUALE_TECNICO_IT.pdf'), 'x');
+  for (const p of ['/manual/fr', '/manual/IT', '/manual/..%2Fserver.js', '/manual/MANUALE_TECNICO_IT.pdf', '/manual/constructor', '/manual/__proto__', '/manual/', '/manual/index.json/x', '/manual/Index.json']) {
+    const r = await prova(dir, p);
+    assert.ok(r.status === 404, p + ' → ' + r.status);
+  }
+  const src = leggi('server/routes/manual.js');
+  assert.ok(src.includes('Object.freeze({ it:') && src.includes('Object.prototype.hasOwnProperty.call(MANUALS, req.params.lang)'), 'whitelist, con hasOwnProperty (constructor e __proto__ non passano)');
+  const srv = leggi('server.js');
+  assert.ok(srv.indexOf("require('./server/routes/manual')") > srv.indexOf('auth.register(app)'), 'montata DOPO l auth di sessione: il manuale e per chi usa l app');
+});

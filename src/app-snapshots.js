@@ -36,7 +36,9 @@ export async function createSnapshot(label, reason){
         });
         if(!r.ok) return null;
         const d = await r.json();
-        return (d && d.snapshot) || null;
+        const rec = (d && d.snapshot) || null;
+        if(rec) document.dispatchEvent(new CustomEvent('inp:snapshot-created'));   // la Time Machine rilegge le fotografie
+        return rec;
     } catch(_){ return null; }
 }
 
@@ -63,11 +65,14 @@ export async function createManualPoint(onDone){
 
 // Ripristina uno snapshot: conferma → crea un pre-restore del corrente → carica lo
 // snapshot → persiste. onDone() rinfresca il pannello.
-export function restoreSnapshot(sid, meta, onDone){
+// `opts.onConfirmed` (facoltativa) parte DOPO la conferma e PRIMA del punto di sicurezza: la Time Machine, che sta mostrando il passato,
+// con quella riga rimette in pagina lo stato vivo — il pre-restore deve fotografare com'e' ADESSO, non la fotografia che si sta guardando.
+export function restoreSnapshot(sid, meta, onDone, opts){
     if(!sid || !store.currentProjectId) return;
     const when = (meta && meta.at) ? meta.at : '';
     showConfirm(t('snap.restoreConfirm', { when }), async () => {
         try {
+            if(opts && typeof opts.onConfirmed === 'function') await opts.onConfirmed();
             await createSnapshot('', 'pre-restore');   // rete di sicurezza: com'era PRIMA
             const r = await fetch(`${_histBase()}/snapshots/${encodeURIComponent(sid)}`);
             const d = r.ok ? await r.json() : null;

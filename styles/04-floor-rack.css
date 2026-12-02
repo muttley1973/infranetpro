@@ -94,6 +94,9 @@
         .right-tab.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
         .right-tab .tab-badge { background:var(--accent); color:#000; font-size:var(--fs-xs); font-weight:700; border-radius: var(--radius-lg); padding:1px 5px; min-width:14px; text-align:center; display:none; }
         .right-tab .tab-badge.show { display:inline-block; }
+        .right-tab[hidden] { display:none; }   /* la scheda «Cambiamenti» esiste solo guardando il passato (hidden): senza questa regola display:flex del tema la mostrerebbe sempre */
+        #changes-panel-wrap { flex:1; overflow-y:auto; display:none; min-height:0; }
+        #changes-panel-wrap.active { display:block; }
         #props-panel-wrap { flex:1; overflow-y:auto; padding:13px; display:none; }
         #props-panel-wrap.active { display:block; }
         /* ── Pannello Assistente AI (3ª tab) — gemello di props-panel-wrap ── */

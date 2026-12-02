@@ -137,6 +137,10 @@ export function _refreshTopoBtnState(){
 const _TOPO_CACHE_TTL_MS = 60 * 60 * 1000;   // 60 minuti
 
 async function discoverTopology(force=false){
+    // Si guarda il PASSATO: l'AGGIORNAMENTO (force, tasto destro) interroga la rete di ADESSO e non parte. Il clic normale invece apre la
+    // vista dal cablaggio documentato e dai vicini salvati nella fotografia (`topoCache`): la topologia di ALLORA (il clic destro sul bottone
+    // non passa dalla guardia della delegazione, per questo la guardia sta qui).
+    if(store._timeTravel && force) return;
     if(!force && store._topoData){
         // dati già disponibili: semplice toggle visibilità
         store._topoVisible=!store._topoVisible;

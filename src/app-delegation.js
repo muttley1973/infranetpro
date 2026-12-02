@@ -39,7 +39,7 @@
 // frontend nato SENZA ponte (obiettivo finale della migrazione).
 // ============================================================
 
-import { viewerBlocksEvent, LOCKED_REGIONS_SELECTOR } from '../lib/viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
+import { viewerBlocksEvent, pastBlocksEvent, LOCKED_REGIONS_SELECTOR } from '../lib/viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
 
 // Un registro per tipo di evento + l'attributo HTML che ne porta la chiave.
 const _reg = {
@@ -127,9 +127,13 @@ function _dispatch(type, target, ev) {
 // SCRIVE (Annulla, rack, progetti, importazioni…) si ferma ovunque; dentro il pannello delle proprieta' e il popover delle
 // automazioni si ferma tutto tranne le azioni consentite. Il resto dell'app e' invariato.
 function _viewerBlocks(type, key, el) {
-    if (typeof document === 'undefined' || !document.body || !document.body.classList.contains('viewer-mode')) return false;
+    if (typeof document === 'undefined' || !document.body) return false;
+    const cl = document.body.classList;
+    const viewer = cl.contains('viewer-mode'), passato = cl.contains('time-travel');
+    if (!viewer && !passato) return false;
     const dentro = typeof el.closest === 'function' && !!el.closest(LOCKED_REGIONS_SELECTOR);
-    return viewerBlocksEvent(type, key, dentro);
+    // Lo stesso blocco per chi guarda e basta e per chi sta guardando il PASSATO (Time Machine): v. lib/viewer-lock.js.
+    return passato ? pastBlocksEvent(type, key, dentro) : viewerBlocksEvent(type, key, dentro);
 }
 
 // Esposti per test/diagnostica (uno per tipo).

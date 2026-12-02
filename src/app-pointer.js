@@ -26,7 +26,7 @@ import { _focusLagForPort, _toggleLagPort } from './app-ports.js';   // ritiro p
 import { _clearTopoHighlight, _highlightTopoLinks } from './app-topology-discover.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _assignWirelessBss } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _resolveRackOverlap } from './app-topology-crawl.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
-import { isViewer } from './app-viewer-lock.js';   // l'account e' un visualizzatore? i gesti che modificano il progetto non partono
+import { isReadOnly } from './app-viewer-lock.js';   // si puo' scrivere? Non con un account visualizzatore, e non mentre la pagina mostra il PASSATO (Time Machine): i gesti che modificano il progetto non partono
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: regola unica condivisa con piazza-rack/segmento/sotto-barra
 import { portAnchorEl, floorNodeEl, rackDeviceEl, isDrawable, FLOOR_NODE_SEL } from './app-util.js';   // ancore visuali: data-pid/data-id sono dual-use, il primo del documento è spesso un controllo del pannello
 
@@ -66,7 +66,7 @@ export function cancelTouchHold(){
 }
 function _startTouchHold(e){
     if(e.pointerType !== 'touch') return;   // mouse/penna: si afferra subito, come sempre
-    if(isViewer()) return;                  // un visualizzatore non solleva niente: il dito scorre la vista
+    if(isReadOnly()) return;                  // un visualizzatore non solleva niente: il dito scorre la vista
     _holdReady = false;
     _holdTimer = setTimeout(() => {
         _holdTimer = 0;
@@ -253,7 +253,7 @@ function _snapFloor(v){ return snapFloor(v, store.state.gridHidden); }
 // DRAG & DROP
 // ============================================================
 function onDragStart(e){
-    if(isViewer()){ e.preventDefault(); return; }   // la libreria non si afferra: un visualizzatore non aggiunge apparati
+    if(isReadOnly()){ e.preventDefault(); return; }   // la libreria non si afferra: un visualizzatore non aggiunge apparati
     store._paletteDragType=e.target.dataset.type||'';
     _renderModeIndicator();
     e.dataTransfer.setData('text/plain',e.target.dataset.type);
@@ -261,7 +261,7 @@ function onDragStart(e){
 }
 
 function handleDrop(e,zone){
-    if(isViewer()) return;   // rete sotto il blocco della libreria: niente rilascio che aggiunga un apparato
+    if(isReadOnly()) return;   // rete sotto il blocco della libreria: niente rilascio che aggiunga un apparato
     const t=e.dataTransfer.getData('text/plain'); if(!t||!TYPES[t]) return;
     store._paletteDragType='';
     const d=TYPES[t];
@@ -457,7 +457,7 @@ function handlePointerDown(e){
         e.stopPropagation(); e.preventDefault();
         if(RMB){
             // ── TASTO DESTRO: crea collegamento ──
-            if(isViewer()) return;   // un visualizzatore non collega porte
+            if(isReadOnly()) return;   // un visualizzatore non collega porte
             if(store.linkStart){
                 if(port.dataset.pid===store.linkStart){ _cancelLink(); renderAll(); }
                 // Porta diversa → handlePointerUp chiuderà il link
@@ -570,7 +570,7 @@ function handlePointerDown(e){
         // Tutto il resto solo con tasto sinistro
         if(resize){
             e.stopPropagation(); e.preventDefault();
-            if(isViewer()) return;   // la maniglia di una stanza non si afferra
+            if(isReadOnly()) return;   // la maniglia di una stanza non si afferra
             const _rn=nodeById(e.target.parentElement.dataset.id);
             if(_rn?.locked) return; // stanza bloccata: ignora resize
             store.resizeNode=e.target.parentElement.dataset.id;
@@ -711,7 +711,7 @@ function handlePointerMove(e){
         _floorDblId = null; _floorDblTime = 0;   // un drag NON è la 1ª metà di un doppio click → invalida il timer del doppio click floor
         // Un visualizzatore NON sposta niente: il gesto che partirebbe da un apparato o da un'icona rack diventa la panoramica
         // della vista, come quello di un dito mosso prima della pressione lunga. Il click puro (selezionare, aprire) resta.
-        if((!_holdReady || isViewer()) && (store.dragNode || store.dragRack)) _dragBecomesPan();   // dito mosso PRIMA della pressione lunga: scorre la vista (v. sopra)
+        if((!_holdReady || isReadOnly()) && (store.dragNode || store.dragRack)) _dragBecomesPan();   // dito mosso PRIMA della pressione lunga: scorre la vista (v. sopra)
         else {
             store._dragArmed = true;
             // La foto PRIMA di muovere (convenzione di pushHistory): fotografare a fine drag, come si faceva,
@@ -819,7 +819,7 @@ export function _cancelLink(){
 }
 
 function _tryFinishLink(tgt){
-    if(isViewer()){ _cancelLink(); return true; }   // rete sotto il blocco: un visualizzatore non crea cavi
+    if(isReadOnly()){ _cancelLink(); return true; }   // rete sotto il blocco: un visualizzatore non crea cavi
     if(!tgt||tgt===store.linkStart) return false;
     const ext=store.state.links.find(l=>_linkHasPair(l, store.linkStart, tgt));
     if(ext){

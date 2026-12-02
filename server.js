@@ -154,6 +154,10 @@ app.use(require('./server/routes/api-tokens'));
 
 app.get('/', (_, res) => res.sendFile(path.join(ROOT, 'netmapper.html')));
 
+// ---- Manuale (la «guida completa» della scheda Guida) -----------------------
+// Dopo l'auth di sessione: due PDF fissi scelti dalla lingua (server/routes/manual.js).
+app.use(require('./server/routes/manual'));
+
 // ---- Progetti (server/routes/projects.js) -----------------------------------
 app.use(require('./server/routes/projects'));
 

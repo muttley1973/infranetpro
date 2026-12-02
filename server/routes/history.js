@@ -16,7 +16,7 @@ const { PROJECTS_DIR, loadProject } = require('../projects-store');
 const { createFsHistoryStore } = require('../history-store-fs');
 const { sanitizePresence } = require('../../lib/presence-store');
 const { foldObservations } = require('../../lib/discovery-history');
-const { foldAudit, sanitizeRunEntries } = require('../../lib/audit-log');
+const { foldAudit, sanitizeRunEntries, buildAuditEntry } = require('../../lib/audit-log');
 const { healthSanitizePut, healthFold } = require('../../lib/health-store');
 const { neighborSanitizePut, neighborFold } = require('../../lib/neighbor-store');
 const { _sanitizeBackupRefs, _sanitizeNodeAddrs, _repairUnsafeIds } = require('./projects');   // stesse ripuliture del PUT progetto
@@ -214,7 +214,7 @@ router.post('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res)
 router.get('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
-  res.json({ snapshots: store.listSnapshots(id) });
+  res.json({ snapshots: store.listSnapshots(id, { withCounts: true }) });   // con i conteggi (nodi, cavi): le fotografie vecchie li ricevono ora, una volta
 });
 
 // Uno snapshot COMPLETO (stato decompresso), per il ripristino lato client.
@@ -224,6 +224,40 @@ router.get('/api/projects/:id/history/snapshots/:sid', auth.requireAdmin, (req, 
   const state = store.getSnapshot(id, req.params.sid);
   if (!state) return res.status(404).json({ error: 'Snapshot not found' });
   res.json({ state });
+});
+
+// ── AZZERARE una lista della finestra Storia (il CESTINO) ─────────────────────────────────────────────
+// Le tre liste — Modifiche (il giornale), Verifiche (la timeline), Ripristino (le fotografie) — si azzerano ciascuna con la sua DELETE. Solo
+// amministratori, come tutto lo storico. Eliminano e basta: niente 'annulla'. Il confronto con una scelta sbagliata e' la CONFERMA che la UI
+// chiede prima, con i numeri.
+// ⚠️ Un giornale che si puo' svuotare senza lasciare traccia e' un buco: ogni azzeramento scrive UNA riga nel giornale, timbrata dal SERVER
+// (utente di sessione, ora autorevole), 'Storia azzerata'. Per le Modifiche la riga resta da sola; per le altre due si aggiunge in coda.
+// Il testo lo manda il client nella sua lingua (con il numero che l'utente ha visto nella conferma) e qui si ripulisce e si taglia: e' solo
+// descrizione, l'autore e l'ora non si fidano del client.
+function _clearTrace(req, id, what, n) {
+  const raw = req.body && req.body.summary;
+  const summary = String(raw == null ? '' : raw).replace(/\s+/g, ' ').trim().slice(0, 200) || ('history cleared: ' + what + ' (' + n + ')');
+  const entry = buildAuditEntry({ user: _user(req), action: 'history-clear', summary });
+  store.saveAudit(id, foldAudit(store.readAudit(id), [entry]));
+  return entry;
+}
+router.delete('/api/projects/:id/history/audit', auth.requireAdmin, (req, res) => {
+  const id = +req.params.id;
+  if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
+  const cleared = store.clearAudit(id);
+  res.json({ ok: true, cleared, entry: _clearTrace(req, id, 'audit', cleared) });
+});
+router.delete('/api/projects/:id/history/timeline', auth.requireAdmin, (req, res) => {
+  const id = +req.params.id;
+  if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
+  const cleared = store.clearTimeline(id);
+  res.json({ ok: true, cleared, entry: _clearTrace(req, id, 'timeline', cleared) });
+});
+router.delete('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res) => {
+  const id = +req.params.id;
+  if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
+  const cleared = store.clearSnapshots(id);
+  res.json({ ok: true, cleared, entry: _clearTrace(req, id, 'snapshots', cleared) });
 });
 
 module.exports = router;

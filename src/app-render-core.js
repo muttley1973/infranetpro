@@ -15,6 +15,8 @@ import { propagateVlans, _linkIsTrunk, _effPortVlan } from './app-vlan-autopoll.
 import { renderTopoOverlay, _renderTopoLegend } from './app-topology-overlay.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { TYPES, typeShort, _frontPanelPortLabel, _fixedRackLabel, _frontPanelState, _frontPanelRows, _fiberSlotRows, _frontPanelIsUplink, _frontPanelSfpPorts, _frontPanelSfpGroups, _frontPanelSharedSlots } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
+import { tmMarkClass } from '../lib/time-machine.js';
+import { fieldsText } from './app-time-detail.js';   // «solo i cambiamenti» nel passato: la classe che evidenzia o attenua
 import { nodeLabelParts } from '../lib/node-label.js';   // lib pura importata ESM (come lib/ipv6.js): NON un globale su window
 import { radioPid } from '../lib/radio.js';   // pid porta radio (ESM, no win.*): filtro VLAN wireless in _nodeDim
 import { normalizePduOutletCount, outletStatusText, pduOutletStatusState, pduOutletConnection, pduOutletGrid, pduOutletCellSize, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount, rendersOutletGrid } from '../lib/pdu-layout.js';
@@ -29,6 +31,15 @@ import { _hasSnmpIntegration, _renderV3PendingChip, _v3NeedsCreds, _snmpIsStale 
 import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { nodePresenceClass } from '../lib/presence.js';
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
+
+// «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
+function _ttMarks() { const tt = store._timeTravel; return tt && tt.only ? tt.marks : null; }
+// Il suggerimento sul nodo, guardando il passato: cosa e' cambiato dopo (campo: prima → dopo). Vale anche con «Solo cambiamenti» spento.
+function _ttHint(id) {
+    const tt = store._timeTravel, e = tt && tt.marks && tt.marks.detail && tt.marks.detail.nodes[id];
+    if (!e || (e.kind === 'learned' && !tt.marks.showLearned)) return '';
+    return e.kind === 'removed' ? t('tm.legendRemoved') : fieldsText(e.fields, 6);
+}
 
 // Altezza in px di una unità rack (1U). UNICO punto di verità: la CSS var
 // `--ru-h` (style.css :root), letta qui dal render JS che dimensiona chassis,
@@ -376,7 +387,7 @@ function _buildFloorNodeEl(n, def, absentCls){
     // lib nessun tile viene nascosto, meglio di nasconderne di sbagliati.
     const _isEp = win.isTopoEndpointType;
     const _epCls = (typeof _isEp === 'function' && _isEp(def)) ? ' topo-endpoint' : '';
-    let _cls = `floor-node ${store.selId===n.id?'selected':''}${_selectedPortOnNode?' port-selected':''}${_nodeDim?' vlan-dim':''}${_epCls}${absentCls}`;
+    let _cls = `floor-node ${store.selId===n.id?'selected':''}${_selectedPortOnNode?' port-selected':''}${_nodeDim?' vlan-dim':''}${_epCls}${absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}`;
     // ⭐ IL COLORE DELLA PRESENZA PRENDE UNA PAROLA. Alone rosso, grigio
     // desaturato e anello grigio erano l'unico posto dell'app in cui uno stato si
     // diceva SOLO col colore — e il commento qui sotto, scritto per l'anello SNMP,
@@ -426,7 +437,7 @@ function _buildFloorNodeEl(n, def, absentCls){
     const _v3BadgeF = (typeof _v3NeedsCreds === 'function' && _v3NeedsCreds(n))
         ? `<span class="floor-v3-badge" title="${t('pnl.gen.v3MissingCreds')}"><i class="fas fa-key"></i></span>` : '';
     return { key: String(n.id), structural: false, className: _cls,
-        cssText: `left:${n.x}px;top:${n.y}px`, title: _titolo,
+        cssText: `left:${n.x}px;top:${n.y}px`, title: _titolo || _ttHint(n.id),
         html: `${icon}${_v3BadgeF}<div class="label">${_floorLabelHtml(n)}</div>${pts}${_radioPortHtml(n)}` };
 }
 // _floorLabelHtml — etichetta del nodo in planimetria: PRIMA la parte leggibile,
@@ -558,7 +569,7 @@ function _renderAllNow(){
             // ogni nodo): rosso solo con IP + subnet sondata + assenza affidabile, grigio se
             // non raggiunta, niente overlay senza IP, e snmpStatus 'ok' lo azzera (device
             // riacceso+risponde = di nuovo pieno). Il dato c'era nel Drift; ora si vede sul telaio.
-            let _clsDev=`rack-device type-${n.type} ${store.selId===n.id?'selected':''}${_lldpDisc?' lldp-discovered':''}${_snmpStateCls}${_absentCls}`;
+            let _clsDev=`rack-device type-${n.type} ${store.selId===n.id?'selected':''}${_lldpDisc?' lldp-discovered':''}${_snmpStateCls}${_absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}`;
             const sU=n.sizeU!==undefined?n.sizeU:def.sizeU;
             const rackBg = _rackDeviceBg(n.color);
             const _cssDev=`grid-row:${rs-n.rackU-sU+2}/span ${sU}`+(rackBg?`;background:${rackBg}`:'');
@@ -790,7 +801,7 @@ function _renderAllNow(){
                 const _labelHtml = _hasSkin ? '' : `<div class="rack-label${_stackCls}">${escapeHTML(n.name)}${_l3Badge}${_v3Badge}</div>`;
                 _htmlDev=`${pts}${_labelHtml}${_radioPortHtml(n)}`;
             }
-            vociCH.push({ key:String(n.id), className:_clsDev, cssText:_cssDev, title:_fullHoverInfo||'', html:_htmlDev });
+            vociCH.push({ key:String(n.id), className:_clsDev, cssText:_cssDev, title:(_ttHint(n.id) ? (_fullHoverInfo ? _fullHoverInfo + '\n\n' : '') + _ttHint(n.id) : (_fullHoverInfo||'')), html:_htmlDev });
         }
     });
     // Riconciliazione keyed (fase ②): le icone rack via PRIMA (non sono keyed

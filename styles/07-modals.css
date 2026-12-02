@@ -1374,3 +1374,8 @@
         .tol-empty { padding:30px 0; text-align:center; color:var(--text-muted); }
         .tol-foot { justify-content:space-between; align-items:center; }
         .tol-hint { color:var(--text-muted); font-size:var(--fs-sm); }
+
+/* Il CESTINO della finestra Storia (a destra della riga delle schede): azzera la lista in vista. Rosso solo al passaggio, spento se non c'e' niente. */
+.storia-clear { color:var(--text-muted); }
+.storia-clear:hover:not(:disabled) { color:var(--fault-color); border-color:var(--fault-color); }
+.storia-clear:disabled { opacity:.4; cursor:not-allowed; }

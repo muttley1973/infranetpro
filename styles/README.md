@@ -16,7 +16,7 @@ E2E screenshots).
 | 03 | `03-layout.css` | workspace, floor/rack divider, sidebar (library), accordions |
 | 04 | `04-floor-rack.css` | floor plan, rack view, U ruler, floor nodes, ports, rack-device, stacking/HA, skins, MGMT |
 | 05 | `05-cables-wifi.css` | cables (trace/wireless), Wi-Fi panel, radio ports, autolink/validation banners |
-| 06 | `06-panels.css` | SNMP poll, Properties accordions, port table, port popup, shared segment, LAG |
+| 06 | `06-panels.css` | SNMP poll, Properties accordions, port table, port popup, shared segment, LAG, the Guide tab of the right panel |
 | 07 | `07-modals.css` | zoom, generic modal, connection overlay, rack icon on the floor, discovery, auto-poll, toggles |
 | 08 | `08-topology.css` | topology overlay/tooltip, toasts, legend, TRUNK/WLAN/ENDPOINT/VLAN pills, routing mode |
 | 09 | `09-user-theme.css` | user menu, viewer disabling, users modal, light-theme overrides |
@@ -24,6 +24,7 @@ E2E screenshots).
 | 11 | `11-overview.css` | Overview/Dashboard: columns, key→value rows, verdicts, lenses |
 | 12 | `12-touch.css` | touch use (tablet): `touch-action` on the canvases, finger-sized targets behind `(pointer: coarse)` |
 | 13 | `13-multisite.css` | Multi-site as a VIEW (`body.view-multisite`): map in place of the floor plan, site list in place of the palette, three tabs in place of the rack, connection-type tile in place of the VLAN filters |
+| 14 | `14-time-machine.css` | The Time Machine bar at the bottom of the page and the read-only PAST (`body.time-travel`): the strip under the bar (`#tt-banner`: title, legend, the "Since then" sentence that opens the list, and its buttons), the list of changes (`#tt-changes`) and the before → after rows, the ghosts of what was added or removed since, and the same switched-off look as the viewer. Hidden in the Overview and Multi-site views, under 1100×680 px and for a viewer |
 
 **Adding CSS**: put it in the module its component belongs to. A component that is
 new *and* cross-cutting → a new `NN-name.css` file + a new `<link>` at the right

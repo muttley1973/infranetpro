@@ -574,6 +574,8 @@ export function renderProps(){
     else { _renderFloorProps(panel); }
     // Campi mascherati del pannello (es. credenziali SNMPv3): occhio "mostra password".
     if(typeof enhancePwFields === 'function') enhancePwFields(panel);
+    // Guardando il PASSATO (Time Machine) il pannello mostra anche cosa e' cambiato dell'elemento scelto: src/app-time-changes.js ascolta.
+    if(store._timeTravel) document.dispatchEvent(new CustomEvent('inp:props-rendered'));
 }
 
 // ─────────────────────────────────────────────────────────────
