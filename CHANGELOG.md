@@ -25,6 +25,7 @@
 
 - **Snapshots are thinned, no longer thrown away.** Until now a snapshot older than 30 days was deleted, so a project showed no evolution beyond a month. Now every snapshot of the last 48 hours is kept, then one per hour for a week, one per day for three months, one per week for a year and one per month after that; a named point is never touched. The cap went from 100 to 600, and a test recomputes it from the windows so it can never again be the real rule. The policy lives in one pure file (`lib/snapshot-retention.js`) that any history store can call, so the day the history moves to SQLite it is not rewritten; the snapshot list now carries the node and cable counts (written when a snapshot is made, filled in once for the old ones).
 - **A Save within ten minutes of the last snapshot still gets one**, at the end of the window, if nothing has changed since. Before, the last saved state could be missing from the history for good.
+- **A deleted device's id is never given again.** The next id of a type was "highest in use + 1": deleting the last printer gave its id to the next one, and the Time Machine, which pairs then and now by id, showed the removed printer as changed. The project now keeps the last number given per type (`idSeq`), Undo does not lower it, and the snapshots remember their highest ids, so a number deleted before this version does not come back either.
 
 ### Fixed
 

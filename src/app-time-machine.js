@@ -32,6 +32,7 @@ import { showPrompt } from './app-core.js';
 import { _showToast } from './app.js';
 import { driftActionable } from '../lib/drift-report.js';
 import { TM_SCALES, tmParseAt, tmPickScale, tmClampEnd, tmTicks, tmGroupPoints, tmSamples, tmCurve, tmAuditKind, tmBin, tmDelta } from '../lib/time-machine.js';
+import { nodeIdMax, mergeNodeIdSeq } from '../lib/node-ids.js';   // gli id delle fotografie alzano il contatore del progetto
 
 const KEY_OPEN = 'inp-tm-open';
 const RESERVE = 64;                       // a destra dell'asse: l'etichetta «adesso» e gli ultimi valori
@@ -83,6 +84,14 @@ async function _load() {
   if (mio !== _tok || pid !== store.currentProjectId) return;
   _snaps = (sn || []).map((m) => Object.assign({}, m, { t: tmParseAt(m.at) })).filter((m) => Number.isFinite(m.t)).sort((a, b) => a.t - b.t);
   _verifs = Array.isArray(tl) ? tl : [];
+  // Gli id piu' alti delle fotografie (`idTop`) alzano il contatore del progetto (lib/node-ids.js): un apparato nuovo non riprende
+  // l'id di uno che esiste in una fotografia, anche se lo si era cancellato prima della 2.18.0. Solo sullo stato VIVO, mai su un
+  // passato che si sta guardando. Non sporca il documento: e' contabilita', viaggia col prossimo salvataggio.
+  if (!store._timeTravel && store.state) {
+    const ids = [];
+    (sn || []).forEach((m) => { if (m && typeof m.idTop === 'string' && m.idTop) ids.push(...m.idTop.split(' ')); });
+    if (ids.length) store.state.idSeq = mergeNodeIdSeq(store.state.idSeq, nodeIdMax(ids));
+  }
   if (_pid !== pid) { _pid = pid; _scale = tmPickScale(_oldest(), Date.now()); _end = null; }   // un altro progetto: la finestra parte da tutta la sua storia
   _sync();
 }

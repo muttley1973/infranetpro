@@ -216,7 +216,7 @@ test('putSnapshot scrive nodi e cavi nel record, e listSnapshots li restituisce'
   assert.equal(rec.nodes, 3);
   assert.equal(rec.links, 1);
   const [m] = store.listSnapshots(11);
-  assert.deepEqual(Object.keys(m).sort(), ['at', 'by', 'id', 'label', 'links', 'nodes', 'reason', 'sizeGz'], 'riga piatta, solo scalari');
+  assert.deepEqual(Object.keys(m).sort(), ['at', 'by', 'id', 'idTop', 'label', 'links', 'nodes', 'reason', 'sizeGz'], 'riga piatta, solo scalari');
   for (const k of Object.keys(m)) assert.notEqual(typeof m[k], 'object', k + ' non e\' un oggetto');
   assert.equal(m.nodes, 3);
 });

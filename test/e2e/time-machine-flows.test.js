@@ -1018,3 +1018,38 @@ test('E2E Time Machine: cambiare progetto mentre si guarda il passato congeda il
     assert.ok(await v.page.evaluate(() => getComputedStyle(document.getElementById('tm-div')).display === 'none' && getComputedStyle(document.getElementById('time-machine')).display === 'none'), 'niente linguetta, niente barra');
   } finally { await chiudi(v); }
 });
+
+// ── un numero di id dato non torna (lib/node-ids.js) ──────────────────────────────────────────────────────────────────────
+// Il difetto: il prossimo id era «il più alto in uso + 1». Una stampante cancellata PRIMA (che vive in una fotografia come `prn9`)
+// avrebbe ridato il suo id alla stampante dopo, e la Time Machine — che accoppia allora e adesso per id — l'avrebbe mostrata
+// «cambiata». Qui: gli id delle fotografie alzano il contatore del progetto al caricamento, e Annulla (Ctrl+Z vero) non lo abbassa.
+test('E2E Time Machine: un numero di id dato non torna — né da una fotografia né dopo Annulla', { skip: SKIP }, async () => {
+  const stampanti = (n) => Array.from({ length: n }, (_, i) => ({ id: 'prn' + (i + 1), type: 'printer', name: 'PRN-0' + (i + 1), ports: 1, x: 40 * i, y: 40 }));
+  const c = await avvia({ seme: true, fotografie: (base) => {
+    const mk = (nodes) => Object.assign(JSON.parse(JSON.stringify(base)), { nodes, links: [], ports: {} });
+    return [{ dt: -2 * DAY, state: mk(stampanti(9)) }, { dt: -1 * DAY, state: mk(stampanti(3)) }];
+  } });
+  const { page } = c;
+  try {
+    // la barra carica le fotografie (anche chiusa) e il contatore sale fino a `prn9`, che nel progetto di adesso non c'è
+    await page.waitForFunction(() => { try { return !!(state.idSeq && state.idSeq.prn >= 9); } catch (e) { return false; } }, null, { timeout: 10000 });
+    const sporco = await page.evaluate(() => !!window._isDirty);
+    assert.strictEqual(sporco, false, 'alzare il contatore non sporca il documento');
+    const primo = await page.evaluate(() => {
+      pushHistory();
+      const id = _nextNodeId('printer');
+      state.nodes.push({ id, type: 'printer', name: 'PRN-NUOVA', ports: 1, x: 300, y: 300 });
+      if (typeof _invalidateIdx === 'function') _invalidateIdx();
+      markDirty(); renderAll();
+      return id;
+    });
+    assert.strictEqual(primo, 'prn10', 'non riprende prn9, che vive in una fotografia');
+    await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(() => !state.nodes.some((n) => n.id === 'prn10'), null, { timeout: 5000 });
+    const dopo = await page.evaluate(() => ({ seq: state.idSeq && state.idSeq.prn, prossimo: _nextNodeId('printer') }));
+    assert.strictEqual(dopo.seq, 10, 'annullato l\'apparato, il suo numero resta dato');
+    assert.strictEqual(dopo.prossimo, 'prn11');
+    assert.deepStrictEqual(c.errs, [], 'nessun errore nella pagina: ' + c.errs.join(' | '));
+  } finally { await chiudi(c); }
+});

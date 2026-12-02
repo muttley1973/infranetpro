@@ -19,6 +19,7 @@ import { addrFamily } from '../lib/cidr.js';   // cos'e' un indirizzo: una defin
 import { forgetFromRead } from '../lib/field-provenance.js';   // la regola: scrivere a mano toglie la provenienza «copiato dalla lettura»
 import { shortcutAction, isTextEditingTarget } from '../lib/undo-history.js';   // quale tasto e' annulla/ripeti, e quando il tasto e' del campo di testo
 import { repairUnsafeIds } from '../lib/id-safety.js';   // un id è un nome, non HTML: lo stato caricato con id strani viene riparato (e i riferimenti con lui)
+import { nodeIdMax, mergeNodeIdSeq, nextNodeIdFor } from '../lib/node-ids.js';   // un numero di id dato non si ridà più (state.idSeq): la Time Machine accoppia per id
 import { identityLockFlag } from '../lib/identity-reconcile.js';   // modello/matricola/firmware: scritti a mano, il loro lucchetto si chiude
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: chiamate prima bare-global
 import { renderProps } from './app-properties.js';   // idem
@@ -972,34 +973,29 @@ function _idPrefixForType(type){
     return NODE_ID_PREFIX[type] || 'n';
 }
 
+// Il prossimo id di un tipo: più alto di ogni id in uso E dell'ultimo numero che il progetto ha dato (`state.idSeq`, che non torna
+// mai indietro: lib/node-ids.js). Prima era «il più alto in uso + 1»: cancellato l'ultimo apparato di un tipo, il successivo ne
+// riprendeva l'id, e la Time Machine — che accoppia allora e adesso per id — mostrava l'apparato tolto come «cambiato».
 export function _nextNodeId(type, usedIds){
     const used = usedIds || new Set((state.nodes || []).map(n => String(n.id || '')));
     const prefix = _idPrefixForType(type);
-    let max = 0;
-    const rx = new RegExp(`^${prefix}(\\d+)$`);
-    for (const id of used) {
-        const m = String(id).match(rx);
-        if (!m) continue;
-        const n = parseInt(m[1], 10);
-        if (Number.isFinite(n) && n > max) max = n;
-    }
-    let seq = max + 1;
-    let candidate = `${prefix}${seq}`;
-    while (used.has(candidate)) {
-        seq++;
-        candidate = `${prefix}${seq}`;
-    }
-    used.add(candidate);
-    return candidate;
+    const r = nextNodeIdFor(prefix, used, state && state.idSeq);
+    used.add(r.id);
+    if (state) state.idSeq = mergeNodeIdSeq(state.idSeq, { [prefix]: r.n });
+    return r.id;
 }
 
+// La rinumerazione e' DETERMINISTICA (stesso documento → stessi id): una fotografia aperta nella Time Machine passa di qui come il
+// progetto al caricamento, e i due restano accoppiati. Parte dal contatore del progetto (`idSeq`), cosi' un id rinumerato non
+// riprende quello di un apparato cancellato.
 function _normalizeProjectNodeIds(s){
     if (!s || !Array.isArray(s.nodes) || !s.nodes.length) return;
 
     const idMap = Object.create(null);
     const oldNodeIds = new Set(s.nodes.map(n => String(n?.id || '')).filter(Boolean));
     const used  = new Set();
-    const counters = Object.create(null);
+    // Il contatore parte dall'ultimo numero dato (state.idSeq): un id rinumerato non riprende quello di un apparato cancellato.
+    const counters = Object.assign(Object.create(null), mergeNodeIdSeq(s.idSeq, null));
     const toReassign = [];
 
     // 1) Mantiene gli ID già coerenti con il tipo (es. wp1, sw2), se univoci.
@@ -1033,6 +1029,8 @@ function _normalizeProjectNodeIds(s){
         used.add(next);
         n.id = next;
     }
+    // Il contatore del progetto ricorda i numeri dati qui e quelli che ha (un progetto vecchio lo riceve adesso).
+    s.idSeq = mergeNodeIdSeq(mergeNodeIdSeq(s.idSeq, counters), nodeIdMax(s.nodes));
 
     const remapPid = (pid) => {
         const p = String(pid || '');

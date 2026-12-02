@@ -12,6 +12,7 @@ import { renderAll } from "./app-render-core.js";
 import { isReadOnly } from "./app-viewer-lock.js";   // un visualizzatore (o chi guarda il PASSATO) non annulla, non ripete e non sporca: non puo' salvare
 import { saveProject } from "./app-core.js";   // ciclo benigno: solo a runtime (autosave debounced)
 import { photo, outsidePhoto, rebuild, record, undo as _undoStep, redo as _redoStep, canUndo, canRedo } from "../lib/undo-history.js";   // il modello di annulla/ripeti (puro, provato a parte)
+import { mergeNodeIdSeq } from "../lib/node-ids.js";   // il contatore degli id non torna indietro con annulla
 // Bare globals (no-undef OFF): _history/_histIdx/state/_isDirty/selId/selType/highPath
 // (proxy store) - renderRackTabs/updateTransforms (window, app-search-zoom-rack) -
 // appendAudit (lib/audit-log.js) - _currentUser (store).
@@ -87,7 +88,11 @@ export function recordSnapshot(snap) {
 // dallo stato CORRENTE, tranne quelle di un punto che le porta con se' (v. _outside).
 function _restoreSnapshot(snap) {
     const kept = _outside.get(snap);
+    const seq = state && state.idSeq;
     state = rebuild(snap, kept ? Object.assign({}, state, kept) : state);   // `kept` vince sulle cinque chiavi; l'ordine resta quello dello stato vivo
+    // Il contatore degli id NON torna indietro con annulla: un apparato creato e annullato ha usato il suo numero (un salvataggio
+    // automatico puo' averlo gia' messo in una fotografia), e un numero ridato accoppia due apparati diversi nella Time Machine.
+    if (seq || state.idSeq) state.idSeq = mergeNodeIdSeq(state.idSeq, seq);
     _invalidateIdx();
     _resetSelection(); renderRackTabs(); updateTransforms(); renderAll();
 }

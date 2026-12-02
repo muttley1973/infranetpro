@@ -20,10 +20,13 @@
 //   clearSnapshots(id)                                  → quante ne ha eliminate (TUTTE, anche quelle con nome: e' un gesto esplicito dell'amministratore)
 // e, per le altre due liste che la finestra Storia mostra: clearTimeline(id) → quante righe, clearAudit(id) → quante voci. Eliminano e basta: la RIGA
 // DI TRACCIA («Storia azzerata», chi, quando) la scrive la rotta con saveAudit, mai l'archivio.
-// Il record e' PIATTO e fatto di scalari: { id, at, by, label, reason, sizeGz, nodes, links } = una riga di tabella.
+// Il record e' PIATTO e fatto di scalari: { id, at, by, label, reason, sizeGz, nodes, links, idTop } = una riga di tabella.
 // `nodes` e `links` (i conteggi grezzi di state.nodes e state.links) li calcola `tmStateCounts` (lib/time-machine.js) AL PUT:
-// la curva della Time Machine non apre ogni blob. Le fotografie nate prima li ricevono da `listSnapshots(id, { withCounts: true })`,
-// una volta sola (in SQL: un UPDATE sulle righe con nodes NULL). `at` e' UTC senza fuso: si legge con `tmParseAt`.
+// la curva della Time Machine non apre ogni blob. `idTop` sono gli id piu' alti per prefisso, come testo («ap9 pc35 prn9»,
+// `nodeIdTopText` in lib/node-ids.js): l'app ne alza il suo contatore, cosi' un id di un apparato che esiste in una fotografia
+// non viene ridato a un apparato nuovo (la Time Machine accoppia per id). Le fotografie nate prima ricevono conteggi e `idTop` da
+// `listSnapshots(id, { withCounts: true })`, una volta sola (in SQL: un UPDATE sulle righe con nodes o idTop NULL). `at` e' UTC
+// senza fuso: si legge con `tmParseAt`.
 // La POLITICA di conservazione non e' qui: e' `snapThin` in lib/snapshot-retention.js, uguale per ogni archivio; l'archivio la applica
 // (a ogni putSnapshot e su richiesta) e cancella i record scartati. Le route NON toccano file: parlano solo con quest'interfaccia.
 //
@@ -43,6 +46,7 @@ const RENAME_WAIT_MS = 20;
 const path = require('path');
 const zlib = require('zlib');
 const { tmStateCounts } = require('../lib/time-machine.js');   // i conteggi (nodi, cavi) di una fotografia: una definizione sola
+const { nodeIdTopText } = require('../lib/node-ids.js');       // gli id piu' alti per prefisso di una fotografia (il contatore dell'app non li ridà)
 const { SNAPSHOT_CAP, SNAP_KEEP_ALL_MS, SNAP_HOURLY_MS, SNAP_DAILY_MS, SNAP_WEEKLY_MS, SNAP_MIN_GAP_MS, snapThin } = require('../lib/snapshot-retention.js');
 
 function removeProjectHistory(baseDir, projectId) {
@@ -200,23 +204,25 @@ function createFsHistoryStore(opts = {}) {
       const counts = tmStateCounts(stateObj);
       const rec = { id, at: (meta && meta.at) || '', by: (meta && meta.by) || 'sistema',
                     label: (meta && meta.label) || '', reason: (meta && meta.reason) || '', sizeGz: gz.length,
-                    nodes: counts.nodes, links: counts.links };
+                    nodes: counts.nodes, links: counts.links, idTop: nodeIdTopText(stateObj && stateObj.nodes) };
       const metas = _readLines(_snapIndex(projectId)).concat([rec]);
       _applySnapPrune(projectId, metas, Date.now());
       return rec;
     },
-    // Con `{ withCounts: true }` le fotografie nate PRIMA dei conteggi (nodes, links) li ricevono ora, una volta per tutte: si
-    // legge il loro blob, si scrive il numero nell'indice. Un blob illeggibile resta senza (e si riprova alla prossima richiesta).
+    // Con `{ withCounts: true }` le fotografie nate PRIMA dei conteggi (nodes, links) o degli id piu' alti (idTop) li ricevono ora,
+    // una volta per tutte: si legge il loro blob, si scrive nell'indice. Un blob illeggibile resta senza (e si riprova alla prossima
+    // richiesta).
     listSnapshots(projectId, o = {}) {
       // Indice cronologico (ASC). Filtra i record il cui blob è sparito (coerenza).
       const metas = _readLines(_snapIndex(projectId));
-      if (o && o.withCounts && metas.some(m => !(Number.isFinite(m.nodes) && Number.isFinite(m.links)))) {
+      const completo = (m) => Number.isFinite(m.nodes) && Number.isFinite(m.links) && typeof m.idTop === 'string';
+      if (o && o.withCounts && metas.some(m => !completo(m))) {
         let changed = false;
         for (const m of metas) {
-          if (Number.isFinite(m.nodes) && Number.isFinite(m.links)) continue;
+          if (completo(m)) continue;
           const st = _readBlob(projectId, m.id);
           if (!st) continue;
-          const c = tmStateCounts(st); m.nodes = c.nodes; m.links = c.links; changed = true;
+          const c = tmStateCounts(st); m.nodes = c.nodes; m.links = c.links; m.idTop = nodeIdTopText(st.nodes); changed = true;
         }
         if (changed) _atomicWrite(_snapIndex(projectId), metas.map(m => JSON.stringify(m)).join('\n') + '\n');
       }

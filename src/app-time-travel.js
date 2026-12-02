@@ -170,6 +170,9 @@ export async function enterTimeTravel(meta) {
 
     const vivo = _tt ? _tt.live : store.state;
     const mostrato = store.state;                                          // quello che si vede ora (il vivo, o un passato precedente)
+    // La fotografia passa dalla STESSA migrazione del caricamento: un id fuori forma (un import da NetBox salvato prima di riaprire
+    // il progetto) viene rinumerato come lo e' stato quello del progetto di adesso, e il confronto (per id) li accoppia. Che un
+    // numero non venga ridato a un apparato diverso lo garantisce il contatore `idSeq` (lib/node-ids.js).
     const st = _migrateState(grezzo);
     st.bgImage = vivo.bgImage;                                             // l'asset di sfondo non e' nella fotografia
     st.auditLog = vivo.auditLog;                                           // il giornale e' append-only: si legge intero

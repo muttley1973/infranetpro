@@ -286,6 +286,9 @@ lib/                   Shared browser + test modules (the heart of the app)
   snapshot-retention.js  Which snapshots are kept: 48 h all · a week hourly · 90 days daily · a year weekly · then monthly,
                     named ones exempt, cap 600 (`snapThin`, `snapWorstCase`). A decision about time, not about the disk: any
                     history store — the file one today, SQLite tomorrow — calls it and deletes what it drops  (pure)
+  node-ids.js       A device id number is never given twice: `nextNodeIdFor` (above every id in use AND the project's
+                    counter `state.idSeq`, which never goes down), `mergeNodeIdSeq`, `nodeIdMax`, `nodeIdTopText` (the
+                    highest id per prefix as one scalar, kept in the snapshot index)  (pure)
   topo-lines.js frontpanel.js stack.js ha-pair.js
   fiber-slot.js     The fiber drawer, planned one slot at a time: the openings of each connector
                     (LC duplex/quad, SC, SC duplex, ST, FC, MTP/MPO), `fiberNodeLayout` — a uniform
@@ -970,7 +973,20 @@ embeds a device ID must be remapped on *both* sides or it dangles — in particu
 the port-side `ports[].lagGroup` and the `state.lagGroups` map keys go through one
 shared `remapLagId` helper so they stay aligned across formats (`snmp-lag-…`,
 `lldp-lag-a||b`, `lag-<id>-poN`). App-created projects already use canonical IDs,
-so this is a no-op for them; it only reshapes imported/generated projects.
+so this is a no-op for them; it only reshapes imported/generated projects. The
+renumbering is deterministic (same document → same ids), which is why a snapshot
+opened in the Time Machine goes through the same migration and stays paired with
+the live project.
+
+**A device id number is never given twice** (`lib/node-ids.js`). `state.idSeq` keeps,
+per prefix, the last number given (`{ prn: 9, pc: 35 }`, class `document`): `_nextNodeId`
+gives a number above it and above every id in use, the load renumbering starts from it,
+Undo never lowers it (`_restoreSnapshot` keeps the higher of before and after), and
+the Time Machine raises it with the highest ids of the snapshots (`idTop` in the
+snapshot index, filled in once for the older ones). Before 2.18.0 the next id was
+"highest in use + 1": deleting the last printer (`prn8`) gave `prn8` to the next one,
+and the Time Machine — which pairs then and now by id — showed the removed printer as
+*changed*.
 
 The server saves the main project with a temporary file, `fsync`, rename and `.bak`
 fallback. ⚠️ **The temporary is named after the write, not after the process** — a name per
@@ -2909,7 +2925,8 @@ and that both buttons are the topmost element at their centre.
 
 **"Only changes".** A button in the strip (the choice is remembered in `localStorage`) highlights what changed between THEN and NOW and dims the
 rest, on the plan, in the rack and on the cables: removed since = red, changed since = amber, added since = the green ghosts of the plan
-(they do not exist in the snapshot). `tmChangeMarks(snapshot, live, classifyField)` is computed once when entering the past; the three
+(they do not exist in the snapshot). `tmChangeMarks(snapshot, live, classifyField)` pairs then and now BY ID — so an id number is never
+given twice (`state.idSeq`, `lib/node-ids.js`) — and is computed once when entering the past; the three
 renderers only ask `tmMarkClass(store._timeTravel.marks, kind, id)` while `store._timeTravel.only` is on. "Changed" means a field of the
 `document` class (what a person writes) of the node, of its ports or of the cable — not the measures a Sync rewrites, not the position on
 the plan, not the `…Manual` locks (accounting, not configuration); an unclassified field counts as nothing ("I do not know" is not a change).
@@ -2948,9 +2965,10 @@ confirmation and BEFORE the safety point (`restoreSnapshot(..., { onConfirmed })
 cables of then or since (counted in the strip), nodes inside a rack (named in the strip).
 
 **Ready for SQLite.** The routes never touch a file: they talk to the `historyStore` interface, whose snapshot contract is written at the
-top of `server/history-store-fs.js`. A snapshot record is **flat and made of scalars** — `{ id, at, by, label, reason, sizeGz, nodes, links }` —
-i.e. one table row. `nodes`/`links` are computed at `putSnapshot` by `tmStateCounts`; the snapshots made before them get them from
-`listSnapshots(id, { withCounts: true })`, once (in SQL: an UPDATE of the rows where `nodes` is NULL). The retention is NOT in the file store:
+top of `server/history-store-fs.js`. A snapshot record is **flat and made of scalars** — `{ id, at, by, label, reason, sizeGz, nodes, links,
+idTop }` — i.e. one table row. `nodes`/`links` are computed at `putSnapshot` by `tmStateCounts`, `idTop` (the highest id per prefix as text,
+`"ap9 pc35 prn9"`) by `nodeIdTopText`; the snapshots made before them get them from `listSnapshots(id, { withCounts: true })`, once (in SQL:
+an UPDATE of the rows where `nodes` or `idTop` is NULL). The retention is NOT in the file store:
 it is `snapThin` in `lib/snapshot-retention.js`, and a test requires the file store to have no copy of it, so a SQLite store calls the same
 function and deletes what it drops. A thinned history instead of a deleted one is what makes the bar show an evolution at all: until
 now a snapshot older than 30 days was dropped; the cap (600) is recomputed from the windows by a test, because a count that quietly
