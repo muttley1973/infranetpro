@@ -2895,7 +2895,9 @@ none); it is **closed the first time** (it takes ~200 px from the map; the choic
 returns to the present is called **LIVE**.
 Five lanes, split by thin horizontal lines: nodes and cables over time (a step line each, **each on its own scale** — one shared scale
 flattened whichever varies less), one point per snapshot, the change journal (by category: add / remove / change / restore), the Verify
-runs. The lane NAMES are a fixed column to the left of the axis, not text on it: on the axis a line or a bar passed over the label. The
+runs. The lane NAMES are a column to the left of the axis, not text on it: on the axis a line or a bar passed over the label. The column
+is as wide as its longest name (at least 112 px): at a fixed 112 px, a wider font — DejaVu Sans, Linux's `system-ui` — cut "Verifications"
+short, which only the Linux CI saw (`E2E_FONT=Verdana` reproduces it on Windows). The
 lane heights are one table in `src/app-time-machine.js` (`LANES`); positions and dividers are computed from it, and nothing may reach the
 row of dates under the last lane (an e2e test measures texts and marks in two widths, two languages and several scales). The data is not new: the snapshots and the Verify rows come from the history store, the journal from
 `state.auditLog`. The wheel changes the window around the pointer (a year … 15 minutes), as in Prospix's timeline.

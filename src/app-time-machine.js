@@ -209,8 +209,10 @@ function _renderLanes() {
   const el = $('tm-lanes');
   if (!el || el.dataset.l === lang()) return;
   el.dataset.l = lang();
-  el.innerHTML = LANES.map(([k, h, key]) => '<span class="tm-lane" style="top:' + Y[k] + 'px;height:' + h + 'px" title="' + escapeHTML(t(key)) + '">' + escapeHTML(t(key)) + '</span>').join('') +
-    SEPS.map((y) => '<i class="tm-hsep" style="top:' + y + 'px"></i>').join('');
+  // In colonna, nell'ordine dell'asse: corsia, linea di 1 px, corsia… (le quote sono quelle di Y e SEPS per costruzione). La colonna e'
+  // larga quanto il nome piu' lungo (styles/14-time-machine.css): un carattere piu' largo non tronca piu' «Verifications».
+  el.innerHTML = LANES.map(([, h, key], i) => (i ? '<i class="tm-hsep"></i>' : '') +
+    '<span class="tm-lane" style="height:' + h + 'px" title="' + escapeHTML(t(key)) + '">' + escapeHTML(t(key)) + '</span>').join('');
 }
 
 function _renderAxis() {

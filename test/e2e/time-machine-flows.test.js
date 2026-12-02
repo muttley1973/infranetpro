@@ -59,6 +59,9 @@ async function avvia(opts) {
   const srv = await startServer();
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
   const ctx = await browser.newContext({ viewport: { width: 1500, height: 950 } });
+  // `E2E_FONT=Verdana`: il carattere dell'interfaccia al posto di `system-ui`. Sul runner Linux della CI `system-ui` è DejaVu Sans,
+  // più largo di Segoe UI: un testo che a Windows ci sta può toccare il vicino. Verdana ha misure vicine a DejaVu e c'è su Windows.
+  if (process.env.E2E_FONT) await ctx.addInitScript((f) => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = ':root{--font-ui:' + f + ' !important}'; document.head.appendChild(s); }); }, JSON.stringify(process.env.E2E_FONT) + ', sans-serif');
   const page = await ctx.newPage();
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));

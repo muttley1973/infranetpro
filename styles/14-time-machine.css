@@ -61,10 +61,11 @@
 .tm-date { font-size:var(--fs-xs); letter-spacing:.06em; text-transform:uppercase; }
 .tm-note { font-size:var(--fs-2xs); color:var(--text-muted); text-align:center; }
 
-/* i nomi delle corsie: una colonna fissa fuori dall'asse, cosi' nessuna linea o barra passa sopra una scritta */
-.tm-lanes { position:relative; flex:none; width:112px; margin-left:16px; border-right:1px solid var(--hairline); }
-.tm-lanes > * { position:absolute; }
-.tm-hsep { left:0; right:0; height:1px; background:var(--text-muted); opacity:.35; }
+/* i nomi delle corsie: una colonna fuori dall'asse, cosi' nessuna linea o barra passa sopra una scritta. Larga quanto il nome piu'
+   lungo (minimo 112 px): fissa a 112 px, con un carattere piu' largo (DejaVu Sans, il `system-ui` di Linux) «Verifications» usciva
+   troncato. Nomi e linee stanno IN COLONNA, nell'ordine e con le altezze dell'asse (corsia, linea di 1 px, corsia…): stesse quote. */
+.tm-lanes { position:relative; flex:none; min-width:112px; margin-left:16px; border-right:1px solid var(--hairline); display:flex; flex-direction:column; }
+.tm-hsep { flex:none; height:1px; background:var(--text-muted); opacity:.35; }
 .tm-axis { position:relative; flex:1 1 auto; min-width:0; overflow:hidden; cursor:grab; outline-offset:-2px; touch-action:none; }
 .tm-axis.drag { cursor:grabbing; }
 .tm-axis:focus-visible { outline:2px solid var(--accent); }
@@ -73,7 +74,7 @@
 .tm-grid.major { background:var(--panel-border); }
 .tm-tick { bottom:0; transform:translateX(-50%); font-size:var(--fs-2xs); color:var(--text-muted); white-space:nowrap; }
 .tm-tick.major { color:var(--text-main); font-weight:700; }
-.tm-lane { left:0; right:10px; display:flex; align-items:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-2xs); font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-muted); }
+.tm-lane { flex:none; box-sizing:border-box; padding-right:10px; display:flex; align-items:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:var(--fs-2xs); font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--text-muted); }
 .tm-curve { left:0; overflow:visible; pointer-events:none; }
 .tm-curve path { fill:none; stroke-width:2; vector-effect:non-scaling-stroke; }
 .tm-curve .n { stroke:var(--accent); }
