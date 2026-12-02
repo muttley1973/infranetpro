@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>78 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>80 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>81 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>83 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -121,7 +121,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 22 illustrated chapters — 78 pages in Italian, 81 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 80 pages in Italian, 83 in English.</sub>
 </p>
 
 <p align="center">
@@ -190,6 +190,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - **VMs under their host** — hypervisor, home lab, storage array or NAS: a VM list plus a VM card (identity, network, resources, handover), several vNICs, optional SNMP polling kept apart from what you declared. The Verify run records beside the state you declared whether the network sees the VM (an answer is proof, silence is not), and a yellow icon says when the two disagree; an optional switch lets the run set the state, never over one you set by hand. A VM can declare its life cycle (planned, staged, failed, decommissioning), and the Verify run does not accuse one of vanishing from the network. Drag a discovered tile onto its host to absorb it; a machine is documented once.
 - Operating-system logos, only from an authoritative source; nothing when the OS is unknown.
 - **A card when you rest the pointer on a floor-plan device** — the logo of the OS you declared before the name; then type, brand and model, the assigned user, address, MAC, VLAN and **where the cable ends**: the device or switch port it reaches through wall sockets and patch panels, not the socket in the middle. A state line appears only when something measured it, with the word and the reason; a missing fact is simply not shown. Read-only: it changes neither the selection nor the project.
+- **Time Machine — how the project changed over time, and how it was** — a bar under the map (closed at first, open it from its tab; the rack keeps its full height): the number of nodes and cables over time, a point for every snapshot of the project, the change journal and the Verify runs. The **mouse wheel zooms the time window** around the pointer, from a year down to 15 minutes; Shift + wheel or dragging scrolls it. Click a snapshot and the page shows the project **as it was, read-only** — plan, rack and properties — with a strip under the bar and a *Changes* tab in the right panel that says what changed since, field by field (*before → after*; a click takes you to the field), with what a Sync merely filled in kept apart; *Back to now* gives the live state back, unsaved work included, and *Restore this version…* first saves the project as it is now. Snapshots are thinned, never thrown away: all of the last 48 hours, then hourly for a week, daily for three months, weekly for a year, monthly after. Administrators only.
 - Sub-header with breadcrumb, active VLAN filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
 
 **🏢 Multi-site**
@@ -258,7 +259,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~78-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~80-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 

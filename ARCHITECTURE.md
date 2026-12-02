@@ -276,6 +276,16 @@ lib/                   Shared browser + test modules (the heart of the app)
                     what WRITES  (pure)
   floor-tip.js      The card on a floor-plan device: `farEnds` (where a cable really ends, beyond wall sockets and
                     patch panels) and `floorTipModel` (the rows, and the state line only when something measured it)  (pure)
+  time-machine.js   The Time Machine bar, without the page: `tmParseAt` (the server's stamps are UTC with no zone — the ONE
+                    reader), the scales (a year … 15 minutes), the axis ticks, how close points merge into a number, the step
+                    curves of nodes and cables, the category of a journal entry, `tmDiffKeys` (added / removed / kept by id),
+                    `tmStateCounts` (the node and cable counts of a snapshot), `tmChangeMarks` (what changed since, field by field: removed /
+                    modified / **learned**, by the fields a PERSON writes — the `document` class of `lib/project-schema.js` — never
+                    measures; plus the project settings that are not on a node), `tmMarkClass`, and how a change is TOLD:
+                    `tmFieldLabelKey`, `tmValueText`  (pure)
+  snapshot-retention.js  Which snapshots are kept: 48 h all · a week hourly · 90 days daily · a year weekly · then monthly,
+                    named ones exempt, cap 600 (`snapThin`, `snapWorstCase`). A decision about time, not about the disk: any
+                    history store — the file one today, SQLite tomorrow — calls it and deletes what it drops  (pure)
   topo-lines.js frontpanel.js stack.js ha-pair.js
   fiber-slot.js     The fiber drawer, planned one slot at a time: the openings of each connector
                     (LC duplex/quad, SC, SC duplex, ST, FC, MTP/MPO), `fiberNodeLayout` — a uniform
@@ -668,8 +678,19 @@ src/app-org-context.js "Where am I": answers whether the OPEN project is a site 
 src/app-viewer-lock.js `isViewer()` and the page lock for a viewer account: the properties panel and the automation popover
                        read-only, the shell's writing commands switched off, the library not draggable, and a MutationObserver
                        that applies it again after every redraw. The rule itself is lib/viewer-lock.js.
+src/app-guide.js       The "Guide" tab of the right panel: one topic per panel (`lib/guide-topics.js`), opened on the one of where you come from; "Open the chapter" (`/manual/<lang>#page=N`), "Open the full guide" and "Close the guide".
+server/routes/manual.js `GET /manual/it|en`: one of two fixed PDFs chosen by a whitelist, or a redirect to the public repository where the file is not shipped.
 src/app-floor-tip.js   The card on a floor-plan device: reads the project, draws `#floor-tip`, places it. Read-only — it never
                        touches the selection or the document.
+src/app-time-machine.js  The Time Machine bar (`#tm-div` + `#time-machine`): loads the snapshots and the Verify rows, draws the five lanes,
+                       the wheel / drag / keyboard that move and zoom the window, the tab that hides it. Listens to `inp:project-loaded`,
+                       `inp:snapshot-created`, `inp:timeline-appended`, `inp:timetravel`.
+src/app-time-travel.js The page shows the PAST: swaps `store.state` with a snapshot (the live state stays in `_tt.live`), the strip under the bar, the
+                       ghosts on the plan, `exitTimeTravel`. `store._timeTravel` says it to everybody.
+src/app-time-changes.js The "Changes" TAB of the right panel (`#tab-changes` / `#changes-panel-wrap` / `#tt-changes`, only while looking at the past): the list of what
+                       changed, the click on a field that goes to it in the Properties panel, and the "changed after this point" card.
+                       Read-only: it shows what `tt.marks` already holds.
+src/app-time-detail.js  How a change reads: the name of a field, `before → after`, the "read by Sync" tag, as HTML and as plain text (the node's `title`).
 src/_bridge.js         Migration bridge: win.* read, expose() publish (sparirà a fine migrazione)
 src/store.js           Shared mutable view-state behind a proxy (state/selId/… ex-win.*)
 src/app-delegation.js  Delegated click/change/input listeners: data-act/change/input="key" → imported fn
@@ -2083,7 +2104,23 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
   (otherwise the gesture was wrong and the test proves nothing) and as a viewer it must not. It measures the project's STATE, not
   the "modified" signal, which is silent for a viewer. A unit test (`test/viewer-lock.test.js`) pins the rule and requires every
   `data-act` of `netmapper.html` to be classified as writing or not.
-- Which files `npm run e2e` runs: `critical-flows`, `touch` and `xss-fuzz`. The others (`device-type-list`, `discover-ranges`,
+- Time Machine, History and Guide (`test/e2e/time-machine-flows.test.js`, eleven flows): the bar (closed at first, opens, the **wheel** changes the window from a year to
+  15 minutes, Shift + wheel and dragging scroll it, the choice is remembered); the **past** (a click on a snapshot shows it, no gesture
+  changes it, and the project on the server is NOT touched — not by Ctrl+S, not by the button, not by an **autosave that was already
+  armed** and fires while the past is on screen, which is the only road the inner guard of `saveProject` closes; going back to now gives
+  the live state back with its unsaved edits); restoring from the banner (the safety point photographs the live state, not the past);
+  switching project while in the past; the topology of the cables seen in the past (and its network refresh not starting); the lanes
+  measured (no text or mark touches another, in two widths and two languages; the bar aligned to the map, the rack untouched, the bar
+  hidden when the map is too narrow); **the detail of the changes** (the comparison field by field; the **Changes tab** of the right panel with its count; "Show on the map" that keeps
+  you in the tab; a click on a field that opens the Properties panel with that field in view and a flash — a device, a port, a cable; the card in the
+  properties panel; the hint on the device; "completed by Sync" apart; no credential anywhere; the strip and the header measured at two widths:
+  nothing touches a button, the legend sits in the Time Machine header and is never cut, icons only when the map column is narrow);
+  **the History trash** (the three lists emptied with a confirmation that says the numbers, Cancel leaves everything, one trace line stamped by
+  the server, the bar re-reads, no trash in the past, none for a viewer, and the DELETE refused to non-admins); **the Guide tab** (a complete tab, label always
+  visible even with five tabs; it opens on the topic of the panel you come from — general at start, Rack, Device, Port or Cable by what is selected in Properties, Assistant —
+  the row of topics changes it with the focus kept, the chapter button opens the manual at its page in the page language, "Close the guide" goes back to the tab you came from); no bar for a viewer. The history is seeded on disk with
+  the dates wanted (the server helper returns `projectsDir`; `avvia({ fotografie })` takes a snapshot of its own). Each guard was proved by removing it: ten mutants, all killed — among them Undo and Redo alone, which only a check after EACH key can see (pressed as a pair they undo each other and the final state looks untouched). The detail of the changes has thirteen more, all killed: a reading fill taken for a change, a credential in the detail, the lock flags counted, the list covering LIVE, no card, no hint, the first Esc leaving the past, the list surviving the exit, the strip never compact.
+- Which files `npm run e2e` runs: `critical-flows`, `touch`, `xss-fuzz` and `time-machine`. The others (`device-type-list`, `discover-ranges`,
   `fiberdrawer-composer`, `floor-tip-hover`, `viewer-panel`) are run by name: `RUN_E2E=1 node --test test/e2e/<file>.test.js`.
 - `test/smoke-ui.test.js` still asserts UX markers in the rendered HTML inside the
   DOM stub. For *manual* visual inspection in dev, `INFRANET_DEV_NO_AUTH=1` (see
@@ -2703,6 +2740,135 @@ be in one list or the other, so a new button cannot arrive unclassified.
 and an autosave on a project that had it on would have failed. The consequence is for the tests: they measure the project's STATE
 (`JSON.stringify(state)` without `floorView` / `rackView`), because the signal proves nothing for a viewer. Not verified: a real
 tablet (the long-press guard is in the code, the finger is emulated in Chrome).
+
+### The Time Machine: a bar, and the past in read-only
+
+**The bar** is two elements in `#floor-col`, the centre column, UNDER the map — `#tm-div` (the edge with the tab that hides or shows it) and
+`#time-machine`. It is as wide as the MAP, not as the page: the rack on the right (and the palette on the left) keep their full height,
+which is what a bar under the whole page took away. Exports are built from the project data, not from the DOM, so the bar never enters
+them. It is hidden in the Overview and Multi-site views, under 1100×680 px, for a viewer, and when the map column is narrower than 520 px
+(`_watchColumn` sets `data-tm-narrow`: rack and palette open on a small screen leave the axis no room, and an empty bar is worse than
+none); it is **closed the first time** (it takes ~200 px from the map; the choice is kept in `localStorage`). The bar sits above
+`#cable-overlay` (z-index 65 > 60), which draws cables over the whole export area. The left column (clock) is 132 px; the button that
+returns to the present is called **LIVE**.
+Five lanes, split by thin horizontal lines: nodes and cables over time (a step line each, **each on its own scale** — one shared scale
+flattened whichever varies less), one point per snapshot, the change journal (by category: add / remove / change / restore), the Verify
+runs. The lane NAMES are a fixed column to the left of the axis, not text on it: on the axis a line or a bar passed over the label. The
+lane heights are one table in `src/app-time-machine.js` (`LANES`); positions and dividers are computed from it, and nothing may reach the
+row of dates under the last lane (an e2e test measures texts and marks in two widths, two languages and several scales). The data is not new: the snapshots and the Verify rows come from the history store, the journal from
+`state.auditLog`. The wheel changes the window around the pointer (a year … 15 minutes), as in Prospix's timeline.
+
+**`nodes` and `cables` are raw counts** of `state.nodes` and `state.links` — the same the Verify writes in `totals` — so the bar says
+"nodes", never "devices": the sub-bar's "devices" is another definition (rooms and pure passives out). **A stamp `at` is UTC with no zone**
+(`utils.timestamp()`); `Date.parse` reads that form as LOCAL time and shifts a point by 1–2 hours, so every reader goes through `tmParseAt`.
+The History window did not, and showed its times early; it does now.
+
+**The past.** A click on a snapshot calls `enterTimeTravel`: the live state — unsaved edits included — stays in `_tt.live`, the snapshot
+(migrated like a project just opened, with the background image and the journal carried from the live state, and the view — pan, zoom,
+current rack — carried so you look at the same place) takes its place in the page, the runtime that `resetProjectRuntime` clears is put
+aside (found by comparing the store before and after, so a new field is covered without touching a list) and `store._timeTravel` tells
+everybody. The page is read-only by the viewer's rule (`isReadOnly()` = viewer OR past; `enterPastLock` is the reversible lock; `body.time-travel`
+is what the delegation guard reads) plus three commands (`PAST_OFF_ACTS`: the assistant, whose drafts apply to the document, and the snapshot buttons of the History
+window, whose "current" state is the past). **The topology is NOT blocked**: opened with the normal click it reads only the documented
+cabling and the neighbours saved IN the project (`topoCache`) — those of then — and draws them on the plan and the rack; only its
+REFRESH (right click, `discoverTopology(true)`) asks the network of NOW, and that one does not start. Entering the past calls
+`_restoreTopoSession` (the cache becomes the snapshot's), leaving it resets the runtime FIRST and then puts the live one back, so what
+was switched on in the past (the topology, a VLAN filter) does not stay. A **strip** under the bar (`#tt-banner`, the element after
+`#time-machine`: the title on the left; on the right the buttons "List" (opens the Changes tab, with the number of items), "Only changes", "Restore…" and, last and in the corner, "Back to live" — they wrap below the title when it would not have ~280 px, and become icons when the map column is under 960 px, `data-tm-compact`) says where you are.
+The **legend** of the colours (as it was / added / removed / changed since) is not in the strip: it sits in the **header of the Time Machine window**, right after the summary ("… +1 device"), left-aligned, only while looking at the past. Each entry has a long and a short label; in a narrow column the short ones show and "as it was" goes (the header already holds the title, the window, the tools and LIVE), and the summary hides itself instead of being left as an "S…".
+It opens and closes WITH the bar (closed, the "Past" sign in the sub-bar still takes you back). It is OUTSIDE the plan on purpose: it first
+lived inside `#floorplan`, and the VLAN filter (top right of the plan, as wide as its pills, above it in the stack) covered it — and
+"Back to now" with it. An e2e test loads the filter with pills and checks that the strip is below the bar, outside the plan, aligned to it,
+and that both buttons are the topmost element at their centre.
+
+**"Only changes".** A button in the strip (the choice is remembered in `localStorage`) highlights what changed between THEN and NOW and dims the
+rest, on the plan, in the rack and on the cables: removed since = red, changed since = amber, added since = the green ghosts of the plan
+(they do not exist in the snapshot). `tmChangeMarks(snapshot, live, classifyField)` is computed once when entering the past; the three
+renderers only ask `tmMarkClass(store._timeTravel.marks, kind, id)` while `store._timeTravel.only` is on. "Changed" means a field of the
+`document` class (what a person writes) of the node, of its ports or of the cable — not the measures a Sync rewrites, not the position on
+the plan, not the `…Manual` locks (accounting, not configuration); an unclassified field counts as nothing ("I do not know" is not a change).
+
+**What changed, told field by field.** The same comparison keeps `detail` (`{ scope, key, before, after, how, by }`): `how` is filled / cleared /
+changed, `by` is `'read'` ONLY when the record says a reading wrote the current value (`fieldOrigin` in `lib/field-provenance.js`: the
+`copiedFromRead` mark, a field that only a reading writes, a LAG group named `snmp-lag-` / `lldp-lag-`) — never "a person wrote it"; when the
+record does not say, it is `null`. A field that a reading only **filled** (`filled` + `read`) is something the app LEARNED, not something the
+network did: a node whose only differences are of this kind is `learned`, not `mod`. It is outside the highlight (dimmed) until you tick
+"Also show nodes completed by Sync" in the list (remembered, `inp-tt-learned`; the legend then gets its own entry), but the strip always says
+how many there are — nothing is hidden in silence. A reading that CHANGES a value (an upgraded firmware, another port VLAN) stays a change.
+Inside a node nothing is compared "whole", because it would carry measures and secrets in: `spec` sub-field by sub-field (class `spec`); `vms`
+by id without what the network writes (`proof`, `stateAuto`, `snmpSeen`, `snmpError`) and without the credentials (`integration`, `snmp`) — VMs
+have no class of their own yet, so that list is the same caution as the export's, and a test requires that whatever `lib/project-format.js`
+strips from a VM is also in it; `radios` by radio and by SSID. Outside the nodes, `other` holds the settings a network engineer calls
+"the configuration": VLAN names and roles (management, voice, guest, native), subnets and prefixes, racks (not their position), LAG groups and
+modes, health thresholds — the view (zoom, pan, current rack, background) never counts. They have no place on the map: they are in the list only.
+Three places tell it: the **Changes tab** (the fourth tab of the right panel, `#tab-changes`, hidden outside the past; `switchRightTab` announces every change of
+tab with `inp:right-tab` and `src/app-time-changes.js` draws the list when it is its turn; it shows devices, cables and settings, a row opens on its
+fields, the crosshair selects the item on the map WITHOUT leaving the tab, and a click on a FIELD goes to it: it selects the device, the port or the cable,
+opens the Properties tab and brings the field into view with a flash — each family of fields has its own attribute in the panel: `data-nfield` /
+`data-field`, `data-pfield`, `data-lprop`, `data-vm-field`, and the device name is the exception, `data-change="floor-id"`; a person's forced twin
+`…Ovr` is tried too); the **card** at the top of the Properties panel (`renderProps` fires `inp:props-rendered` only while looking at the past; a
+device shows its ports' fields too, a port its own, a cable its own; its rows are clickable as well); and the `title` of the device on the plan and
+in the rack. ⚠️ A redraw with something selected switches to Properties by itself (`_activatePropsTab`), so the checkbox and "Only changes" go through
+`keepChangesTab`. The flash starts 150 ms after the jump, once the panel has finished redrawing. The comparison is indexed by device (`_portIndex`): it
+was O(devices × ports) and took 2.2 s on 500 devices and 12,000 ports; now 64 ms.
+
+**Guards, in order of gravity.** (1) **Never write the past to the project**: `saveProject` returns if `store._timeTravel` — below every
+caller; Ctrl+S and the button are stopped earlier, but an autosave **already armed** fires while the past is on screen, and the ETag would
+match: the server would accept an old version over the true one. Leaving the past re-arms it if the live state is dirty. (2) The monitor
+scheduler is blocked (`isBlocked`) and a Sync/Verify in progress refuses the trip: measurements of NOW must not land on nodes of THEN.
+(3) Undo / Redo / Delete / drags / the library: `isReadOnly()` stops them where they start, and `markDirty` is silent. (4) Loading another
+project dismisses the past (`loadProject` calls `_timeTravel.abandon()`); restoring from the strip puts the live state back AFTER the
+confirmation and BEFORE the safety point (`restoreSnapshot(..., { onConfirmed })`), so the safety point photographs now. What is NOT drawn:
+cables of then or since (counted in the strip), nodes inside a rack (named in the strip).
+
+**Ready for SQLite.** The routes never touch a file: they talk to the `historyStore` interface, whose snapshot contract is written at the
+top of `server/history-store-fs.js`. A snapshot record is **flat and made of scalars** — `{ id, at, by, label, reason, sizeGz, nodes, links }` —
+i.e. one table row. `nodes`/`links` are computed at `putSnapshot` by `tmStateCounts`; the snapshots made before them get them from
+`listSnapshots(id, { withCounts: true })`, once (in SQL: an UPDATE of the rows where `nodes` is NULL). The retention is NOT in the file store:
+it is `snapThin` in `lib/snapshot-retention.js`, and a test requires the file store to have no copy of it, so a SQLite store calls the same
+function and deletes what it drops. A thinned history instead of a deleted one is what makes the bar show an evolution at all: until
+now a snapshot older than 30 days was dropped; the cap (600) is recomputed from the windows by a test, because a count that quietly
+becomes the real rule is the lesson of the Verify timeline.
+
+**The History trash.** The History window (Changes · Verify · Restore) has a trash button at the right of its tab row: it empties the list in view. The
+three lists live in three places, so there are three admin-only routes — `DELETE /api/projects/:id/history/audit` (the change journal, `audit.json`),
+`…/timeline` (the Verify rows, `timeline.jsonl`) and `…/snapshots` (the index and every `<digits>.json.gz`, the named ones too) — each backed by
+`clearAudit`, `clearTimeline`, `clearSnapshots` on the store, which the contract at the top of `server/history-store-fs.js` lists (a SQLite store has to
+have them). They delete and return how many there were; nothing else of that project, and nothing of another one, is touched. ⚠️ A journal that can be
+emptied without leaving anything is a hole: every clearing writes ONE line `history-clear` ("History cleared") into the journal, stamped by the SERVER (the
+session user and the authoritative time — the client only sends the description, cut to 200 characters). For the Changes list that line is all that
+remains; for the other two it is appended. The button is hidden for a viewer and in the past (`isReadOnly()`; `storia-clear` is also in
+`PAST_OFF_ACTS`), switched off while the list has not arrived or is empty, and the confirmation says the numbers in a form that works for one and for many
+("entries: 3", "total: 4, named: 1", "rows: 500+" when the list shows only the last 500) and that it cannot be undone. After it the Time Machine re-reads
+(`inp:history-cleared`).
+
+### The Guide tab
+
+A fifth tab of the right panel, `#tab-guide`, a complete tab like the others (the "?" icon and the word "Guide", always visible; when the Time Machine adds its "Changes" tab the five share the bar by content width instead of equal widths, so none is cut — `#right-tab-bar:has(#tab-changes:not([hidden]))` in `06-panels.css`), with the panel
+`#guide-panel-wrap` drawn by `src/app-guide.js` each time it comes into view. It is **not one text but one topic per panel** — General, Rack, Device, Port, Cable,
+Assistant, Time Machine, the list in `lib/guide-topics.js` — and it opens on the topic of **where you come from**: `guideTopicFor({ tab, selType })` takes the
+last right-panel tab the user was in (`switchRightTab` announces every change with `inp:right-tab`; `null` until one is chosen, because at start the Rack tab is
+there by default, not by choice → General) and, for Properties, what is really selected (`selType` only when `selId` is set): node, VM or PDU outlet → Device,
+port → Port, cable → Cable, nothing → General; Rack → Rack, Assistant → Assistant, Changes → Time Machine. A row of topic buttons (`data-act="guide-topic"`,
+`aria-pressed` on the one in view) moves to the others; after the redraw the keyboard focus stays on the clicked button (⚠️ the selector is
+`.guide-chip[data-topic]`: the container carries the same attribute and caught the focus once). The page shows a kicker, the topic title, the project and how
+many devices, the topic's lead, its numbered points (3 to 6; keys `guide.<topic>.<n>.t` and `.b`, both languages) and the buttons *Open the chapter “…”*,
+*Open the full guide* and *Close the guide* ("Close" goes back to the tab you came from, to Rack if that one is no longer there).
+
+**The Guide follows the manual** (rule of the user, 02/12/2026: whenever the PDFs are regenerated the Guide is updated too). Every topic lists the manual
+chapters it rests on (`chapters`: the fixed names `id="cap-…"` of the two HTML sources) and `reviewed`, the stamp of each chapter's text when the topic was
+last re-read. The manuals' build (`_local/tools/manuali/index.js`, run after the last render) rewrites `manual-index.json` next to the PDFs: for each chapter its
+fixed id, number, title and one-line description in both languages, the **real page** (found in the PDF by the unique description, as `toc.js` does) and the
+**stamp** (a hash of the Italian and English text, without the chapter number). Three consumers: the server serves it at `GET /manual/index.json` (before
+`/manual/:lang`; a fixed file, 404 if absent) and the tab fetches it once to put the chapter's name and page on its button (`/manual/<lang>#page=N`; without the
+index the button is simply not there); `test/guide-manual.test.js` goes **red when a chapter changed and its topic did not**, naming both; and
+`node tools/guide-stamp.js --list` / `<topic>` shows what to re-read and confirms a re-read. ⚠️ Changing a stamp without re-reading the topic is a false
+signature: the command exists to confirm a reading, not to silence the test.
+
+The texts are `guide.*` in the dictionary, and `test/guide.test.js` pins that every topic is translated, that the commands the points name exist with that name
+in the dictionary (a guide that names a changed button is a guide that lies) and the rule that picks the topic. The route of the manual
+(`server/routes/manual.js`) chooses between `MANUALE_TECNICO_IT.pdf` and `TECHNICAL_MANUAL_EN.pdf` — never a path from the URL — and where the PDF is not
+shipped (the Docker image ignores `*.pdf`) it redirects to the same file in the public repository instead of answering 404.
 
 ### Touch input (tablet)
 
