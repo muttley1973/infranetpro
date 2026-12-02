@@ -338,7 +338,11 @@ test('clearAudit: elimina il giornale, ritorna quante voci c era, tocca solo il 
   assert.equal(store.readAudit(2).entries.length, 1, 'un altro progetto non si tocca');
   assert.ok(store.readPresence(1), 'la presenza dello stesso progetto nemmeno');
   assert.equal(store.clearAudit(1), 0, 'idempotente');
-  fs.writeFileSync(path.join(baseDir, '3'), 'x'); store.clearAudit(3);   // un progetto senza cartella non fa errori
+  // Un progetto senza cartella di storico: niente da eliminare, nessun errore, e la cartella non nasce. (Prima qui si scriveva un FILE
+  // `3` al posto della cartella: su Windows `rmSync(..., { force: true })` lo legge come «non esiste», su Linux risponde ENOTDIR, che
+  // `force` non copre — la CI della 2.18.0 era rossa su Node 22 solo per questo. Lo stato che il test voleva provare è l'assenza.)
+  assert.equal(store.clearAudit(3), 0);
+  assert.equal(fs.existsSync(path.join(baseDir, '3')), false, 'azzerare non crea la cartella di un progetto');
 });
 
 // ── Windows: rename sopra un file che un altro handle tiene aperto (EPERM/EBUSY/EACCES) e' un istante, non per sempre ─────────────────────────
