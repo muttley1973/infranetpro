@@ -1252,7 +1252,8 @@ the same poll that reads everything else, as the **last** entry of the OID table
 wall-clock cap sacrifices the tail first, and losing this one only means "not read". What it
 reads is always the **default tree** — on Cisco PVST+ that is VLAN 1, with RSTP it is every
 VLAN, with MSTP instance 0 — and the result says so (`scope: 'default'`) without naming a
-VLAN or a mode, because the mode is not read and nobody should guess it. That is also why
+VLAN or a mode, because nobody should guess them. The mode is a separate reading, and the scope
+is narrowed only where that reading proves it (see *which spanning-tree* below). That is also why
 two Cisco switches that each call themselves root on it are **not** in conflict: their
 trunks may not carry VLAN 1 at all, so there is no tree for them to disagree about.
 
@@ -1264,8 +1265,8 @@ with nothing — a Zyxel with spanning-tree off returns the bridge id as a 19-ch
 (`0/00:00:…`) and a root port that contradicts a zero cost; an Aruba CX OVA names a root that is
 none of its own MAC addresses; a Cisco core whose trunks carry no VLAN 1 returns an empty
 default tree while spanning-tree runs on the other VLANs. A placeholder read as data says false
-things, so one rule failing discards the whole reading: the bridge id is exactly 8 octets with a
-non-null MAC; a zero cost and a zero root port come together or not at all (one exception, measured
+things, so one rule failing discards the whole reading: the bridge id is 8 octets — or one of the text
+forms real devices write, described below — with a non-null MAC; a zero cost and a zero root port come together or not at all (one exception, measured
 and described below); and when the device
 says it is the root, that MAC must be one of **its own** (the base address plus every
 `ifPhysAddress`) — not the base address alone, which on the Cisco vIOS images is the same on three
@@ -1294,9 +1295,9 @@ it is the first thing a time budget drops), a blocked port the bridge cannot nam
 whose `ifOperStatus` was not read or reads `unknown(4)` (as for SNMP-M2, *not read* is not *down*).
 "None" is said only of a table read in full.
 
-It is **shown, not judged**. The switch's Properties get a card (root or "this device", priority,
-cost, root port, topology changes, blocked ports; "not read" for a declared switch the poll could
-not read), the port panel gets a neutral chip, and the LED gets a thin diagonal line from corner to
+It is **shown, not judged**. The switch's Properties get a card (the version — see below —, root or
+"this device", priority, cost, root port, topology changes, blocked ports; "not read" for a declared
+switch the poll could not read), the port panel gets a neutral chip, and the LED gets a thin diagonal line from corner to
 corner — in CSS on the generated front panel and as a `<line>` on a vector skin, one drawing in two
 renderers. It is deliberately not amber: on the ports amber already means "go and look", and a
 blocked port is redundancy doing its job. The mark does not grow on hover the way the other LEDs
@@ -1318,7 +1319,7 @@ state on a port that has link.
 The same pair of switches was then put in two other modes. In `rapid-pvst` the port the CLI calls
 `Altn BLK` (discarding) is read as `blocking`, so the mark stays; the standard subtree carries no
 RSTP version, so PVST+ and rapid-pvst cannot be told apart from it — the CLI was needed to know which
-one was running. In MSTP the reader gets the default tree as instance 0 (system id 0) with the long
+one was running (the Cisco reader described below now tells them apart). In MSTP the reader gets the default tree as instance 0 (system id 0) with the long
 path-cost method (20000 where PVST+ said 4), and a bridge that is **not** the root but sits in the
 root's region reads a cost of 0 *and* a root port, because its cost to the CIST root is external to
 the region. The rule above would have thrown that reading away and silently emptied every non-root
@@ -1341,8 +1342,9 @@ mark on another brand. Two limits came out of it, and they are written down rath
   a port the CLI calls Alternate Blocking, and the topology-change counter is not that VLAN's — so the
   reader says "no blocked ports" where there is one. A coherence rule that would tell the two apart was
   considered and dropped: the Aruba prints the root as the designated bridge even on its own designated
-  ports, so the rule would have thrown away valid MSTP readings. The planned answer for per-VLAN
-  implementations is a per-vendor reader, written only from a real capture.
+  ports, so the rule would have thrown away valid MSTP readings. The answer for per-VLAN
+  implementations is a per-vendor reader: the Aruba one is described below (*Aruba CX: MSTP or RPVST*), tried
+  on the lab on 2 December 2026.
 - **Two parallel cables between an Aruba and a Cisco in `rapid-pvst` kept the Cisco port in an RSTP
   dispute.** The Cisco logged `Dispute!`, a proposal and an agreement every few seconds, and the
   topology-change counters rose about every 30 seconds. It stopped with one cable and did not stop when
@@ -1351,6 +1353,130 @@ mark on another brand. Two limits came out of it, and they are written down rath
   sends from its alternate port was not captured, so no cause is claimed. The card's topology-change
   counter is the signal that shows it — a value that keeps climbing on a switch whose ports have not
   moved.
+
+#### Which spanning-tree: the version, and what it says about the scope
+
+The reading above says *who* runs the tree; `extractStpMode()` says *which* spanning-tree the switch
+speaks — classic STP (802.1D, 30–50 s to recover), RSTP (802.1w, seconds), MSTP (802.1s, several trees
+for groups of VLANs) or a vendor mode (Cisco PVST+ and Rapid-PVST+, one tree per VLAN). It is written
+apart, as `integration.stpMode = { mode, source }` (a measure, same life as `integration.stp`: replaced
+by every successful poll, `null` included, left alone by a failed one), because it can exist when the
+tree cannot be read: the Cisco core whose default tree is empty still says "PVST+".
+
+It is a ladder, the same idea as SNMP::Info (the library behind Netdisco):
+
+1. **The vendor's reader, where one exists.** It names the exact mode, the per-VLAN part included,
+   which the standard cannot say. Like the HA cluster readers it is walked only when the enterprise of
+   the `sysObjectID` is its own (`STP_MODE_READERS`, one scalar, its own short pass outside the `OID`
+   table: everything in that table is walked by every agent), and it is written only from a real
+   capture. Today there is one: Cisco `stpxSpanningTreeType` (CISCO-STP-EXTENSIONS-MIB,
+   `1.3.6.1.4.1.9.9.82.1.6.1`), measured as 1 (`pvstPlus`) on three vIOS of the lab on 10 November
+   2026; the other four values (`mistp`, `mistpPvstPlus`, `mst`, `rapidPvstPlus`) come from the vendor's
+   MIB and have not been seen on a device yet.
+2. **The standard.** `dot1dStpVersion` (RSTP-MIB, RFC 4318, `dot1dStp.16`) is already inside the subtree
+   the poll walks, so it costs no request. The RFC defines `stpCompatible(0)` and `rstp(2)` and leaves room
+   for later versions; 3 is MSTP in the IEEE 802.1Q coding (`ieee8021SpanningTreeVersion mstp(3)`), the
+   one SNMP::Info uses for Extreme — and the EXOS of the lab answered 3. It is trusted **only next to a
+   valid tree reading**: the object's default value is `rstp`, so a switch with spanning-tree off can
+   still say "RSTP" (placeholders have fooled the reader twice already: the Zyxel, the vWLC). A value
+   outside the table, or one that is not an integer, is "not read", never a default — `bufToInt` would
+   have turned an empty buffer into 0, which here means classic STP.
+
+The vendor wins when it answers; when its walk did not arrive, the standard is used with its own
+caution. What the version says about the **scope** of the tree reading lives in one pure file,
+`lib/stp-mode.js`, which the switch card and the LED tooltip both read, so they cannot tell two
+stories: Cisco PVST+ and Rapid-PVST+ narrow it to **VLAN 1** (the plain community reads VLAN 1 — Cisco
+note 40367 — and on the lab PVST+ showed system id 1 in the root's priority, and rapid-pvst read the blocked
+port of a ring that lived in VLAN 1 only), Cisco MST to
+**instance 0 (CIST)** (system id 0 on the lab). The standard never narrows it: it names the protocol
+family, not whether the device runs one tree per VLAN — SNMP::Info documents an Aruba CX that answers
+"MSTP" (IEEE, value 3) even in RPVST — so with a standard reading the card still says *default tree*.
+
+It was then run on 31 real captures from the public LibreNMS test corpus (`tests/snmpsim`, GPL-3.0; downloaded
+for the check only, nothing of them is in this repository), on 2 December 2026, when the lab was off. Six real Cisco
+devices (Catalyst 2960X and 9400, a CT5760 controller, an IE3200, a Nexus 3064 and a stack captured with its VLAN
+contexts) answer `stpxSpanningTreeType` = 5
+(Rapid-PVST+), none of them publishes `dot1dStpVersion`, and in five of the six the root read on the plain
+community carries system id 1 — VLAN 1, as the scope rule says. Cisco Small Business switches share Cisco's
+enterprise number but not its spanning-tree MIB: the Cisco pass finds nothing and the standard answers (RSTP, MSTP),
+which is why the vendor-first ladder falls back instead of stopping. A LANCOM access point answers version 0 with
+the timers at zero: the tree is a placeholder, so the version is not read either. Aruba CX, Huawei VRP, TP-Link,
+QTech and Edgecore publish no version ("not read"); the Aruba CX captures with spanning-tree off still fail on
+their root, as on the lab.
+
+**The bridge id as text.** Three brands write it as text — Zyxel GS1900 (`16384/BC:CF:…`, and `16384-BC.CF.…` in
+the port table: one switch, two spellings), Ubiquiti EdgeSwitch (`32768/18:E8:…`), FS (sixteen hex digits) — and
+they all used to be "not read". The reader now accepts exactly those forms, whole (a decimal priority up to 65535 and
+six two-digit octets with one separator throughout, or sixteen hex digits), and compares two bridge ids by **value**,
+not by bytes, so the port-table check of the MSTP exception holds across the two Zyxel spellings. It was measured on
+a real switch the same evening: the GS1900-24 of the bench at home, with RSTP switched on by the user (firmware
+V2.90). It is **not** the root: the ISP's router is, at priority 28672, on port 23 — nobody chose it. The switch
+says its root cost is 0 although it is not the root (the real cost is 20000, one gigabit hop); with the root port's
+row naming the same root, that is the MSTP exception's shape and the reading is kept as read, cost 0 included. The
+version is published nowhere on it (no `dot1dStpVersion`, a 38-row private MIB, no IEEE MIB), so it stays "not read" —
+and switching the same switch to MSTP changed nothing in what it publishes: the standard table read the same tree
+(the CIST, rooted at the ISP router) and only the topology-change counter and its timer moved, so on this device RSTP
+and MSTP cannot be told apart over SNMP at all.
+On the corpus the two FS captures are now read. A base address written as text counts among the device's own MAC
+addresses: without it, a root that spells its base address as text would pass the MSTP exception as a non-root
+bridge naming itself as root.
+
+**A root that declares a root port which does not exist.** The user then lowered the priority of the same GS1900 to
+24576, and it became the root: the root is its own base address, the cost is 0 — and the root port reads **28**, a
+port the bridge does not have (no row in the port table, no bridge-port → ifIndex entry; it says 28 with
+spanning-tree off as well). The 48-port GS1900 of the corpus says 52 the same way, and the Ubiquiti EdgeSwitch says
+2006143660. "I am the root" and "I have a root port" contradict each other only when that port exists, so the rule
+now reads: cost 0, the root is one of my MAC addresses, the declared root port is on no table of the bridge, **and**
+the port table confirms it — at least one port names me as both root and designated bridge, and none names another
+root — then the device is the root and the number is ignored (it is never shown). A root port that exists still
+discards the reading. On the corpus this reads the GS1900-48 and the EdgeSwitch as roots; no other reading changes.
+
+**Aruba CX: MSTP or RPVST, and in RPVST a tree per VLAN.** The one place where the reader used to say something
+false was an Aruba CX in RPVST: there the standard table is a mixture, and a port the console calls Alternate
+Blocking reads `forwarding` (lab, 12 November 2026). Netdisco's Aruba CX class (SNMP::Info `Layer3/ArubaCX.pm`,
+written against AOS-CX 10.16) documents the same thing independently — `dot1dStpPortState` keeps MSTP's last
+values while the switch runs RPVST — and that `ieee8021SpanningTreeVersion` says MSTP in both modes. So the second
+vendor reader (enterprise 47196) walks, in this order, the RPVST VLAN table and the per-VLAN-per-port state and role
+columns of `ARUBAWIRED-RPVST-MIB` (`1.3.6.1.4.1.47196.4.1.1.3.5.1`, HPE 2020) and the CIST port role of
+`IEEE8021-MSTP-MIB`, and tells the modes apart the way Netdisco does: a defined CIST role (root, alternate,
+designated, backup) is **MSTP**, and the standard table — the CIST, which matched the console on the lab — is read
+as before; role 6, outside the MIB, on every port with at least one port up, plus a VLAN with RPVST enabled, is
+**RPVST**, and then the standard reading is replaced by a reading **per VLAN** (`scope: 'per-vlan'`): for each VLAN
+with RPVST on, its root (MAC, priority, cost, root port as an ifIndex, topology changes), and the ports that do not
+forward with their VLAN — blocking, or one of the guard states (BPDU guard, loop guard, native VLAN mismatch, root
+guard) carried as `broken` with the reason. RPVST on some VLAN with a mode that cannot be told is "not read": the
+standard table may be the stale one. A cut is visible from the order of the walk (a role without its state, a state
+of a VLAN the VLAN table lacks, an enabled VLAN without rows ⇒ "blocked ports: not read"). A port blocked in several
+VLANs carries the worst state and all its VLANs (`ports[pid].stpBlockedVlans`, a measure that goes with
+`stpBlocked`), so the LED hint says "STP blocking · VLAN 99". AOS-CX reports a LAG as down while its members are up
+(Netdisco), so an aggregate counts as up when a measured member is.
+
+Written from the MIB and Netdisco's logic, then **tried on the lab's Aruba CX** (OVA, AOS-CX 10.14, 2 December 2026)
+in four states, captured read-only: spanning-tree off → "not read"; RPVST without the loop → VLAN 99, root SW-CORE
+behind 1/1/1 (cost 20003), nothing blocked; RPVST with the loop → 1/1/9 blocked on VLAN 99 while `dot1dStpPortState`
+said `forwarding`; MSTP → this switch the root, every CIST role designated, two topology changes, matching the
+console in the same minute. 10.14 behaved as Netdisco describes 10.16: role 6 on every port in RPVST,
+`ieee8021SpanningTreeVersion` = 3 in both modes, and each mode leaves the other's table stale — in MSTP the RPVST
+table still showed VLAN 99 enabled with SW-CORE as its root. Two things the capture corrected or added:
+
+- **The root priority of the RPVST VLAN table is the bare priority** (32768 on VLAN 99, not 32867): the per-VLAN rows
+  carry no system-id, unlike the standard bridge id.
+- **The stale standard table is not always plausible.** On 12 November its scalars described VLAN 99 and the reading
+  said "no blocked ports"; on 2 December, with RPVST turned on in a switch booted with spanning-tree off, they still
+  held the boot values (`0008/00:00:e0:14:8e:e0`, cost 0, no root port), which the standard reading rejects — without
+  the Aruba reader the card would have said "not read". No cause is claimed for the difference; either way the
+  standard table does not describe RPVST, which is why it is replaced, not repaired.
+
+The four captures are `.snmprec` snapshots in the local corpus (`test/fixtures/snmprec/aruba-cx-10.14-*`, out of git
+like the rest of the corpus, see COMPATIBILITY.md), replayed with their `.expect.json`; the `cattura vera` tests of
+`test/stp-mode.test.js` read them where they exist and declare themselves skipped elsewhere. The synthetic fixture
+(`test/fixtures/stp-poll.js`) stays for what the lab did not produce: cut walks, guards, a blocked LAG, two VLANs.
+
+Not read, on purpose, until a real capture exists: the HP/Aruba-OS switch (`hpicfBridgeRstpForceVersion`),
+Huawei (`hwMstpForceVersion`), Juniper (`jnxMIMst…`) and Netgear (`agentStpForceVersion`) readers, the MST region
+name and revision, port roles outside Aruba RPVST, and the
+path-cost method (Cisco `stpxSpanningTreePathCostOperMode`; the standard `dot1dStpPathCostDefault` may
+say the configured method while MST runs the long one).
 
 ### A site's position, and the geographic view
 

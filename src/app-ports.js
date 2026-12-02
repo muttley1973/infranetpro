@@ -23,6 +23,7 @@ import { isPatchLike } from './app-types.js';   // la famiglia dei pannelli pass
 import { radioLabelForPid } from '../lib/radio.js';   // il nome di una radio sta sul modello, non nel pid
 import { forgetFromRead } from '../lib/field-provenance.js';   // la regola: scrivere/ripristinare a mano toglie la provenienza «copiato dalla lettura»
 import { stpBlockedState, hasPortOverride, clearPortOverrides } from '../lib/port-state.js';   // «questa porta è bloccata da STP?»: una definizione sola
+import { stpScope } from '../lib/stp-mode.js';   // «quale albero si legge?»: la stessa regola della scheda dello switch
 import { propagateVlans, _effPortVlan, _ensureVlanColor } from './app-vlan-autopoll.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -506,9 +507,21 @@ export function portTip(pid){
         parts.push(lagStr);
     }
     // Lo spanning-tree la tiene in blocco: la PAROLA (e l'ambito) sul LED, perche' il segno da solo
-    // obbliga a chiedere cosa vuol dire. La stessa lettura del chip nel pannello porta.
+    // obbliga a chiedere cosa vuol dire. La stessa lettura del chip nel pannello porta. L'ambito e' quello
+    // della scheda dello switch (lib/stp-mode.js): «VLAN 1» / «istanza 0 (CIST)» solo dove la modalita'
+    // letta lo dimostra, altrimenti «albero predefinito».
     const _stpBlk = stpBlockedState(pi);
-    if(_stpBlk) parts.push(t('port.stpTitle', { state: _stpBlk }));
+    if(_stpBlk){
+        // Letta VLAN per VLAN (Aruba CX in RPVST): l'ambito sono le VLAN in cui QUESTA porta e' bloccata.
+        const _vl = Array.isArray(pi.stpBlockedVlans) ? pi.stpBlockedVlans.filter(v => Number.isInteger(v)) : [];
+        let _scopeTxt;
+        if(_vl.length) _scopeTxt = t('port.stpVlans', { vlans: _vl.join(', ') });
+        else {
+            const _stpNode = (typeof getNodeByPortId === 'function') ? getNodeByPortId(pid) : null;
+            _scopeTxt = t(stpScope(_stpNode && _stpNode.integration && _stpNode.integration.stpMode).label);
+        }
+        parts.push(t('port.stpTitle', { state: _stpBlk, scope: _scopeTxt }));
+    }
     return parts.join(' · ');
 }
 

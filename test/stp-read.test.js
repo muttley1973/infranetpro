@@ -62,7 +62,7 @@ test('vIOS: la priorita\' 32769 si separa in 32768 + sys-id 1; l\'indirizzo base
   assert.equal(r.rootSysId, 1);
 });
 
-test('Zyxel con STP spento: BridgeId come testo → NON letto', () => {
+test('Zyxel con STP spento: BridgeId come testo TUTTO A ZERO → NON letto (e\' il MAC nullo a scartarlo, non il testo)', () => {
   const r = extractStp(
     vbsOf({ root: Buffer.from('0/00:00:00:00:00:00'), cost: 0, rootPort: 28, ports: { 1: 5 } }),
     { bpToIf: { 1: 1 }, ifaces: { 1: iface('1', 'bc:cf:4f:d0:41:33') } });
@@ -166,6 +166,160 @@ test('costo 0 + porta radice con la radice che e\' un MIO MAC → si contraddice
 test('l\'eccezione e\' una sola: costo > 0 con porta radice 0 resta un segnaposto, anche con la tabella porte', () => {
   const { vbs, ctx } = _acc2Mst({ cost: 4, rootPort: 0 });
   assert.equal(extractStp(vbs, ctx), null);
+});
+
+// ---- BridgeId scritto come TESTO (catture vere del 02/12/2026) ----
+// Lo Zyxel GS1900 con lo STP ACCESO (cattura propria, firmware V2.90): radice = il router del provider sulla porta 23,
+// scritta «28672/xx:xx:…» negli scalari e «28672-XX.XX.…» nella tabella porte — due grafie dello stesso valore —, costo
+// radice 0 pur NON essendo radice (stranezza dello Zyxel: il vero e' 20000), timer positivi, LAG1 = bridge-port 1000.
+// Le forme, i numeri e la struttura sono quelli della cattura; i MAC sono SOSTITUITI con indirizzi amministrati
+// localmente (02:…): il repo e' pubblico e il MAC di un router di casa non ci va. Le sedici cifre esadecimali sono la
+// forma di due FS del corpus pubblico di LibreNMS, anche li' con MAC sostituiti.
+const ROUTER = '02:aa:bb:cc:dd:01';
+const _zyxelCasa = (over = {}) => {
+  const v = {
+    [sc(5)]: Buffer.from('28672/02:AA:BB:CC:DD:01'), [sc(6)]: 0, [sc(7)]: 23, [sc(4)]: 1, [sc(8)]: 2000, [sc(9)]: 200, [sc(11)]: 1500,
+    [`${OID.dot1dBaseAddr}.0`]: mac('02:00:00:00:41:32'),
+    [pcol(3, 23)]: 5, [pcol(6, 23)]: Buffer.from('28672-02.AA.BB.CC.DD.01'), [pcol(8, 23)]: Buffer.from('28672-02.AA.BB.CC.DD.01'),
+    [pcol(3, 7)]: 5, [pcol(6, 7)]: Buffer.from('28672-02.AA.BB.CC.DD.01'), [pcol(8, 7)]: Buffer.from('32768-02.00.00.00.41.32'),
+    [pcol(3, 1000)]: 5, [pcol(6, 1000)]: Buffer.from('28672-02.AA.BB.CC.DD.01'), [pcol(8, 1000)]: Buffer.from('32768-02.00.00.00.41.32'),
+    [pcol(3, 3)]: 1, [pcol(6, 3)]: Buffer.from('0-00.00.00.00.00.00'),   // membro del LAG: la sua riga e' «disabled»
+    ...over,
+  };
+  for (const [k, x] of Object.entries(v)) if (x === undefined) delete v[k];
+  const ctx = { bpToIf: { 3: 3, 7: 7, 23: 23, 1000: 1000 }, ifaces: {
+    3: iface('GigabitEthernet3', '02:00:00:00:41:33'), 7: iface('GigabitEthernet7', '02:00:00:00:41:37'),
+    23: iface('GigabitEthernet23', '02:00:00:00:41:47'), 1000: iface('LAG1', '02:00:00:00:41:32') } };
+  return { v, ctx };
+};
+
+test('Zyxel GS1900 con lo STP acceso: radice in TESTO, due grafie diverse dello stesso valore → si legge', () => {
+  const { v, ctx } = _zyxelCasa();
+  const r = extractStp(v, ctx);
+  assert.ok(r, 'prima del 02/12 era «non letto»: il lettore voleva 8 ottetti binari');
+  assert.equal(r.isRoot, false, 'la radice e\' il router del provider, non lo switch');
+  assert.equal(r.rootMac, ROUTER);
+  assert.equal(r.rootPriority, 28672);
+  assert.equal(r.rootSysId, 0);
+  assert.equal(r.rootCost, 0, 'lo Zyxel dice 0: si riporta come letto (v. ARCHITECTURE)');
+  assert.equal(r.rootPortName, 'GigabitEthernet23');
+  assert.equal(r.topologyChanges, 1);
+  assert.deepEqual(r.blocked, [], 'nessuna porta bloccata: il LAG inoltra, il membro «disabled» non conta');
+});
+
+test('Zyxel: la conferma della riga della porta radice confronta il VALORE, non la grafia — e una radice DIVERSA scarta', () => {
+  const { v, ctx } = _zyxelCasa({ [pcol(6, 23)]: Buffer.from('28672-02.AA.BB.CC.DD.02') });
+  assert.equal(extractStp(v, ctx), null, 'la riga della porta 23 nomina un altro MAC: le due tabelle non si accordano');
+  const { v: v2, ctx: c2 } = _zyxelCasa({ [pcol(6, 23)]: Buffer.from('24576-02.AA.BB.CC.DD.01') });
+  assert.equal(extractStp(v2, c2), null, 'stesso MAC, priorita\' diversa: non e\' la stessa radice');
+  const { v: v3, ctx: c3 } = _zyxelCasa({ [pcol(6, 23)]: bridgeId(0x7000, ROUTER) });
+  assert.ok(extractStp(v3, c3), 'la stessa radice in binario nella tabella porte e in testo nello scalare: e\' la stessa');
+});
+
+test('BridgeId in TESTO: sedici cifre esadecimali (FS) → si legge; il non-radice con la sua porta', () => {
+  const r = extractStp(
+    vbsOf({ root: Buffer.from('2000020000270def'), cost: 24000, rootPort: 47, ports: { 47: 5 }, timers: { 8: 1000, 9: 100, 11: 1500 } }),
+    { bpToIf: { 47: 47 }, ifaces: { 47: iface('eth-0-47', '02:00:00:00:00:47') } });
+  assert.ok(r);
+  assert.equal(r.rootMac, '02:00:00:27:0d:ef');
+  assert.equal(r.rootPriority, 8192);
+  assert.equal(r.rootPortName, 'eth-0-47');
+});
+
+test('BridgeId in TESTO: solo le forme intere — ottetti mancanti, priorita\' fuori scala, separatori mescolati → NON letto', () => {
+  const ctx = { bpToIf: { 23: 23 }, ifaces: { 23: iface('Gi23', '02:00:00:00:41:47') } };
+  const una = (txt) => extractStp(vbsOf({ root: Buffer.from(txt), cost: 4, rootPort: 23, ports: { 23: 5 } }), ctx);
+  assert.ok(una('28672/02:AA:BB:CC:DD:01'), 'la forma buona, come riferimento');
+  assert.ok(una(' 28672/02:aa:bb:cc:dd:01 '), 'minuscole e spazi ai bordi: la stessa');
+  for (const bad of ['28672/02:AA:BB:CC:DD', '28672/02:AA:BB:CC:DD:01:FF', '70000/02:AA:BB:CC:DD:01', '28672/02:AA.BB:CC:DD:01',
+    '28672 02:AA:BB:CC:DD:01', '28672/2:AA:BB:CC:DD:01', 'x/02:AA:BB:CC:DD:01', '2000020000270de', '2000020000270def0', '20000200002g0def', '']) {
+    assert.equal(una(bad), null, JSON.stringify(bad));
+  }
+});
+
+test('radice col MAC tutto a ZERO → NON letto, anche quando costo e porta radice sembrano plausibili (binario o testo)', () => {
+  // Lo Zyxel spento cade anche per la sua «porta radice 28»; qui il resto torna, e a scartare deve essere il MAC nullo da solo.
+  const ctx = { bpToIf: { 3: 3 }, ifaces: { 3: iface('Gi0/3', '02:00:00:00:00:03') } };
+  for (const root of [Buffer.from('0/00:00:00:00:00:00'), Buffer.from('32768-00.00.00.00.00.00'), Buffer.from('8000000000000000'), bridgeId(0x8000, '00:00:00:00:00:00')]) {
+    assert.equal(extractStp(vbsOf({ root, cost: 4, rootPort: 3, ports: { 3: 5 } }), ctx), null, JSON.stringify(root.toString('latin1')));
+  }
+});
+
+test('indirizzo base in TESTO: conta fra i MIEI MAC — uno switch radice non diventa «non-radice che nomina se stesso»', () => {
+  // Radice = l'indirizzo base (in testo anche quello), costo 0 e una porta radice che ESISTE sul bridge (52 qui ha la sua
+  // riga e il suo ifIndex). Se l'indirizzo base non contasse, l'eccezione MSTP (costo 0 + porta radice, confermata dalla
+  // riga della porta) lo leggerebbe come NON radice con radice… se stesso. Con il base fra i miei, «sono la radice» e
+  // «ho una porta radice che esiste» si contraddicono: NON letto.
+  const ctx = { bpToIf: { 2: 2, 52: 52 }, ifaces: { 2: iface('2', '02:00:00:3e:48:30'), 52: iface('52', '02:00:00:3e:48:61') } };
+  const radice = Buffer.from('16384/02:00:00:3E:48:2F');
+  const v = {
+    [sc(5)]: radice, [sc(6)]: 0, [sc(7)]: 52, [sc(4)]: 1, [sc(8)]: 2000, [sc(9)]: 200, [sc(11)]: 1500,
+    [`${OID.dot1dBaseAddr}.0`]: Buffer.from('02:00:00:3e:48:2f'),
+    [pcol(3, 2)]: 5, [pcol(6, 2)]: Buffer.from('16384-02.00.00.3E.48.2F'),
+    [pcol(3, 52)]: 5, [pcol(6, 52)]: Buffer.from('16384-02.00.00.3E.48.2F'),
+  };
+  assert.equal(extractStp(v, ctx), null);
+  // …e la stessa radice testuale con costo 0 e porta radice 0: e' la radice, riconosciuta dal base in testo.
+  const r = extractStp({ ...v, [sc(7)]: 0 }, ctx);
+  assert.ok(r);
+  assert.equal(r.isRoot, true);
+  assert.equal(r.rootPriority, 16384);
+});
+
+// ---- Lo Zyxel GS1900 RADICE: dichiara una «porta radice» che sul bridge non esiste (cattura propria, 02/12/2026) ----
+// Stesso switch di casa con la priorita' portata a 24576 dall'utente: radice = il suo indirizzo base (binario), costo 0,
+// «porta radice» 28 — e la bridge-port 28 non c'e': nessuna riga nella tabella porte, nessun ifIndex (lo stesso 28 lo
+// dichiarava a STP spento). Ogni porta attiva lo nomina radice E ponte designato. Il 48 porte del corpus LibreNMS fa lo
+// stesso con 52. MAC sostituiti (02:…), il resto com'e' nella cattura.
+const _zyxelRadice = (over = {}, ctxOver = {}) => {
+  const ME_T = '24576/02:00:00:00:41:32', ME_P = '24576-02.00.00.00.41.32';
+  const v = {
+    [sc(5)]: Buffer.from(ME_T), [sc(6)]: 0, [sc(7)]: 28, [sc(4)]: 1, [sc(8)]: 2000, [sc(9)]: 200, [sc(11)]: 1500,
+    [`${OID.dot1dBaseAddr}.0`]: mac('02:00:00:00:41:32'),
+    [pcol(3, 7)]: 5, [pcol(6, 7)]: Buffer.from(ME_P), [pcol(8, 7)]: Buffer.from(ME_P),
+    [pcol(3, 23)]: 5, [pcol(6, 23)]: Buffer.from(ME_P), [pcol(8, 23)]: Buffer.from(ME_P),
+    [pcol(3, 1000)]: 5, [pcol(6, 1000)]: Buffer.from(ME_P), [pcol(8, 1000)]: Buffer.from(ME_P),
+    [pcol(3, 1)]: 1, [pcol(6, 1)]: Buffer.from('0-00.00.00.00.00.00'), [pcol(8, 1)]: Buffer.from('0-00.00.00.00.00.00'),   // porta giu'
+    ...over,
+  };
+  for (const [k, x] of Object.entries(v)) if (x === undefined) delete v[k];
+  const ctx = { bpToIf: { 1: 1, 7: 7, 23: 23, 1000: 1000 }, ifaces: {
+    1: iface('GigabitEthernet1', '02:00:00:00:41:33', 2), 7: iface('GigabitEthernet7', '02:00:00:00:41:37'),
+    23: iface('GigabitEthernet23', '02:00:00:00:41:47'), 1000: iface('LAG1', '02:00:00:00:41:32') }, ...ctxOver };
+  return { v, ctx };
+};
+
+test('Zyxel GS1900 RADICE: la «porta radice» che non esiste non contraddice «sono la radice», se la tabella porte conferma', () => {
+  const { v, ctx } = _zyxelRadice();
+  const r = extractStp(v, ctx);
+  assert.ok(r, 'prima era «non letto»: «sono la radice» + «porta radice 28» sembravano contraddirsi');
+  assert.equal(r.isRoot, true);
+  assert.equal(r.rootPriority, 24576);
+  assert.equal(r.rootCost, 0);
+  assert.equal(r.rootPortName, undefined, 'la porta radice di una radice non si mostra: quel 28 non indica niente');
+  assert.equal(r.topologyChanges, 1);
+  assert.deepEqual(r.blocked, []);
+});
+
+test('Zyxel radice: senza la conferma della tabella porte, o con una porta che nomina un\'altra radice → NON letto', () => {
+  // nessuna porta mi nomina radice E ponte designato (le righe ci sono, ma tutte a zero)
+  const zero = Buffer.from('0-00.00.00.00.00.00');
+  const { v, ctx } = _zyxelRadice({ [pcol(6, 7)]: zero, [pcol(8, 7)]: zero, [pcol(6, 23)]: zero, [pcol(8, 23)]: zero, [pcol(6, 1000)]: zero, [pcol(8, 1000)]: zero });
+  assert.equal(extractStp(v, ctx), null, 'nessuna porta conferma: il «sono la radice» non e\' corroborato');
+  // una porta nomina un'ALTRA radice: le due tabelle raccontano due alberi
+  const { v: v2, ctx: c2 } = _zyxelRadice({ [pcol(6, 23)]: Buffer.from('28672-02.AA.BB.CC.DD.01') });
+  assert.equal(extractStp(v2, c2), null);
+  // ponte designato non io (radice giusta, ma su quella porta designato e' un altro): da solo non conferma
+  const altro = Buffer.from('32768-02.00.00.00.99.99');
+  const { v: v3, ctx: c3 } = _zyxelRadice({ [pcol(8, 7)]: altro, [pcol(8, 23)]: altro, [pcol(8, 1000)]: altro });
+  assert.equal(extractStp(v3, c3), null);
+});
+
+test('Zyxel radice: se la «porta radice» ESISTE (ha un ifIndex o una riga) resta una contraddizione → NON letto', () => {
+  const { v, ctx } = _zyxelRadice({}, { bpToIf: { 1: 1, 7: 7, 23: 23, 28: 28, 1000: 1000 } });
+  assert.equal(extractStp(v, ctx), null, 'la bridge-port 28 ha un ifIndex: «sono la radice» e «ho una porta radice» si contraddicono');
+  const { v: v2, ctx: c2 } = _zyxelRadice({ [pcol(3, 28)]: 1 });
+  assert.equal(extractStp(v2, c2), null, 'la porta 28 ha una riga nella tabella porte: idem');
 });
 
 test('non radice: porta radice, costo e radice nominata', () => {

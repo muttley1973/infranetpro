@@ -175,6 +175,12 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Il cluster HA letto dal dispositivo (15/11): `integration.cluster` lo scrive SOLO il poll di un apparato il
     // cui fornitore ha un lettore (oggi FortiGate); sui progetti di prima non c'e'. Misura: non esce nell'export.
     'cluster',
+    // La VERSIONE dello spanning-tree (02/12): `integration.stpMode` la scrive SOLO il poll di uno switch che la pubblica
+    // (RSTP-MIB `dot1dStpVersion` accanto a una lettura valida dell'albero, o la MIB Cisco). Misura: non esce nell'export.
+    'stpMode',
+    // In quali VLAN una porta e' bloccata (02/12): `ports[].stpBlockedVlans` lo scrive SOLO il poll di un Aruba CX in RPVST,
+    // accanto a `stpBlocked`. Misura: non esce nell'export.
+    'stpBlockedVlans',
     // L'autenticazione PROPRIA di un collegamento radio (21/11): la scrive l'import da NetBox (`auth_type`/`auth_cipher` del
     // wireless link) o una persona dal pannello del collegamento. Esistono solo dopo, quindi nessun progetto di prima li ha.
     // Dichiarazioni: escono nell'export.
@@ -428,7 +434,7 @@ test('⭐ un contenitore `secret` non è un contenitore TUTTO segreto', () => {
     assert.strictEqual(classifyField('integration', k), 'document',
       `integration.${k} lo digita una persona: identifica, non autentica`);
   }
-  for (const k of ['lags', 'vlans', 'inventory', 'system', 'lastPoll', 'stp']) {
+  for (const k of ['lags', 'vlans', 'inventory', 'system', 'lastPoll', 'stp', 'stpMode']) {
     assert.strictEqual(classifyField('integration', k), 'measure',
       `integration.${k} lo scrive il poll SNMP`);
   }

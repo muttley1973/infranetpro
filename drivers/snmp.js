@@ -581,8 +581,9 @@ function extractSystem(vbs) {
 // Il valore e' una lettura VALIDA o niente. Misurato sul banco (10/11/2026), lo
 // standard da' una lettura buona solo su alcuni apparati; gli altri rispondono con
 // segnaposto o spazzatura, e un segnaposto letto come dato direbbe cose false:
-//   · Zyxel con STP spento: DesignatedRoot come TESTO di 19 caratteri («0/00:00:…»),
-//     costo 0 ma porta radice 28;
+//   · Zyxel con STP spento: DesignatedRoot come TESTO di 19 caratteri, tutto a zero («0/00:00:…»),
+//     costo 0 ma porta radice 28 (il testo da solo non e' un difetto: con lo STP acceso lo stesso
+//     switch scrive una radice vera in testo, vedi `_stpBridgeIdBytes`; e' il MAC NULLO a scartarla);
 //   · Aruba CX (OVA): radice che non e' nessun MAC dell'apparato pur con costo 0 e
 //     porta radice 0;
 //   · Cisco vIOS con i trunk senza VLAN 1: albero predefinito VUOTO ma STP acceso;
@@ -602,12 +603,57 @@ function extractSystem(vbs) {
 // chiede all'insieme dei MIEI MAC (base + ifPhysAddress di tutte le interfacce).
 const _STP_BLOCKED = { 2: 'blocking', 6: 'broken' };
 
+// BridgeId = priorita' (2 ottetti) + MAC (6). La forma della RFC sono 8 ottetti binari; alcuni agenti lo scrivono come
+// TESTO, e lo stesso valore si legge allora in grafie diverse. Misurato su apparati veri (02/12/2026): uno Zyxel GS1900
+// con lo STP acceso scrive «28672/xx:xx:xx:xx:xx:xx» negli scalari e «28672-XX.XX.XX.XX.XX.XX» nella tabella porte (lo
+// STESSO switch, due grafie); nel corpus pubblico di LibreNMS un Ubiquiti EdgeSwitch «32768/18:E8:…» e due FS sedici
+// cifre esadecimali («8000001e081042d2»). Si accettano solo queste forme, INTERE: priorita' decimale 0–65535 + sei
+// ottetti di due cifre con UN separatore solo (tutti «:» o tutti «.»), oppure esattamente sedici cifre esadecimali.
+// Tutto il resto — altre lunghezze, ottetti mancanti, separatori mescolati — non e' un BridgeId.
+const _BRIDGE_ID_TEXT = /^(\d{1,5})[/-]([0-9a-f]{2})([:.])([0-9a-f]{2})\3([0-9a-f]{2})\3([0-9a-f]{2})\3([0-9a-f]{2})\3([0-9a-f]{2})$/i;
+function _stpBridgeIdBytes(v) {
+  if (Buffer.isBuffer(v) && v.length === 8) return v;
+  if (!Buffer.isBuffer(v) && typeof v !== 'string') return null;
+  const s = (Buffer.isBuffer(v) ? v.toString('latin1') : v).trim();
+  const m = _BRIDGE_ID_TEXT.exec(s);
+  if (m) {
+    const prio = Number(m[1]);
+    if (prio > 0xFFFF) return null;
+    return Buffer.from([prio >> 8, prio & 0xff, ...[m[2], m[4], m[5], m[6], m[7], m[8]].map(h => parseInt(h, 16))]);
+  }
+  return /^[0-9a-f]{16}$/i.test(s) ? Buffer.from(s, 'hex') : null;
+}
+// Due BridgeId sono lo stesso se dicono la stessa priorita' e lo stesso MAC, in qualunque grafia: confrontare i byte
+// grezzi direbbe «diversi» alle due grafie dello stesso Zyxel.
+function _sameBridgeId(a, b) {
+  const x = _stpBridgeIdBytes(a), y = _stpBridgeIdBytes(b);
+  return !!(x && y && x.equals(y));
+}
+
+// I MIEI MAC: l'indirizzo base piu' quello di ogni interfaccia (il base NON e' l'identita': sul vIOS e' lo stesso su tre
+// switch). Una sola definizione per i due lettori (standard e Aruba RPVST).
+function _ownBridgeMacs(vbs, ifaces) {
+  const own = new Set();
+  const base = vbs && vbs[OID.dot1dBaseAddr + '.0'];
+  if (isRealMac(base)) own.add(macToStr(base));
+  else if (base !== undefined) {
+    // Anche l'indirizzo base puo' arrivare come TESTO (lo Zyxel GS1900 del corpus LibreNMS: «bc:cf:4f:3e:48:2f»). Va
+    // contato fra i miei: senza, uno switch che E' la radice e la scrive con quel MAC sembrerebbe un non-radice che
+    // nomina se stesso come radice altrui — una lettura sbagliata, non una lettura persa.
+    const t = macFromText(base);
+    if (t && t !== '00:00:00:00:00:00') own.add(t);
+  }
+  for (const f of Object.values(ifaces || {})) if (isRealMac(f && f.macBuf)) own.add(macToStr(f.macBuf));
+  return own;
+}
+
 function _stpBridgeId(v) {
-  // BridgeId = priorita' (2 ottetti) + MAC (6). Testo, lunghezze diverse o MAC nullo: non lo e'.
-  if (!Buffer.isBuffer(v) || v.length !== 8) return null;
-  const mac = v.subarray(2);
-  if (!mac.some(b => b !== 0)) return null;
-  const raw = (v[0] << 8) | v[1];
+  // MAC nullo: non e' un BridgeId (e' il segnaposto di uno STP spento, «0/00:00:00:00:00:00» sullo Zyxel).
+  const b = _stpBridgeIdBytes(v);
+  if (!b) return null;
+  const mac = b.subarray(2);
+  if (!mac.some(x => x !== 0)) return null;
+  const raw = (b[0] << 8) | b[1];
   return { mac: macToStr(mac), priority: raw & 0xF000, sysId: raw & 0x0FFF };
 }
 
@@ -643,11 +689,7 @@ function extractStp(vbs, ctx) {
   }
   const cost = bufToInt(sc['6']);
   const rootBp = bufToInt(sc['7']);
-  // I MIEI MAC: l'indirizzo base piu' quello di ogni interfaccia (il base NON e' l'identita', vedi sopra).
-  const own = new Set();
-  const base = vbs[OID.dot1dBaseAddr + '.0'];
-  if (isRealMac(base)) own.add(macToStr(base));
-  for (const f of Object.values(ifaces)) if (isRealMac(f && f.macBuf)) own.add(macToStr(f.macBuf));
+  const own = _ownBridgeMacs(vbs, ifaces);
 
   // Radice ⇒ costo 0 E nessuna porta radice. Un costo senza porta (o il contrario) e' un segnaposto…
   // …con UNA eccezione, misurata il 12/11/2026 su un Cisco vIOS in MSTP: dentro la regione della radice
@@ -658,13 +700,26 @@ function extractStp(vbs, ctx) {
   // (altrimenti «sono la radice» e «ho una porta radice» si contraddicono) e la RIGA della porta radice
   // nella tabella porte nomina la stessa radice dello scalare. (Che la porta radice sia una porta del
   // bridge lo chiede, come per ogni non-radice, il ramo qui sotto.)
+  // …e una seconda, misurata il 02/12/2026 su DUE Zyxel GS1900 radice (il 24 porte del banco di casa e il 48 porte
+  // del corpus LibreNMS, firmware diversi): costo 0, radice = il MIO indirizzo, e una «porta radice» (28, 52) che sul
+  // bridge NON ESISTE — nessuna riga nella tabella porte, nessuna corrispondenza bridge-port → ifIndex (lo stesso 28 lo
+  // dichiara anche a STP spento). Un numero che non indica nessuna porta non contraddice «sono la radice»; lo si
+  // ignora solo se la tabella porte lo CONFERMA: almeno una porta mi nomina radice E ponte designato, e nessuna
+  // nomina un'altra radice. Una porta radice che ESISTE resta una contraddizione: lettura scartata.
   let costZeroWithRootPort = false;
   if ((cost === 0) !== (rootBp === 0)) {
     if (!(cost === 0 && rootBp > 0)) return null;
-    if (own.has(root.mac)) return null;
-    const row = port[rootBp];
-    if (!row || !Buffer.isBuffer(row['6']) || !row['6'].equals(sc['5'])) return null;
-    costZeroWithRootPort = true;
+    if (own.has(root.mac)) {
+      if (bpToIf[rootBp] !== undefined || port[rootBp] !== undefined) return null;
+      const rows = Object.values(port);
+      const meDesignated = rows.some(r => _sameBridgeId(r['6'], sc['5']) && _sameBridgeId(r['8'], sc['5']));
+      const otherRoot = rows.some(r => _stpBridgeId(r['6']) && !_sameBridgeId(r['6'], sc['5']));
+      if (!meDesignated || otherRoot) return null;
+    } else {
+      const row = port[rootBp];
+      if (!row || !_sameBridgeId(row['6'], sc['5'])) return null;
+      costZeroWithRootPort = true;
+    }
   }
 
   const out = { scope: 'default', rootMac: root.mac, rootPriority: root.priority, rootSysId: root.sysId, rootCost: cost };
@@ -710,6 +765,203 @@ function extractStp(vbs, ctx) {
   blocked.sort((a, b) => a.ifIndex - b.ifIndex);
   out.blocked = blocked;
   return out;
+}
+
+// ---- Spanning-tree: QUALE protocollo (la versione) ------------------------------------------------------------
+//
+// La lettura qui sopra dice CHI comanda l'albero; questa dice quale spanning-tree parla lo switch: STP classico
+// (802.1D, 30–50 s per riprendersi), RSTP (802.1w, pochi secondi), MSTP (802.1s, piu' alberi per gruppi di VLAN) o
+// una modalita' di fornitore (Cisco PVST+/Rapid-PVST+: un albero PER VLAN). E' la stessa scala di SNMP::Info/Netdisco:
+//   1. il LETTORE DEL FORNITORE, dove esiste: dice la modalita' esatta, compreso il «per VLAN» che lo standard non sa
+//      dire. Si cammina SOLO se l'enterprise del sysObjectID e' il suo (`STP_MODE_READERS`, costo zero sugli altri),
+//      e si scrive SOLO da una cattura vera: oggi Cisco (`stpxSpanningTreeType` = 1 su tre vIOS del banco, 10/11/2026).
+//   2. lo STANDARD: `dot1dStpVersion` (RSTP-MIB, RFC 4318, `dot1dStp.16`) — sta GIA' nella subtree camminata, nessuna
+//      richiesta in piu'. L'RFC definisce stpCompatible(0) e rstp(2) e lascia aperti i valori futuri; 3 = MSTP e' la
+//      codifica IEEE 802.1Q (`ieee8021SpanningTreeVersion` mstp(3)), la stessa che SNMP::Info usa per Extreme. Si
+//      crede SOLO accanto a una lettura dell'albero VALIDA: il valore di fabbrica dell'oggetto e' `rstp`, e uno switch
+//      con lo STP spento puo' rispondere «RSTP» lo stesso (il segnaposto ha gia' ingannato due volte: Zyxel, vWLC).
+// ⚠️ Lo standard dice la FAMIGLIA del protocollo, non se l'apparato fa un albero per VLAN: SNMP::Info documenta un
+// Aruba CX che dice «MSTP» (IEEE, valore 3) anche in RPVST. Per questo dallo standard NON si ricava l'ambito della
+// lettura (resta «albero predefinito»): lo precisa solo un lettore di fornitore (lib/stp-mode.js).
+// Un valore fuori dalla tabella, o che non e' un intero, non e' una versione: `null` («non letta»), mai un default.
+const _STP_STD_VERSION = { 0: 'stp', 2: 'rstp', 3: 'mstp' };
+// CISCO-STP-EXTENSIONS-MIB `stpxSpanningTreeType` (scalare, `.0`): «the actual mode of spanning tree protocol runs on
+// the device». Valori dalla MIB del fornitore (netconfcentral, revisione 2013-03-07).
+const CISCO_STPX_TYPE = '1.3.6.1.4.1.9.9.82.1.6.1';
+const _CISCO_STP_MODE = { 1: 'pvst', 2: 'mistp', 3: 'mistp-pvst', 4: 'mst', 5: 'rapid-pvst' };
+
+// Un INTEGER SNMP com'e' arrivato: numero intero, o buffer di 1/2/4 ottetti. Il resto (testo, buffer vuoto, null) NON
+// e' un numero — `bufToInt` lo farebbe 0, e 0 qui vorrebbe dire «STP classico»: un valore inventato.
+function _snmpInt(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : null;
+  if (Buffer.isBuffer(v) && (v.length === 1 || v.length === 2 || v.length === 4)) return bufToInt(v);
+  return null;
+}
+
+function _extractCiscoStpMode(vbs) {
+  const mode = _CISCO_STP_MODE[_snmpInt(vbs && vbs[CISCO_STPX_TYPE + '.0'])];
+  return mode ? { mode, source: 'cisco' } : null;
+}
+
+// ---- Aruba AOS-CX: MSTP o RPVST, e l'albero PER VLAN ----------------------------------------------------------
+//
+// Il problema (misurato sul banco il 12/11/2026, Aruba CX OVA 10.14): in RPVST la tabella STANDARD (`dot1dStp`) e' un
+// ibrido — gli scalari di una VLAN, la tabella porte con porte di altre VLAN — e una porta che la console chiama
+// «Alternate Blocking» vi risulta `forwarding`: la scheda diceva «nessuna porta bloccata» con una porta bloccata.
+// Netdisco (SNMP::Info `Layer3/ArubaCX.pm`, scritto su AOS-CX 10.16) documenta la stessa cosa: in RPVST
+// `dot1dStpPortState` tiene gli ultimi valori della modalita' MSTP. E la versione IEEE (`ieee8021SpanningTreeVersion`)
+// vale 3 in TUTTE E DUE le modalita': non le distingue.
+// Come le distingue Netdisco, e qui lo stesso: dal RUOLO di porta della CIST (IEEE8021-MSTP-MIB
+// `ieee8021MstpCistPortRole`, root 1 · alternate 2 · designated 3 · backup 4). In MSTP almeno una porta ha un ruolo
+// definito; in RPVST l'AOS-CX risponde 6 — fuori dalla MIB — su OGNI porta (anche in MSTP sulle porte giu': per
+// questo si chiede almeno una porta su).
+// In RPVST l'albero si legge dalla MIB dell'Aruba (`ARUBAWIRED-RPVST-MIB`, HPE 2020): una riga per VLAN (radice MAC e
+// priorita', porta radice come ifIndex, costo, cambi di topologia, `RpvstAdminStatus`) e una per VLAN×porta (stato,
+// ruolo), indicizzate VLAN poi ifIndex — nessun bridge-port da tradurre.
+// ⚠️ Scritto dalla MIB e dalla logica di Netdisco: la cattura vera e' quella del banco (Aruba CX), da fare.
+const ARUBA_RPVST = '1.3.6.1.4.1.47196.4.1.1.3.5.1';
+const ARUBA_RPVST_VLAN = ARUBA_RPVST + '.2.1';        // arubaWiredRpvstVlanEntry: .<colonna>.<vlan>
+const ARUBA_RPVST_PV_STATE = ARUBA_RPVST + '.4.1.7';  // arubaWiredRpvstPortVlanState: .<vlan>.<ifIndex>
+const ARUBA_RPVST_PV_ROLE = ARUBA_RPVST + '.4.1.6';   // arubaWiredRpvstPortVlanRole:  .<vlan>.<ifIndex>
+const IEEE_CIST_PORT_ROLE = '1.3.111.2.802.1.1.6.1.3.1.14';   // ieee8021MstpCistPortRole: .<componente>.<porta>
+// Stati della MIB Aruba che NON inoltrano. 2/6 come nello standard; 7–10 sono blocchi di PROTEZIONE: si portano come
+// «broken» (non e' un blocco ordinario, va guardata) e la ragione resta nell'elenco della scheda.
+const _ARUBA_PV_BLOCKED = { 2: ['blocking'], 6: ['broken'], 7: ['broken', 'bpduError'], 8: ['broken', 'loopInconsistent'],
+  9: ['broken', 'pvidInconsistent'], 10: ['broken', 'rootGuard'] };
+
+// Righe `<prefisso>.<a>.<b>` → { "a.b": valore }; e le righe della tabella VLAN per colonna.
+function _rowsUnder(vbs, prefix) {
+  const out = {}; const P = prefix + '.';
+  for (const [oid, v] of Object.entries(vbs || {})) if (oid.startsWith(P)) out[oid.slice(P.length)] = v;
+  return out;
+}
+
+function _arubaRpvstTree(vbs, ctx, vlanRows, enabled) {
+  const ifaces = ctx.ifaces || {};
+  const own = ctx.own || new Set();
+  const isUp = ctx.isUp || (() => null);
+  const trees = [];
+  for (const v of enabled) {
+    const r = vlanRows[v];
+    const mac = r['13'];
+    const prio = _snmpInt(r['10']);
+    const rootIx = _snmpInt(r['11']);
+    const cost = _snmpInt(r['12']);
+    // Una VLAN accesa senza una radice leggibile: la lettura non e' intera, e mezza lettura non si mostra.
+    if (!isRealMac(mac) || prio === null || prio < 0 || prio > 0xFFFF || rootIx === null || cost === null) return null;
+    // `arubaWiredRpvstVlanRootPriority` e' la priorita' PURA della radice, senza il numero di VLAN (misurato sul banco il
+    // 02/12/2026: 32768 per la radice della VLAN 99, che nel suo BridgeId porta 32768+99). Niente sys-id: non lo dice.
+    const t = { vlan: v, rootMac: macToStr(mac), rootPriority: prio & 0xF000, rootCost: cost };
+    if (own.has(t.rootMac)) {
+      if (rootIx !== 0) return null;   // «sono la radice» e «ho una porta radice» si contraddicono (come nello standard)
+      t.isRoot = true;
+    } else {
+      if (!(rootIx > 0) || !ifaces[rootIx]) return null;
+      t.isRoot = false;
+      t.rootPortIfIndex = rootIx;
+      if (ifaces[rootIx].name) t.rootPortName = ifaces[rootIx].name;
+    }
+    const tc = _snmpInt(r['16']);
+    if (tc !== null) t.topologyChanges = tc;
+    trees.push(t);
+  }
+  const out = { scope: 'per-vlan', trees, blocked: null };
+  // Porte bloccate, VLAN per VLAN. «Nessuna» si dice solo di tabelle lette per intero; si camminano nell'ordine
+  // VLAN → stato → ruolo, cosi' un taglio si vede: un ruolo senza il suo stato = la colonna degli stati si e' fermata;
+  // uno stato di una VLAN che la tabella VLAN non ha = la tabella VLAN si e' fermata; una VLAN accesa senza righe = idem.
+  const states = _rowsUnder(vbs, ARUBA_RPVST_PV_STATE);
+  const roles = _rowsUnder(vbs, ARUBA_RPVST_PV_ROLE);
+  for (const k of Object.keys(roles)) if (states[k] === undefined) return out;
+  const seenVlans = new Set();
+  for (const k of Object.keys(states)) {
+    const v = Number(k.split('.')[0]);
+    if (!vlanRows[v]) return out;
+    seenVlans.add(v);
+  }
+  if (enabled.some(v => !seenVlans.has(v))) return out;
+  const blocked = [];
+  for (const [k, raw] of Object.entries(states)) {
+    const [v, ix] = k.split('.').map(Number);
+    if (!enabled.includes(v)) continue;
+    const st = _ARUBA_PV_BLOCKED[_snmpInt(raw)];
+    if (!st) continue;
+    if (!(ix > 0) || !ifaces[ix]) return out;   // un blocco che non sappiamo nominare: «non lette»
+    const up = isUp(ix);
+    if (up === null) return out;                // il link non si sa: «non lette», non «nessuna»
+    if (!up) continue;                          // giu': non e' «bloccata», e' giu'
+    const b = { ifIndex: ix, name: ifaces[ix].name || '', state: st[0], vlan: v };
+    if (st[1]) b.reason = st[1];
+    blocked.push(b);
+  }
+  blocked.sort((a, b) => a.vlan - b.vlan || a.ifIndex - b.ifIndex);
+  out.blocked = blocked;
+  return out;
+}
+
+// Il lettore Aruba: la MODALITA' (e, in RPVST, l'albero per VLAN che SOSTITUISCE quello standard, che li' e' vecchio).
+// `{ mode, source, override?, stp? }`: `override` = la lettura standard non vale per questo apparato e `stp` la sostituisce
+// (anche con null, «non letto»).
+function _extractArubaStp(vbs, ctx) {
+  const c = ctx || {};
+  // Ruoli della CIST, nel componente piu' basso.
+  const roleRows = _rowsUnder(vbs, IEEE_CIST_PORT_ROLE);
+  let comp = null;
+  for (const k of Object.keys(roleRows)) { const n = Number(k.split('.')[0]); if (comp === null || n < comp) comp = n; }
+  const roles = {};
+  for (const [k, v] of Object.entries(roleRows)) { const [cc, p] = k.split('.').map(Number); if (cc === comp) roles[p] = _snmpInt(v); }
+  const roleVals = Object.values(roles);
+  // Tabella VLAN dell'RPVST.
+  const vlanRows = {};
+  for (const [k, v] of Object.entries(_rowsUnder(vbs, ARUBA_RPVST_VLAN))) {
+    const [col, vlan] = k.split('.');
+    if (vlan !== undefined) (vlanRows[Number(vlan)] ??= {})[col] = v;
+  }
+  const enabled = Object.keys(vlanRows).map(Number).filter(v => _snmpInt(vlanRows[v]['7']) === 1).sort((a, b) => a - b);
+
+  if (roleVals.some(r => r >= 1 && r <= 4)) return { mode: 'aruba-mstp', source: 'aruba' };
+  const anyUp = Object.keys(roles).some(p => c.isUp && c.isUp(Number(p)) === true);
+  if (roleVals.length && roleVals.every(r => r === 6) && anyUp && enabled.length) {
+    return { mode: 'aruba-rpvst', source: 'aruba', override: true, stp: _arubaRpvstTree(vbs, c, vlanRows, enabled) };
+  }
+  // Modalita' non riconosciuta, ma VLAN con l'RPVST acceso: la tabella standard puo' essere quella vecchia → non si crede.
+  if (enabled.length) return { mode: null, source: 'aruba', override: true, stp: null };
+  return null;
+}
+
+const STP_MODE_READERS = [
+  { enterprise: '9', bases: [CISCO_STPX_TYPE], extract: _extractCiscoStpMode },
+  // Ordine voluto (v. `_arubaRpvstTree`): VLAN, stati, ruoli per VLAN, ruoli della CIST.
+  { enterprise: '47196', bases: [ARUBA_RPVST_VLAN, ARUBA_RPVST_PV_STATE, ARUBA_RPVST_PV_ROLE, IEEE_CIST_PORT_ROLE], extract: _extractArubaStp },
+];
+function _stpModeReaderFor(vbs) {
+  const e = _enterpriseOf(vbs);
+  return e ? (STP_MODE_READERS.find(r => r.enterprise === e) || null) : null;
+}
+// Le basi del passaggio «STP del fornitore» per questo apparato: quelle del lettore del SUO fornitore, o nessuna. Il gate
+// e' l'enterprise del sysObjectID (gia' letto nella walk di base): senza sysObjectID non si chiede niente a nessuno.
+function _stpModeBases(vbs) {
+  const r = _stpModeReaderFor(vbs);
+  return r ? r.bases.slice() : [];
+}
+// La lettura del fornitore (modalita', ed eventualmente l'albero che sostituisce lo standard), o null.
+function extractStpVendor(vbs, ctx) {
+  const r = _stpModeReaderFor(vbs);
+  return r ? r.extract(vbs, ctx) : null;
+}
+
+/**
+ * La versione dello spanning-tree: `{ mode, source }` o `null` («non letta»). Pura/testabile.
+ * `mode` ∈ stp · rstp · mstp (standard) · pvst · rapid-pvst · mst · mistp · mistp-pvst (Cisco) · aruba-mstp · aruba-rpvst;
+ * `source` = standard | cisco | aruba. `stp` = la lettura dell'albero: lo standard si crede solo accanto a una lettura
+ * valida. `vendor` = la lettura del fornitore gia' fatta (`extractStpVendor`); se manca la si fa qui.
+ */
+function extractStpMode(vbs, stp, vendor) {
+  const v = vendor !== undefined ? vendor : extractStpVendor(vbs);
+  if (v && v.mode) return { mode: v.mode, source: v.source };
+  // Il fornitore tace (lettore assente, o la sua walk non e' arrivata): lo standard, con la sua cautela.
+  if (!stp || stp.scope !== 'default') return null;
+  const mode = _STP_STD_VERSION[_snmpInt(vbs && vbs[OID.dot1dStp + '.16.0'])];
+  return mode ? { mode, source: 'standard' } : null;
 }
 
 // ---- Cluster HA letto dal dispositivo (lettori per fornitore) -------------------------------------
@@ -1922,7 +2174,21 @@ function extractData(vbs) {
   const hostResources = extractHostResources(vbs);
   // Spanning-tree: lettura valida o null («non letto»). Dopo le interfacce perche' chiede
   // i loro nomi, lo stato e i MAC; `ifaces` e' la mappa GREZZA (ifIndex → campi), non `physical`.
-  const stp = extractStp(vbs, { bpToIf, ifaces });
+  // Prima il lettore del FORNITORE (se l'apparato ne ha uno): dice la modalita' e, dove la tabella standard non vale
+  // (Aruba CX in RPVST), porta l'albero che la sostituisce. «Ha link?» per una porta o un aggregato: l'AOS-CX da' il LAG
+  // giu' con i membri su (Netdisco, 10.16), quindi un aggregato e' su se lo e' un suo membro misurato.
+  const isUp = (ix) => {
+    const f = ifaces[ix];
+    if (f && f.oper === 1) return true;
+    if (physical.some(p => p.lagIfIndex === ix && p.operStatus === 1)) return true;
+    if (!f || !(f.oper > 0) || f.oper === 4) return null;
+    return false;
+  };
+  const stpVendor = extractStpVendor(vbs, { ifaces, isUp, own: _ownBridgeMacs(vbs, ifaces) });
+  const stp = (stpVendor && stpVendor.override) ? stpVendor.stp : extractStp(vbs, { bpToIf, ifaces });
+  // La versione (quale spanning-tree): un campo a se', perche' puo' esserci anche quando l'albero non si legge — il
+  // core Cisco con l'albero della VLAN 1 vuoto dice lo stesso «PVST+» dalla MIB del fornitore.
+  const stpMode = extractStpMode(vbs, stp, stpVendor);
   const cluster = extractCluster(vbs);
   // La porta bloccata si scrive sulla PORTA, accanto a adminDown/operUp (stessa scadenza:
   // lib/port-state.js `forgetPortMeasure`). Un Port-channel e' UNA porta per lo spanning-tree: la lettura
@@ -1931,18 +2197,28 @@ function extractData(vbs) {
   // lo stato dell'aggregato si scrive su ognuno dei membri senza indovinare niente, e da li' viaggia come
   // qualunque altra misura di porta (scrittura, scadenza, export). Il nome dell'aggregato resta nell'elenco
   // `stp.blocked`, per la card. Lo stato PROPRIO di una porta (non membro) vince su quello ereditato.
+  // Per VLAN (Aruba RPVST) una porta puo' essere bloccata in piu' VLAN: lo stato e' il piu' grave (broken > blocking) e
+  // le VLAN viaggiano con lui (`stpVlans`), perche' il suggerimento del LED dica DOVE e' bloccata.
   if (stp && Array.isArray(stp.blocked) && stp.blocked.length) {
-    const stateByIfIndex = new Map(stp.blocked.map(b => [b.ifIndex, b.state]));
+    const byIx = new Map();
+    for (const b of stp.blocked) {
+      const cur = byIx.get(b.ifIndex) || { state: b.state, vlans: [] };
+      if (b.state === 'broken') cur.state = 'broken';
+      if (b.vlan !== undefined && !cur.vlans.includes(b.vlan)) cur.vlans.push(b.vlan);
+      byIx.set(b.ifIndex, cur);
+    }
     for (const p of physical) {
-      const s = stateByIfIndex.get(p.index) || stateByIfIndex.get(p.lagIfIndex);
-      if (s) p.stpState = s;
+      const s = byIx.get(p.index) || byIx.get(p.lagIfIndex);
+      if (!s) continue;
+      p.stpState = s.state;
+      if (s.vlans.length) p.stpVlans = s.vlans.slice().sort((a, b) => a - b);
     }
   }
 
   const ip6 = _ownIp6FromVbs(vbs);
 
   snmpDebug(`  [VLANS] ${hostname||'?'}: ${vlansOut.length} VLAN rilevate (PVID+egress+trunk): [${vlansOut.join(',')}]`);
-  return { hostname, interfaces: physical, lags, subInterfaces: subIfs, vlans: vlansOut, vlanNames, inventory, system, printer, hostResources, stp, cluster, ip6 };
+  return { hostname, interfaces: physical, lags, subInterfaces: subIfs, vlans: vlansOut, vlanNames, inventory, system, printer, hostResources, stp, stpMode, cluster, ip6 };
 }
 
 // ---- Session factory -------------------------------------------------------
@@ -2045,6 +2321,16 @@ async function poll(cfg) {
     const clusterReader = _clusterReaderFor(vbs);
     if (clusterReader) {
       await _runWalks(session, [clusterReader.base], vbs, 'SNMP-HA', 1, { deadline: _walkDeadline(timeout, 5, 25000) });
+    }
+    // Lo spanning-tree dal lettore del FORNITORE (Cisco: la modalita'; Aruba CX: la modalita' e, in RPVST, l'albero per
+    // VLAN): stessa regola del cluster — si cammina solo se l'enterprise del sysObjectID ne ha uno, in un passaggio suo a
+    // budget fresco e breve, una subtree alla volta e nell'ordine del lettore (v. `_arubaRpvstTree`). Il caso peggiore,
+    // ~10 s + un'ondata, sta nel margine di 30 s che il client aggiunge alla sua attesa (`snmpReadBudgetMs`). Fuori da
+    // `OID` di proposito: tutto cio' che sta in `OID` lo cammina ogni apparato, e una subtree in piu' sposta il
+    // raggruppamento sotto il tetto di tempo.
+    const stpModeBases = _stpModeBases(vbs);
+    if (stpModeBases.length) {
+      await _runWalks(session, stpModeBases, vbs, 'SNMP-STPX', 1, { deadline: _walkDeadline(timeout, 3, 10000) });
     }
     return extractData(vbs);
   } finally {
@@ -3212,7 +3498,7 @@ module.exports._internals = {
   extractNeighbors, N_OID,
   bufToStr, bufToInt, decodePortList, isRealMac, macToStr, macFromText, lldpMac,
   logicalLagIdFromName, lastIdx, extractData, extractEntityInventory,
-  extractSystem, extractStp, extractCluster, _formatUptime, extractPrinter, _supplyColorKey,
+  extractSystem, extractStp, extractStpMode, extractStpVendor, _stpModeBases, CISCO_STPX_TYPE, ARUBA_RPVST, IEEE_CIST_PORT_ROLE, extractCluster, _formatUptime, extractPrinter, _supplyColorKey,
   extractHostResources, _isPathPrefix, OID, PRT_OID, HR_OID, _oidGt, _basePen, _baseApplies, _enterpriseOf,
   _v3RemoteEngineDiscovered, _runWalks, FDB_RETRY_BASES, _walkDeadline,
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,

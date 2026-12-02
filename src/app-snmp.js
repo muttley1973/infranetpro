@@ -713,8 +713,11 @@ function _applySnmpBasePortFields(pid, iface){
     // guasto (e' la ridondanza che lavora) e non e' uno stato dichiarabile: e' una MISURA, con
     // la scadenza di operUp/adminDown (lib/port-state.js `forgetPortMeasure`). Un poll senza una
     // lettura STP valida la CANCELLA: il segno sul LED non sopravvive alla prova che la reggeva.
-    // L'ambito e' sempre «albero predefinito» (su Cisco PVST+ la VLAN 1): lo dice il suggerimento.
+    // L'ambito (albero predefinito, VLAN 1, istanza 0, le VLAN dove e' bloccata) lo dice il suggerimento: lib/stp-mode.js.
     if(iface.stpState === 'blocking' || iface.stpState === 'broken') p.stpBlocked = iface.stpState; else delete p.stpBlocked;
+    // Dove lo spanning-tree e' per VLAN e lo si legge VLAN per VLAN (Aruba CX in RPVST), in QUALI VLAN e' bloccata: viaggia
+    // col segno (stessa fonte, stessa scadenza) perche' il suggerimento del LED lo dica.
+    if(p.stpBlocked && Array.isArray(iface.stpVlans) && iface.stpVlans.length) p.stpBlockedVlans = iface.stpVlans.slice(); else delete p.stpBlockedVlans;
     p.status = _snmpOperToUiStatus(iface.operStatus, p.status);
     p.vlan   = _snmpVlanToUi(iface.vlan, p.vlan);
     p.speed  = _snmpSpeedToUi(iface.speed, p.speed);
@@ -994,6 +997,10 @@ export function applyPollResult(nodeId, data, opts={}){
     // Su poll FALLITO non si tocca: non si e' misurato ne' smentito (come l'inventario).
     if(data.ok !== false){
         n.integration.stp = (data.stp && typeof data.stp === 'object') ? { ...data.stp, at: _pollAt } : null;
+        // La VERSIONE dello spanning-tree (STP/RSTP/MSTP o la modalita' Cisco): stessa regola — scritta da un poll
+        // riuscito, anche null («non letta»: un poll che non la dice cancella quella vecchia, mai una versione di ieri
+        // su uno switch riconfigurato oggi). Puo' esserci senza `stp` (core Cisco con l'albero della VLAN 1 vuoto).
+        n.integration.stpMode = (data.stpMode && typeof data.stpMode === 'object') ? { ...data.stpMode, at: _pollAt } : null;
         // Cluster HA letto dal dispositivo (il lettore del suo fornitore, solo dove esiste): una EVIDENZA —
         // chi sono i membri e chi e' primario — da cui PROPORRE la coppia, mai la dichiarazione dell'utente
         // (haPeer/haRole/haGroupId non si toccano). Chi non ne ha una lettura valida non porta la chiave:

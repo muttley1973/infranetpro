@@ -22,6 +22,7 @@ import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { fiberDrawerStats, fiberSlotPlan, fiberNodeSlots, fiberCompositionStats, FIBER_MODULES, FIBER_ROW_SLOTS } from '../lib/fiber-slot.js';   // conti e limite di una fila del cassetto ottico, e la sua composizione
 import { fiberRuns } from './app-fiberdrawer-composer.js';   // [{range:'13–16', key, label}]: i moduli, un tratto per volta (le tessere del pannello)
 import { V3_AUTH, V3_PRIV, V3_LEVELS, V3_DEFAULTS } from '../lib/snmp-v3.js';   // le scelte SNMPv3 sono quelle del driver: un elenco solo
+import { stpModeInfo, stpScope, stpBlockReasonKey } from '../lib/stp-mode.js';   // versione dello spanning-tree e ambito della lettura: una regola sola (anche per il LED)
 
 // Le <option> di una select SNMPv3. Il valore salvato si confronta senza badare a maiuscole e spazi
 // (il driver lo legge così): una select che mostrasse un'altra voce di quella che il driver userà
@@ -1068,16 +1069,35 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 // Una lettura gia' fatta si mostra anche se l'ULTIMO poll e' fallito (porta la sua data,
                 // «letto il …», e il blocco di stato qui sopra dice che l'apparato ora tace); il «non letto»
                 // invece lo dice solo un poll RIUSCITO: da un poll fallito non si sa niente.
+                // La VERSIONE (quale spanning-tree: STP, RSTP, MSTP, Cisco PVST+…) e l'AMBITO che ne segue
+                // (lib/stp-mode.js): «VLAN 1» / «istanza 0 (CIST)» solo dove la modalita' letta lo dimostra.
+                // La versione puo' esserci anche senza l'albero (core Cisco con la VLAN 1 vuota): si dice com'e'.
                 const snmpStpBlock = showSnmp ? (() => {
                   const st = (intg.stp && typeof intg.stp === 'object') ? intg.stp : null;
                   if(!st && !(n.type === 'switch' && n.snmpStatus === 'ok')) return '';
                   // Ogni valore passa da escapeHTML DENTRO il builder: cosi' lo scanner dell'escaping dimostra
                   // sicure sia le righe sia l'unione (la radice, il nome di una porta e il MAC arrivano
-                  // dall'apparato). Il suggerimento sta sull'intestazione, non per riga.
+                  // dall'apparato). Il suggerimento sta sull'intestazione; la riga della versione ha il suo.
                   const _stpRow = (label, val) => `<div style="display:flex;gap:8px;align-items:baseline;line-height:1.45"><span style="color:var(--text-muted);flex-shrink:0">${escapeHTML(label)}</span><span style="margin-left:auto;text-align:right;color:var(--text-main);word-break:break-word">${escapeHTML(val)}</span></div>`;
+                  const _stpTipRow = (label, val, tip) => `<div style="display:flex;gap:8px;align-items:baseline;line-height:1.45" data-tip="${escapeHTML(tip)}"><span style="color:var(--text-muted);flex-shrink:0">${escapeHTML(label)}</span><span style="margin-left:auto;text-align:right;color:var(--text-main);word-break:break-word">${escapeHTML(val)}</span></div>`;
+                  const verInfo = stpModeInfo(intg.stpMode);
+                  const scope = stpScope(intg.stpMode);
                   const stpRows = [];
+                  stpRows.push(_stpTipRow(t('intg.stpVersion'), verInfo ? verInfo.label : t('intg.stpVerUnread'), verInfo ? `${t(verInfo.tip)} ${t(verInfo.src)}` : t('intg.stpVerUnreadTip')));
                   if(!st){
                     stpRows.push(_stpRow(t('intg.stpRoot'), t('intg.stpUnread')));
+                  } else if(st.scope === 'per-vlan'){
+                    // Un albero per VLAN (Aruba CX in RPVST): una riga per VLAN, e le porte bloccate con la loro VLAN.
+                    for(const tr of (Array.isArray(st.trees) ? st.trees : [])){
+                      const bits = [tr.isRoot ? t('intg.stpRootSelf') : String(tr.rootMac || ''), t('intg.stpRootPrio', { prio: Number(tr.rootPriority) || 0 })];
+                      if(!tr.isRoot) bits.push(t('intg.stpRootCost', { cost: Number(tr.rootCost) || 0 }));
+                      if(!tr.isRoot && tr.rootPortName) bits.push(t('intg.stpVlanRootPort', { port: String(tr.rootPortName) }));
+                      if(typeof tr.topologyChanges === 'number') bits.push(t('intg.stpVlanChanges', { n: tr.topologyChanges }));
+                      stpRows.push(_stpRow(t('intg.stpVlanRow', { vlan: Number(tr.vlan) || 0 }), bits.join(' · ')));
+                    }
+                    const blv = Array.isArray(st.blocked) ? st.blocked : null;
+                    stpRows.push(_stpRow(t('intg.stpBlocked'), blv === null ? t('intg.stpBlockedUnknown') : (blv.length ? blv.map(b => { const why = stpBlockReasonKey(b.reason); return why ? t('intg.stpBlockedInVlanWhy', { port: String(b.name || b.ifIndex), vlan: Number(b.vlan) || 0, why: t(why) }) : t('intg.stpBlockedInVlan', { port: String(b.name || b.ifIndex), vlan: Number(b.vlan) || 0 }); }).join(', ') : t('intg.stpNoBlocked'))));
+                    if(st.at) stpRows.push(_stpRow('', t('intg.stpAt', { when: new Date(st.at).toLocaleString(getLang()) })));
                   } else {
                     const prio = t('intg.stpRootPrio', { prio: Number(st.rootPriority) || 0 });
                     if(st.isRoot) stpRows.push(_stpRow(t('intg.stpRoot'), `${t('intg.stpRootSelf')} · ${prio}`));
@@ -1088,8 +1108,8 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                     stpRows.push(_stpRow(t('intg.stpBlocked'), bl === null ? t('intg.stpBlockedUnknown') : (bl.length ? bl.map(b => String(b.name || b.ifIndex) + (b.state === 'broken' ? ' (broken)' : '')).join(', ') : t('intg.stpNoBlocked'))));
                     if(st.at) stpRows.push(_stpRow('', t('intg.stpAt', { when: new Date(st.at).toLocaleString(getLang()) })));
                   }
-                  const tip = escapeHTML(t(st ? 'intg.stpScopeTip' : 'intg.stpUnreadTip'));
-                  return `<div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)"><div style="color:var(--text-muted)" data-tip="${tip}"><i class="fas fa-sitemap" style="width:13px;text-align:center;margin-right:6px"></i>${t('intg.stpTitle')} · ${t('intg.stpScope')}</div>${stpRows.join('')}</div>`;
+                  const tip = escapeHTML(t(st ? scope.tip : 'intg.stpUnreadTip'));
+                  return `<div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)"><div style="color:var(--text-muted)" data-tip="${tip}"><i class="fas fa-sitemap" style="width:13px;text-align:center;margin-right:6px"></i>${t('intg.stpTitle')} · ${escapeHTML(t(scope.label))}</div>${stpRows.join('')}</div>`;
                 })() : '';
                 // Stato stampante live (Printer-MIB): barre toner/inchiostro per
                 // colore + contapagine + stato. Stessa card grigia neutra; i colori
