@@ -84,7 +84,7 @@ test('versione NON letta: la riga dice «non letta», mai una versione per difet
 test('core Cisco: albero della VLAN 1 non letto ma modalita\' letta → «PVST+ (Cisco)» e «non letto», insieme', () => {
   const { html } = disegna('it', { stp: null, stpMode: { mode: 'pvst', source: 'cisco' } });
   assert.match(card(html), /PVST\+ \(Cisco\)/);
-  assert.match(card(html), /Radice<\/span>[^]*?non letto/);
+  assert.match(card(html), /Radice<\/span>[^]*?non letta/);
   assert.match(titolo(html), /VLAN 1/);
 });
 
@@ -197,4 +197,57 @@ test('in INGLESE: «Version», «instance 0 (CIST)», «not read»', () => {
   const none = disegna('en', { stpMode: null });
   assert.match(card(none.html), /Version<\/span>[^]*?not read/);
   assert.match(titolo(none.html), /default tree/);
+});
+
+// ---- Cisco: porte bloccate di OGNI albero (dalla tabella dei ruoli) ----------------------------------------------
+const MST_RUOLI = { scope: 'default', isRoot: false, rootMac: '02:00:00:00:00:01', rootPriority: 32768, rootSysId: 0, rootCost: 0,
+  rootBridgePort: 1, blockedTrees: 'instance', blocked: [{ bridgePort: 7, state: 'blocking', instance: 0 }], at: AT };
+
+test('Cisco MST con i ruoli: porta radice e porta bloccata col NUMERO STP, «tutte le istanze», e la frase sul titolo lo dice', () => {
+  const { html } = disegna('it', { stp: MST_RUOLI, stpMode: { mode: 'mst', source: 'cisco' } });
+  assert.match(card(html), /data-tip="[^"]*Prio\.Nbr[^"]*"><span[^>]*>Porta radice<\/span><span[^>]*>porta STP 1</);
+  assert.match(card(html), /Porte bloccate, tutte le istanze<\/span><span[^>]*>porta STP 7 \(istanza 0\)</);
+  // La frase sul titolo e' lunga: sta prima del ritaglio di `card`, si cerca in tutto il pannello.
+  assert.match(html, /data-tip="[^"]*le porte bloccate si leggono per tutte le istanze[^"]*"><i class="fas fa-sitemap"/);
+  const en = disegna('en', { stp: MST_RUOLI, stpMode: { mode: 'mst', source: 'cisco' } });
+  assert.match(card(en.html), /Blocked ports, all instances<\/span><span[^>]*>STP port 7 \(instance 0\)</);
+});
+
+test('Cisco Rapid-PVST+ senza radice leggibile: «non letta» E le porte bloccate, una voce per porta con le sue VLAN a intervalli', () => {
+  const una = (vlan) => ({ ifIndex: 8, bridgePort: 8, name: 'Gi1/3', state: 'blocking', vlan });
+  const stp = { scope: 'default', rootUnread: true, blockedTrees: 'vlan', at: AT,
+    blocked: [una(10), una(11), una(12), { bridgePort: 65, state: 'broken', reason: 'rootGuard', vlan: 99 }, una(99)] };
+  const { html } = disegna('it', { stp, stpMode: { mode: 'rapid-pvst', source: 'cisco' } });
+  assert.match(card(html), /Radice<\/span><span[^>]*>non letta</);
+  assert.match(card(html), /Porte bloccate, tutte le VLAN<\/span><span[^>]*>Gi1\/3 \(VLAN 10–12, 99\), porta STP 65 \(VLAN 99, root guard\)</);
+  assert.doesNotMatch(card(html), /Cambi di topologia|priorità \d/, 'della radice non si inventa niente');
+});
+
+test('Cisco con i ruoli e nessuna porta bloccata: «nessuna», detta di tutti gli alberi', () => {
+  const { html } = disegna('it', { stp: { ...MST_RUOLI, blocked: [] }, stpMode: { mode: 'mst', source: 'cisco' } });
+  assert.match(card(html), /Porte bloccate, tutte le istanze<\/span><span[^>]*>nessuna</);
+});
+
+test('gli elenchi di VLAN a intervalli e il raggruppamento per porta (lib/stp-mode.js)', () => {
+  const { stpTreeList, stpBlockedByPort, stpAllTreesTipKey } = require('../lib/stp-mode.js');
+  assert.equal(stpTreeList([99, 3, 1, 2, 3, 10, 11]), '1–3, 10, 11, 99', 'due di fila restano due numeri, tre diventano un intervallo');
+  assert.equal(stpTreeList([0]), '0');
+  assert.equal(stpTreeList(null), '');
+  const g = stpBlockedByPort([{ bridgePort: 8, state: 'blocking', vlan: 2 }, { bridgePort: 8, state: 'broken', reason: 'rootGuard', vlan: 3 },
+    { bridgePort: 8, state: 'blocking', vlan: 4 }], 'vlan');
+  assert.deepEqual(g.map((x) => [x.bridgePort, x.reason || null, x.trees]), [[8, null, [2, 4]], [8, 'rootGuard', [3]]],
+    'una ragione diversa e\' un\'altra voce');
+  assert.equal(stpAllTreesTipKey('vlan'), 'intg.stpScopeTipVlan1Roles');
+  assert.equal(stpAllTreesTipKey('constructor'), null);
+  assert.equal(stpAllTreesTipKey(undefined), null);
+});
+
+test('radice non pubblicata ma una porta bloccata (RouterOS prima della 7.23): «Radice non letta», il perche\' nel suggerimento, la porta per nome', () => {
+  const stp = { scope: 'default', rootUnread: true, blocked: [{ ifIndex: 2, name: 'ether4', state: 'blocking' }], at: AT };
+  const { html, tip } = disegna('it', { stp, stpMode: null });
+  assert.match(titolo(html), /Spanning-tree · albero predefinito/);
+  assert.match(card(html), /data-tip="L&#39;apparato non pubblica una radice leggibile[^"]*"><span[^>]*>Radice<\/span><span[^>]*>non letta</);
+  assert.match(card(html), /Porte bloccate<\/span><span[^>]*>ether4</);
+  assert.doesNotMatch(card(html), /nessuna|priorità \d|Porta radice/);
+  assert.match(tip, /STP blocking · albero predefinito/);
 });

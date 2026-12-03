@@ -1387,8 +1387,8 @@ It is a ladder, the same idea as SNMP::Info (the library behind Netdisco):
    table: everything in that table is walked by every agent), and it is written only from a real
    capture. Today there is one: Cisco `stpxSpanningTreeType` (CISCO-STP-EXTENSIONS-MIB,
    `1.3.6.1.4.1.9.9.82.1.6.1`), measured as 1 (`pvstPlus`) on three vIOS of the lab on 10 November
-   2026; the other four values (`mistp`, `mistpPvstPlus`, `mst`, `rapidPvstPlus`) come from the vendor's
-   MIB and have not been seen on a device yet.
+   2026, and as 4 (`mst`) and 5 (`rapidPvstPlus`) on 3 December; `mistp` and `mistpPvstPlus` come from
+   the vendor's MIB and have not been seen on a device.
 2. **The standard.** `dot1dStpVersion` (RSTP-MIB, RFC 4318, `dot1dStp.16`) is already inside the subtree
    the poll walks, so it costs no request. The RFC defines `stpCompatible(0)` and `rstp(2)` and leaves room
    for later versions; 3 is MSTP in the IEEE 802.1Q coding (`ieee8021SpanningTreeVersion mstp(3)`), the
@@ -1407,6 +1407,37 @@ port of a ring that lived in VLAN 1 only), Cisco MST to
 **instance 0 (CIST)** (system id 0 on the lab). The standard never narrows it: it names the protocol
 family, not whether the device runs one tree per VLAN — SNMP::Info documents an Aruba CX that answers
 "MSTP" (IEEE, value 3) even in RPVST — so with a standard reading the card still says *default tree*.
+
+**Cisco, Rapid-PVST+ and MST: the blocked ports of every tree.** The plain community gives the port table
+of VLAN 1 only. Measured on 3 December 2026 on three vIOS with a two-cable ring: in MST the console listed
+7 ports in instance 0 and SNMP gave 2, so the card could say "none" without having looked at the others; a
+switch that was not the root, with its root port outside VLAN 1, was not read at all; in Rapid-PVST+ a
+block in another VLAN did not show. `stpxRSTPPortRoleTable` (`1.3.6.1.4.1.9.9.82.1.12.2.1.3`) holds the
+role of every port in every tree, indexed by tree (the VLAN in Rapid-PVST+, the instance in MST) and
+bridge port; the MIB instantiates it in those two modes only. It matched the console in both (MST: root
+and alternate; Rapid-PVST+ VLAN 99: six ports of six). So there:
+
+- blocked = the roles `alternate` and `backUp` of every tree, plus the ports a protection holds down
+  (`stpxInconsistentState`, `stpxMstInconsistencyState`, root and loop inconsistency — written from the
+  vendor's MIB: on the lab those tables were empty), plus anything blocked in the standard table;
+  `stp.blockedTrees` (`vlan` | `instance`) says the list covers every tree;
+- the root stays the VLAN 1 / instance 0 one. A `root` role confirms a root port the port table does not
+  list; where the root cannot be read at all, the card says so (`rootUnread`) and still lists the blocks;
+- a bridge port outside VLAN 1 has no `dot1dBasePortIfIndex`, so it has no name: it is shown by its
+  spanning-tree number (the one after the dot in `Prio.Nbr`), never guessed to be an `ifIndex`, and no
+  port on the rack is marked. A port blocked in an MST instance other than 0 is listed, not marked;
+- if one of those subtrees did not arrive whole (`_runWalks` records the failed bases), the standard
+  reading is all there is: in Rapid-PVST+ its scope says VLAN 1, in MST "none" is not said.
+
+**No root published, a block declared.** A MikroTik CHR with RouterOS 7.8, measured the same day in a ring
+with the two Cisco and the Extreme, publishes of `dot1dStp` the protocol version, the bridge priority and
+the port table only: no root, root cost or root port (MikroTik's changelog adds them in 7.23). With RSTP
+holding a port blocked it reported that state, and the card said "not read". Now, where the three root
+scalars are **absent** and a port with link is blocking or broken, the reading is `{ rootUnread: true,
+blocked }`: the card says the root is not read, lists the port and the rack marks it. With no blocked port
+it stays "not read" — "none" cannot be claimed from so little — and a root that is published and not
+credible (spanning-tree off, placeholders) still discards the reading. Such a reading does not vouch for
+`dot1dStpVersion` either.
 
 It was then run on 31 real captures from the public LibreNMS test corpus (`tests/snmpsim`, GPL-3.0; downloaded
 for the check only, nothing of them is in this repository), on 2 December 2026, when the lab was off. Six real Cisco
@@ -2143,7 +2174,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,839 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,859 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

@@ -16,7 +16,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { extractStp, extractStpMode, _stpModeBases, CISCO_STPX_TYPE, extractData, OID } = require('../drivers/snmp.js')._internals;
+const { extractStp, extractStpMode, _stpModeBases, CISCO_STPX_TYPE, extractData, OID, _runWalks,
+  CISCO_STP_PORT_ROLE, CISCO_STP_INCONSISTENT, CISCO_STP_MST_INCONSISTENT, CISCO_STP_ROOT_INCONSISTENT, CISCO_STP_LOOP_INCONSISTENT } = require('../drivers/snmp.js')._internals;
 const { STP_MODES, STP_MODE_SOURCES, STP_SCOPES, stpModeInfo, stpScope } = require('../lib/stp-mode.js');
 const { _i18nDict } = require('../lib/i18n.js');
 
@@ -120,7 +121,8 @@ test('il gate e\' l\'enterprise del sysObjectID: la stessa colonna Cisco su un a
 });
 
 test('il passaggio in piu\' del poll: la base Cisco SOLO su un apparato Cisco, nessuna base altrove', () => {
-  assert.deepEqual(_stpModeBases({ [SYS]: CISCO_SYS }), [CISCO_STPX_TYPE]);
+  assert.deepEqual(_stpModeBases({ [SYS]: CISCO_SYS }), [CISCO_STPX_TYPE, CISCO_STP_PORT_ROLE, CISCO_STP_INCONSISTENT,
+    CISCO_STP_MST_INCONSISTENT, CISCO_STP_ROOT_INCONSISTENT, CISCO_STP_LOOP_INCONSISTENT], 'la modalita\' per prima, poi i ruoli e le protezioni');
   assert.deepEqual(_stpModeBases({ [SYS]: EXOS_SYS }), [], 'lo standard sta gia\' nella walk di base: niente passaggi');
   assert.deepEqual(_stpModeBases({ [SYS]: ZYXEL_SYS }), []);
   assert.deepEqual(_stpModeBases({}), [], 'senza sysObjectID non si chiede niente a nessuno');
@@ -334,4 +336,136 @@ test('cattura vera, MSTP: la tabella RPVST e\' quella VECCHIA (VLAN 99 accesa, r
   assert.equal(stpScope(r.stpMode).key, 'cist');
   assert.deepEqual(r.stp, extractData({ ...vbs, [SYS]: ZYXEL_SYS }).stp, 'in MSTP l\'albero e\' quello della tabella standard');
   assert.equal(r.interfaces.some((i) => i.stpState), false, 'nessun segno: il blocco sta sull\'altro switch');
+});
+
+// ---- Cisco: i ruoli di porta di ogni albero (Rapid-PVST+ e MST) -------------------------------------------------
+// La FORMA e' quella del banco del 03/12/2026 (tre vIOS, anello ACC1–ACC2 con due cavi), i MAC sono sostituiti.
+const ACC1 = '02:00:00:00:0a:01';   // la radice
+const ACC2 = '02:00:00:00:0a:02';
+const NOMI = { 1: 'Gi0/0', 4: 'Gi0/3', 5: 'Gi1/0', 6: 'Gi1/1', 7: 'Gi1/2', 8: 'Gi1/3', 11: 'Po1' };
+const u32 = (n) => Buffer.from([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+
+// `flat` = le porte della tabella standard (la VLAN 1): { <porta del ponte>: { ix, state?, designata? } }.
+// `ruoli` = stpxRSTPPortRoleTable: { '<albero>.<porta del ponte>': ruolo } (2 root · 3 designated · 4 alternate · 5 backup).
+function cisco({ modo, radice = null, mio = ACC2, costo = 0, porta = 0, flat = {}, ruoli = {}, extra = {} }) {
+  const v = { [SYS]: CISCO_SYS, [STPX]: modo, [`${OID.dot1dBaseAddr}.0`]: mac('02:00:00:00:00:99') };
+  for (const [ix, nome] of Object.entries(NOMI)) {
+    v[`${OID.ifDescr}.${ix}`] = Buffer.from(nome);
+    v[`${OID.ifType}.${ix}`] = nome.startsWith('Po') ? 53 : 6;
+    v[`${OID.ifPhysAddress}.${ix}`] = mac(mio.slice(0, -2) + Number(ix).toString(16).padStart(2, '0'));
+    v[`${OID.ifOperStatus}.${ix}`] = u32(1);
+  }
+  v[`${OID.ifPhysAddress}.1`] = mac(mio);
+  if (radice) Object.assign(v, { [sc(5)]: bridgeId(0x8000, radice), [sc(6)]: costo, [sc(7)]: porta, [sc(4)]: 3, ...TIMERS });
+  for (const [bp, f] of Object.entries(flat)) {
+    v[`${OID.bridgePortIf}.${bp}`] = u32(f.ix);
+    v[`${P}.15.1.1.${bp}`] = Number(bp);
+    v[`${P}.15.1.3.${bp}`] = f.state === undefined ? 5 : f.state;
+    v[`${P}.15.1.6.${bp}`] = bridgeId(0x8000, radice);
+    v[`${P}.15.1.8.${bp}`] = bridgeId(0x8000, f.designata || mio);
+  }
+  for (const [k, r] of Object.entries(ruoli)) v[`${CISCO_STP_PORT_ROLE}.${k}`] = r;
+  return Object.assign(v, extra);
+}
+// SW-ACC2 in MST: NON radice, porta radice Gi0/0 (ponte 1) fuori dalla VLAN 1; in VLAN 1 c'e' solo Gi1/3.
+const MST_ACC2 = { modo: 4, radice: ACC1, porta: 1, flat: { 8: { ix: 8 } },
+  ruoli: { '0.1': 2, '0.4': 3, '0.5': 3, '0.6': 3, '0.7': 4, '0.8': 3, '0.65': 3 } };
+const segni = (r) => r.interfaces.filter((i) => i.stpState).map((i) => [i.name, i.stpState, i.stpVlans || null]);
+
+test('Cisco MST, non radice con la porta radice fuori dalla VLAN 1: si legge (il ruolo «root» la conferma) e Gi1/2 risulta BLOCCATA', () => {
+  const senzaRuoli = extractData(cisco({ ...MST_ACC2, ruoli: {} }));
+  assert.equal(senzaRuoli.stp, null, 'senza la tabella dei ruoli la riga della porta radice manca: non letto, come prima');
+  const r = extractData(cisco(MST_ACC2));
+  assert.deepEqual(r.stpMode, { mode: 'mst', source: 'cisco' });
+  assert.equal(r.stp.isRoot, false);
+  assert.equal(r.stp.rootMac, ACC1);
+  assert.equal(r.stp.rootBridgePort, 1, 'la porta radice senza nome si dice col numero di porta del ponte');
+  assert.equal(r.stp.rootPortIfIndex, undefined);
+  assert.equal(r.stp.blockedTrees, 'instance');
+  assert.deepEqual(r.stp.blocked, [{ bridgePort: 7, state: 'blocking', instance: 0 }], 'porta del ponte 7 = Gi1/2: il nome non e\' pubblicato');
+  assert.deepEqual(segni(r), [], 'senza nome non si segna nessuna porta (non si indovina che 7 sia l\'ifIndex 7)');
+});
+
+test('Cisco MST: una RIGA della porta radice che nomina un\'altra radice resta una contraddizione: la radice NON si dice, i blocchi si\'', () => {
+  const v = cisco({ ...MST_ACC2, flat: { 1: { ix: 1 }, 8: { ix: 8 } }, extra: { [`${P}.15.1.6.1`]: bridgeId(0x8000, '02:ee:ee:ee:ee:ee') } });
+  const r = extractData(v);
+  assert.equal(r.stp.rootUnread, true, 'qualunque cosa dica il ruolo «root», una lettura che si contraddice non da\' una radice');
+  assert.equal(r.stp.rootMac, undefined);
+  assert.deepEqual(r.stp.blocked.map((b) => b.bridgePort), [7], 'i ruoli sono una tabella a se\'');
+});
+
+test('Cisco MST senza i ruoli (tabella assente o arrivata a meta\'): MAI «nessuna», perche\' ha visto solo le porte della VLAN 1', () => {
+  const radice = { modo: 4, radice: ACC2, flat: { 8: { ix: 8, designata: ACC2 } } };
+  assert.equal(extractData(cisco(radice)).stp.blocked, null, 'tabella dei ruoli assente');
+  const conRuoli = cisco({ ...radice, ruoli: { '0.8': 3 } });
+  assert.deepEqual(extractData(conRuoli).stp.blocked, [], 'con i ruoli interi «nessuna» e\' un\'affermazione fondata');
+  assert.equal(extractData(conRuoli).stp.blockedTrees, 'instance');
+  for (const base of [CISCO_STP_PORT_ROLE, CISCO_STP_ROOT_INCONSISTENT, CISCO_STP_INCONSISTENT]) {
+    const r = extractData(conRuoli, { failed: new Set([base]) });
+    assert.equal(r.stp.blocked, null, `walk fallita di ${base}`);
+    assert.equal(r.stp.blockedTrees, undefined);
+  }
+  assert.deepEqual(extractData(cisco({ ...radice, modo: 5 })).stp.blocked, [],
+    'in Rapid-PVST+ senza ruoli resta la lettura della VLAN 1, che l\'ambito dichiara');
+});
+
+test('Cisco Rapid-PVST+ senza nessuna porta in VLAN 1 (SW-ACC1 del banco): radice «non letta», e i blocchi della VLAN 99 si dicono lo stesso', () => {
+  const r = extractData(cisco({ modo: 5, mio: ACC1, ruoli: { '10.65': 2, '99.1': 3, '99.4': 2, '99.8': 4, '99.65': 4, '777.4': 3, '777.8': 3 } }));
+  assert.deepEqual(r.stp, { scope: 'default', rootUnread: true, blockedTrees: 'vlan', blocked: [
+    { bridgePort: 8, state: 'blocking', vlan: 99 }, { bridgePort: 65, state: 'blocking', vlan: 99 }] });
+  assert.equal(extractData(cisco({ modo: 5, mio: ACC1 })).stp, null, 'senza radice e senza ruoli: non letto');
+});
+
+test('Cisco Rapid-PVST+ con le porte nominate: il segno arriva sulla porta con TUTTE le sue VLAN, e «backup» blocca come «alternate»', () => {
+  const r = extractData(cisco({ modo: 5, radice: ACC2, flat: { 7: { ix: 7, designata: ACC2 } },
+    ruoli: { '1.7': 3, '10.7': 4, '99.7': 5, '99.8': 6 } }));
+  assert.deepEqual(r.stp.blocked, [
+    { bridgePort: 7, state: 'blocking', vlan: 10, ifIndex: 7, name: 'Gi1/2' },
+    { bridgePort: 7, state: 'blocking', vlan: 99, ifIndex: 7, name: 'Gi1/2' }]);
+  assert.deepEqual(segni(r), [['Gi1/2', 'blocking', [10, 99]]]);
+});
+
+test('Cisco MST: sul LED solo i blocchi dell\'istanza 0; quelli di un\'altra istanza stanno nell\'elenco', () => {
+  const r = extractData(cisco({ modo: 4, radice: ACC2, flat: { 7: { ix: 7, designata: ACC2 }, 8: { ix: 8, designata: ACC2 } },
+    ruoli: { '0.7': 3, '2.7': 4, '0.8': 4 } }));
+  assert.deepEqual(r.stp.blocked.map((b) => [b.name, b.instance]), [['Gi1/3', 0], ['Gi1/2', 2]]);
+  assert.deepEqual(segni(r), [['Gi1/3', 'blocking', null]], 'e un\'istanza non e\' una VLAN: niente «VLAN» sul LED');
+});
+
+test('Cisco: le porte tenute giu\' da una protezione (root guard, loop guard, BPDU incoerenti) sono «broken» con la ragione', () => {
+  const r = extractData(cisco({ modo: 5, radice: ACC2, flat: { 7: { ix: 7, designata: ACC2 } },
+    ruoli: { '1.7': 3, '99.7': 4, '99.8': 3, '10.8': 3, '20.8': 3 },
+    extra: {
+      [`${CISCO_STP_ROOT_INCONSISTENT}.99.7`]: 1,
+      [`${CISCO_STP_LOOP_INCONSISTENT}.10.8`]: 1,
+      [`${CISCO_STP_LOOP_INCONSISTENT}.20.8`]: 2,             // false: la riga c'e' ma non e' incoerente
+      [`${CISCO_STP_INCONSISTENT}.30.8`]: Buffer.from([0x40]), // pvidInconsistent
+      [`${CISCO_STP_MST_INCONSISTENT}.40.8`]: Buffer.from([0x80]), // typeInconsistent
+      [`${CISCO_STP_INCONSISTENT}.50.8`]: Buffer.from([0x00]),
+    } }));
+  assert.deepEqual(r.stp.blocked.map((b) => [b.vlan, b.bridgePort, b.state, b.reason]), [
+    [10, 8, 'broken', 'loopInconsistent'], [30, 8, 'broken', 'pvidInconsistent'], [40, 8, 'broken', 'typeInconsistent'],
+    [99, 7, 'broken', 'rootGuard']], 'la protezione vince sul ruolo «alternate» della stessa porta nello stesso albero');
+});
+
+test('Cisco: un blocco che vede solo la tabella standard resta, nel suo albero, e non si ripete se i ruoli lo dicono gia\'', () => {
+  const r = extractData(cisco({ modo: 5, radice: ACC2, flat: { 7: { ix: 7, state: 6, designata: ACC2 }, 8: { ix: 8, state: 2, designata: ACC2 } },
+    ruoli: { '1.7': 3, '1.8': 4 } }));
+  assert.deepEqual(r.stp.blocked.map((b) => [b.name, b.vlan, b.state]), [['Gi1/2', 1, 'broken'], ['Gi1/3', 1, 'blocking']]);
+});
+
+test('Cisco PVST+ classico: la tabella dei ruoli non esiste (MIB) e non si usa nemmeno se arrivasse qualcosa', () => {
+  const r = extractData(cisco({ modo: 1, radice: ACC2, flat: { 8: { ix: 8, designata: ACC2 } }, ruoli: { '99.8': 4 } }));
+  assert.deepEqual(r.stp.blocked, []);
+  assert.equal(r.stp.blockedTrees, undefined);
+});
+
+test('le walk che non arrivano intere si sanno: la base fallita e quelle saltate per tempo finiscono in `failed`', async () => {
+  const sessione = (rotta) => ({ subtree(base, reps, feed, done) { setImmediate(() => done(base === rotta ? new Error('Timeout') : null)); } });
+  const una = new Set();
+  await _runWalks(sessione('1.2'), ['1.1', '1.2', '1.3'], {}, 'PROVA', 1, { failed: una });
+  assert.deepEqual([...una], ['1.2']);
+  const tutte = new Set();
+  await _runWalks(sessione(null), ['1.1', '1.2'], {}, 'PROVA', 1, { failed: tutte, deadline: 1 });
+  assert.deepEqual([...tutte], ['1.1', '1.2']);
 });

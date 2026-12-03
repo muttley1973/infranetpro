@@ -142,6 +142,7 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
   // bug dei badge → falliscono subito, senza pagare 2-3 timeout ciascuno nel crawl.
   const retryBases = opts.retryBases || null;
   const deadline = opts.deadline || 0;   // epoch ms assoluto (0 = nessun tetto)
+  const failed = opts.failed || null;    // Set facoltativo: ci finiscono le basi interrotte, fallite o saltate
   // Una singola passata di subtree su `base`. Ritorna { err, aborted, count };
   // accumula i varbind validi in `result` (idempotente: oid→value → una ri-prova
   // sovrascrive/completa i parziali della passata precedente senza duplicare).
@@ -172,12 +173,12 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
     let maxReps = WALK_MAX_REPS;
     for (let attempt = 0; ; attempt++) {
       const { err, aborted, count } = await walkPass(base, maxReps);
-      if (aborted) { snmpWarn(`  [${label}] subtree ${base}: walk interrotta (loop/runaway, ~${count} varbind)`); errCount++; return; }
+      if (aborted) { snmpWarn(`  [${label}] subtree ${base}: walk interrotta (loop/runaway, ~${count} varbind)`); errCount++; if (failed) failed.add(base); return; }
       if (!err) return;                                    // completata
-      if (attempt >= maxRetries) { snmpWarn(`  [${label}] subtree ${base}: ${err.message} (${attempt + 1} tentativi falliti)`); errCount++; return; }
+      if (attempt >= maxRetries) { snmpWarn(`  [${label}] subtree ${base}: ${err.message} (${attempt + 1} tentativi falliti)`); errCount++; if (failed) failed.add(base); return; }
       // Niente retry se il budget wall-clock e' gia' esaurito: un timeout tardivo
       // non deve pagare un altro timeout pieno (era la causa dell'overshoot ~5s).
-      if (deadline && Date.now() >= deadline) { snmpWarn(`  [${label}] subtree ${base}: ${err.message} (deadline: retry saltato)`); errCount++; return; }
+      if (deadline && Date.now() >= deadline) { snmpWarn(`  [${label}] subtree ${base}: ${err.message} (deadline: retry saltato)`); errCount++; if (failed) failed.add(base); return; }
       const next = Math.max(WALK_MIN_REPS, maxReps >> 1);
       snmpWarn(`  [${label}] subtree ${base}: ${err.message} → retry ${attempt + 1}/${maxRetries} @ max-reps ${next}`);
       maxReps = next;
@@ -194,6 +195,7 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
       const remaining = bases.length - i;
       snmpWarn(`  [${label}] deadline walk superata: ${remaining} subtree saltate (dati parziali conservati)`);
       errCount += remaining;
+      if (failed) for (const b of bases.slice(i)) failed.add(b);
       break;
     }
     await Promise.all(bases.slice(i, i + conc).map(walkOne));
@@ -661,11 +663,15 @@ function _stpBridgeId(v) {
  * Estrae la lettura STP da una mappa di varbind. Pura/testabile.
  * Ritorna `null` se l'apparato non da' una lettura VALIDA («non letto»: puo' non essere
  * un bridge, avere lo STP spento o esporlo in un'altra MIB — non lo sappiamo e non lo diciamo).
- * `ctx` = { bpToIf: bridge-port→ifIndex, ifaces: ifIndex→{name, oper, macBuf} }.
+ * `ctx` = { bpToIf: bridge-port→ifIndex, ifaces: ifIndex→{name, oper, macBuf}, rootRoleBps? }.
+ * `rootRoleBps` = le porte del ponte che la tabella dei RUOLI del fornitore chiama «root» nell'albero che si sta
+ * leggendo: e' la conferma per una porta radice che la tabella porte non elenca (Cisco in MST: la community normale
+ * porta solo le porte della VLAN 1, e la porta radice puo' non essere fra quelle).
  */
 function extractStp(vbs, ctx) {
   const bpToIf = (ctx && ctx.bpToIf) || {};
   const ifaces = (ctx && ctx.ifaces) || {};
+  const rootRoleBps = (ctx && ctx.rootRoleBps) || new Set();
   const P = OID.dot1dStp + '.';
   const sc = {};      // scalari: <col>.0
   const port = {};    // dot1dStpPortEntry: 15.1.<col>.<bridge-port>
@@ -677,9 +683,6 @@ function extractStp(vbs, ctx) {
     else if (x.length === 4 && x[0] === '15' && x[1] === '1') { (port[x[3]] ??= {})[x[2]] = val; hasPortRows = true; }
   }
 
-  const root = _stpBridgeId(sc['5']);
-  if (!root) return null;
-  if (sc['6'] === undefined || sc['7'] === undefined) return null;
   // I timer IN USO (MaxAge `.8`, HelloTime `.9`, ForwardDelay `.11`) di un bridge che esegue lo STP sono
   // positivi (802.1D: 6–40 s, 1–10 s, 4–30 s). Un valore presente e non positivo = nessuno STP in
   // esecuzione: segnaposto, qualunque cosa dicano gli altri scalari. Un timer NON pubblicato non e'
@@ -687,6 +690,17 @@ function extractStp(vbs, ctx) {
   for (const col of ['8', '9', '11']) {
     if (sc[col] !== undefined && !(bufToInt(sc[col]) > 0)) return null;
   }
+  // Radice NON PUBBLICATA affatto (ne' radice, ne' costo, ne' porta radice) ma una porta che dichiara un blocco:
+  // misurato il 03/12/2026 su un MikroTik RouterOS in RSTP, che di `dot1dStp` da' priorita' e tabella porte soltanto.
+  // La porta bloccata si dice, con la radice «non letta»; senza blocchi resta «non letto», perche' da cosi' poco
+  // «nessuna» non si puo' affermare. Una radice pubblicata e non credibile e' un'altra cosa: lettura scartata.
+  if (['5', '6', '7'].every(col => sc[col] === undefined)) {
+    const blocked = hasPortRows ? _stpBlockedPorts(port, bpToIf, ifaces) : null;
+    return blocked && blocked.length ? { scope: 'default', rootUnread: true, blocked } : null;
+  }
+  const root = _stpBridgeId(sc['5']);
+  if (!root) return null;
+  if (sc['6'] === undefined || sc['7'] === undefined) return null;
   const cost = bufToInt(sc['6']);
   const rootBp = bufToInt(sc['7']);
   const own = _ownBridgeMacs(vbs, ifaces);
@@ -716,8 +730,10 @@ function extractStp(vbs, ctx) {
       const otherRoot = rows.some(r => _stpBridgeId(r['6']) && !_sameBridgeId(r['6'], sc['5']));
       if (!meDesignated || otherRoot) return null;
     } else {
+      // La conferma e' la riga della porta radice; se la tabella porte non la elenca, il suo ruolo «root».
+      // Una riga che c'e' e nomina un'ALTRA radice resta una contraddizione.
       const row = port[rootBp];
-      if (!row || !_sameBridgeId(row['6'], sc['5'])) return null;
+      if (row ? !_sameBridgeId(row['6'], sc['5']) : !rootRoleBps.has(rootBp)) return null;
       costZeroWithRootPort = true;
     }
   }
@@ -728,43 +744,50 @@ function extractStp(vbs, ctx) {
     if (!own.has(root.mac)) return null;
     out.isRoot = true;
   } else {
-    // Non radice: la porta radice deve essere una porta del bridge che conosciamo.
+    // Non radice: la porta radice deve essere una porta del bridge che conosciamo. Se non ha un nome ma la tabella
+    // dei ruoli la conferma radice, la si dice col suo numero di porta del ponte (`rootBridgePort`).
     const ix = bpToIf[rootBp];
-    if (!(ix > 0)) return null;
     out.isRoot = false;
-    out.rootPortIfIndex = ix;
-    const nm = ifaces[ix] && ifaces[ix].name;
-    if (nm) out.rootPortName = nm;
+    if (ix > 0) {
+      out.rootPortIfIndex = ix;
+      const nm = ifaces[ix] && ifaces[ix].name;
+      if (nm) out.rootPortName = nm;
+    } else {
+      if (!rootRoleBps.has(rootBp)) return null;
+      out.rootBridgePort = rootBp;
+    }
   }
 
   if (sc['4'] !== undefined) out.topologyChanges = bufToInt(sc['4']);
 
-  // Porte bloccate: solo blocking/broken (listening/learning durano secondi: lampeggerebbero),
-  // solo se la porta ha link (una porta giu' non e' «bloccata», e' giu').
-  // `null` = NON SI SA, e «nessuna» e' un'affermazione che si fa solo su una tabella letta per intero.
-  // La walk puo' fermarsi a meta' (il tetto di tempo sacrifica la coda, e lo STP e' in coda) e il driver
-  // non riporta quante subtree sono fallite: lo si riconosce dalla FORMA del dato. Quindi null quando
-  //   · la tabella porte non c'e';
-  //   · una porta ha righe ma non ha lo STATO (tabella tagliata dentro o prima della colonna 3);
-  //   · una porta in blocco non si sa nominare (dot1dBasePortIfIndex tagliata) o non se ne conosce il link
-  //     (ifOperStatus assente o `unknown(4)`: come per SNMP-M2, «non letto» non e' «giu'»).
-  // Scartare in silenzio quelle porte direbbe «non e' bloccata» su una lettura che dice il contrario.
-  if (!hasPortRows) { out.blocked = null; return out; }
+  out.blocked = hasPortRows ? _stpBlockedPorts(port, bpToIf, ifaces) : null;
+  return out;
+}
+
+// Porte bloccate della tabella porte: solo blocking/broken (listening/learning durano secondi: lampeggerebbero),
+// solo se la porta ha link (una porta giu' non e' «bloccata», e' giu').
+// `null` = NON SI SA, e «nessuna» e' un'affermazione che si fa solo su una tabella letta per intero.
+// La walk puo' fermarsi a meta' (il tetto di tempo sacrifica la coda, e lo STP e' in coda) e il driver
+// non riporta quante subtree sono fallite: lo si riconosce dalla FORMA del dato. Quindi null quando
+//   · una porta ha righe ma non ha lo STATO (tabella tagliata dentro o prima della colonna 3);
+//   · una porta in blocco non si sa nominare (dot1dBasePortIfIndex tagliata) o non se ne conosce il link
+//     (ifOperStatus assente o `unknown(4)`: come per SNMP-M2, «non letto» non e' «giu'»).
+// (E, dal chiamante, quando la tabella porte non c'e'.) Scartare in silenzio quelle porte direbbe «non e' bloccata»
+// su una lettura che dice il contrario.
+function _stpBlockedPorts(port, bpToIf, ifaces) {
   const blocked = [];
   for (const [bp, p] of Object.entries(port)) {
-    if (p['3'] === undefined) { out.blocked = null; return out; }
+    if (p['3'] === undefined) return null;
     const state = _STP_BLOCKED[bufToInt(p['3'])];
     if (!state) continue;
     const ix = bpToIf[bp];
-    if (!(ix > 0)) { out.blocked = null; return out; }
+    if (!(ix > 0)) return null;
     const oper = ifaces[ix] && ifaces[ix].oper;
-    if (!(oper > 0) || oper === 4) { out.blocked = null; return out; }
+    if (!(oper > 0) || oper === 4) return null;
     if (oper !== 1) continue;   // giu', in prova, dormiente…: c'e' una risposta, ed e' «non ha link»
     blocked.push({ ifIndex: ix, name: ifaces[ix].name || '', state });
   }
-  blocked.sort((a, b) => a.ifIndex - b.ifIndex);
-  out.blocked = blocked;
-  return out;
+  return blocked.sort((a, b) => a.ifIndex - b.ifIndex);
 }
 
 // ---- Spanning-tree: QUALE protocollo (la versione) ------------------------------------------------------------
@@ -798,9 +821,102 @@ function _snmpInt(v) {
   return null;
 }
 
-function _extractCiscoStpMode(vbs) {
+// ---- Cisco: i ruoli di porta di OGNI albero (Rapid-PVST+ e MST) -------------------------------------------------
+//
+// Il problema (misurato sul banco il 03/12/2026, tre vIOS): la community normale porta la tabella porte della sola
+// VLAN 1. In MST le porte della CIST erano 7 in console e 2 via SNMP (la scheda poteva dire «nessuna bloccata» senza
+// aver guardato le altre), e uno switch non radice con la porta radice fuori dalla VLAN 1 non si leggeva affatto; in
+// Rapid-PVST+ un blocco in un'altra VLAN non si vedeva. `stpxRSTPPortRoleTable` (CISCO-STP-EXTENSIONS-MIB) ha il
+// ruolo di ogni porta in ogni albero, `<albero>.<porta del ponte>`: l'albero e' la VLAN in rapid-pvst e l'istanza in
+// MST, e la tabella esiste SOLO in quelle due modalita'. Confrontata con la console nei due casi (MST: root e
+// alternate; Rapid-PVST+ VLAN 99: 6 porte su 6). La porta del ponte non ha nome fuori dalla tabella `dot1dBasePort`
+// della VLAN 1: un blocco su una porta cosi' si dice col suo numero, che e' quello di `show spanning-tree`.
+// Le quattro tabelle delle porte tenute giu' da una protezione (BPDU incoerenti, root guard, loop guard) sono scritte
+// dalla MIB del fornitore: sul banco erano vuote.
+const CISCO_STP_PORT_ROLE = '1.3.6.1.4.1.9.9.82.1.12.2.1.3';     // stpxRSTPPortRoleValue: .<albero>.<porta del ponte>
+const CISCO_STP_INCONSISTENT = '1.3.6.1.4.1.9.9.82.1.3.1.1.3';   // stpxInconsistentState (BITS): .<vlan>.<porta>
+const CISCO_STP_MST_INCONSISTENT = '1.3.6.1.4.1.9.9.82.1.3.2.1.3'; // stpxMstInconsistencyState (BITS): .<istanza>.<porta>
+const CISCO_STP_ROOT_INCONSISTENT = '1.3.6.1.4.1.9.9.82.1.5.2.1.3'; // stpxRootInconsistencyState (TruthValue)
+const CISCO_STP_LOOP_INCONSISTENT = '1.3.6.1.4.1.9.9.82.1.8.2.1.3'; // stpxLoopInconsistencyState (TruthValue)
+// Le basi in piu' (dopo la modalita'): se una non arriva intera, «nessuna bloccata» non si puo' dire.
+const _CISCO_STP_TREE_BASES = [CISCO_STP_PORT_ROLE, CISCO_STP_INCONSISTENT, CISCO_STP_MST_INCONSISTENT,
+  CISCO_STP_ROOT_INCONSISTENT, CISCO_STP_LOOP_INCONSISTENT];
+const _CISCO_ROLE_ROOT = 2;
+const _CISCO_ROLE_BLOCKED = [4, 5];   // alternate · backUp (1 disabled · 3 designated · 6 boundary · 7 master inoltrano o sono giu')
+
+// Le porte tenute giu' da una protezione: [albero, porta, ragione].
+function _ciscoInconsistentPorts(vbs) {
+  const out = [];
+  const put = (base, reasonOf) => {
+    for (const [k, v] of Object.entries(_rowsUnder(vbs, base))) {
+      const [tree, bp] = k.split('.').map(Number);
+      const reason = reasonOf(v);
+      if (reason && bp > 0) out.push([tree, bp, reason]);
+    }
+  };
+  // BITS: typeInconsistent(0) = 0x80, pvidInconsistent(1) = 0x40 del primo ottetto.
+  const bits = (v) => {
+    const b = Buffer.isBuffer(v) && v.length ? v[0] : 0;
+    return (b & 0x40) ? 'pvidInconsistent' : ((b & 0x80) ? 'typeInconsistent' : null);
+  };
+  put(CISCO_STP_INCONSISTENT, bits);
+  put(CISCO_STP_MST_INCONSISTENT, bits);
+  put(CISCO_STP_ROOT_INCONSISTENT, (v) => (_snmpInt(v) === 1 ? 'rootGuard' : null));
+  put(CISCO_STP_LOOP_INCONSISTENT, (v) => (_snmpInt(v) === 1 ? 'loopInconsistent' : null));
+  return out;
+}
+
+// L'albero di un Cisco in rapid-pvst o mst: la radice resta quella della tabella standard (VLAN 1 / istanza 0), le
+// porte bloccate sono quelle di TUTTI gli alberi. `blockedTrees` dice che la lista li copre tutti.
+function _ciscoRoleStp(vbs, ctx, mode) {
+  const c = ctx || {};
+  const kind = mode === 'mst' ? 'instance' : 'vlan';
+  const rootTree = mode === 'mst' ? 0 : 1;
+  const roles = Object.entries(_rowsUnder(vbs, CISCO_STP_PORT_ROLE))
+    .map(([k, v]) => { const [tree, bp] = k.split('.').map(Number); return { tree, bp, role: _snmpInt(v) }; })
+    .filter(r => r.bp > 0 && r.role !== null);
+  const rootRoleBps = new Set(roles.filter(r => r.tree === rootTree && r.role === _CISCO_ROLE_ROOT).map(r => r.bp));
+  const base = extractStp(vbs, { bpToIf: c.bpToIf, ifaces: c.ifaces, rootRoleBps });
+  const failed = c.failed || new Set();
+
+  // Senza i ruoli (tabella assente o arrivata a meta') resta la lettura standard. In Rapid-PVST+ il suo ambito e'
+  // dichiarato («VLAN 1»); in MST no: ha visto solo le porte della VLAN 1, quindi «nessuna» non si dice.
+  if (!roles.length || _CISCO_STP_TREE_BASES.some(b => failed.has(b))) {
+    if (base && mode === 'mst' && Array.isArray(base.blocked) && !base.blocked.length) base.blocked = null;
+    return base;
+  }
+
+  const bpToIf = c.bpToIf || {};
+  const ifaces = c.ifaces || {};
+  const found = new Map();   // "albero.porta" → riga
+  const add = (tree, bp, state, reason) => {
+    const b = { bridgePort: bp, state, [kind]: tree };
+    const ix = bpToIf[bp];
+    if (ix > 0) { b.ifIndex = ix; b.name = (ifaces[ix] && ifaces[ix].name) || ''; }
+    if (reason) b.reason = reason;
+    found.set(`${tree}.${bp}`, b);
+  };
+  for (const r of roles) if (_CISCO_ROLE_BLOCKED.includes(r.role)) add(r.tree, r.bp, 'blocking');
+  for (const [tree, bp, reason] of _ciscoInconsistentPorts(vbs)) add(tree, bp, 'broken', reason);
+  // La tabella standard vede anche un blocco che ruoli e protezioni non dicono (nel SUO albero).
+  for (const b of (base && Array.isArray(base.blocked)) ? base.blocked : []) {
+    if ([...found.values()].some(x => x[kind] === rootTree && x.ifIndex === b.ifIndex)) continue;
+    found.set(`std.${b.ifIndex}`, { ifIndex: b.ifIndex, name: b.name, state: b.state, [kind]: rootTree });
+  }
+
+  // La radice della VLAN 1 / istanza 0 puo' non essere leggibile (nessuna porta in VLAN 1): le porte bloccate si dicono lo stesso.
+  const stp = base ? { ...base } : { scope: 'default', rootUnread: true };
+  stp.blocked = [...found.values()].sort((a, b) => a[kind] - b[kind] || (a.ifIndex || 0) - (b.ifIndex || 0) || (a.bridgePort || 0) - (b.bridgePort || 0));
+  stp.blockedTrees = kind;
+  return stp;
+}
+
+// Il lettore Cisco: la modalita' e, dove la MIB pubblica i ruoli (rapid-pvst, mst), l'albero completato con quelli.
+function _extractCiscoStp(vbs, ctx) {
   const mode = _CISCO_STP_MODE[_snmpInt(vbs && vbs[CISCO_STPX_TYPE + '.0'])];
-  return mode ? { mode, source: 'cisco' } : null;
+  if (!mode) return null;
+  if (mode !== 'rapid-pvst' && mode !== 'mst') return { mode, source: 'cisco' };
+  return { mode, source: 'cisco', override: true, stp: _ciscoRoleStp(vbs, ctx, mode) };
 }
 
 // ---- Aruba AOS-CX: MSTP o RPVST, e l'albero PER VLAN ----------------------------------------------------------
@@ -929,7 +1045,8 @@ function _extractArubaStp(vbs, ctx) {
 }
 
 const STP_MODE_READERS = [
-  { enterprise: '9', bases: [CISCO_STPX_TYPE], extract: _extractCiscoStpMode },
+  // La modalita' per prima: se il tempo finisce, quella almeno c'e'.
+  { enterprise: '9', bases: [CISCO_STPX_TYPE, ..._CISCO_STP_TREE_BASES], extract: _extractCiscoStp },
   // Ordine voluto (v. `_arubaRpvstTree`): VLAN, stati, ruoli per VLAN, ruoli della CIST.
   { enterprise: '47196', bases: [ARUBA_RPVST_VLAN, ARUBA_RPVST_PV_STATE, ARUBA_RPVST_PV_ROLE, IEEE_CIST_PORT_ROLE], extract: _extractArubaStp },
 ];
@@ -959,7 +1076,7 @@ function extractStpMode(vbs, stp, vendor) {
   const v = vendor !== undefined ? vendor : extractStpVendor(vbs);
   if (v && v.mode) return { mode: v.mode, source: v.source };
   // Il fornitore tace (lettore assente, o la sua walk non e' arrivata): lo standard, con la sua cautela.
-  if (!stp || stp.scope !== 'default') return null;
+  if (!stp || stp.scope !== 'default' || stp.rootUnread) return null;   // senza radice l'albero non e' una lettura valida
   const mode = _STP_STD_VERSION[_snmpInt(vbs && vbs[OID.dot1dStp + '.16.0'])];
   return mode ? { mode, source: 'standard' } : null;
 }
@@ -1361,7 +1478,7 @@ function _isUsableOwnIp4(a) {
   return /^\d+\.\d+\.\d+\.\d+$/.test(a) && !a.startsWith('127.') && !a.startsWith('169.254.') && a !== '0.0.0.0' && !a.endsWith('.255');
 }
 
-function extractData(vbs) {
+function extractData(vbs, opts) {
   const ifaces = {};
   const bpToIf = {};
   let hostname  = '';
@@ -2184,7 +2301,8 @@ function extractData(vbs) {
     if (!f || !(f.oper > 0) || f.oper === 4) return null;
     return false;
   };
-  const stpVendor = extractStpVendor(vbs, { ifaces, isUp, own: _ownBridgeMacs(vbs, ifaces) });
+  // `opts.failed` = le subtree del passaggio STP non arrivate intere: di una tabella a meta' un lettore non dice «nessuna».
+  const stpVendor = extractStpVendor(vbs, { ifaces, isUp, own: _ownBridgeMacs(vbs, ifaces), bpToIf, failed: opts && opts.failed });
   const stp = (stpVendor && stpVendor.override) ? stpVendor.stp : extractStp(vbs, { bpToIf, ifaces });
   // La versione (quale spanning-tree): un campo a se', perche' puo' esserci anche quando l'albero non si legge — il
   // core Cisco con l'albero della VLAN 1 vuoto dice lo stesso «PVST+» dalla MIB del fornitore.
@@ -2202,6 +2320,9 @@ function extractData(vbs) {
   if (stp && Array.isArray(stp.blocked) && stp.blocked.length) {
     const byIx = new Map();
     for (const b of stp.blocked) {
+      // Senza ifIndex (porta del ponte senza nome) non c'e' una porta su cui scrivere; un blocco di un'istanza MST
+      // diversa dalla 0 non va sul LED, che parla della CIST: resta nell'elenco della scheda.
+      if (!(b.ifIndex > 0) || (b.instance !== undefined && b.instance !== 0)) continue;
       const cur = byIx.get(b.ifIndex) || { state: b.state, vlans: [] };
       if (b.state === 'broken') cur.state = 'broken';
       if (b.vlan !== undefined && !cur.vlans.includes(b.vlan)) cur.vlans.push(b.vlan);
@@ -2329,10 +2450,11 @@ async function poll(cfg) {
     // `OID` di proposito: tutto cio' che sta in `OID` lo cammina ogni apparato, e una subtree in piu' sposta il
     // raggruppamento sotto il tetto di tempo.
     const stpModeBases = _stpModeBases(vbs);
+    const stpFailed = new Set();
     if (stpModeBases.length) {
-      await _runWalks(session, stpModeBases, vbs, 'SNMP-STPX', 1, { deadline: _walkDeadline(timeout, 3, 10000) });
+      await _runWalks(session, stpModeBases, vbs, 'SNMP-STPX', 1, { deadline: _walkDeadline(timeout, 3, 10000), failed: stpFailed });
     }
-    return extractData(vbs);
+    return extractData(vbs, { failed: stpFailed });
   } finally {
     try { session?.close(); } catch (_) { /* ignore */ }
   }
@@ -3498,7 +3620,7 @@ module.exports._internals = {
   extractNeighbors, N_OID,
   bufToStr, bufToInt, decodePortList, isRealMac, macToStr, macFromText, lldpMac,
   logicalLagIdFromName, lastIdx, extractData, extractEntityInventory,
-  extractSystem, extractStp, extractStpMode, extractStpVendor, _stpModeBases, CISCO_STPX_TYPE, ARUBA_RPVST, IEEE_CIST_PORT_ROLE, extractCluster, _formatUptime, extractPrinter, _supplyColorKey,
+  extractSystem, extractStp, extractStpMode, extractStpVendor, _stpModeBases, CISCO_STPX_TYPE, CISCO_STP_PORT_ROLE, CISCO_STP_INCONSISTENT, CISCO_STP_MST_INCONSISTENT, CISCO_STP_ROOT_INCONSISTENT, CISCO_STP_LOOP_INCONSISTENT, ARUBA_RPVST, IEEE_CIST_PORT_ROLE, extractCluster, _formatUptime, extractPrinter, _supplyColorKey,
   extractHostResources, _isPathPrefix, OID, PRT_OID, HR_OID, _oidGt, _basePen, _baseApplies, _enterpriseOf,
   _v3RemoteEngineDiscovered, _runWalks, FDB_RETRY_BASES, _walkDeadline,
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,

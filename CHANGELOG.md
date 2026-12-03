@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Cisco in MST and Rapid-PVST+: blocked ports are read from every instance or VLAN**, from the port role table. An MST switch that is not the root is read again, and "none" is no longer said after looking at the VLAN 1 ports alone. A port the switch does not name is shown by its spanning-tree number.
+- **A switch that publishes no spanning-tree root still shows the ports it holds blocked** (a MikroTik with RouterOS before 7.23): "root not read", the port, and its mark on the rack. Without a blocked port it stays "not read".
+
 ## [2.18.0] — 2026-12-02
 
 How the network was, a Guide for the panel you are in, and which spanning-tree a switch speaks.

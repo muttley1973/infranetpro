@@ -508,3 +508,48 @@ test('il segno sul LED scade come le altre misure di porta (forgetPortMeasure)',
   assert.equal('stpBlocked' in pi, false);
   assert.equal(forgetPortMeasure({ ifName: 'Gi0/2' }), false, 'niente da dimenticare, niente da toccare');
 });
+
+// ---- radice NON PUBBLICATA, ma una porta che dichiara un blocco -------------------------------------------------
+// La FORMA e' quella misurata il 03/12/2026 su un MikroTik CHR con RouterOS 7.8 in RSTP (MAC sostituiti): di
+// `dot1dStp` pubblica la versione del protocollo, la priorita' e la tabella porte; niente radice, costo o porta radice
+// (li aggiunge la 7.23, dal changelog di MikroTik).
+function senzaRadice({ stati = { 1: 5, 2: 2 }, scalari = {}, su = { 3: 1, 4: 1 } } = {}) {
+  const v = { [OID.dot1dStp + '.1.0']: 3, [OID.dot1dStp + '.2.0']: 61440, ...scalari };
+  for (const [bp, stato] of Object.entries(stati)) {
+    v[OID.dot1dStp + '.15.1.1.' + bp] = Number(bp);
+    v[OID.dot1dStp + '.15.1.3.' + bp] = stato;
+  }
+  const ctx = { bpToIf: { 1: 3, 2: 4 }, ifaces: { 3: { name: 'ether3', oper: su[3] }, 4: { name: 'ether4', oper: su[4] } } };
+  return { v, ctx, r: extractStp(v, ctx) };
+}
+
+test('radice non pubblicata + una porta in blocco con link → «radice non letta» e la porta bloccata', () => {
+  assert.deepEqual(senzaRadice().r, { scope: 'default', rootUnread: true, blocked: [{ ifIndex: 4, name: 'ether4', state: 'blocking' }] });
+});
+
+test('radice non pubblicata e NESSUN blocco → non letto: da cosi\' poco «nessuna» non si afferma', () => {
+  assert.equal(senzaRadice({ stati: { 1: 5, 2: 5 } }).r, null);
+  assert.equal(senzaRadice({ su: { 3: 1, 4: 2 } }).r, null, 'una porta in blocco ma giu\' non e\' bloccata');
+  assert.equal(senzaRadice({ stati: {} }).r, null, 'senza tabella porte');
+});
+
+test('radice non pubblicata: tabella a meta\' o porta senza nome → non letto', () => {
+  const base = senzaRadice();
+  const mezza = { ...base.v };
+  delete mezza[OID.dot1dStp + '.15.1.3.1'];
+  assert.equal(extractStp(mezza, base.ctx), null, 'una riga senza stato');
+  assert.equal(extractStp(base.v, { bpToIf: { 1: 3 }, ifaces: base.ctx.ifaces }), null, 'blocco su una porta che non si sa nominare');
+});
+
+test('una radice PUBBLICATA e non credibile resta «non letto», anche con una porta in blocco; idem i timer a zero', () => {
+  const zeri = { [OID.dot1dStp + '.5.0']: Buffer.alloc(8), [OID.dot1dStp + '.6.0']: 0, [OID.dot1dStp + '.7.0']: 0 };
+  assert.equal(senzaRadice({ scalari: zeri }).r, null, 'radice a zero (STP spento): segnaposto');
+  assert.equal(senzaRadice({ scalari: { [OID.dot1dStp + '.6.0']: 4 } }).r, null, 'un costo senza radice: lettura a pezzi');
+  assert.equal(senzaRadice({ scalari: { [OID.dot1dStp + '.9.0']: 0 } }).r, null, 'timer a zero: nessuno STP in esecuzione');
+});
+
+test('senza radice la versione standard non si crede (il valore di fabbrica direbbe «rstp»)', () => {
+  const { v, r } = senzaRadice({ scalari: { [OID.dot1dStp + '.16.0']: 2 } });
+  assert.ok(r);
+  assert.equal(require('../drivers/snmp.js')._internals.extractStpMode(v, r), null);
+});
