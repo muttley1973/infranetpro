@@ -2578,7 +2578,7 @@ copy of the file *before*, and existing files are tightened at startup.
 - **Vendor recognition — full IANA PEN + IEEE OUI registries (2026-07-04).** Two bundled,
   refreshable datasets back vendor resolution, so a new device is recognized without a code
   change (the fix to a recurring "vendor X is missing" class of reports):
-  - **MAC → vendor**: `data/oui-db.json` (~57k IEEE prefixes, MA-L/M/S + IAB), refreshed by
+  - **MAC → vendor**: `data/oui-db.json` (~59k IEEE prefixes, MA-L/M/S + IAB), refreshed by
     `npm run update-oui` (`scripts/update-oui-db.js`). Consumed by the priority-0 catch-all OUI
     plugin; per-vendor plugins (Cisco/Apple/…) override it to add `deviceType`.
   - **SNMP sysObjectID → vendor**: `data/pen-db.json` (~66k IANA Private Enterprise Numbers),

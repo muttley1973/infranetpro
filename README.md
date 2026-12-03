@@ -13,7 +13,7 @@
   <a href="#testing"><img alt="5,904 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C904%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="174 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-174%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
-  <a href="#discovery--classification-engines"><img alt="About 57,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~57k-8957e5"></a>
+  <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
   <img alt="No database" src="https://img.shields.io/badge/database-none-8b949e">
 </p>
 
@@ -418,7 +418,7 @@ The four `*_FILE` paths let a deployment keep every secret on one persistent vol
 ## Discovery & classification engines
 
 - **sysObjectID engine** (`engine/sysobject-engine.js`) — resolves an OID against local plugins under `plugins/`, longest prefix wins, hot reload, a failing plugin never crashes it. The seed catalogue covers common SMB and home-lab vendors; add a vendor with one file exporting `vendorPrefix`, `match(oid, ctx)` and `enrich(oid, ctx)`.
-- **OUI engine** (`engine/oui-engine.js`) — MAC → vendor over a prefix trie, with the IEEE snapshot (~57k entries, `npm run update-oui`) committed so it works right after `git clone`, plus vendor-specific seed plugins and virtual-NIC filtering.
+- **OUI engine** (`engine/oui-engine.js`) — MAC → vendor over a prefix trie, with the IEEE snapshot (~59k entries, `npm run update-oui`) committed so it works right after `git clone`, plus vendor-specific seed plugins and virtual-NIC filtering.
 - **Fusion scoring engine** (`engine/fusion-scorer.js`) — fuses every signal (sysObjectID, OS fingerprint, OUI, `sysServices`, TCP ports, banners) into one classification with a confidence, ranked alternatives and an evidence trail. **Vendor identity ≠ device type**: a vendor is identity only and a measured signal always outranks an inference. It is the single authoritative classifier, frozen by a 55-device golden test.
 
 Plugin contract and a worked example: [ARCHITECTURE.md](ARCHITECTURE.md).

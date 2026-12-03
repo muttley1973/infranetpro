@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **Manufacturer tables** refreshed from IANA and IEEE: 67,923 enterprise numbers and 59,210 MAC prefixes.
+
 ## [2.18.1] — 2026-12-03
 
 What switches, servers and power devices say is read better, and Discover recognises far more of them.
