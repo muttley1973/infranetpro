@@ -555,6 +555,7 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
                   row.objectId = sn.objectId || row.objectId;
                   row.sysServices = parseInt(sn.sysServices || 0, 10) || 0;
                   if (sn.model) row.snmpModel = String(sn.model).trim();   // ENTITY-MIB modello esatto
+                  if (sn.functions) row.functions = sn.functions;          // MIB standard di funzione (stampa, UPS)
                   row.snmpDriver = sn.driverUsed || row.snmpDriver;
                   row.snmpVersions = Array.isArray(sn.snmpVersions) ? sn.snmpVersions : (sn.driverUsed ? [sn.driverUsed] : []);
                   row.needsCredentials = !!sn.needsCredentials;

@@ -272,3 +272,14 @@ test("⭐ _ipNum: un ottetto è solo cifre decimali — e il non-IPv4 va in CODA
   assert.deepEqual(['10.0.0.20', 'zzz', '10.0.0.3', '12abc.1.1.1'].sort(cmpIp),
                    ['10.0.0.3', '10.0.0.20', '12abc.1.1.1', 'zzz']);
 });
+
+test('le MIB di funzione lette dal probe arrivano sulla riga del crawl', async () => {
+  const probe = async () => ({ reachable: true, hostname: 'PRT', descr: 'x', objectId: '1.3.6.1.4.1.99999', functions: { printer: true } });
+  const out = await crawlNetwork({
+    seeds: ['10.0.0.1'], maxDepth: 1, maxDevices: 5, pool: 1, collectArp: false,
+    probe, pollNeighbors: async () => ({ neighbors: [] }), decorate, emit: () => {}, isAborted: () => false,
+  });
+  assert.deepEqual(out.results[0].functions, { printer: true });
+  const arp = await probeArpCandidates([{ ip: '10.0.0.9', mac: 'aa:bb:cc:00:00:09', viaFrom: '10.0.0.1' }], { pool: 1, probe, decorate, emit: () => {} });
+  assert.deepEqual(arp.rows[0].functions, { printer: true });
+});

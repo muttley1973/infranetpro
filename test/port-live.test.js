@@ -328,3 +328,20 @@ test('driver: una colonna che l\'agente non pubblica (noSuchInstance) vale null,
 test('driver: pollPort rifiuta un host mancante e lo dice (nessuna lettura alla cieca)', async () => {
   await assert.rejects(drv.pollPort({ host: '  ' }, { ifName: 'Gi0/1' }), /Host/);
 });
+
+test('ifHighSpeed impossibile (un Huawei MDU scrive bit/s: 100000000) → scartata, resta ifSpeed o «ignota»', () => {
+  assert.strictEqual(L.highSpeedMbps(100000000), null);
+  assert.strictEqual(L.highSpeedMbps(10000000), null, '10 Mbit scritti in bit/s');
+  assert.strictEqual(L.highSpeedMbps(6400000), 6400000, 'un aggregato grande ma vero resta');
+  assert.strictEqual(L.highSpeedMbps(0), null);
+  assert.strictEqual(L.speedMbps({ highSpeed: 100000000, speed: 100000000 }), 100);
+  assert.strictEqual(L.speedMbps({ highSpeed: 100000000, speed: null }), null);
+});
+
+test('la stessa regola nel Sync: la porta non mostra 100 Tbit', () => {
+  const { extractData, OID } = drv._internals;
+  const porta = (extra) => extractData({ [`${OID.ifDescr}.1`]: Buffer.from('eth0'), [`${OID.ifType}.1`]: 6,
+    [`${OID.ifHighSpeed}.1`]: 100000000, ...extra }).interfaces[0].speed;
+  assert.strictEqual(porta({}), 0, 'senza ifSpeed la velocita\' e\' ignota');
+  assert.strictEqual(porta({ [`${OID.ifSpeed}.1`]: 100000000 }), 100);
+});

@@ -11,7 +11,13 @@ function enrich(oid, context = {}) {
   const isNas = /truenas|freenas|openmediavault|nas|storage/.test(text);
   const isHypervisor = /proxmox|pve|xcp-ng|xenserver|kvm|hypervisor/.test(text);
   const isVmHost = isHypervisor || /esxi|vmware/.test(text);
-  const deviceType = isNas ? 'nas' : (isVmHost || /server|ubuntu|debian|centos|red hat|suse|freebsd/.test(text) ? 'server' : 'pc');
+  // L'agente net-snmp dice con COSA e' fatto l'apparato (un unix), non che cosa FA: il tipo lo si assegna solo dove
+  // il testo lo dice. Un sysDescr «Linux …» e basta non e' un PC (usciva «PC» ogni server senza il nome della
+  // distribuzione, e con lui switch e apparati che girano su Linux): si lascia decidere ai segnali di funzione, e
+  // senza di quelli resta l'ipotesi «server» che il sistema operativo porta con se'. Senza NIENTE di scritto resta
+  // com'era: il prefisso da solo non dice di che apparato si tratti.
+  const saysLinux = /\blinux\b/i.test(String(context.descr || ''));
+  const deviceType = isNas ? 'nas' : (isVmHost || /server|ubuntu|debian|centos|red hat|suse|freebsd/.test(text) ? 'server' : (saysLinux ? undefined : 'pc'));
   const osName = osNameFromText(text);
 
   return {
@@ -19,7 +25,7 @@ function enrich(oid, context = {}) {
     deviceType,
     family: 'Net-SNMP Agent',
     confidence: 84,
-    tags: ['os', 'net-snmp', 'snmp', deviceType],
+    tags: ['os', 'net-snmp', 'snmp'].concat(deviceType || []),
     os: {
       family: osName.family,
       vendor: osName.vendor,

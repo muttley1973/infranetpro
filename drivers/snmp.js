@@ -312,6 +312,15 @@ const BASE_OIDS = Object.values(OID);
 // delle richieste sotto il tetto di tempo — misurato il 18/11/2026 su uno Zyxel reale, che per questo smetteva di
 // saltare la subtree 802.3ad. Si legge in un passaggio a parte, SOLO se ifDescr manca (`_ifDescrMissing`).
 const IFNAME_OID = '1.3.6.1.2.1.31.1.1.1.1';
+// VLAN dove la tabella CORRENTE di Q-BRIDGE (`…17.7.1.4.2`) tace: la STATICA dello stesso Q-BRIDGE e, dove manca anche
+// quella, la statica di IEEE8021-Q-BRIDGE-MIB (indice {componente, VLAN}: .3 nome · .4 egress · .6 untagged).
+// ⚠️ Fuori da `OID` come `ifName`: passaggio a parte, SOLO dove servono (`_vlanMembershipSilent`).
+const QSTATIC_EGRESS_OID   = '1.3.6.1.2.1.17.7.1.4.3.1.2';
+const QSTATIC_UNTAGGED_OID = '1.3.6.1.2.1.17.7.1.4.3.1.4';
+const IEEE_VLAN_STATIC_OID = '1.3.111.2.802.1.1.4.1.4.3.1';
+// ENTITY-MIB entAliasMappingIdentifier: quale ifIndex sta su quale porta fisica dell'inventario. Anche questo fuori
+// da `OID`: serve solo dove ci sono interfacce «non presenti» (`_needsPortAlias`).
+const ENT_ALIAS_OID = '1.3.6.1.2.1.47.1.3.2.1.2';
 // Le colonne d'IDENTITÀ hardware (ENTITY-MIB). Derivate dal nome, non elencate: una
 // colonna nuova aggiunta alla tabella sopra entra da sola nel passaggio dedicato.
 const ENTITY_BASES = Object.keys(OID).filter(k => k.startsWith('entPhysical')).map(k => OID[k]);
@@ -720,6 +729,17 @@ function extractStp(vbs, ctx) {
   // dichiara anche a STP spento). Un numero che non indica nessuna porta non contraddice «sono la radice»; lo si
   // ignora solo se la tabella porte lo CONFERMA: almeno una porta mi nomina radice E ponte designato, e nessuna
   // nomina un'altra radice. Una porta radice che ESISTE resta una contraddizione: lettura scartata.
+  // La porta radice e' un NUMERO DI PORTA (`dot1dStpPort`), che nello standard e' anche l'indice della riga e la
+  // chiave di `dot1dBasePort`. Un TP-Link JetStream (walk pubbliche di tre modelli, 03/12/2026) indicizza le due
+  // tabelle con 49153 e seguenti e scrive il numero solo nella colonna 1: la porta radice «28» non si trovava e lo
+  // switch risultava «non letto». Se come indice non esiste, si cerca la riga che porta quel numero in colonna 1 E
+  // nomina la stessa radice dello scalare: una sola, altrimenti non si indovina.
+  let rootIdx = rootBp;
+  if (rootBp > 0 && !own.has(root.mac) && bpToIf[rootBp] === undefined && port[rootBp] === undefined) {
+    const found = Object.keys(port).filter(k => port[k]['1'] !== undefined && bufToInt(port[k]['1']) === rootBp
+      && port[k]['6'] !== undefined && _sameBridgeId(port[k]['6'], sc['5']));
+    if (found.length === 1) rootIdx = Number(found[0]);
+  }
   let costZeroWithRootPort = false;
   if ((cost === 0) !== (rootBp === 0)) {
     if (!(cost === 0 && rootBp > 0)) return null;
@@ -732,7 +752,7 @@ function extractStp(vbs, ctx) {
     } else {
       // La conferma e' la riga della porta radice; se la tabella porte non la elenca, il suo ruolo «root».
       // Una riga che c'e' e nomina un'ALTRA radice resta una contraddizione.
-      const row = port[rootBp];
+      const row = port[rootIdx];
       if (row ? !_sameBridgeId(row['6'], sc['5']) : !rootRoleBps.has(rootBp)) return null;
       costZeroWithRootPort = true;
     }
@@ -746,7 +766,7 @@ function extractStp(vbs, ctx) {
   } else {
     // Non radice: la porta radice deve essere una porta del bridge che conosciamo. Se non ha un nome ma la tabella
     // dei ruoli la conferma radice, la si dice col suo numero di porta del ponte (`rootBridgePort`).
-    const ix = bpToIf[rootBp];
+    const ix = bpToIf[rootIdx];
     out.isRoot = false;
     if (ix > 0) {
       out.rootPortIfIndex = ix;
@@ -1254,6 +1274,15 @@ const _HR_STORAGE = { 1: 'other', 2: 'ram', 3: 'virtualMemory', 4: 'fixedDisk',
                       8: 'ramDisk', 9: 'flashMemory', 10: 'networkDisk' };
 // Pseudo-filesystem da scartare (tmpfs/kernel) — rumore su Linux/NAS.
 const _HR_PSEUDO_RE = /^\/(dev|sys|proc|run|tmp)(\/|$)/i;
+// ⚠️ C'e' chi chiama i volumi VERI col loro dispositivo (IBM AIX: `/dev/hd4`, `/dev/datalv`) e con la regola sopra non
+// ne restava nessuno. Si riconosce da cosa MANCA: fra le righe non c'e' la radice `/`, che chi nomina per punto di
+// montaggio elenca sempre. Li' sotto `/dev` si scartano solo i montaggi finti noti. Dove la radice c'e' non cambia
+// niente — un NAS ha finti volumi sotto `/dev` (`/dev/virtualization`, 1 TB vuoto: visto dal vivo il 03/12/2026).
+const _HR_PSEUDO_DEVICE_NAMES_RE = /^\/(?:dev(?:\/?$|\/(?:shm|fd|pts|hugepages|mqueue)(?:\/|$))|(?:sys|proc|run|tmp)(?:\/|$))/i;
+// Le righe di memoria che il sistema si riprende quando serve: cache e buffer. Linux/net-snmp le chiama «Memory
+// buffers» e «Cached memory», altri agenti «… (Buffers)» e «… (Cache)». HOST-RESOURCES non ha un tipo per dirlo:
+// resta il nome.
+const _HR_RECLAIM_RE = /^(memory buffers|cached memory)$|\((buffers|cache)\)$/i;
 
 // `a` è prefisso-di-path di `b` (o viceversa)? Per de-duplicare bind-mount e
 // sottovolumi (es. /volume1 ⊃ /volume1/@docker). La root "/" non assorbe nulla.
@@ -1283,17 +1312,24 @@ function extractHostResources(vbs) {
   }
   const rows = Object.values(st);
 
-  // RAM (type 2) — prima riga utile
+  // RAM (type 2) — prima riga utile. `hrStorageUsed` della memoria fisica conta anche cache e buffer, che il sistema
+  // libera quando serve: mostrarli come occupati dava per quasi pieno un NAS al 29% (misurato il 03/12/2026, e 14
+  // walk pubbliche con server e NAS Linux). Dove l'agente li pubblica a parte, si tolgono.
   let ram = null;
-  const ramRow = rows.find(r => r.typeCode === 2 && r.size > 0);
+  const ramRow = rows.find(r => r.typeCode === 2 && r.size > 0 && !_HR_RECLAIM_RE.test(r.descr || ''));
   if (ramRow) {
     const u = ramRow.units || 1;
-    ram = { pct: Math.round((ramRow.used / ramRow.size) * 100),
-            usedBytes: ramRow.used * u, totalBytes: ramRow.size * u };
+    let used = ramRow.used * u;
+    const reclaim = rows.filter(r => _HR_RECLAIM_RE.test(r.descr || ''))
+      .reduce((sum, r) => sum + (r.used > 0 ? r.used * (r.units || 1) : 0), 0);
+    if (reclaim <= used) used -= reclaim;   // piu' cache che memoria usata: le righe non parlano di questa, si lascia
+    ram = { pct: Math.round((used / (ramRow.size * u)) * 100),
+            usedBytes: used, totalBytes: ramRow.size * u };
   }
 
   // Volumi (fixedDisk/flash/networkDisk), senza pseudo-fs, dedup bind-mount.
-  let vols = rows.filter(r => [4, 9, 10].includes(r.typeCode) && r.size > 0 && !_HR_PSEUDO_RE.test(r.descr || ''));
+  const pseudo = rows.some(r => r.descr === '/') ? _HR_PSEUDO_RE : _HR_PSEUDO_DEVICE_NAMES_RE;
+  let vols = rows.filter(r => [4, 9, 10].includes(r.typeCode) && r.size > 0 && !pseudo.test(r.descr || ''));
   vols.sort((a, b) => (a.descr || '').length - (b.descr || '').length); // i genitori prima
   vols = vols.filter((r, i) => !vols.some((o, j) =>
     j < i && o.size === r.size && o.used === r.used && _isPathPrefix(o.descr, r.descr)));
@@ -1362,7 +1398,50 @@ function logicalLagIdFromName(name) {
 // Cisco espone «Virtual Interface» come ifType 117 con lo stesso MAC della porta
 // vera, e l'apparato risultava a due porte invece che a una (misurato sul banco).
 // Ancorata a `^`: una porta fisica che nomina «virtual» a metà frase resta una porta.
-const VIRTUAL_IF_RE = /^(docker|br-|veth|virbr|virtual|tun|tap|dummy|sit|ip6tnl|ovs|lxc|lxd|flannel|cni|calic|weave|cilium|vlan|macvlan|ipvlan|gre|wg)/;
+// ⚠️ `sit`, `tun`, `tap`, `gre`, `wg` sono anche l'inizio di parole che si scrivono su una porta: «SITE-LAN», la porta
+// LAN accesa di un apparato, spariva perche' comincia per `sit` (confronto su walk pubbliche, 03/12/2026). Linux le
+// scrive con un numero o un separatore dopo (`sit0`, `tun0`, `gretap0`, `wg-vpn`), mai con un'altra lettera; fa eccezione
+// il `tap` di OpenStack, seguito dall'inizio dell'UUID della porta (`tap5a1b2c3d-4e`).
+const VIRTUAL_IF_RE = /^(docker|br-|veth|virbr|virtual|dummy|ip6tnl|ovs|lxc|lxd|flannel|cni|calic|weave|cilium|vlan|macvlan|ipvlan|(?:sit|tun|tunl|tunnel|tap|gre|gretap|wg)(?![a-z])|tap[0-9a-f]{8}-)/;
+
+// Le interfacce che l'inventario hardware mette su una porta: `entAliasMappingIdentifier` lega ogni porta fisica
+// (`entPhysicalClass` = port, 10) al suo ifIndex. `null` = non basta per giudicare: nessuna porta, o anche una sola
+// porta senza il suo ifIndex.
+function _entityPortIfIndexes(vbs) {
+  const C = OID.entPhysicalClass + '.', A = ENT_ALIAS_OID + '.';
+  const ports = new Set(), mapped = new Set(), seen = new Set();
+  for (const [oid, val] of Object.entries(vbs || {})) if (oid.startsWith(C) && bufToInt(val) === 10) ports.add(oid.slice(C.length));
+  if (!ports.size) return null;
+  for (const [oid, val] of Object.entries(vbs)) {
+    if (!oid.startsWith(A)) continue;
+    const entity = oid.slice(A.length).split('.')[0];
+    const m = /^\.?1\.3\.6\.1\.2\.1\.2\.2\.1\.1\.(\d+)$/.exec(String(val));
+    if (m && ports.has(entity)) { mapped.add(Number(m[1])); seen.add(entity); }
+  }
+  return seen.size === ports.size ? mapped : null;
+}
+
+// Serve la tabella degli alias? Solo con almeno un'interfaccia «non presente» E porte nell'inventario.
+function _needsPortAlias(vbs) {
+  let absent = false, ports = false;
+  for (const [oid, val] of Object.entries(vbs || {})) {
+    if (!absent && oid.startsWith(OID.ifOperStatus + '.')) absent = bufToInt(val) === 6;
+    else if (!ports && oid.startsWith(OID.entPhysicalClass + '.')) ports = bufToInt(val) === 10;
+    if (absent && ports) return true;
+  }
+  return false;
+}
+
+// Un bridge che non ha ancora detto chi sta in quale VLAN: niente tabella corrente e niente porte nella statica.
+function _vlanMembershipSilent(vbs) {
+  let bridge = false;
+  for (const [oid, val] of Object.entries(vbs || {})) {
+    if (oid.startsWith(OID.dot1qVlanEgressPorts + '.')) return false;
+    if (oid.startsWith(QSTATIC_EGRESS_OID + '.') && decodePortList(val).length) return false;
+    if (!bridge && oid.startsWith(OID.bridgePortIf + '.')) bridge = true;
+  }
+  return bridge;
+}
 
 // ---- walk ------------------------------------------------------------------
 
@@ -1500,6 +1579,10 @@ function extractData(vbs, opts) {
   // Per-port VLAN membership (trunk detection)
   const portEgress   = {};
   const portUntagged = {};
+  // Le due fonti di ripiego (statica Q-BRIDGE e IEEE8021-Q-BRIDGE): vlanId → bitmap, usate solo se la corrente tace.
+  let sawCurrentEgress = false;
+  const qStatic = { egress: {}, untagged: {} };
+  const ieee    = { egress: {}, untagged: {}, names: {}, components: new Set() };
   // PVID raw: bridgePort → vlanId — risolto dopo che bpToIf è completo
   const rawPvid = {};
   // vmVlan raw: ifIndex → vlanId (Cisco CISCO-VLAN-MEMBERSHIP-MIB) — fallback VLAN
@@ -1643,11 +1726,20 @@ function extractData(vbs, opts) {
       if (vlanId && vlanId <= 4094) {
         // L'ID VLAN è nel suffisso OID: catturato anche se la bitmap è vuota
         // (VLAN definita sullo switch ma non ancora assegnata a nessuna porta)
-        if (isEg) allVlanIds.add(vlanId);
+        if (isEg) { allVlanIds.add(vlanId); sawCurrentEgress = true; }
         const bits = decodePortList(Buffer.isBuffer(val) ? val : Buffer.alloc(0));
         const tgt  = isEg ? portEgress : portUntagged;
         for (const bp of bits) (tgt[bp] ??= new Set()).add(vlanId);
       }
+      continue;
+    }
+
+    if (oid.startsWith(QSTATIC_EGRESS_OID + '.'))   { qStatic.egress[lastIdx(oid)] = val;   continue; }
+    if (oid.startsWith(QSTATIC_UNTAGGED_OID + '.')) { qStatic.untagged[lastIdx(oid)] = val; continue; }
+    if (oid.startsWith(IEEE_VLAN_STATIC_OID + '.')) {
+      const [col, component, vid] = oid.slice(IEEE_VLAN_STATIC_OID.length + 1).split('.').map(Number);
+      const dest = col === 3 ? ieee.names : col === 4 ? ieee.egress : col === 6 ? ieee.untagged : null;
+      if (dest && vid >= 1 && vid <= 4094) { dest[vid] = val; ieee.components.add(component); }
       continue;
     }
 
@@ -1760,6 +1852,31 @@ function extractData(vbs, opts) {
   for (const [ixStr, vlanId] of Object.entries(rawVmVlan)) {
     const p = (ifaces[parseInt(ixStr, 10)] ??= {});
     if (vlanId > 1 && (!p.vlan || p.vlan === 1)) p.vlan = vlanId;
+  }
+
+  // ---- VLAN: dove la tabella CORRENTE non ha detto niente --------------------------------------
+  // Statica Q-BRIDGE, poi IEEE8021-Q-BRIDGE (confronto su walk pubbliche, 03/12/2026: switch che pubblicano solo
+  // l'una o solo l'altra restavano senza VLAN e senza trunk). Sono tabelle di CONFIGURAZIONE: vale solo la VLAN con
+  // almeno una porta del bridge — una definita e basta non si elenca (c'e' chi ne pre-crea piu' di mille). Con piu'
+  // di un componente IEEE i numeri di porta non si possono attribuire: niente.
+  const addStatic = ({ egress, untagged }) => {
+    let found = false;
+    for (const [vidStr, val] of Object.entries(egress)) {
+      const vid = Number(vidStr);
+      const members = decodePortList(val).filter(bp => bpToIf[bp] > 0);
+      if (!(vid >= 1 && vid <= 4094) || !members.length) continue;
+      found = true;
+      allVlanIds.add(vid);
+      for (const bp of members) (portEgress[bp] ??= new Set()).add(vid);
+      for (const bp of decodePortList(untagged[vidStr])) (portUntagged[bp] ??= new Set()).add(vid);
+    }
+    return found;
+  };
+  if (!sawCurrentEgress && !addStatic(qStatic) && ieee.components.size === 1 && addStatic(ieee)) {
+    for (const [vid, val] of Object.entries(ieee.names)) {
+      const nm = bufToStr(val).trim();
+      if (nm && vlanNameByVid[vid] == null) vlanNameByVid[vid] = nm;
+    }
   }
 
   // ifIndex → bridge port (reverse, needed for trunk detection)
@@ -2000,10 +2117,23 @@ function extractData(vbs, opts) {
     if (logical > 0) lagLogicalByIfIndex[idx] = logical;
   }
 
+  // ---- Posti vuoti -------------------------------------------------------------
+  // Certi agenti elencano un'interfaccia per ogni posto che la pila o il telaio POTREBBE avere («non presente»): uno
+  // switch da 28 porte ne dichiarava 208 (confronto su walk pubbliche, 03/12/2026). Ma «non presente» e' anche uno
+  // slot SFP vuoto, che e' una porta vera. Decide l'inventario dell'apparato (ENTITY-MIB): si toglie solo
+  // l'interfaccia non presente che NON sta su nessuna delle sue porte fisiche, e solo se l'inventario le lega tutte
+  // al loro ifIndex e copre piu' di meta' delle interfacce presenti. Altrimenti resta tutto.
+  let inventoryPorts = _entityPortIfIndexes(vbs);
+  if (inventoryPorts) {
+    const present = Object.entries(ifaces).filter(([, f]) => [6, 62, 117].includes(f.type || 6) && f.oper !== 6
+      && !VIRTUAL_IF_RE.test((f.name || '').toLowerCase()));
+    if (present.filter(([i]) => inventoryPorts.has(Number(i))).length * 2 <= present.length) inventoryPorts = null;
+  }
+
   for (const idx of Object.keys(ifaces).map(Number).sort((a, b) => a - b)) {
     const f     = ifaces[idx];
     const t     = f.type || 6;
-    const speed = f.hispeed > 0 ? f.hispeed : (f.speed || 0);
+    const speed = PORT_LIVE.highSpeedMbps(f.hispeed) || (f.speed || 0);
 
     let lagId = 0;
     const rawLagId = f.lagId || 0;
@@ -2108,7 +2238,8 @@ function extractData(vbs, opts) {
        */
       const virtName = VIRTUAL_IF_RE.test((f.name || '').toLowerCase());
 
-      if (!virtName) { physical.push(obj); _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'PHYS' }); }
+      if (inventoryPorts && f.oper === 6 && !inventoryPorts.has(idx)) _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SKIP posto vuoto (non presente e fuori dall\'inventario)' });
+      else if (!virtName) { physical.push(obj); _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'PHYS' }); }
       else _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SKIP nome-virtuale' });
       // caso 2 e 4: nome virtuale → escludi (indipendentemente dal MAC)
     }
@@ -2423,6 +2554,12 @@ async function poll(cfg) {
     const vbs = await walkSession(session, { deadline: _walkDeadline(timeout, 5, 25000) });
     // ifName: un passaggio a parte e SOLO dove ifDescr manca (FortiGate): costo zero per tutti gli altri.
     if (_ifDescrMissing(vbs)) await _runWalks(session, [IFNAME_OID], vbs, 'SNMP-IFN', 1, { deadline: _walkDeadline(timeout, 2, 6000) });
+    // VLAN: la statica, poi quella IEEE, solo finche' nessuna ha detto chi sta in quale VLAN.
+    for (const bases of [[QSTATIC_EGRESS_OID, QSTATIC_UNTAGGED_OID], [IEEE_VLAN_STATIC_OID]]) {
+      if (_vlanMembershipSilent(vbs)) await _runWalks(session, bases, vbs, 'SNMP-VLAN', 1, { deadline: _walkDeadline(timeout, 2, 6000) });
+    }
+    // Posti vuoti: quale interfaccia sta su quale porta dell'inventario, solo se ce ne sono di «non presenti».
+    if (_needsPortAlias(vbs)) await _runWalks(session, [ENT_ALIAS_OID], vbs, 'SNMP-ALIAS', 1, { deadline: _walkDeadline(timeout, 2, 6000) });
     // Stampanti: secondo passaggio in ISOLAMENTO (concorrenza 1) per il
     // Printer-MIB. Gli stack SNMP deboli (HP JetDirect) troncano i materiali
     // sotto la walk concorrente multi-OID; letti da soli e in sequenza tornano
@@ -2711,6 +2848,7 @@ function extractNeighbors(vbs) {
   // di sei gruppi esadecimali separati non puo' essere altro che un indirizzo.
   const LLDP_CHASSIS_MAC = 4;   // lldpChassisIdSubtype: macAddress
   const LLDP_PORT_MAC    = 3;   // lldpPortIdSubtype:    macAddress
+  const LLDP_CHASSIS_LOCAL = 7; // lldpChassisIdSubtype: local = un nome scelto da chi amministra l'apparato
   const lldpId = v => (Buffer.isBuffer(v) && v.length === 6) ? macToStr(v) : bufToStr(v);
   lldpEntry(N_OID.lldpRemSysName,          (e, v) => { e.remoteDevice = bufToStr(v); });
   lldpEntry(N_OID.lldpRemChassisIdSubtype, (e, v) => { e._cidSub = bufToInt(v); });
@@ -2731,6 +2869,12 @@ function extractNeighbors(vbs) {
     // indirizzo: meglio nessun MAC che uno falso.
     e.remoteMac = (e._cidSub === undefined || e._cidSub === LLDP_CHASSIS_MAC)
       ? lldpMac(e._cid) : '';
+
+    // …ed e' un NOME: l'unico che ha un vicino che non manda il SysName (PROFINET ci mette il nome di stazione; walk
+    // pubbliche di un CP e di un UPS Siemens, e di PC). Solo testo leggibile, e solo dove il sottotipo lo dice.
+    const localName = e._cidSub === LLDP_CHASSIS_LOCAL ? bufToStr(e._cid) : '';
+    const illeggibile = [...localName].some(c => c.codePointAt(0) < 32 || c.codePointAt(0) === 127 || c.codePointAt(0) === 0xFFFD);
+    e._chassisName = illeggibile ? '' : localName;
 
     if (e._pidSub === LLDP_PORT_MAC) {
       // La porta remota e' identificata da un MAC: e' un'identita' ESATTA, non un
@@ -2776,8 +2920,8 @@ function extractNeighbors(vbs) {
   for (const entry of Object.values(lldpMap)) {
     // Identità del vicino: preferisci il SysName (hostname); se assente (es. device
     // che annunciano solo il chassis-id, come alcuni Zyxel) usa il MAC del chassis,
-    // così resta agganciabile via match-by-MAC nel frontend.
-    const dev = entry.remoteDevice || entry.remoteMac;
+    // così resta agganciabile via match-by-MAC nel frontend. Senza ne' l'uno ne' l'altro, il nome «locale» del chassis.
+    const dev = entry.remoteDevice || entry.remoteMac || entry._chassisName;
     if (!dev) continue;
     const lpn = parseInt(entry.localPortNum);
     neighbors.push({
@@ -3083,6 +3227,39 @@ function _v3RemoteEngineDiscovered(session) {
   } catch (_) { return false; }
 }
 
+// Che cosa l'apparato dichiara di SAPER FARE, dalle MIB standard che pubblica: un GETNEXT sui due sottoalberi, e la
+// risposta conta solo se resta dentro (altrimenti e' il primo OID di quello che viene dopo).
+// Per l'UPS conta la sezione BATTERIA: un router pubblica righe dell'UPS-MIB (linee in ingresso e fasi in uscita)
+// senza essere un UPS (misurato dal vivo il 03/12/2026).
+const FUNCTION_MIBS = { printer: '1.3.6.1.2.1.43', ups: '1.3.6.1.2.1.33.1.2' };
+function _probeFunctions(cfg, driverUsed) {
+  const keys = Object.keys(FUNCTION_MIBS);
+  const timeout = Math.min((parseInt(cfg.timeout) || 2), 2) * 1000;
+  return new Promise(resolve => {
+    let session = null, settled = false, guard = null;
+    const done = (r) => { if (settled) return; settled = true; clearTimeout(guard); try { session && session.close(); } catch (_) {} resolve(r); };
+    guard = setTimeout(() => done(null), timeout + 300);
+    try {
+      session = _createSnmpSession(driverUsed, (cfg.host || '').trim(), parseInt(cfg.port) || 161, timeout, cfg, 0);
+      session.getNext(keys.map(k => FUNCTION_MIBS[k]), (err, vbs) => {
+        if (err || !Array.isArray(vbs)) return done(null);
+        const out = {};
+        keys.forEach((k, i) => { if (vbs[i] && !snmp.isVarbindError(vbs[i]) && String(vbs[i].oid).startsWith(FUNCTION_MIBS[k] + '.')) out[k] = true; });
+        done(Object.keys(out).length ? out : null);
+      });
+    } catch (_) { done(null); }
+  });
+}
+
+async function probe(cfg) {
+  const r = await _probeIdentity(cfg);
+  if (r && r.reachable && !r.needsCredentials) {
+    const functions = await _probeFunctions(cfg, r.driverUsed);
+    if (functions) r.functions = functions;
+  }
+  return r;
+}
+
 // ---- public API: lightweight probe (per discovery subnet) -------------------
 // Esegue solo un GET su sysDescr/sysName/sysObjectID — nessuna walk completa.
 // Restituisce { reachable, hostname, descr, objectId } in max timeout secondi.
@@ -3091,7 +3268,7 @@ function _v3RemoteEngineDiscovered(session) {
 // risponde. Questo gestisce router (es. Cisco IOS/VIOS) configurati con solo
 // una versione, senza aumentare il tempo di scansione.
 
-async function probe(cfg) {
+async function _probeIdentity(cfg) {
   const host    = (cfg.host || '').trim();
   const port    = parseInt(cfg.port)    || 161;
   const timeout = Math.min((parseInt(cfg.timeout) || 2), 5) * 1000;
@@ -3265,9 +3442,10 @@ async function pollPower(cfg, kind) {
   // travestito da lettura. Ora lo stato e' esplicito e l'interfaccia puo' dirlo.
   // Nessun OID di altri vendori aggiunto a indovinare: senza datasheet e senza
   // hardware su cui provarli non sarebbe una misura (paletto ②).
-  if (out.kind === 'ats' && live && live.answered === false) {
+  // Lo stesso per un UPS che non da' nessuno dei valori della RFC 1628: la scheda restava vuota senza dire perche'.
+  if (live && live.answered === false) {
     out.unreadable = true;
-    out.unreadableReason = 'profile';
+    out.unreadableReason = out.kind === 'ats' ? 'profile' : 'ups-mib';
   }
   return out;
 }
@@ -3624,7 +3802,7 @@ module.exports._internals = {
   extractHostResources, _isPathPrefix, OID, PRT_OID, HR_OID, _oidGt, _basePen, _baseApplies, _enterpriseOf,
   _v3RemoteEngineDiscovered, _runWalks, FDB_RETRY_BASES, _walkDeadline,
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,
-  walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing,
+  walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing, _vlanMembershipSilent, _needsPortAlias, _entityPortIfIndexes,
   walkNeighbors, NEIGHBOR_OIDS, EVIDENCE_LLDP, EVIDENCE_CDP,
   _findIfIndex, _readPortSample, _subtreeMap,
   extractHealthIf, _readHealth, _readSensors, extractEntitySensors, extractVendorTable, extractVendorScalars,

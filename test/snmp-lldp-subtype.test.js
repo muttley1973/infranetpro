@@ -205,3 +205,33 @@ test('EXOS: nessun ifIndex 1/2/3 — la vecchia scommessa non aveva su cosa cade
     assert.equal(v[`${N_OID.ifDescr}.${i}`], undefined, 'ifIndex ' + i + ' non esiste su questo apparato');
   }
 });
+
+// ── un vicino senza SysName e senza MAC ─────────────────────────────────────
+// FORMA presa da walk pubbliche (CP e UPS Siemens, PC): chassis-id di sottotipo local (7) col nome scelto
+// dall'amministratore, SysName vuoto. Il vicino spariva senza dire niente.
+const vicini = (extra) => extractNeighbors(vbs(extra)).neighbors || [];
+const senzaNome = (sub, cid, altro = {}) => ({
+  [`${N_OID.lldpRemChassisIdSubtype}.${IDX}`]: sub,
+  [`${N_OID.lldpRemChassisId}.${IDX}`]:        cid,
+  [`${N_OID.lldpRemPortIdSubtype}.${IDX}`]:    7,
+  [`${N_OID.lldpRemPortId}.${IDX}`]:           B('port-001'),
+  ...altro,
+});
+
+test('vicino senza SysName e senza MAC: col sottotipo local il chassis-id e\' il suo nome', () => {
+  const [n] = vicini(senzaNome(7, B('pls')));
+  assert.equal(n.remoteDevice, 'pls');
+  assert.equal(n.remoteMac, '', 'un nome non e\' un indirizzo');
+  assert.equal(n.remotePort, 'port-001');
+});
+
+test('il SysName, quando c\'e\', vince sul nome del chassis', () => {
+  const [n] = vicini(senzaNome(7, B('pls'), { [`${N_OID.lldpRemSysName}.${IDX}`]: B('PLC-1') }));
+  assert.equal(n.remoteDevice, 'PLC-1');
+});
+
+test('non diventa un nome: un chassis-id binario, vuoto, o di un altro sottotipo', () => {
+  assert.equal(vicini(senzaNome(7, Buffer.from([1, 2, 3, 4, 5, 6]))).length, 0, 'binario');
+  assert.equal(vicini(senzaNome(7, Buffer.alloc(0))).length, 0, 'vuoto');
+  assert.equal(vicini(senzaNome(6, B('eth0'))).length, 0, 'e\' il nome di un\'interfaccia, non dell\'apparato');
+});

@@ -226,6 +226,21 @@ function updateIntegration(nid, key, val){
     markDirty();
 }
 
+// Esito di UNA lettura UPS/ATS sul nodo, uguale per il bottone del pannello e per il Sync. `unreadable` = l'apparato
+// ha risposto ma non a quegli OID: non e' un errore di rete e non e' una lettura, e lo si dice invece di lasciare
+// la scheda vuota. Lo stato SNMP resta 'ok': e' la lettura che non lo copre.
+function _applyPowerRead(n, data){
+    const now=new Date().toISOString();
+    if(data.unreadable){
+        n.powerLive=null; delete n.powerLiveAt;
+        n.powerUnreadable = data.unreadableReason || 'profile';
+    } else {
+        delete n.powerUnreadable;
+        n.powerLive=data.live; n.powerLiveAt=now;
+    }
+    n.snmpStatus='ok'; n.snmpLastOk=now;
+}
+
 // Poll dedicato UPS/ATS: legge i valori live (UPS-MIB / ATS) e li salva in
 // n.powerLive (sola lettura, separati dai campi di documentazione manuali).
 async function _pollPowerNode(nodeId){
@@ -252,18 +267,14 @@ async function _pollPowerNode(nodeId){
         // apparato che non sa dirti niente. Ora lo si dice — e lo stato SNMP resta
         // 'ok', perché l'apparato ha risposto: è il PROFILO che non lo copre.
         if(data.ok && data.unreadable){
-            n.powerLive=null; delete n.powerLiveAt;
-            n.powerUnreadable = data.unreadableReason || 'profile';
-            n.snmpStatus='ok'; n.snmpLastOk=new Date().toISOString();
+            _applyPowerRead(n, data);
             markDirty(); renderAll(); renderProps();
-            showAlert(t('msg.power.atsProfile'));
+            showAlert(t(n.type==='ats' ? 'msg.power.atsProfile' : 'msg.power.upsMib'));
             if(btn){ btn.disabled=false; _reset(); }
             return;
         }
         if(data.ok && data.live){
-            delete n.powerUnreadable;
-            n.powerLive=data.live; n.powerLiveAt=new Date().toISOString();
-            n.snmpStatus='ok'; n.snmpLastOk=n.powerLiveAt;
+            _applyPowerRead(n, data);
             markDirty(); renderAll(); renderProps();
             if(btn){ btn.disabled=false; btn.className='toolbar-btn poll-btn-ok'; btn.innerHTML=`<i class="fas fa-check"></i> ${(typeof t==='function'?t('snmp.imported'):'Importato')}`; }
             setTimeout(()=>{ if(btn&&!btn.disabled) _reset(); },3000);
@@ -449,7 +460,7 @@ async function pollAllSNMP(opts){
         if(n.type==='ups' || n.type==='ats'){
             try{
                 const pd=await postSnmpRead('/api/poll-power', JSON.stringify({...JSON.parse(body), kind:n.type==='ats'?'ats':'ups'}));
-                if(pd.ok && pd.live){ n.powerLive=pd.live; n.powerLiveAt=new Date().toISOString(); n.snmpStatus='ok'; n.snmpLastOk=n.powerLiveAt; ok++; }
+                if(pd.ok && (pd.live || pd.unreadable)){ _applyPowerRead(n, pd); ok++; }
                 else{ err++; n.snmpStatus='err'; console.warn(`[SNMP Sync] ${n.name||n.id}: ${pd.error||'no live'}`); }
             }catch(e){ err++; n.snmpStatus='err'; console.warn(`[SNMP Sync] ${n.name||n.id}: ${e.message}`); }
             return;

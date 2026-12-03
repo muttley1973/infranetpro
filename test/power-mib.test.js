@@ -76,3 +76,37 @@ test('upsRuntimeCritical: autonomia sotto soglia', () => {
   assert.equal(upsRuntimeCritical({}), false);
   assert.equal(upsRuntimeCritical(null), false);
 });
+
+test('parseUps: `answered` = almeno un valore che la scheda mostra, altrimenti lo si dice', () => {
+  assert.equal(parseUps({}).answered, false);
+  assert.equal(parseUps({ mfr: 'X', model: 'Y', batteryV: 270 }).answered, false, 'niente che si veda');
+  assert.equal(parseUps({ batteryStatus: 1 }).answered, false, 'unknown non e\' una lettura');
+  for (const raw of [{ batteryPct: 0 }, { runtimeMin: 12 }, { outputSource: 3 }, { loadPct: 0 }, { inputV: 230 }, { outputV: 230 }, { batteryTempC: 25 }, { batteryStatus: 2 }]) {
+    assert.equal(parseUps(raw).answered, true, JSON.stringify(raw));
+  }
+});
+
+// `pollPower` contro un apparato finto: risponde coi soli OID dati.
+async function leggiAlimentazione(valori, kind) {
+  const netSnmp = require('net-snmp');
+  const vero = netSnmp.createSession;
+  netSnmp.createSession = () => ({
+    get: (oids, cb) => setImmediate(() => cb(null, oids.map((o) => (o in valori
+      ? { oid: o, type: netSnmp.ObjectType.Integer, value: valori[o] }
+      : { oid: o, type: netSnmp.ObjectType.NoSuchObject, value: null })))),
+    on() {}, close() {},
+  });
+  try { return await require('../drivers/snmp.js').pollPower({ driver: 'snmp-v2c', host: '192.0.2.1', community: 'x' }, kind); }
+  finally { netSnmp.createSession = vero; }
+}
+
+test('pollPower: un UPS che non da\' i valori della RFC 1628 e\' «non leggibile», non una lettura vuota', async () => {
+  const muto = await leggiAlimentazione({}, 'ups');
+  assert.equal(muto.unreadable, true);
+  assert.equal(muto.unreadableReason, 'ups-mib');
+  const ok = await leggiAlimentazione({ [POWER_OIDS.ups.batteryPct]: 80 }, 'ups');
+  assert.equal(ok.unreadable, undefined);
+  assert.equal(ok.live.batteryPct, 80);
+  const ats = await leggiAlimentazione({}, 'ats');
+  assert.equal(ats.unreadableReason, 'profile', 'l\'ATS resta com\'era');
+});

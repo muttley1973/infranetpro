@@ -553,3 +553,51 @@ test('senza radice la versione standard non si crede (il valore di fabbrica dire
   assert.ok(r);
   assert.equal(require('../drivers/snmp.js')._internals.extractStpMode(v, r), null);
 });
+
+// ---- la porta radice e' un NUMERO DI PORTA, non per forza l'indice della riga -----------------------------------
+// La FORMA e' quella delle walk pubbliche di tre TP-Link JetStream (03/12/2026, numeri e MAC sostituiti): le tabelle
+// delle porte sono indicizzate con 49153 e seguenti, il numero di porta sta solo in dot1dStpPort (colonna 1), e
+// dot1dStpRootPort dice quel numero.
+const RADICE = bridgeId(0x4000, '02:00:00:00:0a:01');
+const ALTRA = bridgeId(0x8000, '02:00:00:00:0b:02');
+function tplink({ rootPort = 18, cost = 20000, righe = { 49153: [1, RADICE, 5], 49170: [18, RADICE, 5] } } = {}) {
+  const v = vbsOf({ root: RADICE, cost, rootPort, base: '02:00:00:00:0c:03' });
+  const bpToIf = {};
+  const ifaces = {};
+  for (const [idx, [numero, desig, stato]] of Object.entries(righe)) {
+    v[pcol(1, idx)] = numero;
+    v[pcol(3, idx)] = stato;
+    v[pcol(6, idx)] = desig;
+    bpToIf[idx] = Number(idx);
+    ifaces[idx] = iface('gigabitEthernet 1/0/' + numero, null);
+  }
+  return extractStp(v, { bpToIf, ifaces });
+}
+
+test('porta radice che non e\' un indice: la riga che porta quel numero e nomina la stessa radice → si legge', () => {
+  const r = tplink();
+  assert.ok(r, 'prima era «non letto»: il ponte «non conosceva» la porta 18');
+  assert.equal(r.isRoot, false);
+  assert.equal(r.rootPortIfIndex, 49170);
+  assert.equal(r.rootPortName, 'gigabitEthernet 1/0/18');
+  assert.deepEqual(r.blocked, []);
+});
+
+test('porta radice per numero: i blocchi restano sulla riga giusta, e vale anche per il non radice di una regione MST (costo 0)', () => {
+  const r = tplink({ righe: { 49153: [1, RADICE, 2], 49170: [18, RADICE, 5] } });
+  assert.deepEqual(r.blocked, [{ ifIndex: 49153, name: 'gigabitEthernet 1/0/1', state: 'blocking' }]);
+  const mst = tplink({ cost: 0 });
+  assert.ok(mst);
+  assert.equal(mst.rootPortIfIndex, 49170);
+});
+
+test('porta radice per numero: una riga con un\'altra radice, due righe con lo stesso numero o nessuna → NON letto', () => {
+  assert.equal(tplink({ righe: { 49170: [18, ALTRA, 5] } }), null, 'la riga non conferma la radice');
+  assert.equal(tplink({ righe: { 49170: [18, RADICE, 5], 49171: [18, RADICE, 5] } }), null, 'due candidate: non si indovina');
+  assert.equal(tplink({ righe: { 49153: [1, RADICE, 5] } }), null, 'nessuna riga porta quel numero');
+});
+
+test('porta radice che E\' un indice (lo standard): la colonna 1 delle altre righe non la sposta', () => {
+  const r = tplink({ rootPort: 18, righe: { 18: [7, RADICE, 5], 49170: [18, RADICE, 5] } });
+  assert.equal(r.rootPortIfIndex, 18);
+});

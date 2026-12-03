@@ -191,7 +191,7 @@ async function crawlNetwork(opts) {
       const via = { viaProtocol: meta.protocol || '', viaFrom: meta.from || '', viaPort: meta.port || '' };
       const device = decorate({
         ip: f.ip, hostname: pr.hostname, descr: pr.descr, objectId: pr.objectId, depth: f.depth,
-        sysServices: parseInt(pr.sysServices || 0, 10) || 0,
+        sysServices: parseInt(pr.sysServices || 0, 10) || 0, functions: pr.functions,
         snmpReachable: true, alive: true, status: 'On', ...via,
       }, via);
       results.push(device);
@@ -277,7 +277,7 @@ async function probeArpCandidates(list, opts) {
       answered++;
       const device = decorate({
         ip: c.ip, mac: c.mac, hostname: pr.hostname, descr: pr.descr, objectId: pr.objectId,
-        sysServices: parseInt(pr.sysServices || 0, 10) || 0,
+        sysServices: parseInt(pr.sysServices || 0, 10) || 0, functions: pr.functions,
         snmpReachable: true, alive: true, status: 'On', ...via,
       }, via);
       rows.push(device);

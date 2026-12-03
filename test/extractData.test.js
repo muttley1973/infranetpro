@@ -334,6 +334,49 @@ test('extractHostResources: Synology — CPU media, RAM %, volumi filtrati e ded
   assert.equal(vols.find(v => v.name === '/volume1').pct, 25); // 250000/1000000
 });
 
+// Le righe di memoria come le pubblicano gli agenti (nomi visti in walk pubbliche); i numeri sono COSTRUITI.
+function hr(rows) {
+  const H = HR_OID;
+  const v = { [at(OID.sysName, 0)]: Buffer.from('nas', 'utf8') };
+  rows.forEach(([type, descr, size, used], i) => {
+    const ix = i + 1;
+    v[at(H.hrStorageType, ix)] = `1.3.6.1.2.1.25.2.1.${type}`;
+    v[at(H.hrStorageDescr, ix)] = Buffer.from(descr, 'utf8');
+    v[at(H.hrStorageUnits, ix)] = u32(1024);
+    v[at(H.hrStorageSize, ix)] = u32(size);
+    v[at(H.hrStorageUsed, ix)] = u32(used);
+  });
+  return extractData(v).hostResources;
+}
+
+test('extractHostResources: cache e buffer non sono memoria occupata (Linux/net-snmp)', () => {
+  const r = hr([[2, 'Physical memory', 1000, 940], [1, 'Memory buffers', 1000, 10], [1, 'Cached memory', 1000, 640], [1, 'Shared memory', 50, 50]]);
+  assert.equal(r.ram.pct, 29, '94% «usata», di cui 65 punti di cache e buffer; la condivisa non si toglie');
+  assert.equal(r.ram.usedBytes, 290 * 1024);
+});
+
+test('extractHostResources: la stessa cosa dove le righe si chiamano «… (Buffers)» e «… (Cache)», anche di tipo ram', () => {
+  const r = hr([[2, 'RAM (Buffers)', 1000, 50], [2, 'RAM', 1000, 420], [2, 'RAM (Cache)', 1000, 230]]);
+  assert.equal(r.ram.pct, 14, 'la riga di memoria non e\' quella dei buffer, anche se viene prima');
+});
+
+test('extractHostResources: senza righe di cache, o con piu\' cache che memoria usata, il dato resta quello letto', () => {
+  assert.equal(hr([[2, 'Physical Memory', 1000, 800]]).ram.pct, 80);
+  assert.equal(hr([[2, 'Physical memory', 1000, 100], [1, 'Cached memory', 1000, 300]]).ram.pct, 10);
+  assert.equal(hr([[2, 'Real memory', 1000, 500], [2, 'Buffer Pool', 400, 300]]).ram.pct, 50, 'un «Buffer Pool» di rete non e\' cache del sistema');
+});
+
+test('extractHostResources: sotto /dev si scartano i montaggi finti, non i volumi chiamati col loro dispositivo', () => {
+  const r = hr([[4, '/dev/hd4', 1000, 30], [4, '/dev/datalv', 2000, 100], [4, '/dev', 10, 1], [4, '/dev/shm', 500, 1],
+    [10, '/dev/fd', 1, 1], [4, '/run/lock', 10, 1], [4, '/tmp', 10, 1], [4, '/sys/fs/cgroup', 10, 1], [4, '/developer', 100, 1]]);
+  assert.deepEqual(r.volumes.map(v => v.name).sort(), ['/dev/datalv', '/dev/hd4', '/developer']);
+});
+
+test('extractHostResources: dove c\'e\' la radice «/» tutto cio\' che sta sotto /dev resta finto (NAS)', () => {
+  const r = hr([[4, '/', 1000, 300], [4, '/volume1', 2000, 100], [4, '/dev/virtualization', 5000, 0], [4, '/dev/shm', 500, 1]]);
+  assert.deepEqual(r.volumes.map(v => v.name).sort(), ['/', '/volume1']);
+});
+
 test('extractHostResources: non-compute (solo sysName) → hostResources null', () => {
   assert.equal(extractData({ [at(OID.sysName, 0)]: Buffer.from('sw', 'utf8') }).hostResources, null);
 });

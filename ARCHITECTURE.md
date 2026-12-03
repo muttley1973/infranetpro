@@ -1439,6 +1439,13 @@ it stays "not read" — "none" cannot be claimed from so little — and a root t
 credible (spanning-tree off, placeholders) still discards the reading. Such a reading does not vouch for
 `dot1dStpVersion` either.
 
+**The root port is a port number.** In the standard `dot1dStpRootPort` is also the index of the port row.
+Public walks of three TP-Link JetStream models index the port tables from 49153 up and keep the number in
+`dot1dStpPort` only, so "root port 28" was not found and the switch read as nothing. When the number is not
+an index, the row whose `dot1dStpPort` says it **and** names the same root is taken; two candidates, or
+none, and the reading stays "not read". Run on 168 walks of the same public corpus on 3 December 2026
+(downloaded for the check, none in this repository), the change moved those three and no other.
+
 It was then run on 31 real captures from the public LibreNMS test corpus (`tests/snmpsim`, GPL-3.0; downloaded
 for the check only, nothing of them is in this repository), on 2 December 2026, when the lab was off. Six real Cisco
 devices (Catalyst 2960X and 9400, a CT5760 controller, an IE3200, a Nexus 3064 and a stack captured with its VLAN
@@ -2174,7 +2181,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,859 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,904 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -2426,6 +2433,36 @@ copy of the file *before*, and existing files are tightened at startup.
   same ifType, same MAC — stopped being counted as a two-port device. Getting that
   count wrong is not cosmetic: a neighbour announced on a multi-port device has its
   far end deduced rather than known, and the link is downgraded to an inference.
+  The short Linux tunnel names (`sit`, `tun`, `tap`, `gre`, `wg`) are virtual only when
+  **no letter follows**: they are also how words begin, and a connected port called
+  `SITE-LAN` used to vanish.
+- **What a device can do beats what it is called.** `probe` sends one extra GETNEXT for the
+  Printer-MIB and the UPS-MIB **battery** group, and the answer travels on the discovery row
+  (`functions`). The battery group, not the whole UPS-MIB: a router publishes input and output
+  line counts without being a UPS. On a general-purpose agent (net-snmp, Windows) the same
+  table is only a hint — it may be a server watching a UPS. The other rules are data and text,
+  never a model: single-purpose makers by enterprise number, the Windows edition arc
+  (`…311.1.1.3.1.{1,2,3}`), server management cards, and `Linux` alone on net-snmp no longer
+  meaning a workstation. Measured on public recordings with a stated type, half of them kept
+  out of sight while writing the rules: both halves improved and none got worse.
+- **`hrStorageUsed` of physical memory includes cache and buffers.** Where an agent lists
+  them as rows of their own they are subtracted. Everything under `/dev` is pseudo where a
+  root `/` is listed; an agent with no `/` names real volumes by device path (AIX), and
+  there only the known pseudo mounts are dropped.
+- **"Not present" is two different things.** An empty SFP cage is a real port; a slot of a
+  stack member that does not exist is not, and some agents list hundreds of the second
+  (208 interfaces for 28 ports, in a public walk). The device's own inventory decides:
+  `entAliasMappingIdentifier` (ENTITY-MIB) says which ifIndex sits on which physical
+  port, and an interface is dropped only if it is not present **and** on none of them.
+  The mapping is believed only when every port entity has an ifIndex and it covers more
+  than half of the present interfaces; otherwise everything stays. The alias table is
+  walked in a pass of its own, only where an interface is not present.
+- **VLAN membership has a fallback chain.** `dot1qVlanCurrentTable` first; where it is
+  silent, `dot1qVlanStaticTable`, then the static table of IEEE8021-Q-BRIDGE-MIB
+  (`1.3.111.2.802.1.1.4`, some switches publish nothing else). The static tables are
+  configuration, so there only a VLAN with a bridge port counts, and more than one IEEE
+  component is left alone (its port numbers cannot be attributed). Same gating: extra
+  passes only on a bridge that has not said who is in which VLAN.
 - **An address that goes to the OS goes canonical.** `ping.exe` reads an octet with a
   leading zero as **octal** — `010.8.8.8` is 8.8.8.8 (measured) — while Node's resolver
   rejects it and the project reads it as 10.8.8.8 on purpose. `nbtstat` and `net view` get
@@ -2518,7 +2555,8 @@ copy of the file *before*, and existing files are tightened at startup.
   named `Gi1/24` became an address belonging to nobody. The subtype columns
   (`lldpRemChassisIdSubtype`, `lldpRemPortIdSubtype`, `lldpLocPortIdSubtype`) are now part of
   the walk; `lldpMac()` accepts both encodings; a chassis id declared *local* yields no MAC
-  rather than an invented one. **The encoding is the answering agent's choice, not the
+  rather than an invented one — it is a **name**, and the neighbour's name when it sends no
+  system name (without it that neighbour was silently dropped). **The encoding is the answering agent's choice, not the
   advertiser's** — the same chassis id arrives in two shapes depending on which device you ask —
   so the rule is driven by the subtype and never by vendor. Agents that publish no subtype keep
   the historical behaviour.

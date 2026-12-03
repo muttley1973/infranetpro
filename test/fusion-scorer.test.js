@@ -461,3 +461,80 @@ test('G9: mDNS/SSDP announce -> device type (vendor-neutral, measured, closed-po
   // A row WITHOUT mdns is unchanged (additive signal; golden stays frozen).
   assert.equal(_scoreDiscoveredDevice({ hostname: 'DESKTOP-ABC123', vendor: 'Microsoft' }).deviceType, 'pc');
 });
+
+// ── riconoscimento misurato su walk pubbliche (03/12/2026): FORME vere, nomi di fantasia ─────────────
+const tipo = (row) => _classifyDiscoveredDevice({ ip: '192.0.2.10', snmpReachable: true, alive: true, ...row });
+const PEN = (n) => `1.3.6.1.4.1.${n}`;
+
+test('quello che l\'apparato sa fare (MIB standard di stampa e UPS) vale piu\' di un produttore sconosciuto', () => {
+  assert.equal(tipo({ objectId: PEN('99999.1'), functions: { printer: true } }), 'printer');
+  assert.equal(tipo({ objectId: PEN('99999.1'), functions: { ups: true } }), 'ups');
+  assert.equal(tipo({ objectId: PEN('99999.1') }), 'customrack', 'senza la prova resta generico');
+});
+
+test('su un agente di sistema generico (net-snmp, Windows) la MIB di funzione e\' solo un indizio', () => {
+  assert.equal(tipo({ objectId: PEN('8072.3.2.10'), descr: 'Linux srv 6.1 x86_64', functions: { ups: true } }), 'server');
+  assert.equal(tipo({ objectId: PEN('311.1.1.3.1.2'), descr: 'Hardware: Intel64 - Software: Windows Version 10.0', functions: { printer: true } }), 'server');
+});
+
+test('Windows dice la sua edizione nel sysObjectID: server, domain controller o workstation', () => {
+  const descr = 'Hardware: Intel64 Family 6 - Software: Windows Version 6.3';
+  assert.equal(tipo({ objectId: PEN('311.1.1.3.1.2'), descr }), 'server');
+  assert.equal(tipo({ objectId: PEN('311.1.1.3.1.3'), descr }), 'server');
+  assert.equal(tipo({ objectId: PEN('311.1.1.3.1.1'), descr }), 'pc');
+});
+
+test('un sysDescr «Linux …» su net-snmp non fa un PC; chi dice cosa fa vince sull\'OS', () => {
+  const objectId = PEN('8072.3.2.10');
+  assert.equal(tipo({ objectId, descr: 'Linux host.example 4.18.0-259.el8.x86_64 x86_64' }), 'server');
+  assert.equal(tipo({ objectId, descr: 'Cumulus Linux switch' }), 'switch');
+});
+
+test('«Smart Switch» e\' uno switch gestito, non domotica; la luce smart resta domotica', () => {
+  assert.equal(tipo({ objectId: PEN('99999.1'), descr: 'LGS318P 18-Port Gigabit PoE+ Smart Switch' }), 'switch');
+  assert.equal(tipo({ objectId: PEN('99999.1'), descr: 'Smart Light Switch' }), 'iot');
+});
+
+test('una PDU con le prese commutate non e\' uno switch di rete', () => {
+  assert.equal(tipo({ objectId: PEN('1718.3'), descr: 'Sentry Switched CDU' }), 'pdu');
+  assert.notEqual(tipo({ objectId: PEN('99999.1'), descr: 'Switched Rack PDU' }), 'switch');
+  assert.notEqual(tipo({ objectId: PEN('99999.1'), descr: 'Switched CDU' }), 'switch', 'senza la parola PDU a coprirla');
+});
+
+test('la scheda di gestione di un server e un unix non Linux sono «server»', () => {
+  assert.equal(tipo({ objectId: PEN('232.9.4.11'), descr: 'Integrated Lights-Out 5 2.71' }), 'server');
+  assert.equal(tipo({ objectId: PEN('674.10892.5') }), 'server', 'albero di gestione server Dell');
+  assert.equal(tipo({ objectId: PEN('99999.1'), descr: 'Integrated Lights-Out 6' }), 'server', 'bastano le parole');
+  assert.equal(tipo({ objectId: PEN('99999.1'), descr: 'iDRAC9 Enterprise' }), 'server');
+  assert.equal(tipo({ objectId: PEN('2.3.1.2.1.1.3'), descr: 'IBM PowerPC CHRP Computer Base Operating System Runtime AIX version: 07.01' }), 'server');
+  assert.equal(tipo({ objectId: PEN('30155.23.1'), descr: 'OpenBSD host.example 7.1 GENERIC amd64' }), 'server');
+});
+
+test('produttori di una sola famiglia di apparati, dal sysObjectID', () => {
+  const attesi = { 705: 'ups', 1918: 'ups', 3808: 'ups', 4555: 'ups', 13400: 'ups', 37662: 'ups', 1718: 'pdu', 10642: 'printer', 789: 'nas', 1714: 'nas', 12740: 'nas', 19746: 'nas', 259: 'switch' };
+  for (const [pen, atteso] of Object.entries(attesi)) assert.equal(tipo({ objectId: PEN(`${pen}.1.2`) }), atteso, pen);
+});
+
+test('gli switch industriali SCALANCE X sono switch', () => {
+  assert.equal(tipo({ objectId: PEN('4329.6.1'), descr: 'Siemens, SIMATIC NET, SCALANCE XC206-2SFP' }), 'switch');
+});
+
+test('`probe` chiede quali MIB di funzione ci sono, e per l\'UPS conta la batteria', async () => {
+  const netSnmp = require('net-snmp');
+  const vero = netSnmp.createSession;
+  let chiesti = [];
+  const prova = async (presenti) => {
+    netSnmp.createSession = () => ({
+      get: (oids, cb) => setImmediate(() => cb(null, oids.map((o, i) => ({ oid: o, type: netSnmp.ObjectType.OctetString, value: Buffer.from(i === 2 ? '' : 'x') })))),
+      getNext: (oids, cb) => { chiesti = oids; setImmediate(() => cb(null, oids.map((o) => ({ oid: presenti[o] || '1.3.6.1.9.9.0', type: netSnmp.ObjectType.Integer, value: 1 })))); },
+      on() {}, close() {},
+    });
+    try { return await require('../drivers/snmp.js').probe({ driver: 'snmp-v2c', host: '192.0.2.1', community: 'x' }); }
+    finally { netSnmp.createSession = vero; }
+  };
+  const stampante = await prova({ '1.3.6.1.2.1.43': '1.3.6.1.2.1.43.5.1.1.1.1' });
+  assert.deepEqual(chiesti, ['1.3.6.1.2.1.43', '1.3.6.1.2.1.33.1.2']);
+  assert.deepEqual(stampante.functions, { printer: true });
+  assert.deepEqual((await prova({ '1.3.6.1.2.1.33.1.2': '1.3.6.1.2.1.33.1.2.1.0' })).functions, { ups: true });
+  assert.equal((await prova({})).functions, undefined);
+});

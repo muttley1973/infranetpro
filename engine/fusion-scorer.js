@@ -53,7 +53,7 @@ const {
   FIREWALL_RE, AP_RE, WLANCTRL_RE, PDU_RE, UPS_RE, VOIP_RE, IOT_EMBED_RE,
   ATS_RE, NVR_RE, VPNCON_RE, PBX_RE, CONSOLESVR_RE, PROJECTOR_RE, KVM_RE, DOORCTRL_RE,
   ROUTER_VENDOR_RE, SWITCH_VENDOR_RE, SRX_FIREWALL_RE, CARRIER_ROUTER_RE,
-  HYPERVISOR_RE, SERVER_VIRT_RE, SERVER_LINUX_RE, APPLIANCE_RE, SMART_HOME_RE,
+  HYPERVISOR_RE, SERVER_VIRT_RE, SERVER_LINUX_RE, BMC_RE, APPLIANCE_RE, SMART_HOME_RE,
   TV_SIGNAL_RE, MEDIA_PLAYER_RE, PC_OS_RE, PC_HOSTNAME_RE, PC_VENDOR_RE,
   VENDOR_TYPE_NOUN_RE,
 } = require('../lib/device-patterns');
@@ -259,6 +259,13 @@ class FusionScorer {
       bump('server', 45, 'os-unix-server', { source: 'os', label: osInfo?.name || osInfo?.family });
     }
 
+    // Quello che l'apparato SA FARE, dalle MIB standard che pubblica (Printer-MIB RFC 3805, UPS-MIB RFC 1628): e'
+    // una misura di funzione, non una parola in una descrizione. Su un agente di un sistema generico (net-snmp,
+    // Windows) l'UPS-MIB puo' voler dire «tiene d'occhio un UPS», non «sono un UPS»: li' vale solo da indizio.
+    const generalPurpose = /^1\.3\.6\.1\.4\.1\.(8072|311)\./.test(objectId);
+    if (row?.functions?.printer) bump('printer', generalPurpose ? 30 : 95, 'mib-printer', { source: 'mib', label: 'Printer-MIB' });
+    if (row?.functions?.ups)     bump('ups', generalPurpose ? 30 : 90, 'mib-ups', { source: 'mib', label: 'UPS-MIB' });
+
     // OID prefix votes — dalla tabella CANONICA condivisa (lib/device-signatures).
     // Stessi prefissi/punti di prima + i mancanti (Lexmark 641, VoIP Grandstream/
     // Yealink): un solo posto per server e client -> niente piu' drift.
@@ -319,6 +326,7 @@ class FusionScorer {
     if (/\bios\b/.test(fullText) && !/switch|catalyst/.test(fullText)) bump('router', 40, 'cisco-ios-text');
     if (HYPERVISOR_RE.test(fullText))           bump('hypervisor', 90, 'regex-hypervisor');
     if (SERVER_VIRT_RE.test(fullText))          bump('server', 90, 'regex-server-virt');
+    if (BMC_RE.test(fullText))                  bump('server', 90, 'regex-bmc');
     // ⚠️ STESSA EVIDENZA DI `os-unix-server` (~30 righe sopra), quindi STESSA GUARDIA:
     // una distribuzione nominata nel testo E il fingerprint dell'OS guardano il
     // sistema operativo, e sommandosi facevano 125 — cosi' sul sysDescr vero di un
