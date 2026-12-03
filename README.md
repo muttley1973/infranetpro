@@ -99,17 +99,17 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - 🖥️ **Windows:** double-click `avvia.bat`. Details in [Installation](#installation) and [Configuration](#configuration).
 - **Your first five minutes:** *New project* → **Add device** → give it an IP → **Properties → Integration** → community → **Poll**. Then **Discover subnet** on your LAN, and press **Verify** to see your document compared against the live network, row by row.
 
-> 📰 **What's new (v2.18.0) — See how your network was, get help on the panel you are in, and know which spanning-tree a switch runs.**
+> 📰 **What's new (v2.18.1) — Switches, servers and power devices are read better, and Discover recognises far more of them.**
 >
-> - The Time Machine draws devices and cables over time. Click a snapshot and the plan, the rack and the properties show the project as it was, read-only, with what changed since highlighted and listed field by field — and restore it if you want.
-> - A Guide tab opens on the panel you come from, with the manual's page one click away. The spanning-tree card says which version a switch speaks (STP, RSTP, MSTP, PVST+, Rapid-PVST+, MST); an Aruba CX in RPVST is read VLAN by VLAN, and Zyxel, FS and Ubiquiti switches are read too.
+> - Spanning-tree blocked ports on Cisco (every VLAN or instance), MikroTik and TP-Link; port counts without the slots a switch does not have; VLANs from the static tables too.
+> - Server and NAS memory without cache and buffers; Discover names printers, UPSs, servers and their management cards by what they publish.
 >
 > Earlier:
+> - **v2.18.0** — see how your network was with the Time Machine, get help on the panel you are in, and know which spanning-tree a switch runs.
 > - **v2.17.0** — device health read at every Sync, and Discover that scans several networks in one go.
 > - **v2.16.0** — click a switch port and read its traffic, errors and state live, in one panel order every properties panel shares.
 > - **v2.15.0** — Multi-site is a view of the workspace: the map takes the place of the floor plan, and the search finds the jack, the interface and the serial number.
 > - **v2.14.0** — what NetBox declares now comes in as fields: virtual machines, Wi-Fi, port speed, duplex and PoE.
-> - **v2.13.0** — a fiber drawer you can compose slot by slot, sites on a real map, spanning-tree read and shown, and a FortiGate cluster read as evidence.
 >
 > Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 

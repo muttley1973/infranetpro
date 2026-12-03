@@ -1,21 +1,19 @@
 # Changelog
 
-## [Unreleased]
+## [2.18.1] — 2026-12-03
+
+What switches, servers and power devices say is read better, and Discover recognises far more of them.
 
 ### Fixed
 
-- **Cisco in MST and Rapid-PVST+: blocked ports are read from every instance or VLAN**, from the port role table. An MST switch that is not the root is read again, and "none" is no longer said after looking at the VLAN 1 ports alone. A port the switch does not name is shown by its spanning-tree number.
-- **A switch that publishes no spanning-tree root still shows the ports it holds blocked** (a MikroTik with RouterOS before 7.23): "root not read", the port, and its mark on the rack. Without a blocked port it stays "not read".
-- **A TP-Link JetStream switch that is not the root is read.** Its port table is indexed apart from the port number it names as root port; the row is now found by that number, when it names the same root.
-- **An impossible port speed is no longer shown.** A Huawei MDU writes bits per second where `ifHighSpeed` asks for megabits, and the port read 100 Tbit; from 10 Tbit up the value is dropped, and `ifSpeed` or "unknown" is shown.
-- **A switch that lists the slots it does not have is no longer counted port by port.** One declared 208 ports for 28. An interface reported "not present" is dropped only when the device's own hardware inventory (ENTITY-MIB) puts it on none of its ports; an empty SFP cage stays. A node already imported keeps its higher port count until you lower it.
-- **A port named like the start of a tunnel name is no longer thrown away.** A connected port called `SITE-LAN` was taken for a Linux `sit` interface; `sit`, `tun`, `tap`, `gre` and `wg` now count as virtual only when no letter follows.
-- **VLANs are read from the static tables when the current one is silent**: the Q-BRIDGE static table, then IEEE8021-Q-BRIDGE-MIB. Only a VLAN with at least one port is listed.
-- **An LLDP neighbour with no system name and no chassis MAC is no longer lost.** Its locally assigned chassis ID is its name.
-- **Memory on servers and NAS no longer counts cache and buffers.** A NAS read 94% used when 29% was; the rows the agent publishes apart are now taken out.
-- **AIX volumes are listed.** Their names are device paths (`/dev/…`), and all of `/dev` was taken for pseudo filesystems.
-- **A UPS that gives none of the standard UPS-MIB values says so** instead of showing an empty card.
-- **Many more devices are recognised for what they are.** Discovery now asks whether the device publishes the standard printer or UPS battery tables, reads the Windows edition from its object ID, knows a few single-purpose makers and server management cards, and no longer takes a managed "Smart Switch" for home automation or a "Switched PDU" for a network switch. On 334 public recordings: 285 right, up from 198, none worse.
+- **Spanning-tree.** Cisco in MST and Rapid-PVST+ shows blocked ports from every instance or VLAN, a MikroTik that publishes no root shows them too, and a TP-Link JetStream that is not the root is read.
+- **Ports and VLANs.** Slots a switch lists but does not have are not counted (an empty SFP cage stays; a node already imported keeps its count until you lower it), a port called `SITE-LAN` is kept, VLANs are read from the static tables too, and an impossible speed is not shown.
+- **Servers and power.** Memory no longer counts cache and buffers, AIX volumes are listed, and a UPS without the standard UPS-MIB says so instead of showing an empty card.
+- **An LLDP neighbour named only by its chassis ID** is no longer lost.
+
+### Changed
+
+- **Discover recognises many more devices** — printers, UPSs, servers and their management cards, NAS, switches: on 334 public recordings 285 right, up from 198.
 
 ## [2.18.0] — 2026-12-02
 

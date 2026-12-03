@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "manual": "2.18.0",
+  "manual": "2.18.1",
   "pages": {
     "it": 80,
     "en": 83
@@ -92,7 +92,7 @@
     },
     "cavi": {
       "num": 7,
-      "stamp": "1bb404b40e",
+      "stamp": "e57efe843e",
       "it": {
         "title": "Cavi, connessioni e wireless",
         "desc": "Collegamenti chiari a colpo d'occhio, l'editor del cavo, il percorso fisico completo e le associazioni Wi-Fi “a onda”.",
@@ -134,7 +134,7 @@
     },
     "snmp": {
       "num": 10,
-      "stamp": "d9b8a5a478",
+      "stamp": "293a197438",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -204,7 +204,7 @@
     },
     "dashboard": {
       "num": 15,
-      "stamp": "aac7cfe211",
+      "stamp": "67803f3cd7",
       "it": {
         "title": "Dashboard (vista di sintesi)",
         "desc": "Tre domande, una schermata: cosa manca, cosa non corrisponde più, quanto puoi ancora crescere.",
@@ -316,7 +316,7 @@
     },
     "bilingue": {
       "num": 23,
-      "stamp": "b963063072",
+      "stamp": "8ef2930f04",
       "it": {
         "title": "Bilingue IT / EN",
         "desc": "Interfaccia in italiano o inglese, con i termini di rete che restano sempre in chiaro.",
