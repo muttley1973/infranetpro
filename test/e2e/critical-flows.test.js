@@ -2850,10 +2850,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       const H = _tolHelpers();
       const { snmp, doppio } = H;
       const nodi = [snmp('xc', 'SWC', '10.8.7.23'), snmp('xa', 'SWA', '10.8.7.21')];
-      const apriScheda = (id, sezione) => page.evaluate(([id, sezione]) => {
+      // L'app ricorda una sezione aperta all'evento `toggle`, che arriva DOPO `d.open = true`: un ridisegno prima di allora la
+      // ritrova chiusa (i testi si leggono ancora, ma un campo li' dentro non prende il fuoco). Quindi si aspetta l'evento.
+      const apriScheda = (id, sezione) => page.evaluate(async ([id, sezione]) => {
         selType = 'node'; selId = id; window._propsExplicit = true; renderProps();
         const d = document.querySelector('details[data-section="' + sezione + '"]');
-        if (d && !d.open) d.open = true;
+        if (d && !d.open) await new Promise((r) => { d.addEventListener('toggle', r, { once: true }); d.open = true; });
         return !!d;
       }, [id, sezione]);
       const pannello = () => page.evaluate(() => {
