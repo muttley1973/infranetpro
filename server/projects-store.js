@@ -713,5 +713,6 @@ module.exports = {
   PROJECTS_DIR, ASSETS_DIR, atomicWriteFile, atomicWriteFileAsync, readJsonWithBak, withProject, CHIAVE_NUOVO,
   PRIVATE_MODE, _privateMode, hardenFile, hardenBackup, hardenTree,
   _tmpPath, nextId, saveProject, loadProject, readProjectFile, listProjects, safeProjectId,
+  HISTORY_DIR: path.join(PROJECTS_DIR, 'history'),   // lo storico, fuori dai <id>.json (server/history-store-fs.js)
   extractBgAsset, reattachBgAsset, removeBgAsset, projectEtag, fileEtag,
 };

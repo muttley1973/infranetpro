@@ -19,6 +19,7 @@ const express = require('express');
 const auth = require('../../auth');
 const aiConfig = require('../ai-config');
 const { buildAiContext } = require('../ai/context');
+const { readOrganization } = require('../organization-store');
 const { extractEntities } = require('../../lib/ai-grounding');
 const { buildSystemPrompt } = require('../ai/prompt');
 const { chatCompletion } = require('../ai/provider');
@@ -102,9 +103,15 @@ router.post('/api/ai/preview', (req, res) => {
   const project = loadProject(pid);
   if (!project) return res.status(404).json({ error: 'Progetto non trovato' });
   // L'anteprima rispetta gli interruttori d'ambito → mostra ESATTAMENTE cosa uscirebbe.
-  const context = buildAiContext(project, body.liveFacts, aiConfig.getConfig().scope);
+  const scope = aiConfig.getConfig().scope;
+  const context = buildAiContext(project, body.liveFacts, scope, _extraFor(scope));
   res.json({ context });
 });
+
+// L'organizzazione (sedi, linee, collegamenti) si legge SOLO se l'ambito è acceso.
+function _extraFor(scope) {
+  return scope && scope.wan === true ? { organization: readOrganization() } : undefined;
+}
 
 // POST chat — la conversazione vera. Assembla system-prompt (grounding) +
 // contesto sanitizzato, poi chiama il provider OpenAI-compatibile (BYO key,
@@ -148,7 +155,7 @@ router.post('/api/ai/chat', auth.requireAdmin, async (req, res) => {
   let context, system;
   try {
     // scope = ambito dati (cosa esce) · features = capacità abilitate (cosa fa).
-    context = buildAiContext(project, body.liveFacts, cfg.scope);
+    context = buildAiContext(project, body.liveFacts, cfg.scope, _extraFor(cfg.scope));
     // system = grounding + capacità + AIUTO §4c (catalogo UI) + contesto del progetto.
     system = buildSystemPrompt(lang, cfg.features, _helpLines(lang)) + '\n\ncontext:\n' + JSON.stringify(context);
   } catch (e) {

@@ -226,3 +226,13 @@ test('⭐ gli indirizzi si confrontano per CHIAVE, non per stringa (tre difetti 
   // Una rete non è un host, con o senza zeri.
   assert.deepEqual(checkGrounding('la rete 010.0.030.0/24', extractEntities(c1('10.0.0.1'))).unknownRefs, []);
 });
+
+test('extractEntities: le reti delle sedi e dei collegamenti sono dati veri, non invenzioni', () => {
+  const ent = extractEntities({ organization: {
+    sites: [{ name: 'A', subnets: ['10.9.0.0/24'] }],
+    uplinks: [{ site: 'A', deliveryVlan: 835 }],
+    links: [{ a: 'A', b: 'B', reach: { a: [], b: ['10.8.0.0/16'] } }],
+  } });
+  assert.ok(ent.ips.includes('10.9.0.0') && ent.ips.includes('10.8.0.0'));
+  assert.ok(ent.vlans.includes(835));
+});

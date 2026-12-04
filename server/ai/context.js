@@ -15,7 +15,9 @@
 //  Modulo CommonJS puro (zero IO, zero DOM). Bersaglio della GUARDIA anti-leak
 //  (test/ai-context.test.js): nessun segreto deve mai comparire nell'output.
 // ============================================================
-const { projectToInventory } = require('../../lib/api-shape.js');
+const { projectToInventory, projectToLinks } = require('../../lib/api-shape.js');
+const interSite = require('../../lib/inter-site.js');
+const { factValue } = require('../../lib/provenance.js');
 
 // ── I tetti che tagliano una RELAZIONE ─────────────────────────────────────
 // Tagliare un ELENCO è onesto: chi legge sa di meno, e ogni cosa che sa è vera.
@@ -55,6 +57,10 @@ const MAX_PRESE_MOSTRATE = 64;     // prese PDU: una PDU vera ne ha 24-48, il te
 // domanda vera («la rete ospiti su che VLAN esce»): stessa regola.
 const MAX_VM_MOSTRATE = 48;        // VM per host: un hypervisor di PMI ne tiene 10-30
 const MAX_SSID_MOSTRATI = 64;      // SSID distinti per AP: 8 radio x 8 BSS è il massimo dell'hardware serio
+// Sedi, linee e collegamenti dell'organizzazione: elenchi corti per natura (una PMI ha da una a qualche decina di sedi).
+const MAX_SEDI_MOSTRATE = 100;
+const MAX_LINEE_MOSTRATE = 200;
+const MAX_COLLEGAMENTI_MOSTRATI = 200;
 // Porte RACCOLTE per il motore capacità: questa lista NON esce verso il modello
 // (alimenta lib/hw-capabilities), quindi il tetto è memoria, non budget di token.
 const MAX_PORTE_RACCOLTE = 512;
@@ -107,7 +113,8 @@ function _device(d) {
 function _normScope(scope) {
   const s = (scope && typeof scope === 'object') ? scope : {};
   const on = (k) => s[k] !== false;
-  return { devices: on('devices'), ports: on('ports'), snmpHealth: on('snmpHealth'), topology: on('topology'), drift: on('drift') };
+  // 'wan' (sedi e collegamenti dell'organizzazione) esce SOLO se acceso: racconta cose che stanno fuori dal progetto.
+  return { devices: on('devices'), ports: on('ports'), snmpHealth: on('snmpHealth'), topology: on('topology'), drift: on('drift'), wan: s.wan === true };
 }
 
 // ── Risoluzione porta→nodo + indice dei vicini (cablaggio) ───────────────────
@@ -449,8 +456,104 @@ function _outlets(node, nameById) {
   return out.length ? { list: out, of: valide } : undefined;
 }
 
+// ── Cosa si sa di ogni collegamento (stessa lettura dell'API, lib/api-shape). ──
+// Sull'adiacenza va solo ciò che aggiunge qualcosa: lo stato di prova quando NON
+// è «dichiarato», e mezzo/lunghezza/etichetta quando sono scritti. Più cavi fra
+// la stessa coppia: quanti sono e lo stato peggiore (dei singoli dati non si
+// saprebbe di quale cavo parlano).
+const _PROOF_ORDER = ['declared', 'derived-strong', 'derived-weak', 'declared-shut', 'declared-review', 'ghost'];
+const _pairKey = (a, b) => (a < b ? (a + '|' + b) : (b + '|' + a));
+
+function _cableFacts(links) {
+  const byPair = new Map();
+  const proof = {};
+  let wireless = 0, verified = false;
+  for (const l of links) {
+    if (l.kind === 'wireless') wireless++;
+    if (l.proof) { verified = true; proof[l.proof] = (proof[l.proof] || 0) + 1; }
+    const a = l.a.device, b = l.b.device;
+    if (a == null || b == null || a === b) continue;
+    const key = _pairKey(String(a), String(b));
+    if (!byPair.has(key)) byPair.set(key, []);
+    byPair.get(key).push(l);
+  }
+  const extra = new Map();
+  for (const [key, list] of byPair) {
+    const out = {};
+    if (list.length > 1) out.cables = list.length;
+    const worst = list.map(l => l.proof).filter(p => p && p !== 'declared')
+      .sort((x, y) => _PROOF_ORDER.indexOf(y) - _PROOF_ORDER.indexOf(x))[0];
+    if (worst) out.proof = worst;
+    if (list.length === 1) {
+      const l = list[0];
+      Object.assign(out, _compact({
+        wireless: l.kind === 'wireless' ? true : null,
+        media: l.category || l.cableType || l.medium,
+        lengthM: l.lengthM,
+        label: l.label,
+      }));
+    }
+    extra.set(key, out);
+  }
+  const summary = links.length
+    ? Object.assign({ total: links.length, verified }, wireless ? { wireless } : {}, verified ? { proof } : {})
+    : undefined;
+  return { extra, summary };
+}
+
+// ── Sedi, linee WAN e collegamenti fra sedi (organizzazione) — ALLOWLIST. ─────
+// Restano FUORI: indirizzo e coordinate della sede, codici circuito, riferimenti
+// di supporto, IP pubblici, next hop, interfacce e capi dei collegamenti, e tutto
+// ciò che riguarda le chiavi dei tunnel. Il modello risponde su «chi è collegato a
+// chi, con cosa, e quali reti si raggiungono», non sui dati di un contratto.
+function _organization(raw, projectId) {
+  const org = interSite.normalizeOrganization(raw);
+  if (!org.sites.length) return undefined;
+  const nameOf = new Map(org.sites.map(s => [s.id, s.name]));
+  const sites = org.sites.map(s => _compact({
+    name: s.name,
+    role: s.role,
+    subnets: s.subnets && s.subnets.length ? s.subnets : null,
+    thisProject: s.projectRef != null && String(s.projectRef) === String(projectId) ? true : null,
+  }));
+  const uplinks = org.uplinks.filter(u => nameOf.has(u.siteId)).map(u => _compact({
+    site: nameOf.get(u.siteId),
+    provider: u.provider,
+    serviceType: u.serviceType,
+    cirMbps: u.cirMbps,
+    addressing: u.addressing,
+    deliveryVlan: u.deliveryVlan,
+    mtu: u.mtu,
+  }));
+  const links = org.links.filter(l => nameOf.has(l.aSiteId) && nameOf.has(l.bSiteId)).map(l => {
+    const reach = interSite.linkReach(l);
+    return _compact({
+      a: nameOf.get(l.aSiteId),
+      b: nameOf.get(l.bSiteId),
+      name: l.name,
+      transport: l.transport,
+      tunnel: l.tunnel,
+      state: l.state ? factValue(l.state) : null,
+      provider: l.provider,
+      vrf: l.vrf,
+      service: l.service,
+      reach: (reach.a.length || reach.b.length) ? { a: reach.a, b: reach.b } : null,
+    });
+  });
+  const out = {};
+  const put = (key, list, max) => {
+    if (!list.length) return;
+    out[key] = list.slice(0, max);
+    if (list.length > max) out[key + 'Partial'] = { shown: max, of: list.length };
+  };
+  put('sites', sites, MAX_SEDI_MOSTRATE);
+  put('uplinks', uplinks, MAX_LINEE_MOSTRATE);
+  put('links', links, MAX_COLLEGAMENTI_MOSTRATI);
+  return out;
+}
+
 // ── Topologia: adiacenza device↔device dai link. ─────────────────────────────
-function _topology(links, resolveNode, nameById) {
+function _topology(links, resolveNode, nameById, extra) {
   const seen = new Set();
   const edges = [];
   for (const link of (Array.isArray(links) ? links : [])) {
@@ -463,7 +566,7 @@ function _topology(links, resolveNode, nameById) {
     // Si continua a CONTARE anche dopo il tetto: `seen.size` è il numero VERO di
     // adiacenze distinte, e senza quello «of» varrebbe il numero mostrato — cioè
     // una dichiarazione che non dichiara niente.
-    if (edges.length < MAX_ARCHI_MOSTRATI) edges.push({ a: nameById[a] || a, b: nameById[b] || b });
+    if (edges.length < MAX_ARCHI_MOSTRATI) edges.push(Object.assign({ a: nameById[a] || a, b: nameById[b] || b }, extra && extra.get(key)));
   }
   return edges.length ? { list: edges, of: seen.size } : undefined;
 }
@@ -547,7 +650,7 @@ function _sanitizeFacts(liveFacts, scope) {
 
 // Costruisce il contesto §8b da un progetto persistito + liveFacts + scope.
 // `project` = { id, name, updated_at, state } come da projects-store.loadProject.
-function buildAiContext(project, liveFacts, scope) {
+function buildAiContext(project, liveFacts, scope, extra) {
   const sc = _normScope(scope);
   const p = project || {};
   const state = p.state || {};
@@ -699,11 +802,17 @@ function buildAiContext(project, liveFacts, scope) {
   const fleetAlerts = summarizeAlerts(devices.map(d => d.alerts));
   if (fleetAlerts) ctx.summary.alerts = fleetAlerts;
   if (sc.topology) {
-    const topo = _topology(state.links, resolveNode, nameById);
+    const cables = _cableFacts(projectToLinks(p));
+    if (cables.summary) ctx.summary.cables = cables.summary;
+    const topo = _topology(state.links, resolveNode, nameById, cables.extra);
     if (topo) {
       ctx.topology = topo.list;                                             // la FORMA non cambia: resta un array
       if (topo.of > topo.list.length) ctx.topologyPartial = { shown: topo.list.length, of: topo.of };
     }
+  }
+  if (sc.wan && extra && extra.organization) {
+    const org = _organization(extra.organization, p.id);
+    if (org) ctx.organization = org;
   }
   const facts = _sanitizeFacts(liveFacts, sc);
   if (Object.keys(facts).length) ctx.facts = facts;

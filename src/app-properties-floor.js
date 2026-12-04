@@ -223,7 +223,7 @@ function _netVid(p){ return (p.vlan == null || !Number.isFinite(+p.vlan)) ? null
 // Il colore sta nella PASTIGLIA, non nel testo. Scritto in colore, «VLAN 99»
 // (rossa nella palette) e' indistinguibile da un errore, in un elenco che i
 // conflitti li segna davvero in rosso: la tinta della palette e' arbitraria
-// (`(vid*7)%_VPAL.length`) e non dice niente sulla salute della rete. La
+// (`vlanPaletteColor`) e non dice niente sulla salute della rete. La
 // pastiglia e' la stessa forma che la VLAN ha gia' nella legenda della topologia
 // e nei popup — stesso concetto, stesso segno.
 function _vlanBadgeHtml(vid){
@@ -280,10 +280,11 @@ function _netOccCellHtml(u){
 // Quello che il DCIM dichiara di una rete importata: stato e descrizione, se ci
 // sono. Condivisa fra la riga compatta della card VLAN e il dettaglio di «Reti».
 function _netDcimHintHtml(p){
-    if(p.source !== 'dcim' || (!p.status && !p.description)) return '';
+    if(p.source !== 'dcim' || (!p.status && !p.description && !p.scope)) return '';
     const st = p.status ? `${t('floor.netStatus')}: <span>${escapeHTML(p.status)}</span>` : '';
     const de = p.description ? `${t('floor.netDesc')}: <span>${escapeHTML(p.description)}</span>` : '';
-    return `<div class="vlan-ipam-hint">${st}${(st&&de)?' · ':''}${de}</div>`;
+    const am = p.scope ? `${t('floor.netScope')}: <span>${escapeHTML(p.scope)}</span>` : '';
+    return `<div class="vlan-ipam-hint">${[st, am, de].filter(Boolean).join(' · ')}</div>`;
 }
 
 // Le opzioni della tendina VLAN: `—` piu' la palette. Una VLAN dichiarata ma fuori
@@ -534,7 +535,7 @@ export function _renderFloorProps(panel){
                     ${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?`<button class="toolbar-btn" style="padding:3px 6px;margin:0" data-tip="${t('voice.assignTip')}" data-act="vlan-voice-assign" data-vid="${vid}"><i class="fas fa-arrow-right-to-bracket"></i></button>`:''}
                     <button class="toolbar-btn" style="padding:3px 6px;margin:0" data-act="vlan-delete" data-vid="${vid}"><i class="fas fa-times"></i></button>
                   </div>
-                  ${_vlanNetsHtml(vid, _vlanPrefixes)}
+                  ${ipam?.group ? `<div class="vlan-ipam-hint">${t('floor.vlanGroup')}: <span>${escapeHTML(ipam.group)}</span></div>` : ''}${_vlanNetsHtml(vid, _vlanPrefixes)}
                   ${_orphanGw ? `<div class="vlan-ipam-hint warn">${t('floor.gwNoNet')} <span>${escapeHTML(_orphanGw)}</span></div>` : ''}
                   <div class="vlan-ipam-fields">
                     ${(typeof _l3GatewayBindingHtml==='function') ? _l3GatewayBindingHtml(vid, _l3rows[vid]) : ''}

@@ -396,7 +396,7 @@ async function _renderTimelineTab(){
 }
 
 // ── Scheda RIPRISTINO (snapshot completi, Fase 4) ────────────────────
-const _SNAP_REASONS = ['on-demand','pre-restore','save','manual','daily','pre-import','pre-adopt','pre-delete'];
+const _SNAP_REASONS = ['on-demand','pre-restore','save','manual','daily','pre-import','pre-adopt','pre-delete','dcim-import'];
 function _reasonLabel(r){ return _SNAP_REASONS.includes(r) ? _tA('storia.reason.' + r) : (r || '—'); }
 // Avviso inline DENTRO il pannello «Storia» (il toast, alzato sopra i modali, resta
 // complementare): conferma del punto creato / ripristino, visibile senza uscire dal modale.

@@ -9,10 +9,9 @@
 // Fase 3: solo la timeline (una riga per Verifica). Le route snapshot (Fase 4)
 // si aggiungeranno qui sulla stessa interfaccia.
 const express = require('express');
-const path = require('path');
 const auth = require('../../auth');
 const { timestamp } = require('../../utils');
-const { PROJECTS_DIR, loadProject } = require('../projects-store');
+const { HISTORY_DIR, loadProject } = require('../projects-store');
 const { createFsHistoryStore } = require('../history-store-fs');
 const { sanitizePresence } = require('../../lib/presence-store');
 const { foldObservations } = require('../../lib/discovery-history');
@@ -22,10 +21,11 @@ const { neighborSanitizePut, neighborFold } = require('../../lib/neighbor-store'
 const { _sanitizeBackupRefs, _sanitizeNodeAddrs, _repairUnsafeIds } = require('./projects');   // stesse ripuliture del PUT progetto
 
 const router = express.Router();
-const store  = createFsHistoryStore({ baseDir: path.join(PROJECTS_DIR, 'history') });
+const store  = createFsHistoryStore({ baseDir: HISTORY_DIR });
 
 // Motivi ammessi per uno snapshot (whitelist = niente stringhe arbitrarie in meta).
-const SNAP_REASONS = new Set(['manual', 'on-demand', 'save', 'pre-restore', 'pre-import', 'pre-adopt', 'pre-delete', 'daily']);
+// `dcim-import` lo scrive solo il server (server/routes/integrations.js), alla creazione di un progetto importato.
+const SNAP_REASONS = new Set(['manual', 'on-demand', 'save', 'pre-restore', 'pre-import', 'pre-adopt', 'pre-delete', 'daily', 'dcim-import']);
 const _reason = (r) => SNAP_REASONS.has(r) ? r : 'manual';
 const _label  = (l) => String(l || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
 

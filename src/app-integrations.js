@@ -1084,9 +1084,14 @@ function _renderPreviewStep() {
   );
   const blocked = _wiz.previewStale || reconciliationBlocked;
   const previewStatus = blocked ? `<div class="dcim-preview-status is-blocked"><i class="fas fa-circle-info"></i> ${escapeHTML(_wiz.previewStale ? t('integrations.previewNeedsRebuild') : t('integrations.reconcileBlocked'))}</div>` : c.devices ? `<div class="dcim-preview-status is-ready"><i class="fas fa-circle-check"></i> ${escapeHTML(t('integrations.previewReady'))}</div>` : `<div class="dcim-preview-status"><i class="fas fa-circle-info"></i> ${escapeHTML(t('integrations.noDevicesSelected'))}</div>`;
+  // Da queste sedi esiste gia' un progetto? Si dice qui, accanto al nome del nuovo, PRIMA di crearlo.
+  const gia = Array.isArray(p.existingProjects) ? p.existingProjects : [];
+  const giaNomi = gia.slice(0, 3).map(x => `«${x.name}»`).join(', ') + (gia.length > 3 ? t('integrations.siteMoreN', { n: gia.length - 3 }) : '');
+  const giaHtml = gia.length ? `<div class="dcim-site-prop is-warn dcim-existing" style="margin-top:14px"><i class="fas fa-triangle-exclamation"></i>
+      <span>${escapeHTML(t('integrations.existingProjects', { names: giaNomi }))}</span></div>` : '';
   // Campo nome nello stile nativo InfraNet (.prop-group: etichetta sopra, controllo
   // a tutta larghezza col bordo/sfondo del tema), bottone «Crea progetto» su riga a sé.
-  const commit = `<div class="prop-group" style="margin-top:14px">
+  const commit = `${giaHtml}<div class="prop-group" style="margin-top:14px">
       <label>${escapeHTML(t('integrations.projectName'))}</label>
       <input type="text" id="dcim-name" data-input="dcim-name" value="${escapeHTML(nameVal)}" autocomplete="off">
     </div>

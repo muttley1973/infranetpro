@@ -15,7 +15,7 @@ function buildOpenApi() {
     info: {
       title: 'InfraNet Pro API',
       version: '1.0.0',
-      description: 'API REST read-only per leggere la documentazione di rete (inventario L1/L2, VLAN, rack) come fonte di verità. Pensata per consumer esterni: Ansible dynamic inventory, dashboard, wiki, automazioni. Autenticazione a token Bearer.',
+      description: 'API REST read-only per leggere la documentazione di rete (inventario L1/L2, cavi, VLAN, rack) come fonte di verità. Pensata per consumer esterni: Ansible dynamic inventory, dashboard, wiki, automazioni. Autenticazione a token Bearer.',
       license: { name: 'AGPL-3.0-or-later' },
     },
     servers: [{ url: '/', description: 'Host corrente' }],
@@ -65,6 +65,16 @@ function buildOpenApi() {
           },
         },
       },
+      '/api/v1/projects/{id}/links': {
+        get: {
+          tags: ['projects'], summary: 'Cavi e collegamenti radio (la topologia dichiarata)', operationId: 'getProjectLinks', parameters: [PROJECT_ID],
+          description: 'Ogni collegamento con i suoi due capi (apparato e porta). `origin` dice se è dichiarato a mano o dedotto; `proof` è lo stato di prova dell\'ultima Verifica ed è `null` se il progetto non è mai stato verificato. Le note libere non escono.',
+          responses: {
+            200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { links: { type: 'array', items: { $ref: '#/components/schemas/Link' } } } } } } },
+            401: { $ref: '#/components/responses/Unauthorized' }, 404: { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
       '/api/v1/projects/{id}/ansible-inventory': {
         get: {
           tags: ['ansible'], summary: 'Ansible dynamic inventory (formato --list)', operationId: 'getAnsibleInventory', parameters: [PROJECT_ID],
@@ -88,7 +98,7 @@ function buildOpenApi() {
         Error: { type: 'object', properties: { error: { type: 'string' } } },
         ApiIndex: { type: 'object', properties: { name: { type: 'string' }, version: { type: 'string' }, endpoints: { type: 'array', items: { type: 'string' } } } },
         ProjectMeta: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string' }, created_at: { type: 'string' }, updated_at: { type: 'string' } } },
-        Vlan: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string', nullable: true }, subnet: { type: 'string', nullable: true }, gateway: { type: 'string', nullable: true }, dns: { type: 'string', nullable: true } } },
+        Vlan: { type: 'object', properties: { id: { type: 'integer' }, name: { type: 'string', nullable: true }, subnet: { type: 'string', nullable: true }, gateway: { type: 'string', nullable: true }, dns: { type: 'string', nullable: true }, group: { type: 'string', description: 'Gruppo della VLAN dichiarato dal DCIM; assente se non c\'è' } } },
         Rack: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string', nullable: true }, sizeU: { type: 'integer', nullable: true } } },
         Device: {
           type: 'object',
@@ -109,6 +119,42 @@ function buildOpenApi() {
             wireless: { type: 'boolean' },
             mgmtProtocol: { type: 'string', nullable: true, description: 'Protocollo di gestione (https/ssh/…) — solo IP, MAI credenziali' },
             mgmtUrl: { type: 'string', nullable: true, description: 'URL di gestione opzionale (solo IP, nessuna credenziale)' },
+          },
+        },
+        LinkEnd: {
+          type: 'object',
+          properties: {
+            device: { type: 'string', nullable: true, description: 'id dell\'apparato; null se il capo non è di un apparato noto' },
+            deviceName: { type: 'string', nullable: true },
+            port: { type: 'string', nullable: true, description: 'Numero o sigla della porta nel documento' },
+            portName: { type: 'string', nullable: true, description: 'Descrizione, alias o ifName della porta; per una radio il suo nome' },
+          },
+        },
+        Link: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', nullable: true },
+            kind: { type: 'string', enum: ['cable', 'wireless'] },
+            a: { $ref: '#/components/schemas/LinkEnd' },
+            b: { $ref: '#/components/schemas/LinkEnd' },
+            origin: { type: 'string', enum: ['declared', 'deduced'] },
+            protocol: { type: 'string', nullable: true, description: 'Da dove è stato dedotto (lldp, cdp, …)' },
+            proof: { type: 'string', nullable: true, enum: ['declared', 'declared-review', 'declared-shut', 'derived-strong', 'derived-weak', 'ghost'], description: 'Stato di prova del cavo; null = mai verificato' },
+            label: { type: 'string', nullable: true },
+            status: { type: 'string', nullable: true },
+            medium: { type: 'string', nullable: true },
+            connector: { type: 'string', nullable: true },
+            category: { type: 'string', nullable: true },
+            cableType: { type: 'string', nullable: true },
+            lengthM: { type: 'number', nullable: true },
+            color: { type: 'string', nullable: true },
+            maxSpeed: { type: 'string', nullable: true },
+            poe: { type: 'string', nullable: true },
+            permanent: { type: 'boolean', nullable: true },
+            installedAt: { type: 'string', nullable: true },
+            mode: { type: 'string', nullable: true },
+            trunkVlans: { type: 'array', nullable: true, items: { type: 'integer' } },
+            lag: { type: 'string', nullable: true },
           },
         },
         Inventory: {

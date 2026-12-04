@@ -32,16 +32,20 @@ const DEFAULTS = Object.freeze({
 });
 
 // Interruttori AMBITO DATI (cosa esce verso il modello) e CAPACITÀ (cosa fa
-// l'assistente). Tutti ON di default → l'admin sfoltisce per privacy/costo.
-const SCOPE_KEYS = ['devices', 'ports', 'snmpHealth', 'topology', 'drift'];
+// l'assistente). ON di default → l'admin sfoltisce per privacy/costo. Fa eccezione
+// 'wan' (sedi e collegamenti dell'organizzazione, che stanno FUORI dal progetto):
+// esce solo se l'admin lo accende, anche per chi aveva già una configurazione.
+const SCOPE_KEYS = ['devices', 'ports', 'snmpHealth', 'topology', 'drift', 'wan'];
+const DEFAULT_OFF = new Set(['wan']);
 const FEATURE_KEYS = ['qa', 'diagnostics', 'gaps', 'suggestions', 'ansible'];
 
 // Normalizza un set di flag su un'allowlist di chiavi: default ON, solo un
-// esplicito `false` spegne (difende da chiavi sconosciute in un file/body).
+// esplicito `false` spegne (le chiavi in DEFAULT_OFF: solo un esplicito `true`
+// accende). Difende da chiavi sconosciute in un file/body.
 function _normFlags(raw, keys) {
   const src = (raw && typeof raw === 'object') ? raw : {};
   const out = {};
-  for (const k of keys) out[k] = src[k] === false ? false : true;
+  for (const k of keys) out[k] = DEFAULT_OFF.has(k) ? src[k] === true : src[k] !== false;
   return out;
 }
 

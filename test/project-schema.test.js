@@ -128,6 +128,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Formato e proprieta' di un telefono/tablet (27/11): due select del pannello scritte sul NODE (non in `spec`),
     // che esistono solo dopo che qualcuno le sceglie. Trovati dal guard sui progetti veri. `document`.
     'formFactor', 'ownership',
+    // L'MTU dichiarato di una porta (pannello porta e import DCIM): nuovo, nessun progetto del campione lo ha. `document`.
+    'mtu',
     // Il separatore delle descrizioni di porta (03/10): lo scrive il report «Descrizioni di porta»
     // SOLO quando la persona sceglie un carattere diverso da `|`, e con `|` il campo SPARISCE dal
     // progetto invece di portarsi dietro un valore uguale al predefinito. Quindi nessun progetto

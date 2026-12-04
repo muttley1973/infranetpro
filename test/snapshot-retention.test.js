@@ -82,3 +82,14 @@ test('le costanti dicono la stessa cosa dei commenti e il caso peggiore sta nel 
   assert.ok(R.snapWorstCase() <= R.SNAPSHOT_CAP, `${R.snapWorstCase()} > ${R.SNAPSHOT_CAP}`);
   assert.ok(R.snapWorstCase() > 400, 'il calcolo conta davvero le finestre');
 });
+
+test('il freno su Salva e\' per progetto: il conto di uno non ferma l\'altro', () => {
+  const b = R.createSaveBrake();
+  assert.equal(b.wait(1, 0), 0, 'mai fotografato: subito');
+  b.took(1, 1000);
+  assert.equal(b.wait(1, 1000), R.SNAP_MIN_GAP_MS);
+  assert.equal(b.wait(2, 1000), 0, 'un altro progetto parte da zero');
+  assert.equal(b.wait('1', 1000 + 60e3), R.SNAP_MIN_GAP_MS - 60e3, 'numero o testo: lo stesso progetto');
+  assert.equal(b.wait(1, 1000 + R.SNAP_MIN_GAP_MS), 0, 'finita la finestra si ricomincia');
+  assert.equal(b.wait(1, 1000 + R.SNAP_MIN_GAP_MS * 3), 0, 'e non va sotto zero');
+});

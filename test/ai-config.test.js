@@ -143,3 +143,13 @@ test('permessi file: la config e ristretta a 0o600 (chiave non leggibile da altr
 test('_hardenPerms: best-effort, non lancia su file inesistente', () => {
   assert.doesNotThrow(() => ai._hardenPerms(path.join(TMP, 'nope-non-esiste.json')));
 });
+
+test('ambito «wan»: SPENTO finche\' non lo si accende, anche con una configurazione di prima', () => {
+  assert.equal(ai._normFlags({}, ai.SCOPE_KEYS).wan, false, 'assente = spento (le altre sono accese)');
+  assert.equal(ai._normFlags({}, ai.SCOPE_KEYS).drift, true);
+  assert.equal(ai._normFlags({ wan: 'yes' }, ai.SCOPE_KEYS).wan, false);
+  assert.equal(ai.setConfig({ scope: { wan: true } }).scope.wan, true);
+  assert.equal(ai.getConfig().scope.wan, true, 'persistito');
+  assert.equal(ai.setConfig({ scope: { ports: true } }).scope.wan, true, 'un altro interruttore non lo tocca');
+  assert.equal(ai.setConfig({ scope: { wan: false } }).scope.wan, false);
+});

@@ -31,6 +31,7 @@ router.get('/api/v1', (_req, res) => res.json({
     '/api/v1/projects',
     '/api/v1/projects/{id}',
     '/api/v1/projects/{id}/devices',
+    '/api/v1/projects/{id}/links',
     '/api/v1/projects/{id}/ansible-inventory',
     '/api/v1/openapi.json',
   ],
@@ -62,6 +63,10 @@ router.get('/api/v1/projects/:id', (req, res) => {
 
 router.get('/api/v1/projects/:id/devices', (req, res) => {
   const p = _load(req, res); if (p) res.json({ devices: shape.projectToDevices(p) });
+});
+
+router.get('/api/v1/projects/:id/links', (req, res) => {
+  const p = _load(req, res); if (p) res.json({ links: shape.projectToLinks(p) });
 });
 
 router.get('/api/v1/projects/:id/ansible-inventory', (req, res) => {

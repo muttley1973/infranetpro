@@ -56,7 +56,7 @@ function openAssistantOrSettings(){
 // Caricata da umSwitchTab('ai') (app-auth) a ogni apertura del pane. Niente win.*:
 // stato via `store`, i18n via `t`, DOM via document → il ponte resta a 1804.
 // Chiavi degli interruttori (mirror di server/ai-config.js): ambito dati + capacità.
-const AI_SCOPE_KEYS = ['devices', 'ports', 'snmpHealth', 'topology', 'drift'];
+const AI_SCOPE_KEYS = ['devices', 'ports', 'snmpHealth', 'topology', 'drift', 'wan'];
 const AI_FEATURE_KEYS = ['qa', 'diagnostics', 'gaps', 'suggestions', 'ansible'];
 
 function _aiCfgMsg(txt, cls){

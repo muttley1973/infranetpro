@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="5,908 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C908%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="5,937 tests, 0 failing" src="https://img.shields.io/badge/tests-5%2C937%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="174 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-174%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -230,9 +230,9 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - IPv6 treated like IPv4, with the same padlock and Neighbour Discovery presence.
 
 **🔄 DCIM / IPAM sync (NetBox)**
-- Read-only import into a new project: sites, racks (front and rear), devices, interfaces, patch-panel cabling, PDU outlets, VMs, IPAM prefixes and VLANs, circuits and VPN services, and the wireless side — radios, SSIDs with their VLAN, security and cipher, each radio's width, power and role, and the wireless links between radios with their distance and status. A VM comes in with its notes (description and comments), its life cycle, its tagged VLANs on the host's trunk, both IPv4 and IPv6, and — read-only — its disks, cluster and each card's MTU, VRF, parent and bridge; what InfraNet has no place for (serial, tags, custom fields…) is counted in the preview.
-- A cable keeps what NetBox says about it: its category (Cat 3 to Cat 8, OS1/OS2, OM1 to OM5), the medium its type declares, its length in any of NetBox's six units, its label, its status, and its description and comments. A port keeps the speed NetBox declares (kbps converted to Mbps, never rounded into a number nobody wrote), which the Verify run compares with the one it measures; its duplex too, and a cable warns when its two ends declare full against half. A cable takes its PoE class from the end that supplies power.
-- Every import is a list of decisions — what does not come across is declared, not dropped (a WLAN not in service, a planned wireless link, the IP NetBox holds for a passive panel, a cable type InfraNet has no medium for); a re-import compares without writing. One site is one project.
+- Read-only import into a new project: sites, racks (front and rear), devices, interfaces, patch-panel cabling, PDU outlets, VMs, IPAM prefixes (with their scope) and VLANs (with their group), circuits and VPN services, and the wireless side — radios, SSIDs with their VLAN, security and cipher, each radio's width, power and role, and the wireless links between radios with their distance and status. A VM comes in with its notes (description and comments), its life cycle, its tagged VLANs on the host's trunk, both IPv4 and IPv6, and — read-only — its disks, cluster and each card's MTU, VRF, parent and bridge; what InfraNet has no place for (serial, tags, custom fields…) is counted in the preview.
+- A cable keeps what NetBox says about it: its category (Cat 3 to Cat 8, OS1/OS2, OM1 to OM5), the medium its type declares, its length in any of NetBox's six units, its label, its status, and its description and comments. A port keeps the speed NetBox declares (kbps converted to Mbps, never rounded into a number nobody wrote), which the Verify run compares with the one it measures; its duplex too, and a cable warns when its two ends declare full against half. Its MTU is kept as well, and a cable warns when the two ends declare different values. A cable takes its PoE class from the end that supplies power.
+- Every import is a list of decisions — what does not come across is declared, not dropped (a WLAN not in service, a planned wireless link, the IP NetBox holds for a passive panel, a cable type InfraNet has no medium for); a re-import compares without writing. One site is one project: importing the same sites again warns you first, and each imported project starts with a named snapshot of what arrived.
 - Write-back to NetBox is a paid module (dry-run diff, never deletes).
 
 **🔗 LAG detection**
@@ -258,7 +258,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - One **Automatic monitoring** scheduler (Light / Full), opt-in autosave, a verification timeline with a trend, and restorable snapshots kept outside the project file.
 
 **🤖 AI assistant**
-- Bring-your-own-key, OpenAI-compatible, local by default. The context is built from the same allowlist as the REST API, so credentials physically cannot leave; a "Show what leaves" button previews it.
+- Bring-your-own-key, OpenAI-compatible, local by default. The context is built from the same allowlist as the REST API, so credentials physically cannot leave; a "Show what leaves" button previews it. Links carry their proof state; the organization’s sites and WAN links are sent only if you switch that scope on (off by default, and never street addresses, circuit ids, public IPs or keys).
 - *InfraNet computes, the AI narrates*: gaps, free IPs and drift are pre-computed facts; answers carry clickable citations and a check flags any IP or MAC not in your data.
 - Advisory, never auto-applied: Ansible drafts, an onboarding copilot, deterministic health alerts.
 
@@ -490,12 +490,14 @@ A versioned, **read-only** API for Ansible, dashboards and wikis to read the doc
 | `GET` | `/api/v1/projects` | token | List projects |
 | `GET` | `/api/v1/projects/:id` | token | Full inventory: VLANs, racks, devices |
 | `GET` | `/api/v1/projects/:id/devices` | token | Device list only |
+| `GET` | `/api/v1/projects/:id/links` | token | Cables and radio links, with both ends and their proof state |
 | `GET` | `/api/v1/projects/:id/ansible-inventory` | token | Ansible dynamic inventory (`--list` format) |
 
 ```bash
 curl -H "Authorization: Bearer inp_…" http://<host>:8421/api/v1/projects/1
 ```
 
+- Each link carries both ends (`device`, `port`, `portName`), `origin` (`declared` or `deduced`), the cable's declared data and `proof` — the state of the last Verify, `null` if the project was never verified. Free-text notes are not exposed.
 - Each device exposes `id, name, type, brand, model, ip, mac, vlan` (derived from IP ↔ subnet), `rack`, `snmp` (a boolean — the community is never exposed) and `wireless`.
 - **Ansible dynamic inventory** — `integrations/ansible/infranet_inventory.py` (Python standard library only): every device with an IP becomes a host, grouped by `type_*`, `vlan_*`, `rack_*`, `brand_*` and `backup_missing`, with `ansible_network_os` (omitted, never guessed, for unknown vendors) and a config-backup pointer (*where* the backup lives, never the config or a credential). Set `INFRANET_URL`, `INFRANET_TOKEN`, `INFRANET_PROJECT`, then `ansible-inventory -i infranet_inventory.py --graph`. Walkthrough: [integrations/ansible/README.md](integrations/ansible/README.md).
 
@@ -546,8 +548,8 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **714** of them.
-- `npm test` runs the full regression suite (currently **5,908 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **174 flows**).
+- `npm run check` parses every JS source of the product — **716** of them.
+- `npm test` runs the full regression suite (currently **5,937 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **174 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.

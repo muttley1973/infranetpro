@@ -1022,6 +1022,74 @@ test('E2E Time Machine: cambiare progetto mentre si guarda il passato congeda il
   } finally { await chiudi(v); }
 });
 
+// ── il freno delle fotografie su Salva: UNO PER PROGETTO ──────────────────────────────────────
+// Il difetto: il conto dei 10 minuti era uno solo per tutta la pagina. Salvato un progetto, il primo Salva su un ALTRO (per esempio
+// uno appena importato) non fotografava, e quella fotografia poteva non nascere mai. Qui col tasto vero (Ctrl+S) e il server vero.
+test('E2E Time Machine: il freno e\' per progetto — il primo Salva di un ALTRO progetto fotografa subito, un secondo Salva ravvicinato no', { skip: SKIP }, async () => {
+  const c = await avvia();
+  try {
+    const { page } = c;
+    const quante = async (id) => ((await (await fetch(c.srv.baseURL + '/api/projects/' + id + '/history/snapshots')).json()).snapshots || []).length;
+    const aspetta = async (id, n) => { for (let k = 0; k < 60 && (await quante(id)) < n; k++) await page.waitForTimeout(100); return quante(id); };
+    const salva = async () => {
+      const risposta = page.waitForResponse((r) => r.request().method() === 'PUT' && /\/api\/projects\/\d+$/.test(r.url()), { timeout: 8000 });
+      await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
+      await page.keyboard.press('Control+s');
+      assert.strictEqual((await risposta).status(), 200);
+    };
+
+    await salva();
+    assert.strictEqual(await aspetta(c.pid, 1), 1, 'il primo Salva del primo progetto fotografa');
+
+    const altro = await page.evaluate(async () => (await apiFetch('/api/projects', { method: 'POST', body: JSON.stringify({ name: 'Altro', state: _buildDefaultState() }) })).id);
+    await page.evaluate((id) => loadProject(id), altro);
+    await page.waitForFunction((id) => currentProjectId === id, altro, { timeout: 8000 });
+    assert.strictEqual(await quante(altro), 0, 'appena creato: nessuna fotografia');
+    await salva();
+    assert.strictEqual(await aspetta(altro, 1), 1, 'il primo Salva dell\'ALTRO progetto fotografa subito: il suo conto parte da zero');
+    await salva();
+    await page.waitForTimeout(600);
+    assert.strictEqual(await quante(altro), 1, 'dentro i 10 minuti dello STESSO progetto il freno tiene');
+    assert.strictEqual(await quante(c.pid), 1, 'e il primo progetto non ne ha ricevute altre');
+    assert.deepStrictEqual(c.errs, [], 'nessun errore nella pagina: ' + c.errs.join(' | '));
+  } finally { await chiudi(c); }
+});
+
+// Una fotografia con un nome fatta APPENA (per esempio quella dell'import) sta in fondo all'asse: la sua etichetta non deve
+// finire sopra «live» ne' uscire dalla barra. Una piu' indietro resta a destra del suo punto, come sempre.
+test('E2E Time Machine: l\'etichetta di una fotografia appena fatta sta a sinistra del punto — non copre «live» e non esce dall\'asse', { skip: SKIP }, async () => {
+  const c = await avvia({ seme: true, fotografie: (base) => [
+    { dt: -4 * DAY, state: base, label: 'Vecchia' },
+    { dt: -1000, state: base, label: 'Import NetBox' },
+  ].map((f) => f), dopoSeme: (store, pid, base, now) => {
+    store.clearSnapshots(pid);
+    store.putSnapshot(pid, { at: utc(now - 4 * DAY), by: 'admin', label: 'Vecchia', reason: 'manual' }, base);
+    store.putSnapshot(pid, { at: utc(now - 1000), by: 'admin', label: 'Import NetBox', reason: 'dcim-import' }, base);
+  } });
+  try {
+    const { page } = c;
+    await apriBarra(page);
+    await page.waitForSelector('#tm-axis .tm-mk-label.before', { timeout: 8000 });
+    const m = await page.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect();
+      const etichette = [...document.querySelectorAll('#tm-axis .tm-mk-label')];
+      const nuova = etichette.find((e) => /Import NetBox/.test(e.textContent));
+      const vecchia = etichette.find((e) => /Vecchia/.test(e.textContent));
+      const live = r(document.querySelector('#tm-axis .tm-nowlbl'));
+      const asse = r(document.getElementById('tm-axis'));
+      const n = r(nuova);
+      return {
+        copreLive: n.right > live.left && n.left < live.right && n.bottom > live.top && n.top < live.bottom,
+        dentro: n.left >= asse.left && n.right <= asse.right,
+        intera: nuova.scrollWidth <= nuova.clientWidth,
+        vecchiaADestra: !vecchia.classList.contains('before'),
+      };
+    });
+    assert.deepStrictEqual(m, { copreLive: false, dentro: true, intera: true, vecchiaADestra: true });
+    assert.deepStrictEqual(c.errs, [], 'nessun errore nella pagina: ' + c.errs.join(' | '));
+  } finally { await chiudi(c); }
+});
+
 // ── un numero di id dato non torna (lib/node-ids.js) ──────────────────────────────────────────────────────────────────────
 // Il difetto: il prossimo id era «il più alto in uso + 1». Una stampante cancellata PRIMA (che vive in una fotografia come `prn9`)
 // avrebbe ridato il suo id alla stampante dopo, e la Time Machine — che accoppia allora e adesso per id — l'avrebbe mostrata

@@ -111,6 +111,10 @@ server/ai-config.js    AI assistant config: enabled/endpoint/model/key + scope/f
                        (data/ai-config.json git-ignored; key server-side only, env INFRANET_AI_KEY)
 server/ai/             AI assistant: context.js (sanitized facts, scope-aware, secret-filtered —
                        see §8b), prompt.js (grounding it/en + §4c help catalog), provider.js
+                       Cable facts come from lib/api-shape projectToLinks, the SAME reading the
+                       REST API serves: a topology edge carries proof (only when not "declared"),
+                       media/length/label. The "wan" scope (default OFF) adds the organization's
+                       sites, lines and links by allowlist; the file is read only when it is on.
                        (OpenAI-compatible, node:https, zero-dep); routes/ai.js wires them.
 server/module-registry.js  Generic paid-module seam: loadModules mounts modules/<name>/server if
                        present (modules/ gitignored, private repo, in-process); getNav feeds
@@ -787,7 +791,11 @@ The duplex (`half`, `full`, `auto`; any other word is dropped) goes the same way
 Verify comparison reads `duplexOvr ?? duplex` (`buildDocSnapshot`), the measured side only `duplex` — which no poll writes yet,
 only the Verify run's "adopt reality" — and the cable panel hands each end's duplex to `validateCable`, whose `duplex-mismatch`
 rule warns on full against half only (`auto` is no contradiction: what a forced end does against a negotiating one depends on the
-device, and that is not guessed here). A cable's PoE class (`link.poe`: `802.3af`, `802.3at`, `802.3bt`) is read from the
+device, and that is not guessed here). The interface MTU (a positive integer, else nothing — `_mtuOf`) goes into `port.mtu`, a
+declared field the port panel edits; `validateCable` gets both ends and `mtu-mismatch` warns when both declare and they differ,
+with no threshold. A VLAN's group is kept by name in `ipam.vlans[vid].group` (two groups sharing a VID are both named, since
+InfraNet's VLAN list is keyed by ID) and a prefix's `scope` (before NetBox 4.2, its `site`) in `prefix.scope`; the REST API
+adds `group` / `scope` only where present. A cable's PoE class (`link.poe`: `802.3af`, `802.3at`, `802.3bt`) is read from the
 interfaces at the cable's two ends (`ifaceById`, keyed by NetBox interface id, so a front port with the same numeric id is never
 taken for one), only from an end whose `poe_mode` is `pse` and only if its `poe_type` is one of the four IEEE types
 (`_POE_CLASS`; the passive 24/48 V types have no class); two ends naming two classes write none. The class matters because
@@ -1000,7 +1008,10 @@ content came from the project file or from the last valid copy, and in the secon
 whether the file was missing or unreadable. A GET reports it in a response header (never
 in the body, which is the DTO the REST API v1 also serves) and the browser warns before
 the older content can be saved back over the newer one; `loadProject(id)` stays the
-plain one-value call for everything that has nobody to tell. The floor-plan image is a sidecar under `projects/assets/`; timeline and
+plain one-value call for everything that has nobody to tell. The "one snapshot on Save every ten minutes" brake is per project (`createSaveBrake`, lib/snapshot-retention.js — the same
+`SNAP_MIN_GAP_MS` the cap is computed from). The DCIM import route also puts one NAMED snapshot (never thinned) of the new
+project, and its preview lists the projects already born from any of the same sites. The page lists the VLANs that have a colour, so the import
+gives one to every VLAN the DCIM declares (`vlanPaletteColor`, lib/link-vlan-color.js — the palette the page uses too). The floor-plan image is a sidecar under `projects/assets/`; timeline and
 snapshot history are separate files under `projects/history/<id>/`, written atomically
 with `fsync` and pruned when a project is deleted. So is the **change journal** (`audit.json`),
 which normally reaches the disk when the project is *saved*; the lines that record a **run**
@@ -2181,7 +2192,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,908 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,937 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 
 const {
   projectToInventory, projectToDevices, toAnsibleInventory, nodeToDevice, applyPortMacFallback, applyDeviceNotes,
-  isStructuralCabling,
+  isStructuralCabling, projectToLinks,
 } = require('../lib/api-shape.js');
 
 // Progetto campione minimale ma realistico (modellato su projects/8.json).
@@ -382,4 +382,75 @@ test('projectToInventory: `prefixes` porta TUTTE le reti, anche quelle senza VLA
   // allowlist: nessun campo fuori elenco (niente `id` NetBox nel DTO pubblico)
   assert.deepEqual(Object.keys(p2p).sort(),
     ['cidr', 'description', 'dns', 'gateway', 'name', 'source', 'status', 'vlan']);
+});
+
+// ── Cavi (GET /projects/:id/links) ──────────────────────────────────────────
+// Il progetto di prova: un cavo disegnato a mano con una nota che contiene una
+// password, uno dedotto da LLDP, un'associazione radio e un capo rimasto orfano.
+function linksProject() {
+  return {
+    id: 3, name: 'Cavi',
+    state: {
+      nodes: [
+        { id: 'nb-sw-1', type: 'switch', name: 'SW-ACC' },       // id CON trattini
+        { id: 'srv', type: 'server', name: 'SRV' },
+        { id: 'ap1', type: 'ap', name: 'AP', radios: [{ band: '5', label: 'wlan0' }] },
+        { id: 'tab', type: 'smartphone', name: 'Tablet', radios: [{ band: '5' }] },
+      ],
+      ports: { 'nb-sw-1-24': { desc: 'PP1-14', ifName: 'Gi0/24' }, 'srv-1': { ifName: 'eno1' } },
+      links: [
+        { id: 'l1', src: 'nb-sw-1-24', dst: 'srv-1', cableCategory: 'cat6', length: 3, color: 'blue', label: 'C-001',
+          cableStatus: 'active', isPermanent: true, mode: 'trunk', trunkVlans: [10, '20'],
+          notes: 'admin password=hunter2', installedBy: 'Mario Rossi', installedAt: '2026-01-02' },
+        { id: 'l2', src: 'nb-sw-1-2', dst: 'ap1-1', autoLinked: true, protocol: 'lldp', confidence: 0.95, lengthM: '12.5' },
+        { id: 'l3', src: 'ap1-r1', dst: 'tab-r1', wireless: true },
+        { id: 'l4', src: 'nb-sw-1-3', dst: 'sparito-9' },
+        { id: 'l5', src: 'nb-sw-1-4' },                            // senza un capo: non e' un cavo
+      ],
+    },
+  };
+}
+
+test('projectToLinks: i due capi, i dati dichiarati, e niente note ne\' persone', () => {
+  const out = projectToLinks(linksProject());
+  assert.deepEqual(out.map(l => l.id), ['l1', 'l2', 'l3', 'l4']);
+  const [l1, l2, l3, l4] = out;
+  assert.deepEqual(l1.a, { device: 'nb-sw-1', deviceName: 'SW-ACC', port: '24', portName: 'PP1-14' });
+  assert.deepEqual(l1.b, { device: 'srv', deviceName: 'SRV', port: '1', portName: 'eno1' });
+  assert.equal(l1.kind, 'cable');
+  assert.equal(l1.origin, 'declared');
+  assert.equal(l1.protocol, null);
+  assert.equal(l1.category, 'cat6');
+  assert.equal(l1.lengthM, 3);
+  assert.equal(l1.label, 'C-001');
+  assert.equal(l1.status, 'active');
+  assert.equal(l1.permanent, true);
+  assert.deepEqual(l1.trunkVlans, [10, 20]);
+  assert.equal(l2.origin, 'deduced');
+  assert.equal(l2.protocol, 'lldp');
+  assert.equal(l2.lengthM, 12.5);
+  assert.equal(l2.permanent, null);
+  assert.equal(l3.kind, 'wireless');
+  assert.equal(l3.a.deviceName, 'AP');
+  // un capo che non e' di un apparato noto resta com'e' scritto, senza inventarne uno
+  assert.deepEqual(l4.b, { device: null, deviceName: null, port: 'sparito-9', portName: null });
+  const testo = JSON.stringify(out);
+  assert.ok(!/hunter2|password|Mario Rossi/.test(testo), 'note libere e nomi di persone non escono');
+});
+
+test('projectToLinks: mai verificato ⇒ proof null; dopo una Verifica lo stato del pannello cavo', () => {
+  const p = linksProject();
+  assert.deepEqual(projectToLinks(p).map(l => l.proof), [null, null, null, null]);
+  const adesso = new Date().toISOString();
+  p.state.nodes[0].proof = { status: 'proven', lastProvenAt: adesso };
+  p.state.nodes[2].proof = { status: 'proven', lastProvenAt: adesso };
+  p.state.links[0].miscabled = { observed: 'x', declared: 'y' };
+  const stati = projectToLinks(p).map(l => l.proof);
+  assert.equal(stati[0], 'declared-review', 'il vicino osservato contraddice il cavo dichiarato');
+  assert.equal(stati[1], 'derived-strong', 'dedotto da LLDP con i due capi provati');
+});
+
+test('projectToLinks: progetto vuoto o senza cavi', () => {
+  assert.deepEqual(projectToLinks({}), []);
+  assert.deepEqual(projectToLinks({ state: { nodes: [], links: null } }), []);
 });

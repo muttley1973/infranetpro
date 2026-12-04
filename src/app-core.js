@@ -12,6 +12,7 @@ import { renderRackTabs, updateTransforms, _updateFloorToolbarVisibility, initPa
 import { _restoreTopoSession } from './app-topology-discover.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _startAutoMonitor } from './app-drift.js';   // monitoraggio automatico unificato: rearm dello scheduler al load progetto (ciclo benigno: solo a runtime)
 import { createSnapshot } from './app-snapshots.js';   // snapshot su Salva manuale (ciclo benigno: solo a runtime)
+import { createSaveBrake } from '../lib/snapshot-retention.js';   // il freno delle fotografie, uno per progetto
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: bottoni progetto (data-act) + selettore progetto (data-change)
 import { loadDeviceTypes } from './app-device-types.js';   // boot catalogo device-type (import diretto: no win.*)
 
@@ -337,27 +338,27 @@ function _progettoSuperato(err, opts) {
     });
 }
 
-// Throttle degli snapshot su Salva: al massimo uno ogni 10 minuti (best-effort; lo stesso numero e' SNAP_MIN_GAP_MS in
-// lib/snapshot-retention.js, da cui si ricava il tetto delle fotografie).
+// Throttle degli snapshot su Salva: al massimo uno ogni 10 minuti PER PROGETTO (best-effort). Il numero e il conto stanno in
+// lib/snapshot-retention.js (`createSaveBrake`), da cui si ricava anche il tetto delle fotografie.
 // ⭐ Un Salva dentro la finestra non resta senza fotografia: ne nasce una ALLA FINE della finestra, se nel frattempo il documento non
 // si e' sporcato di nuovo (uno stato non salvato non va fotografato come «salvato»). Prima l'ultimo stato salvato poteva non comparire
 // mai nella storia, e la Time Machine avrebbe mostrato un'evoluzione che si ferma un po' prima di quella vera.
-let _lastSaveSnapAt = 0, _trailingSnap = 0;
-const _SAVE_SNAP_THROTTLE_MS = 10 * 60 * 1000;
+const _saveBrake = createSaveBrake();
+const _trailingSnaps = new Map();   // progetto → la fotografia prenotata per la fine della sua finestra
 function _maybeSnapshotOnSave(){
-    const now = Date.now();
-    if(now - _lastSaveSnapAt < _SAVE_SNAP_THROTTLE_MS){
-        if(_trailingSnap) return;
-        const pid = store.currentProjectId;
-        _trailingSnap = setTimeout(() => {
-            _trailingSnap = 0;
+    const pid = store.currentProjectId;
+    const wait = _saveBrake.wait(pid, Date.now());
+    if(wait > 0){
+        if(_trailingSnaps.has(pid)) return;
+        _trailingSnaps.set(pid, setTimeout(() => {
+            _trailingSnaps.delete(pid);
             if(store.currentProjectId !== pid || store._isDirty || store._timeTravel) return;   // un altro progetto, o c'e' gia' altro da salvare, o si guarda il passato
-            _lastSaveSnapAt = Date.now();
+            _saveBrake.took(pid, Date.now());
             createSnapshot('', 'save');
-        }, _SAVE_SNAP_THROTTLE_MS - (now - _lastSaveSnapAt) + 250);
+        }, wait + 250));
         return;
     }
-    _lastSaveSnapAt = now;
+    _saveBrake.took(pid, Date.now());
     createSnapshot('', 'save');   // fire-and-forget: non blocca il salvataggio
 }
 

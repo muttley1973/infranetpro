@@ -805,3 +805,91 @@ test('passivi: il modello sa cosa puo\' e cosa non puo\' rispondere, in due ling
     }
   }
 });
+
+// ── Stato di prova dei cavi e sedi/WAN nel contesto ─────────────────────────
+function projCables() {
+  return {
+    id: 4, name: 'Cavi',
+    state: {
+      nodes: [
+        { id: 'core', type: 'switch', name: 'CORE' },
+        { id: 'acc', type: 'switch', name: 'ACC' },
+        { id: 'srv', type: 'server', name: 'SRV' },
+      ],
+      links: [
+        { id: 'l1', src: 'core-1', dst: 'acc-24', autoLinked: true, protocol: 'lldp', confidence: 0.95 },
+        { id: 'l2', src: 'core-2', dst: 'srv-1', cableCategory: 'cat6a', lengthM: 7, label: 'C-007', notes: 'password=NOTALEAK' },
+      ],
+    },
+  };
+}
+const ORG = {
+  id: 'o', name: 'Org',
+  sites: [
+    { id: 's1', name: 'Sede', role: 'hub', projectRef: '4', address: 'Via SEGRETA 1', geo: { lat: 45.123456, lng: 9.1 }, subnets: ['10.1.0.0/24'] },
+    { id: 's2', name: 'Filiale', role: 'spoke', projectRef: '9', subnets: ['10.2.0.0/24'] },
+  ],
+  uplinks: [
+    { id: 'u1', siteId: 's1', provider: 'ISP', serviceType: 'FTTH', circuitId: 'CIRC-LEAK', cirMbps: 1000, addressing: 'static',
+      nextHop: '203.0.113.1', deliveryVlan: 835, mtu: 1500, supportRef: 'TICKET-LEAK',
+      publicIps: { origin: 'declared', value: ['198.51.100.7'] } },
+  ],
+  links: [
+    { id: 'k1', aSiteId: 's1', bSiteId: 's2', name: 'VPN-1', transport: 'internet', tunnel: 'ipsec', provider: 'ISP', circuitId: 'CIRC2-LEAK',
+      reach: { origin: 'declared', value: { a: ['10.1.0.0/24'], b: ['10.2.0.0/24'] } }, pskRef: 'VAULT-LEAK',
+      endpointA: { iface: 'IFACE-LEAK' } },
+  ],
+};
+
+test('cavi: mai verificati ⇒ lo dice, e l’adiacenza porta solo cio’ che e’ scritto', () => {
+  const ctx = buildAiContext(projCables(), null);
+  assert.deepStrictEqual(ctx.summary.cables, { total: 2, verified: false });
+  assert.deepStrictEqual(ctx.topology[0], { a: 'CORE', b: 'ACC' });
+  assert.deepStrictEqual(ctx.topology[1], { a: 'CORE', b: 'SRV', media: 'cat6a', lengthM: 7, label: 'C-007' });
+  assert.ok(!JSON.stringify(ctx).includes('NOTALEAK'), 'le note del cavo non escono');
+});
+
+test('cavi: dopo una Verifica lo stato sta sull’adiacenza solo se NON e’ «dichiarato»', () => {
+  const p = projCables();
+  const adesso = new Date().toISOString();
+  for (const n of p.state.nodes) n.proof = { status: 'proven', lastProvenAt: adesso };
+  let ctx = buildAiContext(p, null);
+  assert.deepStrictEqual(ctx.summary.cables, { total: 2, verified: true, proof: { 'derived-strong': 1, declared: 1 } });
+  assert.strictEqual(ctx.topology[0].proof, 'derived-strong');
+  assert.ok(!('proof' in ctx.topology[1]), 'dichiarato e non contraddetto: nessuna parola in piu’');
+  // due cavi fra la stessa coppia: quanti sono e lo stato PEGGIORE
+  p.state.links.push({ id: 'l3', src: 'acc-23', dst: 'core-3', miscabled: { observed: 'x' } });
+  ctx = buildAiContext(p, null);
+  assert.deepStrictEqual(ctx.topology[0], { a: 'CORE', b: 'ACC', cables: 2, proof: 'declared-review' });
+});
+
+test('cavi: con la topologia spenta non esce niente di loro', () => {
+  const ctx = buildAiContext(projCables(), null, { topology: false });
+  assert.ok(!ctx.topology && !ctx.summary.cables);
+});
+
+test('sedi e WAN: escono solo se l’ambito e’ ACCESO', () => {
+  const extra = { organization: ORG };
+  assert.ok(!buildAiContext(projCables(), null, undefined, extra).organization, 'spento di default');
+  assert.ok(!buildAiContext(projCables(), null, { wan: 'si' }, extra).organization, 'solo un vero true');
+  assert.ok(buildAiContext(projCables(), null, { wan: true }, extra).organization);
+  assert.ok(!buildAiContext(projCables(), null, { wan: true }, { organization: { sites: [] } }).organization, 'nessuna sede: nessun blocco');
+});
+
+test('GUARDIA sedi e WAN: allowlist — niente indirizzi, coordinate, codici circuito, IP pubblici, chiavi', () => {
+  const org = buildAiContext(projCables(), null, { wan: true }, { organization: ORG }).organization;
+  assert.deepStrictEqual(org.sites, [
+    { name: 'Sede', role: 'hub', subnets: ['10.1.0.0/24'], thisProject: true },
+    { name: 'Filiale', role: 'spoke', subnets: ['10.2.0.0/24'] },
+  ]);
+  assert.deepStrictEqual(org.uplinks, [
+    { site: 'Sede', provider: 'ISP', serviceType: 'FTTH', cirMbps: 1000, addressing: 'static', deliveryVlan: 835, mtu: 1500 },
+  ]);
+  assert.deepStrictEqual(org.links, [
+    { a: 'Sede', b: 'Filiale', name: 'VPN-1', transport: 'internet', tunnel: 'ipsec', provider: 'ISP', reach: { a: ['10.1.0.0/24'], b: ['10.2.0.0/24'] } },
+  ]);
+  const testo = JSON.stringify(org);
+  for (const s of ['SEGRETA', '45.123456', 'CIRC-LEAK', 'CIRC2-LEAK', 'TICKET-LEAK', 'VAULT-LEAK', 'IFACE-LEAK', '203.0.113.1', '198.51.100.7']) {
+    assert.ok(!testo.includes(s), s + ' non deve uscire');
+  }
+});

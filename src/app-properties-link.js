@@ -603,6 +603,9 @@ export function _renderLinkProps(panel){
                                          // Il duplex che ciascun capo DICHIARA (il suo slot, o quello della lettura se c'e').
                                          srcDuplex: _vsp.duplexOvr || _vsp.duplex || null,
                                          dstDuplex: _vdp.duplexOvr || _vdp.duplex || null,
+                                         // L'MTU che ciascun capo DICHIARA: la lettura dal vivo non lo salva.
+                                         srcMtu: _vsp.mtu || null,
+                                         dstMtu: _vdp.mtu || null,
                                          srcNative: _bothActive ? _effPortVlan(l.src) : null,
                                          dstNative: _bothActive ? _effPortVlan(l.dst) : null,
                                          // Le VLAN TRASPORTATE da ciascun capo, per il confronto delle

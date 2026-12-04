@@ -7,7 +7,7 @@ const fs   = require('fs');
 const path = require('path');
 const auth = require('../../auth');
 const { timestamp } = require('../../utils');
-const { PROJECTS_DIR, nextId, saveProject, loadProject, readProjectFile, listProjects, removeBgAsset, projectEtag,
+const { PROJECTS_DIR, HISTORY_DIR, nextId, saveProject, loadProject, readProjectFile, listProjects, removeBgAsset, projectEtag,
   withProject, CHIAVE_NUOVO } = require('../projects-store');
 const { removeProjectHistory, createFsHistoryStore } = require('../history-store-fs');
 const { mergePresence, foldPresence, collectPresence, stripPresence } = require('../../lib/presence-store');
@@ -20,7 +20,6 @@ const { addrFamily } = require('../../lib/cidr.js');
 const { repairUnsafeIds } = require('../../lib/id-safety.js');
 
 const router = express.Router();
-const HISTORY_DIR = path.join(PROJECTS_DIR, 'history');
 // Presenza salvata: la scrive il router storico dopo ogni Verifica, e la rilegge la
 // GET qui sotto. Questo router la tocca in scrittura in un solo caso — il Salva, che
 // vi fa confluire la presenza dei progetti vecchi prima di toglierla dal documento.

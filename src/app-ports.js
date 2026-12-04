@@ -545,6 +545,8 @@ function setPortField(pid, field, val){
     // che non torna ci pensa l'avviso nel pannello (e domani l'audit IPAM), non
     // un campo che si rifiuta di ricordare quello che gli hai scritto.
     if(field === 'ip') val = String(val == null ? '' : val).trim();
+    // L'MTU è un intero positivo o niente (campo svuotato o valore che non è un MTU).
+    if(field === 'mtu'){ const n = Number(val); val = (Number.isInteger(n) && n > 0 && n <= 65536) ? n : ''; }
     if(val===null || val===undefined || val==='') delete state.ports[pid][field];
     else state.ports[pid][field] = val;
     forgetFromRead(state.ports[pid], field);   // scritto (o svuotato) da una persona: non e' piu' «copiato dalla lettura»

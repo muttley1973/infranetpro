@@ -455,7 +455,25 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal(loaded.ports, 3);
         assert.equal(loaded.rack, 'Rack A');
         assert.equal(loaded.vlan, 'Management');
-        assert.ok(mock.authHeaders.length > 0 && mock.authHeaders.every(value => value === 'Bearer nbt_key.secret'), 'ogni chiamata verso NetBox usa il token v2 Bearer');
+        // La Time Machine di un progetto importato parte da «com'è arrivato»: una fotografia con un nome, e il progetto appena
+        // aperto (con le normalizzazioni del caricamento) non risulta «cambiato» rispetto a quella.
+        const foto = await dcimPage.evaluate(async () => {
+          const elenco = (await (await fetch('/api/projects/' + currentProjectId + '/history/snapshots')).json()).snapshots;
+          const st = elenco[0] ? (await (await fetch('/api/projects/' + currentProjectId + '/history/snapshots/' + elenco[0].id)).json()).state : null;
+          // come fa `enterTimeTravel`: la fotografia passa dallo stesso caricamento (che rinumera gli id del DCIM) e poi si confronta
+          const m = st ? tmChangeMarks(_migrateState(st), state, classifyField, { origin: fieldOrigin }) : null;
+          return { n: elenco.length, nome: elenco[0] && elenco[0].label, cambiati: m && { nodi: m.nodes, cavi: m.links, altro: m.other } };
+        });
+        assert.equal(foto.n, 1, 'l’import ha fatto la sua fotografia');
+        assert.equal(foto.nome, 'Import NetBox');
+        assert.deepEqual(foto.cambiati, { nodi: {}, cavi: {}, altro: [] }, 'appena aperto: niente risulta cambiato');
+        // Importare di nuovo le stesse sedi: prima di creare, il mago nomina il progetto che c'è già.
+        const gia = await dcimPage.evaluate(async () => {
+          const r = await (await fetch('/api/integrations/dcim/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ selection: { allowUnresolved: true } }) })).json();
+          return (r.existingProjects || []).map((p) => p.name);
+        });
+        assert.ok(gia.includes('E2E DCIM Import'), 'il progetto già nato da quella sede è nominato: ' + JSON.stringify(gia));
+        assert.ok(mock.authHeaders.length > 0 && mock.authHeaders.every(value => value === 'Bearer nbt_key.secret'),'ogni chiamata verso NetBox usa il token v2 Bearer');
         assert.deepEqual(dcimPageErrors, [], 'nessun errore JS nel flusso DCIM: ' + dcimPageErrors.join(' | '));
         assert.deepEqual(dcimConsoleErrors.filter(message => !/Failed to load resource/.test(message)), [], 'nessun errore console nel flusso DCIM');
       } finally {

@@ -19,6 +19,7 @@ import { _isLeafEndpoint } from './app-autolink.js';   // ritiro ponte: funzioni
 import { _renderTopoLegend } from './app-topology-overlay.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _getLinkVlan, _vlanLabel } from './app-popup.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*)
 import { _invalidateLinkColor } from './app-link-color.js';   // le cache del colore-cavo si rifanno a ogni propagazione
+import { vlanPaletteColor } from '../lib/link-vlan-color.js';   // la tavolozza delle VLAN, la stessa dell'import DCIM
 import { authoritativeVlan } from '../lib/vlan-authority.js';   // chi ha TITOLO per dire la VLAN: unica definizione, condivisa col colore del cavo
 import { containerDeclarationFor } from '../lib/ipam-audit.js';   // che cosa salvare quando dichiari un contenitore: la regola sta con l'audit che la legge
 import { effLinkVlans, carriedVlans, parseVlanList } from '../lib/vlan-trunk.js';   // il motore PURO del trunk, per import invece che da window: un modulo importato o c'è o il bundle non parte, e sparisce il ripiego «se il motore non c'è rispondo io»
@@ -31,12 +32,10 @@ import { effAutoConfig, MONITOR_INTERVALS, fmtMonitorInterval } from '../lib/aut
 // vive in app-drift.js (_startAutoMonitor/_autoMonitorTick); qui restano solo la UI del
 // popover e il badge, che legge il prossimo giro da store._autoMonitorNextAt.
 
-const _VPAL=['#00d4ff','#a371f7','#39d353','#f1e05a','#f85149','#ff9500','#ff6eb4','#00c8a0','#4fc3f7','#56b6c2','#e06c75','#e5c07b'];
-
 /** Aggiunge la VLAN alla palette colori se non già presente. */
 export function _ensureVlanColor(vid){
     if(vid>1&&!store.state.vlanColors[vid])
-        store.state.vlanColors[vid]=_VPAL[(vid*7)%_VPAL.length];
+        store.state.vlanColors[vid]=vlanPaletteColor(vid);
 }
 
 // ============================================================

@@ -27,7 +27,8 @@ const dcimWan = require('../../lib/dcim-wan');
 const dcimVpn = require('../../lib/dcim-vpn');
 const dcimGeo = require('../../lib/dcim-geo');
 const deviceCatalog = require('../../lib/device-catalog');
-const { nextId, saveProject, loadProject, safeProjectId, withProject, CHIAVE_NUOVO } = require('../projects-store');
+const { nextId, saveProject, loadProject, safeProjectId, withProject, CHIAVE_NUOVO, listProjects, readJsonWithBak, PROJECTS_DIR, HISTORY_DIR } = require('../projects-store');
+const { createFsHistoryStore } = require('../history-store-fs');
 const dcimDiff = require('../../lib/dcim-diff');
 
 const router = express.Router();
@@ -589,6 +590,40 @@ router.get('/api/integrations/dcim/import/scopes', auth.requireAdmin, async (_re
 
 // Import: dry-run (anteprima) di default, oppure commit → NUOVO progetto.
 // Manual-first: mai merge su un progetto esistente (nessun rischio di clobber).
+// ── Importare di nuovo le stesse sedi ─────────────────────────────────────
+const _historyStore = createFsHistoryStore({ baseDir: HISTORY_DIR });
+
+// Gli id delle sedi del DCIM da cui un documento e' nato (`state.source.dcim.sites`, scritto dal mapper).
+function _originSiteIds(state) {
+  const o = state && state.source && state.source.dcim;
+  return (o && Array.isArray(o.sites) ? o.sites : []).map((s) => String(s && s.id));
+}
+
+// I progetti gia' nati da una di queste sedi. L'import ne crea sempre un altro (quelli non si toccano), e chi importa deve
+// saperlo PRIMA: con due progetti quasi uguali si continua a lavorare su quello con i dati vecchi credendolo aggiornato.
+// Si legge il JSON com'e' su disco (senza rimettere insieme l'immagine di sfondo): serve solo l'origine.
+function _projectsFromSites(state) {
+  const mine = new Set(_originSiteIds(state));
+  if (!mine.size) return [];
+  return listProjects().filter((row) => {
+    const doc = readJsonWithBak(path.join(PROJECTS_DIR, `${row.id}.json`), { shape: 'object', quiet: true }).value;
+    return _originSiteIds(doc && (doc.state || doc)).some((id) => mine.has(id));
+  }).map((row) => ({ id: row.id, name: row.name }));
+}
+
+// La prima fotografia di un progetto importato: com'e' arrivato dal DCIM, prima che qualcuno lo tocchi. Ha un NOME, quindi
+// lo sfoltimento non la cancella mai. Se non riesce, l'import vale lo stesso: si scrive nel log.
+function _snapshotImport(id, by, at) {
+  try {
+    const saved = loadProject(id);
+    const state = Object.assign({}, saved && saved.state);
+    delete state.auditLog; delete state.bgImage;   // come le fotografie fatte dalla pagina
+    _historyStore.putSnapshot(id, { at, by, label: 'Import NetBox', reason: 'dcim-import' }, state);
+  } catch (e) {
+    console.error(`[dcim] fotografia dell'import non salvata per il progetto ${id}: ${e.message}`);
+  }
+}
+
 router.post('/api/integrations/dcim/import', auth.requireAdmin, async (req, res) => {
   const body = req.body || {};
   const selection = (body.selection && typeof body.selection === 'object') ? body.selection : {};
@@ -627,6 +662,7 @@ router.post('/api/integrations/dcim/import', auth.requireAdmin, async (req, res)
       ok: true,
       counts: report.counts,
       proposedProjectName: proposedName,
+      existingProjects: _projectsFromSites(state),
       // Quando è stata letta NetBox, e se questa risposta viene da una lettura
       // riusata. Va DETTO: un'anteprima istantanea che non dice di essere una
       // fotografia di dieci minuti fa si legge come «NetBox adesso».
@@ -692,6 +728,8 @@ router.post('/api/integrations/dcim/import', auth.requireAdmin, async (req, res)
   const id = await withProject(CHIAVE_NUOVO, async () => {
     const nuovo = nextId();
     await saveProject(nuovo, name, state, now, now);
+    const u = req.session && req.session.user;
+    _snapshotImport(nuovo, (u && (u.username || u.name)) || 'sistema', now);
     return nuovo;
   });
   pullCache.invalidate(cacheKey);

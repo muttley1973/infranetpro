@@ -254,7 +254,11 @@ function _renderAxis() {
       h += '<button type="button" class="tm-grp' + (sel ? ' sel' : '') + (g.named ? ' named' : '') + '" data-g="' + i + '" style="left:' + x + ';top:' + top + '" title="' + escapeHTML(tip) + '" aria-label="' + escapeHTML(tip) + '">' + g.count + '</button>';
     } else {
       h += '<button type="button" class="tm-mk' + (sel ? ' sel' : '') + (m.label ? ' named' : '') + '" data-g="' + i + '" style="left:' + x + ';top:' + top + '" title="' + escapeHTML(tip) + '" aria-label="' + escapeHTML(tip) + '"><i></i></button>';
-      if (m.label) h += '<span class="tm-mk-label" style="left:' + px(g.x + 15) + ';top:' + (Y.snap + 1) + 'px"><i class="fas fa-tag" aria-hidden="true"></i>' + escapeHTML(m.label) + '</span>';
+      if (m.label) {
+        // A destra del punto non ci sta (li' finisce l'asse e c'e' «live»)? Allora l'etichetta va a SINISTRA. 150 = il max-width della CSS.
+        const prima = g.x + 15 + 150 > W;
+        h += '<span class="tm-mk-label' + (prima ? ' before' : '') + '" style="left:' + px(prima ? g.x - 15 : g.x + 15) + ';top:' + (Y.snap + 1) + 'px"><i class="fas fa-tag" aria-hidden="true"></i>' + escapeHTML(m.label) + '</span>';
+      }
     }
   });
 

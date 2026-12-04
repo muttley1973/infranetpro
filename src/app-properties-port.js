@@ -423,6 +423,9 @@ export function _renderPortProps(panel){
                 </select>
                 ${rst('duplexOvr',t('port.duplex'))}
               </div>
+            </div>
+            <div class="prop-group"><label>${t('port.mtu')}</label>
+              <input type="number" min="1" max="65536" value="${escapeHTML(pi.mtu ?? '')}" placeholder="—" data-change="port-field" data-pid="${escapeHTML(pid)}" data-pfield="mtu">
             </div>`)}
             ${_passiveConduit ? '' : (()=>{
                 // Endpoint floor: VLAN access in SOLA LETTURA (derivata da _effPortVlan,

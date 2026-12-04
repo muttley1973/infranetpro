@@ -29,6 +29,7 @@ fs.writeFileSync(path.join(PROJECTS, '1.json'), JSON.stringify({
         integration: { driver: 'snmp-v2c', host: '10.0.0.2', community: 'TOP-SECRET-COMMUNITY' } },
       { id: 'pc1', type: 'pc', name: 'PC1', ip: '10.0.0.50', mac: 'aa:bb:cc:00:00:01' },
     ],
+    links: [{ id: 'l1', src: 'sw1-3', dst: 'pc1-1', cableCategory: 'cat6', notes: 'TOP-SECRET-NOTE' }],
   },
 }), 'utf8');
 
@@ -103,6 +104,29 @@ test('GET /projects/1/devices', async () => {
   const r = await fetch(`${base}/api/v1/projects/1/devices`, auth());
   const j = await r.json();
   assert.equal(j.devices.length, 2);
+});
+
+test('GET /projects/1/links → i cavi, senza note libere', async () => {
+  const r = await fetch(`${base}/api/v1/projects/1/links`, auth());
+  assert.equal(r.status, 200);
+  const body = await r.text();
+  assert.ok(!/TOP-SECRET/.test(body), 'ne\x27 community ne\x27 note');
+  const j = JSON.parse(body);
+  assert.equal(j.links.length, 1);
+  assert.equal(j.links[0].a.deviceName, 'SW1');
+  assert.equal(j.links[0].b.port, '1');
+  assert.equal(j.links[0].category, 'cat6');
+  const senza = await fetch(`${base}/api/v1/projects/1/links`);
+  assert.equal(senza.status, 401, 'senza token non si legge');
+});
+
+// la specifica pubblica descrive le rotte che l\x27indice elenca, e viceversa
+test('indice e OpenAPI nominano le stesse rotte', async () => {
+  const indice = (await (await fetch(`${base}/api/v1`, auth())).json()).endpoints;
+  const spec = await (await fetch(`${base}/api/v1/openapi.json`)).json();
+  for (const rotta of indice) assert.ok(spec.paths[rotta], `${rotta} manca nella specifica`);
+  assert.ok(indice.includes('/api/v1/projects/{id}/links'));
+  assert.ok(spec.components.schemas.Link && spec.components.schemas.LinkEnd);
 });
 
 test('GET /projects/1/ansible-inventory', async () => {

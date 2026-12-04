@@ -98,6 +98,8 @@
 .tm-mk:focus-visible, .tm-grp:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .tm-mk-label { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-2xs); font-weight:600; color:var(--accent); pointer-events:none; }
 .tm-mk-label i { margin-right:5px; }
+/* A sinistra del punto: `max-content`, se no un elemento assoluto vicino al bordo si stringe allo spazio che resta. */
+.tm-mk-label.before { width:max-content; transform:translateX(-100%); }
 
 /* le modifiche del giornale e le Verifiche */
 .tm-chg, .tm-ver { width:4px; margin-left:-2px; border-radius:1px; }

@@ -59,8 +59,11 @@ test('ai route — anteprima e chat costruiscono il contesto nello STESSO modo',
   // prima stesura di questa riga era rossa per colpa sua, non del codice.
   const chiamate = [...src.matchAll(/buildAiContext\(([^;]*)\);/g)].map(m => m[1].replace(/\s+/g, ' ').trim());
   assert.strictEqual(chiamate.length, 2, 'una per l\'anteprima, una per la chat: se diventano tre, la promessa va rifatta');
-  assert.strictEqual(chiamate[0], 'project, body.liveFacts, aiConfig.getConfig().scope');
-  assert.strictEqual(chiamate[1], 'project, body.liveFacts, cfg.scope');
+  assert.strictEqual(chiamate[0], 'project, body.liveFacts, scope, _extraFor(scope)');
+  assert.strictEqual(chiamate[1], 'project, body.liveFacts, cfg.scope, _extraFor(cfg.scope)');
+  assert.match(src, /const scope = aiConfig\.getConfig\(\)\.scope;/);
+  // L'organizzazione si legge SOLO ad ambito acceso, da una funzione che le due strade condividono.
+  assert.match(src, /scope && scope\.wan === true \? \{ organization: readOrganization\(\) \} : undefined/);
   // Lo scope delle due viene dalla stessa config: `getConfigWithKey` è
   // `getConfig` più la chiave, e la chiave nel contesto non entra.
   assert.match(src, /const cfg = aiConfig\.getConfigWithKey\(\)/);
