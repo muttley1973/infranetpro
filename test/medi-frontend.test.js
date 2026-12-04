@@ -114,6 +114,14 @@ test('anche applicare un modello del catalogo avvisa, nella stessa frase', () =>
     'e lo appendono all\'avviso che c\'è già: una conseguenza raccontata a parte sembra un altro fatto');
 });
 
+// Un modello riscrive porte, frontale, altezza e prese in un colpo: e' un'operazione, e si annulla.
+// (Il comportamento vero, col tasto vero, sta nell'e2e «Applica modello».)
+test('ognuna delle tre strade fa la foto per Annulla PRIMA di riscrivere il nodo', () => {
+  const src = read('app-device-types.js');
+  const conFoto = src.match(/pushHistory\(\);\s+applyTemplateToNode\(n, tmpl, getNodeRackSize\(n\)\);/g) || [];
+  assert.equal(conFoto.length, 3);
+});
+
 test('la Panoramica conta gli orfani nel glue e li mostra nella riga Cavi', () => {
   const src = read('app-overview.js');
   assert.match(src, /findOrphanPortRefs\(/, 'il conteggio si fa dove vivono TYPES e il modello PDU');

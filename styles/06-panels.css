@@ -143,6 +143,12 @@
         .prop-check { display:flex; align-items:center; gap:6px; margin:0; font-size:var(--fs-md); color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .prop-check input[type="checkbox"] { margin:0; accent-color:var(--accent); flex-shrink:0; }
         .prop-check input[type="checkbox"]:disabled + * { opacity:.5; }
+        /* «Mostra tutti i modelli»: senza questo la regola `.prop-group input { width:100% }` allarga la casella. */
+        .devtype-all input[type="checkbox"] { width:auto; margin:0; padding:0; flex-shrink:0; accent-color:var(--accent); }
+        /* «Dal catalogo: …»: la traccia del modello applicato, sotto il campo. */
+        .devtype-trace { display:flex; align-items:baseline; gap:6px; margin-top:5px; font-size:var(--fs-2xs); color:var(--text-main); overflow-wrap:anywhere; }
+        .devtype-trace i { color:var(--accent); }
+        .devtype-trace-changed { color:var(--warning-color,#e3b341); }
         .prop-check-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; margin:8px 0 4px; padding:6px 0; border-top:1px solid var(--panel-border); border-bottom:1px solid var(--panel-border); }
         .prop-row2      { display:flex; gap:6px; }
         .prop-row2 .prop-group { flex:1; min-width:0; }

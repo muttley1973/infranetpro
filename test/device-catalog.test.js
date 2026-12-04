@@ -49,3 +49,30 @@ test('catalog resolver: duplicate normalized names stay ambiguous', () => {
   assert.equal(result.entry, null);
   assert.equal(indexes.duplicates.length, 1);
 });
+
+// ── La traccia del modello applicato («Dal catalogo: …» nel pannello) ─────────
+// La scheda si fotografa quando la applichi: cosi' «poi modificato» dice cosa hai
+// cambiato TU, non cosa e' cambiato nel catalogo nel frattempo.
+test('applied record: the front panel is copied, so a later edit does not rewrite the record', () => {
+  const node = { ports: 14, frontPanel: { sfpCount: 2, sharedMediaSlots: [{ slot: 1 }] } };
+  const record = catalog.appliedRecord(node, '  Cisco C2960  ');
+  node.frontPanel.sfpCount = 4;
+  node.frontPanel.sharedMediaSlots[0].slot = 9;
+  assert.deepEqual(record, { name: 'Cisco C2960', ports: 14, frontPanel: { sfpCount: 2, sharedMediaSlots: [{ slot: 1 }] } });
+});
+
+test('changed since applied: ports or the drawn front panel, not the way it is written', () => {
+  // Il "disegnato" di prova: un conteggio SFP assente vale 0.
+  const drawn = (fp) => ({ sfp: Number(fp.sfpCount || 0), layout: fp.baseLayout || 'auto' });
+  const node = { ports: 14, frontPanel: { baseLayout: 'auto' } };
+  const record = catalog.appliedRecord(node, 'X');
+  assert.equal(catalog.changedSinceApplied(node, record, drawn), false, 'appena applicato');
+  node.frontPanel.sfpCount = 0;
+  assert.equal(catalog.changedSinceApplied(node, record, drawn), false, 'scritto diverso, disegnato uguale');
+  node.frontPanel.sfpCount = 2;
+  assert.equal(catalog.changedSinceApplied(node, record, drawn), true, 'il frontale e\' cambiato');
+  delete node.frontPanel.sfpCount;
+  node.ports = 24;
+  assert.equal(catalog.changedSinceApplied(node, record, drawn), true, 'le porte sono cambiate');
+  assert.equal(catalog.changedSinceApplied(node, null, drawn), false, 'senza traccia non si afferma niente');
+});

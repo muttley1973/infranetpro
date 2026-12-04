@@ -159,3 +159,95 @@ test('E2E «Applica modello»: l\'elenco segue il tipo, «Mostra tutti» li rid�
     await srv.close();
   }
 });
+
+test('E2E «Applica modello»: resta scritto quale, si annulla col tasto vero, e dice «poi modificato»', { skip: SKIP }, async () => {
+  const srv = await startServer();
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
+  try {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
+    await page.goto(srv.baseURL, { waitUntil: 'load' });
+    await page.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes); } catch (e) { return false; } }, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('[data-pid]').length > 10, null, { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('devtype-options') && document.getElementById('devtype-options').children.length > 1000, null, { timeout: 15000 });
+    const cat = await page.evaluate(() => fetch('/api/device-types').then((r) => r.json()));
+    const sw = cat.find((x) => x.role === 'switch' && x.ports > 8);
+    assert.ok(sw, 'uno switch con piu\' di 8 porte nel catalogo servito');
+    const nomeSw = sw.brand + ' ' + sw.model;
+
+    await page.evaluate(() => {
+      state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+      state.racks = [{ id: 'r1', name: 'Rack', sizeU: 12 }]; state.currentRack = 'r1';
+      state.nodes = [{ id: 'sw1', type: 'switch', name: 'sw1', ports: 8, rackId: 'r1', rackU: 1, sizeU: 1 }];
+      state.links = []; state.ports = {};
+      if (typeof _invalidateIdx === 'function') _invalidateIdx();
+      document.body.classList.remove('view-overview');
+      _renderAllNow();
+    });
+    const apri = async () => {
+      await page.evaluate(() => { window._propsExplicit = true; selType = 'node'; selId = 'sw1'; renderProps(); });
+      await page.waitForSelector('input[data-change="apply-device-type"]', { timeout: 8000 });
+    };
+    const nodo = () => page.evaluate(() => { const n = nodeById('sw1'); return { model: n.model || '', ports: n.ports, traccia: !!(n.catalogMatch && n.catalogMatch.applied) }; });
+    const traccia = () => page.evaluate(() => {
+      const r = document.querySelector('.devtype-trace');
+      return r ? { testo: r.textContent, modificato: !!r.querySelector('.devtype-trace-changed') } : null;
+    });
+    // il focus fuori dai campi di testo: li' Ctrl+Z e' del browser
+    const tasto = async (k) => { await page.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }); await page.keyboard.press(k); };
+
+    await apri();
+    assert.strictEqual(await traccia(), null, 'senza un modello applicato non c\'e\' nessuna riga');
+    assert.strictEqual(await page.isDisabled('#btn-undo'), true, 'niente da annullare');
+
+    await page.fill('input[data-change="apply-device-type"]', nomeSw);
+    await page.press('input[data-change="apply-device-type"]', 'Tab');
+    await page.waitForFunction((m) => nodeById('sw1').model === m, sw.model, { timeout: 5000 });
+    await page.getByRole('button', { name: 'OK', exact: true }).click();
+    let t = await traccia();
+    assert.ok(t && t.testo.includes(nomeSw), 'la riga dice quale modello');
+    assert.strictEqual(t.modificato, false);
+    assert.strictEqual(await page.isDisabled('#btn-undo'), false, 'applicare si puo\' annullare');
+
+    await tasto('Control+z');
+    await page.waitForFunction(() => !nodeById('sw1').model, null, { timeout: 5000 });
+    assert.deepStrictEqual(await nodo(), { model: '', ports: 8, traccia: false }, 'torna com\'era, traccia compresa');
+    await tasto('Control+Shift+Z');
+    await page.waitForFunction((m) => nodeById('sw1').model === m, sw.model, { timeout: 5000 });
+    assert.deepStrictEqual(await nodo(), { model: sw.model, ports: sw.ports, traccia: true }, 'ripeti lo rimette');
+
+    await apri();
+    const altre = sw.ports === 12 ? 16 : 12;
+    await page.fill('input[data-nfield="ports"]', String(altre));
+    await page.press('input[data-nfield="ports"]', 'Tab');
+    await page.waitForFunction((p) => nodeById('sw1').ports === p, altre, { timeout: 5000 });
+    await apri();
+    t = await traccia();
+    assert.ok(t && t.testo.includes(nomeSw), 'il modello resta scritto');
+    assert.strictEqual(t.modificato, true, 'e dice che dopo e\' cambiato');
+
+    // un nodo applicato PRIMA che la traccia si salvasse: il nome viene dalla scheda del catalogo, e «poi modificato»
+    // solo se il catalogo e' ancora quello di allora (se e' cambiato non si sa chi ha cambiato cosa). Un apparato
+    // IMPORTATO ha lo stesso campo ma il modello non l'hai applicato tu: nessuna riga.
+    const versione = await page.evaluate(() => fetch('/api/integrations/dcim/catalog').then((r) => r.json()).then((x) => String(x.sourceRef || x.generatedAt || '')));
+    assert.ok(versione, 'il catalogo di prova ha una versione');
+    const conTraccia = async (match) => {
+      await page.evaluate((m) => { nodeById('sw1').catalogMatch = m; renderProps(); }, Object.assign({ sourceSlug: sw.sourceSlug || sw.slug }, match));
+      return traccia();
+    };
+    t = await conTraccia({ manual: true, catalogVersion: versione });
+    assert.ok(t && t.testo.includes(nomeSw) && t.modificato === true, 'vecchio nodo, stesso catalogo: porte diverse dalla scheda');
+    t = await conTraccia({ manual: true, catalogVersion: 'un-altro' });
+    assert.ok(t && t.testo.includes(nomeSw) && t.modificato === false, 'vecchio nodo, catalogo cambiato: solo il nome');
+    assert.strictEqual(await conTraccia({ catalogVersion: versione }), null, 'importato: nessuna riga');
+
+    assert.deepStrictEqual(errs, [], 'nessun errore in console');
+    await ctx.close();
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});

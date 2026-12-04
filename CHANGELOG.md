@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Apply model says which one.** Under the field the panel now reads «From the catalogue: …», and adds «changed since» if the port count or the front panel changed afterwards.
+
+### Fixed
+
+- **Applying a catalogue model can be undone** with Ctrl+Z (also «Adopt» and «apply the new entry»).
+- The «Show all models» checkbox no longer stretches across the panel.
+
 ### Changed
 
 - **Manufacturer tables** refreshed from IANA and IEEE: 67,923 enterprise numbers and 59,210 MAC prefixes.

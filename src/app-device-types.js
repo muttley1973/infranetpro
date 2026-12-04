@@ -10,15 +10,15 @@
 import { t } from './_bridge.js';
 import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
-import { nodeById, markDirty, getNodeRackSize, tettoPorteNumeriche, messaggioCaviOrfani } from './app.js';
+import { nodeById, markDirty, pushHistory, getNodeRackSize, tettoPorteNumeriche, messaggioCaviOrfani } from './app.js';
 import { showAlert } from './app-core.js';
 import { renderAll } from './app-render-core.js';
 import { renderProps } from './app-properties.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
 import { hasPowerOutlets } from '../lib/pdu-layout.js';   // «ha prese», non «è un PDU»: unica definizione
 import { powerGroups } from '../lib/power-groups.js';     // i gruppi dichiarati dall'utente non si toccano
-import { _ensureNodeSpec, typeName } from './app-types.js';         // i campi `spec` si scrivono in `spec`, come fa il pannello
-import { buildIndexes, resolveCatalogEntry } from '../lib/device-catalog.js';
+import { _ensureNodeSpec, typeName, _frontPanelState } from './app-types.js';   // i campi `spec` si scrivono in `spec`, come fa il pannello
+import { buildIndexes, resolveCatalogEntry, appliedRecord, changedSinceApplied } from '../lib/device-catalog.js';
 import { modelListFor, modelInList } from '../lib/device-model-kind.js';   // quali modelli propone «Applica modello» per un tipo
 
 let _catalog = [];
@@ -174,6 +174,25 @@ function _recognizedModelBanner(node){
       </div>`;
 }
 
+/** La riga «Dal catalogo: …» sotto «Applica modello»: quale modello hai applicato TU, e se dopo hai cambiato porte o
+ *  frontale. Solo per un modello applicato a mano (l'import DCIM ha il suo blocco di provenienza). Un nodo applicato
+ *  prima che la traccia si salvasse si confronta con la scheda di oggi, e solo se il catalogo e' ancora quello: se e'
+ *  cambiato non si sa chi ha cambiato cosa, quindi si dice il modello e basta. */
+function _appliedTraceHtml(node, currentTemplate, stale) {
+    const match = node && node.catalogMatch;
+    if (!match || !match.manual) return '';
+    let record = match.applied || null;
+    if (!record && currentTemplate) {
+        record = appliedRecord(currentTemplate, currentTemplate.brand + ' ' + currentTemplate.model);
+        if (stale) record.ports = undefined;   // solo il nome
+    }
+    if (!record || !record.name) return '';
+    const drawn = (frontPanel, ports) => _frontPanelState({ type: node.type, frontPanel }, ports);
+    const changed = record.ports !== undefined && changedSinceApplied(node, record, drawn);
+    return `<div class="devtype-trace"><i class="fas fa-book"></i><span>${escapeHTML(t('devtype.fromCatalog', { model: record.name }))}${changed
+        ? ` · <span class="devtype-trace-changed" data-tip="${escapeHTML(t('devtype.changedSinceTip'))}">${escapeHTML(t('devtype.changedSince'))}</span>` : ''}</span></div>`;
+}
+
 export function _deviceTypeApplyHtml(node) {
     if (!_catalog.length) return '';
     // Il <datalist id="devtype-options"> e' costruito UNA volta al boot in
@@ -204,7 +223,7 @@ export function _deviceTypeApplyHtml(node) {
         scope += `<label class="devtype-all" style="display:flex;align-items:center;gap:6px;font-size:var(--fs-2xs);color:var(--text-muted);margin-top:4px"><input type="checkbox" data-change="devtype-show-all"${_showAllModels ? ' checked' : ''}> ${escapeHTML(t('devtype.showAll', { n: Number(_catalog.length) }))}</label>`;
     }
     return `${_recognizedModelBanner(node)}<div class="prop-group" style="margin-top:6px"><label>${t('devtype.apply')}</label>
-      <input type="text" list="${escapeHTML(listId)}" placeholder="${escapeHTML(t('devtype.placeholder'))}" data-change="apply-device-type" data-tip="${escapeHTML(t('devtype.tip'))}">${scope}
+      <input type="text" list="${escapeHTML(listId)}" placeholder="${escapeHTML(t('devtype.placeholder'))}" data-change="apply-device-type" data-tip="${escapeHTML(t('devtype.tip'))}">${_appliedTraceHtml(node, currentTemplate, stale)}${scope}
     </div>${update}`;
 }
 
@@ -223,6 +242,8 @@ function _markCatalogApplied(node, tmpl, strategy) {
         sourceSlug: tmpl.sourceSlug || tmpl.slug || null,
         catalogVersion: _catalogVersion || null,
         manual: true,
+        // Il nodo ha appena preso porte e frontale dalla scheda: si ricorda cosi' com'e' (v. _appliedTraceHtml).
+        applied: appliedRecord(node, tmpl.brand + ' ' + tmpl.model),
     };
     if (node.source && typeof node.source === 'object') {
         node.source.catalogMatch = 'manual-override';
@@ -240,6 +261,8 @@ function applyDeviceType(value) {
     // Stessa classe del campo «Numero porte» (regola cardine ③: il fix è della
     // classe, non del caso), e stessa risposta — si dice, non si pota.
     const _tetto = tettoPorteNumeriche(n);
+    // Un modello riscrive porte, frontale, altezza e prese in un colpo: e' un'OPERAZIONE, non un campo, e si annulla.
+    pushHistory();
     applyTemplateToNode(n, tmpl, getNodeRackSize(n));
     const _orfani = messaggioCaviOrfani(n, _tetto);
     _markCatalogApplied(n, tmpl, 'manual');
@@ -258,6 +281,7 @@ function applyCurrentDeviceType() {
     const tmpl = _catalogTemplateForNode(n);
     if (!tmpl || !n) return;
     const _tetto = tettoPorteNumeriche(n);
+    pushHistory();
     applyTemplateToNode(n, tmpl, getNodeRackSize(n));
     const _orfani = messaggioCaviOrfani(n, _tetto);
     _markCatalogApplied(n, tmpl, 'manual-update');
@@ -306,6 +330,7 @@ function adoptRecognizedModel(){
         || _byKey[((rec.brand || '') + ' ' + (rec.model || '')).trim().toLowerCase()];
     if(!tmpl) return;
     const _tetto = tettoPorteNumeriche(n);
+    pushHistory();
     applyTemplateToNode(n, tmpl, getNodeRackSize(n));
     const _orfani = messaggioCaviOrfani(n, _tetto);
     _markCatalogApplied(n, tmpl, 'recognized-adopt');
