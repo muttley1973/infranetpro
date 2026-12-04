@@ -8,7 +8,7 @@ import { win, expose, t } from './_bridge.js';
 import { store, resetProjectRuntime } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { _invalidateIdx, logAudit, _clearDirty, dirtyEpoch, _migrateState, resetHistory, _buildDefaultState, bindEventsOnce, _loadDefaultLocal, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
-import { renderRackTabs, updateTransforms, _updateFloorToolbarVisibility, initPaletteUi } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
+import { renderRackTabs, updateTransforms, _updateFloorToolbarVisibility, initPaletteUi, frameFloorOnOpen } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { _restoreTopoSession } from './app-topology-discover.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _startAutoMonitor } from './app-drift.js';   // monitoraggio automatico unificato: rearm dello scheduler al load progetto (ciclo benigno: solo a runtime)
 import { createSnapshot } from './app-snapshots.js';   // snapshot su Salva manuale (ciclo benigno: solo a runtime)
@@ -143,6 +143,7 @@ async function loadProject(id) {
     _clearDirty();
     _startAutoMonitor();   // rearm del monitoraggio automatico sul progetto caricato (stop+start idempotente)
     renderRackTabs(); updateTransforms(); renderAll();
+    requestAnimationFrame(frameFloorOnOpen);   // dopo il disegno: un progetto mai inquadrato si apre mostrando tutto
     document.title = `InfraNet Pro — ${proj.name}`;
     document.dispatchEvent(new CustomEvent('inp:project-loaded'));   // la Time Machine rilegge la storia del progetto appena aperto
 }

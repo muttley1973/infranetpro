@@ -249,6 +249,9 @@ lib/                   Shared browser + test modules (the heart of the app)
                     different context — but ONE, shared by drawio-export.js and
                     inter-site-svg.js: the second XML format we emit would otherwise have been
                     an identical copy of the first. Pinned by test/html-escaping.test.js.
+  floor-fit.js      «See everything» on the floor plan: the view that frames a set of boxes, and when an
+                    opening may apply it (only a factory view with something cut off). Pure; the page measures
+                    the boxes (app-search-zoom-rack.js) and opening never marks the project dirty.
   project-schema.js  What every field of state/node/spec/port/link IS — document / measure /
                     derived / private / secret — and therefore what happens to it in a portable
                     export. A field a person can type in the UI stays a `document`: erring
@@ -2192,7 +2195,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,937 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,948 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

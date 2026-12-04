@@ -4,17 +4,22 @@
 
 ### Added
 
+- **A NetBox import lays floors and rooms out to fit the screen** instead of in one long row, so the framed view comes out about twice as large.
+- **See everything on the floor plan:** a button next to the zoom (or the percentage itself) frames the whole plan, and a project nobody has framed yet (a NetBox import, for one) opens that way when something would be off screen.
 - **Apply model says which one.** Under the field the panel now reads «From the catalogue: …», and adds «changed since» if the port count or the front panel changed afterwards.
 - **REST API: cables.** `GET /api/v1/projects/:id/links` lists cables and radio links with both ends, the declared data and the proof state of the last Verify. Free-text notes are not exposed.
 - **The assistant knows whether a cable is proven**, and — only if you switch it on, off by default — the sites, WAN lines and links between sites (never addresses, circuit ids, public IPs or keys).
 - **More of what NetBox declares comes in:** a port’s MTU (editable, and a cable warns when its two ends differ), the VLAN group and a network’s scope.
 - **A NetBox import keeps the project as it arrived** in a named Time Machine snapshot, and warns first if you already have a project from those sites.
+- **The import preview says which VLANs lose a name:** when sites or groups name the same VLAN number differently, it lists each number with the name that comes in and the ones that do not.
 - **Every VLAN a NetBox import declares has its card** and colour, even when no port uses it yet, so its name and group can be seen; the starter VLANs of a new project are no longer mixed into an import that declares its own.
 
 ### Fixed
 
 - **Applying a catalogue model can be undone** with Ctrl+Z (also «Adopt» and «apply the new entry»).
 - The «Show all models» checkbox no longer stretches across the panel.
+- NetBox import: racks with no location are drawn below the rooms instead of on top of them, and items no longer stick out of their room’s left edge.
+- In Topology the VLAN filter no longer collapses into one tall column when the map is narrow: the three filters move to a second line instead.
 - **Time Machine:** the one-snapshot-every-ten-minutes brake now counts per project, so a Save on another project no longer loses its snapshot; the label of a snapshot just taken no longer covers «live».
 
 ### Changed

@@ -387,8 +387,9 @@
         <main id="floorplan" ondragover="event.preventDefault();" ondrop="handleDrop(event,'floor')" onwheel="handleFloorZoom(event)">
             <div class="zoom-controls" style="left:14px;right:auto">
                 <button class="zoom-btn" data-act="zoom-floor" data-delta="-0.1"><i class="fas fa-minus"></i></button>
-                <span class="zoom-label" id="floor-zoom-lbl">100%</span>
+                <button type="button" class="zoom-label" id="floor-zoom-lbl" data-act="floor-fit" data-i18n-tip="floor.fitTip" data-tip="Vedi tutto: l'intera planimetria nella finestra">100%</button>
                 <button class="zoom-btn" data-act="zoom-floor" data-delta="0.1"><i class="fas fa-plus"></i></button>
+                <button type="button" class="zoom-btn zoom-fit-btn" data-act="floor-fit" data-i18n-tip="floor.fitTip" data-tip="Vedi tutto: l'intera planimetria nella finestra" data-i18n-aria="floor.fitAria" aria-label="Vedi tutto"><i class="fas fa-expand"></i></button>
             </div>
             <!-- La griglia sta nella FINESTRA, non nella tela — ed è per questo che
                  non ha un bordo. Un background si disegna solo dove c'è un elemento:

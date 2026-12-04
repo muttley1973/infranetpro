@@ -169,6 +169,7 @@
             border-radius: var(--radius-sm); padding: 5px 8px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.25);
             pointer-events: auto;
+            max-width: calc(100% - 28px);
         }
         /* Toggle Topologia: in FONDO alla barra, un filo più grande delle pillole
            VLAN (è l'azione-ancora della barra). Stile guidato dal CONTENITORE
@@ -178,11 +179,12 @@
             padding: 5px 11px; font-size: 12.5px; font-weight: 700;
             gap: 6px; letter-spacing: .3px; box-shadow: none;
             border-radius: var(--radius-md); border-width: 1.5px;
+            flex-shrink: 0; white-space: nowrap;
         }
         #map-view-sep { width: 1px; height: 18px; background: var(--panel-border); flex-shrink: 0; }
         /* Filtra VLAN: ora contenuto interno della barra (niente card propria). */
         #topo-legend { display: none; }
-        #topo-legend.visible { display: flex; align-items: center; gap: 9px; }
+        #topo-legend.visible { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; min-width: 0; }
         #topo-legend .topo-leg-title {
             display: flex; align-items: center; gap: 6px;
             font-size: 10.5px; font-weight: 600; color: var(--text-muted);
@@ -192,11 +194,15 @@
         #topo-legend .topo-leg-title i {
             color: var(--accent); font-size: var(--fs-md);
         }
+        /* Le pillole VLAN tengono almeno 220px (o la loro larghezza, se sono poche): senza, con i filtri accanto si
+           schiacciavano in UNA colonna alta mezza mappa. Prima di stringersi tanto, i filtri vanno a capo. */
         #topo-legend .topo-leg-vlan-list {
             display: flex; flex-wrap: wrap; gap: 4px;
+            flex: 1 1 220px; max-width: max-content;
             border-left: 1px solid var(--panel-border);
             padding: 0 9px;
         }
+        #topo-legend .topo-leg-toggles { display: flex; align-items: center; gap: 9px; margin-left: 4px; white-space: nowrap; }
         /* Pillola TRUNK: toggle che evidenzia i collegamenti trunk (palette blu
            del badge TRUNK nei tooltip). Cliccabile solo in vista topologia. */
         #topo-legend .topo-leg-trunk,

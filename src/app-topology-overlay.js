@@ -176,9 +176,9 @@ export function _renderTopoLegend(hidden){
         // RACK" è stata rimossa qui: l'evidenza/mappa dei trunk vive in Topologia.
         const _inTopo = (typeof store._viewMode !== 'undefined') && store._viewMode === 'topology';
         if(_inTopo){
-            // Separa le pillole VLAN dai toggle (il border-right della vlan-list è
-            // stato tolto per non duplicare il | prima del bottone Topologia).
-            html += `<span class="topo-leg-sep"></span>`;
+            // I tre filtri stanno in un blocco solo: se non c'è posto accanto alle pillole VLAN va a capo tutto insieme
+            // (senza separatore in testa, che a capo resterebbe appeso).
+            html += `<div class="topo-leg-toggles">`;
             // Pillola TRUNK/ACCESS: tre stati come quella del mezzo, stessa grammatica
             // (parola + colore + conteggio di cio' che sparisce, sulla pillola).
             const tm = store._topoTrunkMode || 'all';
@@ -217,7 +217,7 @@ export function _renderTopoLegend(hidden){
             html += `<span class="topo-leg-wlan${medUi.cls}" data-tip="${escapeHTML(medTip)}" data-tip-pos="bottom">`
                  +  `<i class="fas ${medUi.icon}"></i>${t('pnl.disc.' + medUi.lab)}`
                  +  (nHid ? `<b class="topo-leg-hid">${nHid}</b>` : '')
-                 +  `</span>`;
+                 +  `</span></div>`;
         }
     }
     el.innerHTML = html;

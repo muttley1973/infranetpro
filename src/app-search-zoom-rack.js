@@ -16,6 +16,7 @@ import { renderAll, rackUPx } from './app-render-core.js';   // ritiro ponte fas
 import { TYPES, typeName, _nodeSpecView } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
 import { trace } from './app-pointer.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { macMatchesQuery } from '../lib/mac-class.js';   // la ricerca per MAC confronta chiavi, non testo
+import { floorFit, isFactoryView, cutOffAtFactory } from '../lib/floor-fit.js';   // «vedi tutto» e l'apertura inquadrata
 import { snapFloor, FLOOR_SNAP_STEP } from '../lib/floor-snap.js';   // aggancio alla griglia: stessa regola del drag (rispetta gridHidden) + il passo che la griglia DISEGNA
 
 // Stato ricerca: module-local (prima era `let` in app.js, usato SOLO qui).
@@ -293,6 +294,41 @@ export function fitRack(){
     store.state.rackView.x = 0;
     store.state.rackView.y = (store.state.rackView.y || 0) * (z / old);
     updateTransforms(); markDirty();
+}
+// ── «VEDI TUTTO» in planimetria ─────────────────────────────────────────────
+// I riquadri di ciò che è disegnato, in coordinate di tela. Si misurano a schermo (i nodi si centrano con un transform,
+// che offsetLeft non vede) e si riportano indietro con la vista corrente.
+function _floorBoxes(fp){
+    const r0 = fp.getBoundingClientRect(), v = store.state.floorView, z = v.zoom || 1;
+    const els = [...document.querySelectorAll('#floor-structures > *, #floor-items > *')];
+    const bg = document.getElementById('floor-bg-img');
+    if(bg && store.state.bgImage) els.push(bg);
+    return els.map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0)
+        .map(r => ({ x: (r.left - r0.left - (v.x || 0)) / z, y: (r.top - r0.top - (v.y || 0)) / z, w: r.width / z, h: r.height / z }));
+}
+// Porta la vista a mostrare tutto, lasciando liberi la barra della mappa (in alto) e i comandi (in basso).
+export function fitFloor(){
+    const fp = document.getElementById('floorplan');
+    if(!fp) return false;
+    const r = fp.getBoundingClientRect(), bar = document.getElementById('map-view-bar');
+    const b = bar && bar.getBoundingClientRect();
+    const top = b && b.height ? Math.round(b.bottom - r.top) + 12 : 16;
+    const view = floorFit(_floorBoxes(fp), { w: r.width, h: r.height }, { top, right: 24, bottom: 60, left: 24 });
+    if(!view) return false;
+    Object.assign(store.state.floorView, view);
+    updateTransforms();
+    return true;
+}
+// All'apertura: se nessuno ha mai scelto la vista e qualcosa resta fuori, si mostra tutto. Non si marca il progetto come
+// modificato: aprire non è modificare (la vista entra nel documento solo se poi si salva per altro).
+export function frameFloorOnOpen(){
+    const fp = document.getElementById('floorplan');
+    if(!fp || !isFactoryView(store.state.floorView)) return;
+    const r = fp.getBoundingClientRect();
+    if(!(r.width > 0 && r.height > 0)) return;
+    const bg = document.getElementById('floor-bg-img');
+    if(bg && store.state.bgImage && !bg.complete){ bg.addEventListener('load', frameFloorOnOpen, { once: true }); return; }
+    if(cutOffAtFactory(_floorBoxes(fp), { w: r.width, h: r.height })) fitFloor();
 }
 function handleFloorZoom(e){e.preventDefault();zoomFloor(e.deltaY>0?-0.1:0.1,e.clientX,e.clientY);}
 function handleRackZoom(e){e.preventDefault();zoomRack(e.deltaY>0?-0.1:0.1);}
@@ -907,6 +943,7 @@ registerClickActions({
     'palette-group':       (el) => togglePaletteGroup(el.dataset.group),
     'sidebar-toggle':      () => toggleSidebarPanel(),
     'zoom-floor':          (el) => zoomFloor(parseFloat(el.dataset.delta)),
+    'floor-fit':           () => { if(fitFloor()) markDirty(); },
     'zoom-rack':           (el) => zoomRack(parseFloat(el.dataset.delta)),
     'rack-fit':            () => fitRack(),
     'rack-panel-toggle':   () => toggleRackPanel(),

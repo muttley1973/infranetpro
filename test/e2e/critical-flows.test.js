@@ -4478,6 +4478,73 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.equal(r.nodeRack, 'rB', 'il device e ora nel rack B');
     });
 
+    await t.test('planimetria: un progetto mai inquadrato si apre mostrando tutto, senza risultare modificato; «vedi tutto» ci riporta', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      const creati = [];   // vanno cancellati: le prove dopo aprono «il primo progetto» e devono ritrovare quello di prima
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return !!currentProjectId; } catch (e) { return false; } }, null, { timeout: 20000 });
+        // Due progetti con la stessa scena, larga ben oltre la finestra: uno con la vista di fabbrica, uno con una vista scelta.
+        const [mai, scelta] = await p.evaluate(async () => {
+          const crea = async (name, floorView) => {
+            const st = _buildDefaultState();
+            st.nodes = [{ id: 'v1', type: 'pc', name: 'A', x: 100, y: 120 }, { id: 'v2', type: 'pc', name: 'B', x: 3200, y: 1900 }];
+            st.links = [];
+            st.floorView = floorView;
+            const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, state: st }) });
+            return (await r.json()).id;
+          };
+          return [await crea('Mai inquadrato', { x: 0, y: 0, zoom: 1 }), await crea('Vista scelta', { x: 40, y: 30, zoom: 1 })];
+        });
+        creati.push(mai, scelta);
+        const misura = () => p.evaluate(() => {
+          const fp = document.getElementById('floorplan').getBoundingClientRect();
+          const bar = document.getElementById('map-view-bar').getBoundingClientRect();
+          const nodi = [...document.querySelectorAll('#floor-items > *')].map((e) => e.getBoundingClientRect());
+          return {
+            nodi: nodi.length,
+            fuori: nodi.filter((r) => r.left < fp.left || r.right > fp.right || r.top < bar.bottom || r.bottom > fp.bottom).length,
+            vista: Object.assign({}, state.floorView), modificato: !!_isDirty,
+          };
+        });
+        const apri = async (id) => {
+          await p.evaluate((i) => loadProject(i), id);
+          await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+          await p.waitForTimeout(400);
+          return misura();
+        };
+
+        const a = await apri(mai);
+        assert.equal(a.nodi, 2);
+        assert.equal(a.fuori, 0, 'si apre con tutto in vista, sotto la barra: ' + JSON.stringify(a));
+        assert.ok(a.vista.zoom < 1, 'ha rimpicciolito');
+        assert.equal(a.modificato, false, 'aprire non è modificare');
+
+        const b = await apri(scelta);
+        assert.deepEqual(b.vista, { x: 40, y: 30, zoom: 1 }, 'una vista scelta non si tocca');
+        assert.equal(b.fuori, 1);
+
+        await p.click('#floorplan .zoom-fit-btn');
+        await p.waitForTimeout(300);
+        const c = await misura();
+        assert.equal(c.fuori, 0, '«vedi tutto» col bottone');
+        assert.equal(c.modificato, true, 'una vista scelta a mano entra nel documento, come lo zoom');
+
+        await p.click('#floorplan [data-act="zoom-floor"][data-delta="0.1"]');
+        await p.click('#floorplan [data-act="zoom-floor"][data-delta="0.1"]');
+        await p.click('#floorplan [data-act="zoom-floor"][data-delta="0.1"]');
+        assert.ok((await misura()).vista.zoom > c.vista.zoom);
+        await p.click('#floor-zoom-lbl');
+        await p.waitForTimeout(300);
+        const d = await misura();
+        assert.equal(d.fuori, 0, '«vedi tutto» anche dalla percentuale');
+        assert.equal(d.vista.zoom, c.vista.zoom);
+      } finally {
+        await p.evaluate(async (ids) => { for (const i of ids) await fetch('/api/projects/' + i, { method: 'DELETE' }); }, creati).catch(() => {});
+        await p.close();
+      }
+    });
+
     await t.test('ASSE B harness change/input: rack size (change) + palette filter (input) via evento reale delegato', async () => {
       const r = await page.evaluate(() => {
         try {

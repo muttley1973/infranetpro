@@ -5,6 +5,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const map = require('../lib/dcim-map');
+const { buildDecisions } = require('../lib/dcim-decisions');
+const I18N = require('../lib/i18n')._i18nDict;
 const deviceCatalog = require('../lib/device-catalog');
 
 function fixture() {
@@ -349,6 +351,38 @@ test('VLAN con lo stesso vid e nomi DIVERSI: il conflitto viene contato', () => 
   const { report } = map.netboxToState(nb);
   assert.equal(report.issues.find(i => i.code === 'vlan.collapsed').conflicts, 1,
     'un nome che ne sovrascrive un altro in silenzio va almeno contato');
+});
+
+test('VLAN con lo stesso vid e nomi diversi: l\'anteprima dice quale entra e quali no, numero per numero', () => {
+  const nb = fixture();
+  const v = (id, vid, name) => ({ id, vid, name });
+  nb.vlans = [
+    v(1, 300, 'A'), v(2, 300, 'B'), v(3, 300, 'C'), v(4, 300, 'D'), v(5, 300, 'E'),
+    v(6, 100, 'Data'), v(7, 100, 'Data'), v(8, 100, 'Ospiti'),
+    v(9, 10, 'Mgmt'), v(10, 10, 'MGMT'),          // solo maiuscole: e' lo stesso nome
+    v(11, 200, 'Voice'), v(12, 200, null), v(13, 200, ''),
+    v(14, 400, 'Uno'), v(15, 400, 'Due'), v(16, 400, 'uno'),   // l'ultimo vince, e non si dichiara perso se stesso
+  ];
+  nb.prefixes = [];
+  const { state, report } = map.netboxToState(nb);
+  const righe = report.issues.filter((i) => i.code === 'vlan.namesLost').map((i) => i.kind);
+  assert.deepEqual(righe, ['100: Ospiti (Data)', '300: E (A, B, C +1)', '400: uno (Due)']);
+  assert.equal(state.vlanNames[100], 'Ospiti', 'entra l\'ultimo letto, come dice la riga');
+  assert.equal(report.issues.find((i) => i.code === 'vlan.collapsed').conflicts, 3);
+  const riga = buildDecisions(report).info.find((r) => r.code === 'vlan.namesLost');
+  assert.deepEqual({ severity: riga.severity, count: riga.count, kinds: riga.kinds }, { severity: 'loss', count: 3, kinds: righe });
+  for (const lingua of ['it', 'en']) {
+    for (const k of ['dcim.dec.vlan.namesLost.title', 'dcim.dec.vlan.namesLost.titleOne', 'dcim.dec.vlan.namesLost.why', 'dcim.dec.vlan.namesLost.kinds', 'dcim.cost.vlan.namesLost', 'dcim.cost.vlan.namesLostOne']) {
+      assert.ok(I18N[lingua][k], lingua + ' ' + k);
+    }
+  }
+});
+
+test('nomi uguali, o un nome solo: nessuna riga sui nomi persi', () => {
+  const nb = fixture();
+  nb.vlans = [{ id: 1, vid: 100, name: 'Data' }, { id: 2, vid: 100, name: 'data' }, { id: 3, vid: 200, name: 'Voice' }];
+  nb.prefixes = [];
+  assert.equal(map.netboxToState(nb).report.issues.some((i) => i.code === 'vlan.namesLost'), false);
 });
 
 test('cavi fuori perimetro (alimentazione/console/WAN): dichiarati, non taciuti', () => {
@@ -1608,8 +1642,9 @@ test('ubicazioni: il contenuto sta DENTRO i bordi della propria stanza', () => {
   assert.ok(dentro(rack, sala), 'il rack sta nella sala server (' + rack.x + ',' + rack.y + ')');
   const cam1 = state.nodes.find(n => n.name === 'CAM-01');
   assert.ok(dentro(cam1, uffici), 'la telecamera sta negli uffici');
-  // E le due stanze non si sovrappongono fra loro.
-  assert.ok(sala.x + sala.w <= uffici.x || uffici.x + uffici.w <= sala.x, 'due stanze non si accavallano');
+  // E le due stanze non si sovrappongono fra loro, che stiano di fianco o una sotto l'altra.
+  assert.ok(sala.x + sala.w <= uffici.x || uffici.x + uffici.w <= sala.x || sala.y + sala.h <= uffici.y || uffici.y + uffici.h <= sala.y,
+    'due stanze non si accavallano');
 });
 
 test('ubicazioni: la dimensione viene dal CONTENUTO, non da un numero fisso', () => {
@@ -1667,6 +1702,69 @@ test('ubicazioni: due import dello stesso sito danno la STESSA planimetria', () 
   // Senza un ordine stabile il confronto di ri-import vedrebbe differenze che
   // non sono successe a nessuno.
   assert.deepEqual(geo(a), geo(b));
+});
+
+test('ubicazioni: un armadio senza ubicazione non finisce sopra una stanza, e niente sporge dal proprio rettangolo', () => {
+  const nb = locFixture();
+  nb.racks = (nb.racks || []).concat([{ id: 901, name: 'Senza posto 1' }, { id: 902, name: 'Senza posto 2' }]);
+  const { state } = map.netboxToState(nb);
+  const contenitori = _rooms(state).concat(_storeys(state));
+  const fondo = Math.max(...contenitori.map(c => c.y + c.h));
+  // mezza tessera: quanto occupa davvero attorno al suo centro
+  const tessera = (o) => ({ x: o.x - 80, y: o.y - 50, w: 160, h: 100 });
+  for (const id of ['nb-rack-901', 'nb-rack-902']) {
+    const r = state.racks.find(x => x.id === id);
+    assert.ok(tessera(r).y > fondo, id + ' sta sotto le stanze (' + r.x + ',' + r.y + ')');
+  }
+  const sala = _rooms(state).find(r => r.srcLoc === 5), uffici = _rooms(state).find(r => r.srcLoc === 6);
+  assert.ok(_dentro(tessera(state.racks.find(r => r.id === 'nb-rack-30')), sala), 'l\'armadio sta tutto nella sala');
+  assert.ok(_dentro(tessera(state.nodes.find(n => n.name === 'CAM-01')), uffici), 'la telecamera sta tutta negli uffici');
+});
+
+// Con tre colonne fisse tre piani finivano in fila: una striscia che per stare nella finestra andava rimpicciolita fino a
+// non leggersi. La disposizione ora sceglie le colonne perché l'insieme abbia più o meno la forma di uno schermo.
+const _scenaPiani = (nPiani, nStanze, perStanza) => {
+  const locations = [], devices = [];
+  let id = 1000, dev = 5000;
+  for (let p = 0; p < nPiani; p++) {
+    const piano = ++id;
+    locations.push({ id: piano, name: 'Piano ' + p });
+    for (let s = 0; s < nStanze; s++) {
+      const stanza = ++id;
+      locations.push({ id: stanza, name: 'Sala ' + p + '-' + s, parent: { id: piano } });
+      for (let d = 0; d < perStanza; d++) devices.push({ id: ++dev, name: 'CAM-' + dev, device_type: { id: 10 }, role: { id: 21 }, location: { id: stanza } });
+    }
+  }
+  const nb = fixture();
+  nb.locations = locations;
+  nb.deviceRoles = (nb.deviceRoles || []).concat([{ id: 21, slug: 'camera', name: 'Camera' }]);
+  nb.devices = (nb.devices || []).concat(devices);
+  return nb;
+};
+const _ingombro = (els) => {
+  const w = Math.max(...els.map(e => e.x + e.w)) - Math.min(...els.map(e => e.x));
+  const h = Math.max(...els.map(e => e.y + e.h)) - Math.min(...els.map(e => e.y));
+  return { w, h, forma: w / h };
+};
+const _siAccavallano = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+test('ubicazioni: tanti piani non finiscono in fila — l\'insieme ha circa la forma di uno schermo', () => {
+  for (const [piani, stanze, dentro] of [[2, 2, 3], [3, 3, 5], [6, 1, 2], [12, 2, 4]]) {
+    const { state } = map.netboxToState(_scenaPiani(piani, stanze, dentro));
+    const p = _storeys(state), s = _rooms(state);
+    assert.equal(p.length, piani);
+    assert.equal(s.length, piani * stanze);
+    const forma = _ingombro(p).forma;
+    assert.ok(forma > 0.5 && forma < 2.4, `${piani}×${stanze}×${dentro}: larghezza/altezza ${forma.toFixed(2)}`);
+    // Non peggio di nessuna delle due disposizioni ovvie: tutti in fila, tutti in colonna.
+    const resa = (w, h) => Math.min(1.1 / w, 1 / h);
+    const mia = _ingombro(p), somma = (k) => p.reduce((t, e) => t + e[k], 0) + 60 * (p.length - 1), max = (k) => Math.max(...p.map(e => e[k]));
+    assert.ok(resa(mia.w, mia.h) >= resa(somma('w'), max('h')) - 1e-12, 'meglio che in fila');
+    assert.ok(resa(mia.w, mia.h) >= resa(max('w'), somma('h')) - 1e-12, 'meglio che in colonna');
+    for (const [i, a] of p.entries()) for (const b of p.slice(i + 1)) assert.equal(_siAccavallano(a, b), false, 'due piani si accavallano');
+    for (const [i, a] of s.entries()) for (const b of s.slice(i + 1)) assert.equal(_siAccavallano(a, b), false, 'due stanze si accavallano');
+    for (const stanza of s) assert.equal(p.filter(x => _dentro(stanza, x)).length, 1, 'ogni stanza sta in un piano solo');
+  }
 });
 
 test('ubicazioni: un NetBox che non le usa non guadagna nessuna stanza', () => {

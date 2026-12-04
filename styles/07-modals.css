@@ -14,6 +14,8 @@
         button.zoom-label { background:none; border:none; color:inherit; font-family:inherit; cursor:pointer; }
         button.zoom-label:hover { color:var(--accent); }
         button.zoom-label:focus-visible { outline:2px solid var(--accent); outline-offset:1px; border-radius:var(--radius-xs); }
+        /* «Vedi tutto» della planimetria: sta dopo il +, separato perché non è un passo di zoom. */
+        .zoom-controls .zoom-fit-btn { border-left:1px solid var(--panel-border); }
         /* Oltre il pareggio: ne vedi solo una parte, e i fianchi — anello di stato
            compreso — sono fuori dalla finestra. Ambra, non rosso: e' una condizione
            della vista, non un guasto della rete. */
