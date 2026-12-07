@@ -122,6 +122,9 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // una persona lo compila. Lo ha trovato il guard sui progetti veri di questa installazione; nel campione del
     // censimento nessun nodo lo aveva. `document`, come `osType` che gli sta accanto. Campo vero, non finto.
     'assignedUser',
+    // Gli ingressi di alimentazione di un apparato (07/12): una lista che esiste solo dopo che qualcuno la scrive nella scheda
+    // «Alimentazione». `document`, come `powerOutlets` che gli sta accanto sulle prese. Campo vero, non finto.
+    'powerInlets',
     // Tipo e protocollo di un dispositivo IoT (27/11): stessa storia, due scelte del pannello che esistono solo dopo
     // che qualcuno le fa. Trovati dal guard sui progetti veri. `document`. Campi veri, non finti.
     'iotType', 'iotProto',

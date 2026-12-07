@@ -424,6 +424,7 @@ export function _renderNodeProps(panel){
             let _patchPanelHtml    = '';
             let _networkAccessHtml = '';
             let _devSpecHtml       = '';
+            let _powerInletsHtml;   // scritto dal blocco device-chain qui sotto, prima di ogni uso
             let _lagHtml           = '';
             let _inventoryHtml     = '';
             let _integrationHtml   = '';
@@ -1224,6 +1225,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 const _dc = _nodeDeviceChainHtml(n, d);
                 h += _dc.h;
                 _devSpecHtml += _dc.devSpec;
+                _powerInletsHtml = _dc.power || '';   // «Alimentazione»: per chi non ha prese sue, rack e floor
                 // FLOOR: la fisarmonica "Rete & Accesso" viene catturata in _dc.net dal
                 // device-chain e ri-emessa QUI, DOPO la fisarmonica device-specifica già
                 // dentro _dc.h → la 1a fisarmonica resta sempre quella del device.
@@ -1243,6 +1245,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                    + _patchPanelHtml
                    + _networkAccessHtml
                    + _layoutPortsHtml
+                   + _powerInletsHtml
                    + _healthHtml
                    + _stackingHtml
                    + _haHtml
@@ -1276,7 +1279,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             // Integrazione SNMP per i floor con IP (stampante/AP/webcam/NAS…):
             // stesso pannello dei rack, montato qui nel flusso lineare dei floor
             // (per i rack è già cucito nell'assemblaggio sopra).
-            if(!d.isRack) h += _integrationHtml + _backupHtml;
+            if(!d.isRack) h += _powerInletsHtml + _integrationHtml + _backupHtml;
             if(typeof _l3SviSectionHtml === 'function') h += _l3SviSectionHtml(n.id);
             // Skin pannello custom (prototipo): solo device rack (hanno un frontale).
             if(d.isRack && typeof _panelSkinSectionHtml === 'function') h += _panelSkinSectionHtml(n);

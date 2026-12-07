@@ -252,6 +252,10 @@ lib/                   Shared browser + test modules (the heart of the app)
   floor-fit.js      «See everything» on the floor plan: the view that frames a set of boxes, and when an
                     opening may apply it (only a factory view with something cut off). Pure; the page measures
                     the boxes (app-search-zoom-rack.js) and opening never marks the project dirty.
+  power-inlets.js   The Power card of a device that has no outlets of its own: its DECLARED inlets (`node.powerInlets`:
+                    name, connector from NetBox's own vocabulary, watts) and WHO powers it. The connection is written on the
+                    OUTLET (`pduOutletConnection`, `connectionOvr`) and read from the other side here — never stored twice.
+                    The one judgement (all connections on the same PDU) is derived; no thresholds, no UPS chain yet.
   project-schema.js  What every field of state/node/spec/port/link IS — document / measure /
                     derived / private / secret — and therefore what happens to it in a portable
                     export. A field a person can type in the UI stays a `document`: erring
@@ -2195,7 +2199,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,948 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,955 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

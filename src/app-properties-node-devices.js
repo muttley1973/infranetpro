@@ -17,10 +17,12 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { escapeHTML } from './app-util.js';
 import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml, _buildNetAccessHtml, _powerLiveHtml, renderProps } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
-import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid } from '../lib/pdu-layout.js';
+import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
+import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
 import { MAX_POWER_GROUPS, powerGroups, powerGroupView, nextGroupId, normalizeGroupId, normalizeSwitching, normalizeBackup } from '../lib/power-groups.js';   // gruppi di prese: due assi soli, dichiarati
-import { nodeById, getNodeDisplayName, markDirty, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
+import { nodeById, getNodeByPortId, getNodeDisplayName, markDirty, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
 import { renderAll } from './app-render-core.js';
+import { selectAndFocusNode } from './app-search-zoom-rack.js';   // «Vai al PDU» dalla scheda Alimentazione: seleziona e inquadra
 import { _effPortVlan, setEndpointVlan } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup + (ASSE B) setEndpointVlan (ex onchange)
 import { _hvPanelHtml, _vmSectionHtml } from './app-hypervisor.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B (Blocco 5): event delegation degli onchange inline della catena device-spec
@@ -49,6 +51,17 @@ registerClickActions({
 registerChangeActions({
     'pdu-connection-field': (el) => setPduConnectionField(el.dataset.nid, +el.dataset.pindex, el.dataset.pfield, el.value),
     'pdu-outlet-field': (el) => setPduOutletField(el.dataset.nid, +el.dataset.pindex, el.dataset.pfield, el.value),
+});
+
+// ── ALIMENTAZIONE DELL'APPARATO: ingressi dichiarati, collegamento a una presa, salto al PDU ──
+registerClickActions({
+    'power-inlet-add': (el) => addPowerInlet(el.dataset.nid),
+    'power-inlet-del': (el) => removePowerInlet(el.dataset.nid, +el.dataset.iindex),
+    'power-goto': (el) => _powerGoto(el.dataset.nid),
+});
+registerChangeActions({
+    'power-inlet-field': (el) => setPowerInletField(el.dataset.nid, +el.dataset.iindex, el.dataset.ifield, el.dataset.ifield === 'external' ? el.checked : el.value),
+    'power-connect': (el) => connectToPduOutlet(el.dataset.nid, el.value),
 });
 
 // ── GRUPPI DI PRESE — la parola dell'utente, scritta sul nodo ───────────────
@@ -156,14 +169,7 @@ function _pduOutletStateHtml(n){
     </div>`;
 }
 
-function _pduOutletSource(n){
-    if(!n) return [];
-    if(Array.isArray(n.powerOutlets)) return n.powerOutlets;
-    if(Array.isArray(n.spec?.powerOutlets)) return n.spec.powerOutlets;
-    if(Array.isArray(n.pduOutlets)) return n.pduOutlets;
-    if(Array.isArray(n.spec?.pduOutlets)) return n.spec.pduOutlets;
-    return [];
-}
+function _pduOutletSource(n){ return pduOutletSource(n); }   // la definizione sta in lib/pdu-layout.js
 
 function _ensurePduOutletEntry(n, index){
     if(!n || !hasPowerOutlets(n.type) || !Number.isInteger(index) || index < 0 || index >= MAX_PDU_OUTLETS) return null;
@@ -296,6 +302,152 @@ function _powerGroupsHtml(n){
     html += `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="power-group-add" data-nid="${escapeHTML(n.id)}"><i class="fas fa-plus"></i> ${escapeHTML(t('pwg.add'))}</button>`;
     // Il ritorno chiude con un template, non con una stringa: e' cosi' che lo
     // scanner dell'escaping riconosce un BUILDER e si fida del suo valore.
+    return html + `</div></div></details>`;
+}
+
+// ── ALIMENTAZIONE DELL'APPARATO — la scheda per chiunque NON abbia prese sue ────────────────
+// Tre cose, e nessuna inventata: gli INGRESSI che la persona dichiara (nome, connettore, watt); CHI alimenta l'apparato,
+// letto dalle prese dei PDU/UPS (il collegamento è scritto SULLA PRESA, qui non se ne fa una seconda copia); il PoE che
+// arriva da un cavo. Il giudizio è derivato (lib/power-inlets.js): dice solo se i collegamenti stanno sullo stesso PDU.
+function _powerInletsOwner(n){
+    const d = (n && TYPES[n.type]) || {};
+    return !!n && !d.isPassive && !d.isStructural && !hasPowerOutlets(n.type) && n.type !== 'ats';
+}
+
+function addPowerInlet(nodeId){
+    const n = nodeById(nodeId);
+    if(!n || !_powerInletsOwner(n)) return;
+    if(!Array.isArray(n.powerInlets)) n.powerInlets = [];
+    if(n.powerInlets.length >= MAX_POWER_INLETS) return;
+    n.powerInlets.push({ label: t('pwi.defaultName', { n: n.powerInlets.length + 1 }), type: '', maxW: null });
+    markDirty();
+    renderProps();
+}
+
+function removePowerInlet(nodeId, index){
+    const n = nodeById(nodeId);
+    if(!n || !Array.isArray(n.powerInlets) || !n.powerInlets[index]) return;
+    n.powerInlets.splice(index, 1);
+    if(!n.powerInlets.length) delete n.powerInlets;
+    markDirty();
+    renderProps();
+}
+
+function setPowerInletField(nodeId, index, field, value){
+    const n = nodeById(nodeId);
+    const inlet = n && Array.isArray(n.powerInlets) ? n.powerInlets[index] : null;
+    if(!inlet || !['label', 'type', 'maxW', 'external'].includes(field)) return;
+    if(field === 'label') inlet.label = String(value == null ? '' : value).trim().slice(0, 24);
+    else if(field === 'type') inlet.type = POWER_INLET_TYPES.includes(value) ? value : '';
+    else if(field === 'external'){
+        // «No» è l'assenza del campo, non un `false` scritto: il documento resta com'era per chi non lo usa.
+        if(value === true) inlet.external = true;
+        else delete inlet.external;
+    } else {
+        const w = Number.parseInt(value, 10);
+        inlet.maxW = Number.isFinite(w) && w > 0 && w <= 100000 ? w : null;
+    }
+    markDirty();
+    renderProps();
+}
+
+// «Collega a una presa»: scrive SULLA PRESA, con lo stesso setter del pannello del PDU (stesso override, stesso posto).
+function connectToPduOutlet(nodeId, value){
+    const text = String(value == null ? '' : value);
+    const cut = text.lastIndexOf('::');
+    if(cut < 0 || !nodeById(nodeId)) return;
+    const index = Number.parseInt(text.slice(cut + 2), 10);
+    if(Number.isInteger(index)) setPduConnectionField(text.slice(0, cut), index, 'deviceId', nodeId);
+}
+
+function _powerGoto(nodeId){
+    const target = nodeById(nodeId);
+    if(target) selectAndFocusNode(target);
+}
+
+function _powerInletTypeOptionsHtml(current){
+    return `<option value="">${escapeHTML(t('pwi.typeNone'))}</option>`
+        + POWER_INLET_TYPES.map(ty => `<option value="${escapeHTML(ty)}" ${selected(current, ty)}>${escapeHTML(t('pwi.type.' + ty))}</option>`).join('');
+}
+
+function _powerInletRowHtml(n, inlet, index){
+    return `<div class="pdu-connection-row">
+        <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas fa-plug"></i>${escapeHTML(t('pwi.inlet', { n: index + 1 }))}</span>${inlet.external ? `<span class="pdu-connection-source pwi-ext-badge">${escapeHTML(t('pwi.externalBadge'))}</span>` : ''}
+            <button class="pwg-del" type="button" title="${escapeHTML(t('pwi.removeInlet'))}" aria-label="${escapeHTML(t('pwi.removeInlet'))}" data-act="power-inlet-del" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}"><i class="fas fa-trash"></i></button></div>
+        <div class="pdu-connection-fields">
+            <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletLabel'))}</span><input value="${escapeHTML(inlet.label)}" maxlength="24" data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="label"></label>
+            <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletType'))}</span><select data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="type">${_powerInletTypeOptionsHtml(inlet.type)}</select></label>
+            <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletMaxW'))}</span><input type="number" min="1" max="100000" value="${escapeHTML(inlet.maxW == null ? '' : String(inlet.maxW))}" data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="maxW"></label>
+            <label class="pwi-ext" data-tip="${escapeHTML(t('pwi.inletExternalTip'))}" data-tip-wrap><input type="checkbox" ${inlet.external ? 'checked' : ''} data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="external"> ${escapeHTML(t('pwi.inletExternal'))}</label>
+        </div>
+    </div>`;
+}
+
+// La riga di giudizio: una frase sola, scelta dal derivato. Tono: «warn» solo per lo stesso PDU, il resto informa.
+function _powerSummaryLine(sum, conns, poeN){
+    // Il PoE è un'alimentazione documentata (dal cavo): «non documentata» accanto alla riga PoE si contraddirebbe.
+    if(!sum.connected && poeN) return { tone: 'info', text: t('pwi.sum.poeOnly') };
+    if(!sum.connected && !sum.declared) return { tone: 'muted', text: t('pwi.sum.unknown') };
+    if(!sum.connected) return { tone: 'muted', text: t('pwi.sum.declaredOnly', { declared: sum.declared }) };
+    if(sum.redundancy === 'samePdu') return { tone: 'warn', text: t('pwi.sum.samePdu', { n: sum.connected, pdu: conns[0].pduName }) };
+    if(sum.redundancy === 'multiPdu') return { tone: 'ok', text: t('pwi.sum.multiPdu', { pdus: sum.pdus }) };
+    if(sum.redundancy === 'partial') return { tone: 'info', text: t('pwi.sum.partial', { connected: sum.connected, declared: sum.declared }) };
+    return { tone: 'info', text: t('pwi.sum.single', { pdu: conns[0].pduName, outlet: conns[0].label }) };
+}
+
+function _powerInletsSectionHtml(n){
+    if(!_powerInletsOwner(n)) return '';
+    const inlets = normalizeInlets(n);
+    const conns = connectionsTo(store.state, n, [getNodeDisplayName(n)]);
+    const sum = powerSummary(inlets, conns);
+    const poe = poeSources(store.state.links, getNodeByPortId, n, o => !!(TYPES[o.type] && TYPES[o.type].isRack) || o.type === 'switch');
+    const line = _powerSummaryLine(sum, conns, poe.length);
+    let preview = t('pwi.prev.none');
+    if(sum.connected) preview = sum.declared ? t('pwi.prev.ofDeclared', { connected: sum.connected, declared: sum.declared }) : t('pwi.prev.connected', { n: sum.connected });
+    else if(poe.length) preview = t('pwi.prev.poe');
+    else if(sum.declared) preview = t('pwi.prev.declaredOnly', { declared: sum.declared });
+    if(sum.external && sum.declared) preview += ' · ' + t('pwi.prev.external', { n: sum.external });
+    const mine = new Set(conns.map(c => c.pduId + '::' + c.outlet));
+    const choices = outletChoices(store.state, TYPES, (pduId, index) => {
+        const holder = nodeById(pduId);
+        const c = pduOutletConnection(_pduOutletSource(holder)[index]);
+        return c.connected ? (c.deviceName || c.portName || '?') : '';
+    });
+    let html = `<details class="props-collapsible props-secondary pwi-section" ${escapeHTML(_propsSectionIsOpen('power-inlets') ? 'open' : '')} data-toggle="props-section" data-section="power-inlets">
+        <summary class="props-collapsible-head"><span><i class="fas fa-bolt"></i> ${escapeHTML(t('pwi.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
+        <div class="props-collapsible-body"><div>
+            <div class="pdu-connection-hint" data-tip="${escapeHTML(t('pwi.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('pwi.hint'))}</div>`;
+    for(const p of poe){
+        const from = nodeById(p.fromId);
+        const port = String(p.fromPid).slice(String(p.fromId).length + 1);
+        html += `<div class="pdu-connection-hint pwi-poe"><i class="fas fa-ethernet"></i> ${escapeHTML(t('pwi.viaPoe', { cls: p.poe, port: port, device: from ? (getNodeDisplayName(from) || from.name || from.id) : p.fromId }))}</div>`;
+    }
+    html += `<div class="pwi-by">${escapeHTML(t('pwi.poweredBy'))}</div>`;
+    if(!conns.length) html += `<div class="pwg-empty">${escapeHTML(t('pwi.noneConnected'))}</div>`;
+    for(const c of conns){
+        html += `<div class="pdu-connection-row"><div class="pdu-connection-head">
+            <button class="pwi-goto" type="button" title="${escapeHTML(t('pwi.goto'))}" data-act="power-goto" data-nid="${escapeHTML(c.pduId)}"><i class="fas fa-plug"></i> ${escapeHTML(c.pduName)} · ${escapeHTML(c.label)}</button>
+            <span class="pdu-connection-source ${c.manual ? 'manual' : 'netbox'}">${escapeHTML(c.manual ? t('pdu.manual') : t('pdu.netbox'))}</span>${c.manual ? `<button class="pdu-connection-reset" type="button" data-act="pdu-connection-reset" data-nid="${escapeHTML(c.pduId)}" data-pindex="${escapeHTML(String(c.outlet))}" title="${escapeHTML(t('pdu.resetConnection'))}" aria-label="${escapeHTML(t('pdu.resetConnection'))}"><i class="fas fa-rotate-left"></i></button>` : ''}</div>
+            ${c.portName ? `<div class="pdu-connection-hint">${escapeHTML(t('pwi.inletNamed', { name: c.portName }))}</div>` : ''}</div>`;
+    }
+    html += `<div class="pwi-sum pwi-sum-${escapeHTML(line.tone)}">${escapeHTML(line.text)}</div>`;
+    if(choices.length){
+        let opts = `<option value="">${escapeHTML(t('pwi.connect'))}</option>`;
+        for(const g of choices){
+            opts += `<optgroup label="${escapeHTML(g.pduName + (g.rackName ? ' — ' + g.rackName : ''))}">`;
+            for(const o of g.outlets){
+                const own = mine.has(g.pduId + '::' + o.index);
+                const taken = o.takenBy && !own;
+                opts += `<option value="${escapeHTML(g.pduId + '::' + o.index)}" ${escapeHTML(own || taken ? 'disabled' : '')}>${escapeHTML(o.label + (own ? ' · ' + t('pwi.thisDevice') : (taken ? ' · ' + o.takenBy : '')))}</option>`;
+            }
+            opts += '</optgroup>';
+        }
+        html += `<label class="pdu-connection-field"><span>${escapeHTML(t('pwi.connectLabel'))}</span><select data-change="power-connect" data-nid="${escapeHTML(n.id)}">${opts}</select></label>`;
+    } else html += `<div class="pwg-empty">${escapeHTML(t('pwi.noPdu'))}</div>`;
+    html += `<div class="pwi-by">${escapeHTML(t('pwi.declared'))}</div>`;
+    inlets.forEach((inlet, index) => { html += _powerInletRowHtml(n, inlet, index); });
+    const addDisabled = inlets.length >= MAX_POWER_INLETS ? 'disabled' : '';
+    html += `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="power-inlet-add" data-nid="${escapeHTML(n.id)}"><i class="fas fa-plus"></i> ${escapeHTML(t('pwi.addInlet'))}</button>`;
     return html + `</div></div></details>`;
 }
 
@@ -1448,7 +1600,7 @@ export function _nodeDeviceChainHtml(n, d){
                     ${typeof _powerLiveHtml==='function' ? _powerLiveHtml(n) : ''}
                 </div></details>`;
             }
-    return { h: h, devSpec: _devSpecHtml, net: _floorNet };
+    return { h: h, devSpec: _devSpecHtml, net: _floorNet, power: _powerInletsSectionHtml(n) };
 }
 
 // Chiamati da app-properties-node (classic), app-properties-port (bundle),

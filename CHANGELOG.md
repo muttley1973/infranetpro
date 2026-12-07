@@ -4,6 +4,7 @@
 
 ### Added
 
+- **A «Power» card for every device that is not a PDU or UPS** (rack and floor): declare its inlets (name, connector, maximum watts, and whether the inlet goes through an external power supply — a wall adapter or an external redundant unit), connect it to a PDU or UPS outlet from the card, and read who powers it — the connection is written on the outlet, so the PDU panel shows the same thing. A sentence says whether every connection sits on the same PDU; PoE from a cable is read too. Nothing is assumed: an undeclared device stays «not documented».
 - **A NetBox import lays floors and rooms out to fit the screen** instead of in one long row, so the framed view comes out about twice as large.
 - **See everything on the floor plan:** a button next to the zoom (or the percentage itself) frames the whole plan, and a project nobody has framed yet (a NetBox import, for one) opens that way when something would be off screen.
 - **Apply model says which one.** Under the field the panel now reads «From the catalogue: …», and adds «changed since» if the port count or the front panel changed afterwards.

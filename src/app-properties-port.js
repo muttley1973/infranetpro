@@ -30,7 +30,7 @@ import { getPassivePortLagInfo, clearPortField, removePortFromLag, togglePortVla
 import { registerClickActions, registerChangeActions, registerBlurActions } from './app-delegation.js';   // ASSE B: handler del pannello PORTA via event delegation (ex on* inline)
 import { _renderRadioProps } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _sharedSegmentHtml } from './app-shared-segment.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
-import { normalizePduOutletCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets } from '../lib/pdu-layout.js';
+import { normalizePduOutletCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, pduOutletSource } from '../lib/pdu-layout.js';
 import { pduConnectionDeviceSelect } from './app-pdu-connection.js';
 import { portLiveHtml, bindPortLive } from './app-port-live.js';   // la card «Lettura dal vivo» (traffico, errori, stato): foglia, non importa app.js
 
@@ -67,14 +67,7 @@ function _pduOutletSelectionParts(selection){
     return nodeId && key ? { nodeId, key } : null;
 }
 
-function _pduOutletSource(node){
-    if(!node) return [];
-    if(Array.isArray(node.powerOutlets)) return node.powerOutlets;
-    if(Array.isArray(node.spec?.powerOutlets)) return node.spec.powerOutlets;
-    if(Array.isArray(node.pduOutlets)) return node.pduOutlets;
-    if(Array.isArray(node.spec?.pduOutlets)) return node.spec.pduOutlets;
-    return [];
-}
+function _pduOutletSource(node){ return pduOutletSource(node); }   // la definizione sta in lib/pdu-layout.js
 
 function _pduOutletEntry(selection, create=false){
     const parts = _pduOutletSelectionParts(selection);

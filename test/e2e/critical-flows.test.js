@@ -4483,7 +4483,10 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       const creati = [];   // vanno cancellati: le prove dopo aprono «il primo progetto» e devono ritrovare quello di prima
       try {
         await p.goto(srv.baseURL, { waitUntil: 'load' });
-        await p.waitForFunction(() => { try { return !!currentProjectId; } catch (e) { return false; } }, null, { timeout: 20000 });
+        // ⚠️ Non basta `currentProjectId`: l'avvio lo scrive PRIMA di caricare il progetto, e quel caricamento sostituirebbe lo stato
+        // appena aperto. Si aspetta il primo disegno, poi un respiro (stessa cautela di `monitorPage`).
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);
         // Due progetti con la stessa scena, larga ben oltre la finestra: uno con la vista di fabbrica, uno con una vista scelta.
         const [mai, scelta] = await p.evaluate(async () => {
           const crea = async (name, floorView) => {
@@ -4541,6 +4544,140 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal(d.vista.zoom, c.vista.zoom);
       } finally {
         await p.evaluate(async (ids) => { for (const i of ids) await fetch('/api/projects/' + i, { method: 'DELETE' }); }, creati).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('scheda «Alimentazione» dell\'apparato: ingressi dichiarati, collegamento scritto SULLA PRESA, giudizio derivato, PoE', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 42 }]; st.currentRack = 'r1';
+          st.nodes = [
+            { id: 'pdu1', type: 'pdu', name: 'PDU-A', rackId: 'r1', rackU: 40, sizeU: 1, pduOutletCount: 4 },
+            { id: 'pdu2', type: 'pdu', name: 'PDU-B', rackId: 'r1', rackU: 41, sizeU: 1, pduOutletCount: 4 },
+            { id: 'srv1', type: 'server', name: 'SRV-01', rackId: 'r1', rackU: 10, sizeU: 2, ports: 2 },
+            { id: 'sw1', type: 'switch', name: 'SW-1', rackId: 'r1', rackU: 20, sizeU: 1, ports: 24 },
+            { id: 'ap1', type: 'ap', name: 'AP-1', x: 400, y: 300 },
+            { id: 'pp1', type: 'patchpanel', name: 'PP-1', rackId: 'r1', rackU: 30, sizeU: 1, ports: 24 },
+          ];
+          st.links = [{ id: 'l1', src: 'sw1-3', dst: 'ap1-1', poe: '802.3at' }];
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Alimentazione prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(400);
+        const scegli = async (nodeId) => {
+          await p.evaluate((n) => { selType = 'node'; selId = n; window._propsExplicit = true; renderProps(); }, nodeId);
+          await p.waitForTimeout(150);
+        };
+        const sezione = () => p.evaluate(() => {
+          const d = document.querySelector('[data-section="power-inlets"]');
+          if (!d) return null;
+          d.open = true;
+          return { tono: [...d.querySelectorAll('.pwi-sum')].map((e) => e.className.replace('pwi-sum ', '')), poe: !!d.querySelector('.pwi-poe'), righe: d.querySelectorAll('.pdu-connection-row').length };
+        });
+
+        // chi ha prese sue, o è passivo, non ha la scheda; un apparato qualunque sì, e parte «non documentato»
+        await scegli('pdu1'); assert.equal(await sezione(), null, 'un PDU ha le sue prese, non gli ingressi');
+        await scegli('pp1'); assert.equal(await sezione(), null, 'un passivo non si alimenta');
+        await scegli('srv1');
+        assert.deepEqual((await sezione()).tono, ['pwi-sum-muted'], 'senza dichiarazioni, niente giudizio');
+        const prima = await p.evaluate(() => nodeById('srv1').powerInlets);
+        assert.equal(prima, undefined, 'aprire la scheda non scrive niente nel documento');
+
+        // due ingressi dichiarati
+        await p.click('[data-act="power-inlet-add"]'); await p.waitForTimeout(100);
+        await p.click('[data-act="power-inlet-add"]'); await p.waitForTimeout(100);
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.selectOption('select[data-ifield="type"] >> nth=0', 'iec-60320-c14');
+        await p.fill('input[data-ifield="maxW"] >> nth=0', '750'); await p.press('input[data-ifield="maxW"] >> nth=0', 'Tab');
+        const ingressi = await p.evaluate(() => nodeById('srv1').powerInlets);
+        assert.equal(ingressi.length, 2);
+        assert.deepEqual([ingressi[0].type, ingressi[0].maxW, ingressi[1].type, ingressi[1].maxW], ['iec-60320-c14', 750, '', null]);
+        assert.equal((await sezione()).tono[0], 'pwi-sum-muted', 'due ingressi dichiarati e nessun collegamento: ancora niente da giudicare');
+
+        // «alimentatore esterno» (adattatore, RPS): dichiarato per ingresso; toglierlo cancella il campo invece di scrivere `false`
+        const esterni = () => p.evaluate(() => ({
+            campo: (nodeById('srv1').powerInlets || []).map((i) => i.external),
+            badge: document.querySelectorAll('[data-section="power-inlets"] .pwi-ext-badge').length,
+            anteprima: (document.querySelector('[data-section="power-inlets"] .props-collapsible-preview') || {}).textContent || '',
+        }));
+        assert.deepEqual((await esterni()).campo, [undefined, undefined], 'di partenza nessun ingresso è esterno e il campo non c\'è');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.check('input[data-ifield="external"] >> nth=1'); await p.waitForTimeout(150);
+        let est = await esterni();
+        assert.deepEqual(est.campo, [undefined, true], 'la spunta scrive true sul SECONDO ingresso, non sul primo');
+        assert.equal(est.badge, 1);
+        assert.match(est.anteprima, /(esterni|external): 1/, 'l\'anteprima chiusa lo dice');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.uncheck('input[data-ifield="external"] >> nth=1'); await p.waitForTimeout(150);
+        est = await esterni();
+        assert.deepEqual(est.campo, [undefined, undefined], 'tolta la spunta il campo sparisce');
+        assert.equal(est.badge, 0);
+        assert.doesNotMatch(est.anteprima, /(esterni|external):/);
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.check('input[data-ifield="external"] >> nth=0'); await p.waitForTimeout(150);
+        assert.deepEqual((await esterni()).campo, [true, undefined], 'e resta quando si cambiano altri campi');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.fill('input[data-ifield="maxW"] >> nth=0', '800'); await p.press('input[data-ifield="maxW"] >> nth=0', 'Tab'); await p.waitForTimeout(100);
+        assert.deepEqual(await p.evaluate(() => { const i = nodeById('srv1').powerInlets[0]; return [i.external, i.maxW]; }), [true, 800]);
+        await p.fill('input[data-ifield="maxW"] >> nth=0', '750'); await p.press('input[data-ifield="maxW"] >> nth=0', 'Tab'); await p.waitForTimeout(100);
+        // il cestino dell'ingresso è rosso e sta SEMPRE in alto a destra della riga, con o senza l'etichetta «esterno»
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        const cestini = await p.evaluate(() => [...document.querySelectorAll('[data-section="power-inlets"] .pwg-del')].map((b) => {
+            const rb = b.getBoundingClientRect(), rh = b.closest('.pdu-connection-head').getBoundingClientRect();
+            const sonda = document.createElement('i'); sonda.style.color = 'var(--fault-color)'; document.body.appendChild(sonda);
+            const rosso = getComputedStyle(sonda).color; sonda.remove();
+            return { fine: Math.round(rh.right - rb.right), colore: getComputedStyle(b).color, rosso };
+        }));
+        assert.equal(cestini.length, 2);
+        for(const c of cestini){
+            assert.ok(c.fine >= 0 && c.fine <= 2, 'il cestino sta contro il bordo destro: ' + c.fine);
+            assert.equal(c.colore, c.rosso, 'il cestino è del colore di guasto');
+        }
+
+        // il collegamento si scrive SULLA PRESA, con lo stesso override del pannello del PDU
+        const collega = async (valore) => { await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; }); await p.selectOption('select[data-change="power-connect"]', valore); await p.waitForTimeout(150); };
+        await collega('pdu1::0');
+        assert.deepEqual(await p.evaluate(() => nodeById('pdu1').powerOutlets[0].connectionOvr), { deviceId: 'srv1', deviceName: 'SRV-01' });
+        assert.equal((await sezione()).tono[0], 'pwi-sum-info', 'uno su due ingressi collegato');
+        await collega('pdu1::2');
+        assert.equal((await sezione()).tono[0], 'pwi-sum-warn', 'due collegamenti sullo stesso PDU');
+        await collega('pdu2::1');
+        assert.equal((await sezione()).tono[0], 'pwi-sum-ok', 'su due PDU diversi');
+        // una presa già tenuta da qualcuno non si può scegliere due volte
+        const occupata = await p.evaluate(() => [...document.querySelectorAll('select[data-change="power-connect"] option')].filter((o) => o.disabled).map((o) => o.value));
+        assert.deepEqual(occupata.sort(), ['pdu1::0', 'pdu1::2', 'pdu2::1']);
+
+        // si toglie dalla scheda (solo ciò che è scritto a mano) e si salta al PDU
+        await p.click('[data-act="pdu-connection-reset"][data-nid="pdu2"]'); await p.waitForTimeout(150);
+        assert.equal(await p.evaluate(() => nodeById('pdu2').powerOutlets[1].connectionOvr), undefined);
+        assert.equal((await sezione()).tono[0], 'pwi-sum-warn');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.click('.pwi-goto >> nth=0'); await p.waitForTimeout(200);
+        assert.equal(await p.evaluate(() => selId), 'pdu1', 'salta al PDU');
+
+        // si toglie un ingresso; l'ultimo toglie anche la lista
+        await scegli('srv1'); await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.click('[data-act="power-inlet-del"] >> nth=0'); await p.waitForTimeout(100);
+        await p.click('[data-act="power-inlet-del"] >> nth=0'); await p.waitForTimeout(100);
+        assert.equal(await p.evaluate(() => nodeById('srv1').powerInlets), undefined);
+
+        // il PoE si legge dal cavo: «l'app lo sa e non lo dice»
+        await scegli('ap1');
+        const ap = await sezione();
+        assert.equal(ap.poe, true, 'AP: PoE dal cavo verso lo switch');
+        assert.equal(ap.tono[0], 'pwi-sum-info', 'via PoE non è «non documentata»');
+        assert.match(await p.evaluate(() => document.querySelector('.pwi-poe').textContent), /802\.3at/);
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
         await p.close();
       }
     });

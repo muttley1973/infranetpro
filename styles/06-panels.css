@@ -516,6 +516,21 @@
            e dice una cosa dello stesso peso — «non c'e' nessun gruppo». Due misure
            incolonnate a 2px di distanza si leggono come un difetto di resa. */
         .pwg-empty { margin:0 0 8px; color:var(--text-muted); font-size:var(--fs-md); line-height:1.35; }
+        /* Scheda «Alimentazione» dell'apparato: didascalie, frase di giudizio (il tono dice solo lo stesso-PDU), salto al PDU. */
+        .pwi-by { margin:10px 0 6px; color:var(--text-muted); font-size:var(--fs-xs); font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+        .pwi-poe { margin-bottom:6px; }
+        .pwi-sum { margin:8px 0; padding:6px 8px; border-left:3px solid var(--panel-border); border-radius:var(--radius-xs); color:var(--text-muted); font-size:var(--fs-md); line-height:1.35; }
+        .pwi-sum-warn { border-left-color:var(--idle-color); color:var(--text-main); background:color-mix(in srgb, var(--idle-color) 10%, transparent); }
+        .pwi-sum-ok { border-left-color:var(--active-color); color:var(--text-main); }
+        .pwi-sum-info { border-left-color:var(--accent); color:var(--text-main); }
+        .pdu-connection-head .pwg-del { margin-left:auto; flex:0 0 auto; color:var(--fault-color); border-color:color-mix(in srgb, var(--fault-color) 50%, var(--panel-border)); }
+        .pdu-connection-head .pwg-del:hover { background:color-mix(in srgb, var(--fault-color) 14%, transparent); border-color:var(--fault-color); }
+        .pdu-connection-fields > .pwi-ext { grid-column:1 / -1; display:flex; align-items:center; gap:6px; min-width:0; color:var(--text-main); font-size:var(--fs-md); cursor:pointer; }
+        .pwi-ext input { margin:0; accent-color:var(--accent); }
+        .pdu-connection-source.pwi-ext-badge { margin-left:8px; color:var(--accent); border-color:color-mix(in srgb, var(--accent) 50%, var(--panel-border)); }
+        .pwi-goto { background:none; border:none; padding:0; color:var(--accent); font:inherit; cursor:pointer; text-align:left; }
+        .pwi-goto:hover { text-decoration:underline; }
+        .pwi-goto:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:var(--radius-xs); }
         .pwg-orphan { display:flex; gap:7px; align-items:flex-start; margin:0 0 8px; padding:6px 8px; border:1px solid color-mix(in srgb, var(--fault-color) 40%, var(--panel-border)); border-radius:var(--radius-sm); background:color-mix(in srgb, var(--fault-color) 7%, transparent); color:var(--text-muted); font-size:var(--fs-sm); }
         .pwg-orphan i { flex:0 0 auto; color:var(--fault-color); margin-top:2px; }
         .pwg-dot.pg-1 { background:var(--pg-1); } .pwg-dot.pg-2 { background:var(--pg-2); }
