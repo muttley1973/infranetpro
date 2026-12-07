@@ -868,6 +868,59 @@
         .pdu-power-outlet.pg-5::before { background:var(--pg-5); } .pdu-power-outlet.pg-6::before { background:var(--pg-6); }
         .pdu-power-outlet.pg-7::before { background:var(--pg-7); } .pdu-power-outlet.pg-8::before { background:var(--pg-8); }
         .pdu-power-outlet:hover { transform:scale(1.5); box-shadow:0 0 6px var(--accent); z-index:102; }
+
+        /* ── RETRO DEL RACK ─────────────────────────────────────────────────────────
+           L'interruttore Fronte/Retro sta nella testata; il retro disegna, per ogni apparato, i suoi ingressi di alimentazione
+           (sagome di lib/power-connector.js) ognuno nel punto scelto, e i cavi fino alle prese del PDU. */
+        .rack-face-toggle { display:inline-flex; flex:0 0 auto; border:1px solid var(--panel-border); border-radius:var(--radius-sm); overflow:hidden; }
+        .rack-face-toggle[hidden], .rack-menu-item[hidden] { display:none; }
+        .rack-face-btn { background:transparent; color:var(--text-muted); border:none; padding:3px 9px; font-size:var(--fs-md); font-weight:600; cursor:pointer; }
+        .rack-face-btn + .rack-face-btn { border-left:1px solid var(--panel-border); }
+        .rack-face-btn:hover { color:var(--text-main); }
+        .rack-face-btn.active { background:color-mix(in srgb, var(--accent) 22%, transparent); color:var(--text-main); }
+        .rack-face-btn:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+        .rear-inlet { position:absolute; transform:translate(-50%, -50%); z-index:3; line-height:0; cursor:grab; touch-action:none; }
+        .rear-inlet .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }   /* mm × scala del rack: v. lib/power-connector.js */
+        .rear-inlet:hover { filter:brightness(1.3); }
+        .rear-inlet.dragging { cursor:grabbing; z-index:60; filter:drop-shadow(0 0 4px var(--accent)); }
+        body.power-link-mode .rear-inlet, body.power-link-mode .rack-device { cursor:crosshair; }
+        body.power-link-mode .rear-inlet.link-start { filter:drop-shadow(0 0 5px var(--idle-color)); }
+        body.power-link-mode .pdu-power-outlet.power-target { box-shadow:0 0 0 2px var(--idle-color); }
+        .pc-body { fill:#1c2128; stroke:#8b949e; stroke-width:1px; vector-effect:non-scaling-stroke; }   /* il contorno resta di 1 px a ogni scala */
+        .pc-hole { fill:#0b0e12; }
+        .pc-fill { fill:#1c2128; stroke:none; }
+        .pc-pin { fill:#d0d7de; }
+        .pc-hot { fill:#8b949e; }
+        .pc-pos { fill:var(--fault-color); stroke:#8b949e; stroke-width:1px; vector-effect:non-scaling-stroke; }
+        .pc-neg { fill:#30363d; stroke:#8b949e; stroke-width:1px; vector-effect:non-scaling-stroke; }
+        .pc-slot { fill:none; stroke:#0b0e12; stroke-width:1.5px; vector-effect:non-scaling-stroke; stroke-linecap:round; }
+        .pc-unknown .pc-body { stroke-dasharray:2 2; }
+        .rear-inlet.external .pc-body { stroke:var(--accent); }
+        /* Il cavo NON prende il mouse: parte dal centro del connettore e dalla presa, e ne coprirebbe il clic (spostare, tirare un cavo). */
+        .power-cable { fill:none; stroke-width:2.6; stroke-linecap:round; opacity:.92; pointer-events:none; }
+        .power-cable.pf-0 { stroke:var(--idle-color); color:var(--idle-color); }
+        .power-cable.pf-1 { stroke:var(--accent); color:var(--accent); }
+        .power-cable.pf-2 { stroke:var(--active-color); color:var(--active-color); }
+        .power-cable.imported { stroke-dasharray:6 3; }
+        .power-cable.selected { stroke-width:4; opacity:1; filter:drop-shadow(0 0 4px currentColor); }
+        /* L'area di clic sta solo nel tratto di mezzo: agli estremi restano l'ingresso (si trascina) e la presa (si seleziona). */
+        .power-cable-hit { fill:none; stroke:transparent; stroke-width:12; stroke-linecap:round; pointer-events:stroke; cursor:pointer; }
+        /* Un cavo il cui altro capo e' in un altro rack (l'altro strato dell'armadio): il capo che si vede e' tratteggiato, un tratto esce dal telaio
+           con una freccia, e un elenco in basso dice a chi va. */
+        .rear-inlet.xlayer, .pdu-power-outlet.xlayer { outline:1.5px dashed var(--accent); outline-offset:2px; }
+        .power-cable.xlayer { stroke:var(--accent); color:var(--accent); stroke-dasharray:4 3; stroke-width:1.6; }
+        .power-xl { cursor:pointer; pointer-events:all; }
+        .power-xl circle { fill:var(--accent); stroke:#fff; stroke-width:1px; vector-effect:non-scaling-stroke; }
+        .power-xl path { fill:none; stroke:#fff; stroke-width:1.6px; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
+        #rack-view { position:relative; }
+        .rack-xlayer { position:absolute; left:10px; bottom:10px; z-index:35; max-width:62%; display:grid; gap:2px; padding:6px 9px; background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:var(--radius-md); font-size:var(--fs-md); box-shadow:0 6px 18px rgba(0,0,0,.4); }
+        .rack-xlayer[hidden] { display:none; }
+        .rack-xlayer-title { color:var(--text-muted); font-size:var(--fs-xs); font-weight:600; text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+        .xl-item { display:flex; align-items:center; gap:6px; padding:2px 0; background:none; border:none; color:var(--accent); font:inherit; text-align:left; cursor:pointer; }
+        .xl-item:hover { text-decoration:underline; }
+        .power-cable-x { cursor:pointer; pointer-events:all; }
+        .power-cable-x circle { fill:var(--fault-color); stroke:#fff; stroke-width:1px; vector-effect:non-scaling-stroke; }
+        .power-cable-x path { fill:none; stroke:#fff; stroke-width:1.6px; stroke-linecap:round; vector-effect:non-scaling-stroke; }
         .pdu-power-outlet.active:hover { box-shadow:0 0 9px var(--active-color); }
         .pdu-power-outlet.active { background:var(--active-color); border-color:var(--active-color); box-shadow:0 0 5px var(--active-color); }
         .pdu-power-outlet.fault { background:var(--fault-color); border-color:var(--fault-color); box-shadow:0 0 5px var(--fault-color); }

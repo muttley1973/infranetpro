@@ -22,6 +22,8 @@ import { repairUnsafeIds } from '../lib/id-safety.js';   // un id è un nome, no
 import { nodeIdMax, mergeNodeIdSeq, nextNodeIdFor } from '../lib/node-ids.js';   // un numero di id dato non si ridà più (state.idSeq): la Time Machine accoppia per id
 import { identityLockFlag } from '../lib/identity-reconcile.js';   // modello/matricola/firmware: scritti a mano, il loro lucchetto si chiude
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: chiamate prima bare-global
+import { rackFace, drawPowerCables, clearAwayList } from './app-rear-view.js';
+import { frontOf, applyLegacyImportedPairs } from '../lib/rack-pair.js';   // la coppia di rack davanti + dietro   // il retro del rack: ci sono solo i cavi di alimentazione
 import { renderProps } from './app-properties.js';   // idem
 import { showAlert, saveProject } from './app-core.js';   // saveProject: ASSE B, scorciatoia Ctrl+S (ex win.saveProject)
 import { createSnapshot } from './app-snapshots.js';   // snapshot pre-import (ciclo benigno: solo a runtime)
@@ -279,7 +281,7 @@ export function _buildDefaultState() {
 function _wlRackIconAnchor(pid){
     const n = getNodeByPortId(pid);
     if(n && TYPES[n.type]?.isRack && n.rackId)
-        return document.querySelector(`.floor-rack[data-rackid="${n.rackId}"]`);
+        return document.querySelector(`.floor-rack[data-rackid="${frontOf(state.racks, n.rackId)}"]`);   // coppia: il segnaposto e' quello del rack davanti
     return null;
 }
 
@@ -582,6 +584,9 @@ export function _migrateState(s) {
     if (s.racks.length && !s.racks.some(r => r && r.id === s.currentRack)) {
         s.currentRack = s.racks[0].id;
     }
+    // I rack «nb-rack-N» e «nb-rack-N-rear» di un import fatto prima del legame sono GIA' una coppia (stesso riferimento a NetBox):
+    // si dichiara, una volta, e un progetto riaperto la ritrova. Un progetto fatto a mano non si indovina.
+    applyLegacyImportedPairs(s.racks);
     if (!s.floorView) s.floorView = {x:0,y:0,zoom:1};
     if (!s.rackView)  s.rackView  = {zoom:1};
     if (!s.uiColors)  s.uiColors  = {floorBg:'#0d1117',rackBg:'#ffffff'};
@@ -784,7 +789,8 @@ export function bindEventsOnce() {
             if (typeof _routingLinkId !== 'undefined' && _routingLinkId &&
                 typeof _exitRoutingMode === 'function') { _exitRoutingMode(); return; }
             if (lagSelMode) { cancelLag(); return; }
-            if (linkStart) { _cancelLink(); renderCables(); return; }
+            if (linkStart || store._powerLink) { _cancelLink(); renderCables(); return; }   // anche il cavo di alimentazione dal retro del rack
+            if (store._rearCable) { store._rearCable = null; renderCables(); return; }       // e il cavo di alimentazione selezionato sul retro
             // Esc senza link/lag attivo: deseleziona qualunque elemento
             // (porta/nodo/link/rack) e pulisci eventuali highlight topologici.
             // Convenzione UX: Esc = "annulla / esci dalla selezione corrente".
@@ -1518,6 +1524,15 @@ function _renderCablesNow(){
     // dedotto verso estremi mai verificati resterebbe altrimenti sempre "fantasma".
     // Calcolato UNA volta per render.
     const _proofOn = (typeof cableProof==='function') && state.nodes.some(n=>n&&n.proof);
+
+    // RETRO del rack: ci sono solo i cavi di alimentazione, derivati dalle prese dei PDU. Le porte di rete stanno sul fronte, quindi
+    // nessun cavo di rete da disegnare qui (e il banner dei cavi fra rack non ha senso).
+    if(rackFace()!=='rear') clearAwayList();
+    if(rackFace()==='rear'){
+        drawPowerCables(rov, vp, getRackCablePath);
+        if(banner) banner.classList.remove('show');
+        return;
+    }
 
     // --- Cavi normali (stessa posizione logica) ---
     state.links.forEach(l=>{

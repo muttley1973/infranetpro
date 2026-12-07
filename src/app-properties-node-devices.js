@@ -18,9 +18,9 @@ import { escapeHTML } from './app-util.js';
 import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml, _buildNetAccessHtml, _powerLiveHtml, renderProps } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
-import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
+import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, powerCables, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
 import { MAX_POWER_GROUPS, powerGroups, powerGroupView, nextGroupId, normalizeGroupId, normalizeSwitching, normalizeBackup } from '../lib/power-groups.js';   // gruppi di prese: due assi soli, dichiarati
-import { nodeById, getNodeByPortId, getNodeDisplayName, markDirty, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
+import { nodeById, getNodeByPortId, getNodeDisplayName, markDirty, pushHistory, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
 import { renderAll } from './app-render-core.js';
 import { selectAndFocusNode } from './app-search-zoom-rack.js';   // «Vai al PDU» dalla scheda Alimentazione: seleziona e inquadra
 import { _effPortVlan, setEndpointVlan } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup + (ASSE B) setEndpointVlan (ex onchange)
@@ -358,6 +358,55 @@ function connectToPduOutlet(nodeId, value){
     if(cut < 0 || !nodeById(nodeId)) return;
     const index = Number.parseInt(text.slice(cut + 2), 10);
     if(Number.isInteger(index)) setPduConnectionField(text.slice(0, cut), index, 'deviceId', nodeId);
+}
+
+// Il cavo tirato dal RETRO del rack (src/app-rear-pointer.js): scrive SULLA PRESA, come la scheda, con UNA foto per l'annulla e
+// UN ridisegno. Una presa tenuta da un altro apparato (o da un altro ingresso dello stesso) non si ruba: si dice di chi è.
+// Se questo ingresso era già su un'altra presa SCRITTA A MANO, quella si libera (il cavo si sposta); un collegamento che viene
+// dal DCIM non si tocca da qui.
+export function connectPowerInlet(nodeId, inletIndex, pduId, outletIndex){
+    const dev = nodeById(nodeId), holder = nodeById(pduId);
+    if(!dev || !holder || !hasPowerOutlets(holder.type)) return { ok:false, reason:'target' };
+    const inlet = normalizeInlets(dev)[inletIndex];
+    if(!inlet) return { ok:false, reason:'inlet' };
+    const here = pduOutletConnection(_pduOutletSource(holder)[outletIndex]);
+    if(here.connected){
+        const sameDevice = String(here.deviceId || '') === String(dev.id) || (here.deviceName && String(here.deviceName).trim().toLowerCase() === String(getNodeDisplayName(dev) || dev.name || '').trim().toLowerCase());
+        const sameInlet = sameDevice && String(here.portName || '').trim().toLowerCase() === String(inlet.label || '').trim().toLowerCase();
+        if(sameInlet) return { ok:true, unchanged:true };
+        return { ok:false, reason:'taken', who: here.deviceName || here.portName || '?' };
+    }
+    pushHistory();
+    for(const row of powerCables(store.state, dev.rackId)){
+        if(row.nodeId !== dev.id || row.inletIndex !== inletIndex || !row.manual) continue;
+        const old = nodeById(row.pduId);
+        if(old && Array.isArray(old.powerOutlets) && old.powerOutlets[row.outlet]) delete old.powerOutlets[row.outlet].connectionOvr;
+    }
+    const outlet = _ensurePduOutletEntry(holder, outletIndex);
+    if(!outlet) return { ok:false, reason:'target' };
+    outlet.connectionOvr = { deviceId: String(dev.id), deviceName: String(getNodeDisplayName(dev) || dev.name || dev.hostname || dev.id) };
+    if(inlet.label) outlet.connectionOvr.portName = inlet.label;
+    markDirty();
+    _pduConnectionRerender();
+    return { ok:true };
+}
+
+// Togliere il cavo dal RETRO del rack: come sul fronte, una foto per l'annulla e il collegamento sparisce. Si toglie solo quello
+// SCRITTO A MANO; uno che viene dal DCIM non si cancella da qui (si cambia nel DCIM). Se sulla presa c'era anche un dato
+// importato, tolto il manuale torna quello (`stillImported`).
+export function removePowerCable(pduId, outletIndex){
+    const holder = nodeById(pduId);
+    if(!holder || !hasPowerOutlets(holder.type)) return { ok:false, reason:'target' };
+    const c = pduOutletConnection(_pduOutletSource(holder)[outletIndex]);
+    if(!c.connected) return { ok:false, reason:'none' };
+    if(!c.manual) return { ok:false, reason:'imported' };
+    const outlet = _ensurePduOutletEntry(holder, outletIndex);
+    if(!outlet) return { ok:false, reason:'target' };
+    pushHistory();
+    delete outlet.connectionOvr;
+    markDirty();
+    _pduConnectionRerender();
+    return { ok:true, stillImported: pduOutletConnection(_pduOutletSource(holder)[outletIndex]).connected };
 }
 
 function _powerGoto(nodeId){

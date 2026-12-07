@@ -597,7 +597,8 @@ test('rack bifacciale → 2 rack InfraNet (fronte + "· retro"), device assegnat
   assert.equal(state.racks.length, 2);
   assert.deepEqual(byId('nb-rack-30'), { id: 'nb-rack-30', name: 'MDF', srcRack: 30, sizeU: 42, x: 120, y: 120 });
   // ⚠️ I due lati di un bifacciale portano lo STESSO riferimento: di la' e' un rack solo.
-  assert.deepEqual(byId('nb-rack-30-rear'), { id: 'nb-rack-30-rear', name: 'MDF · retro', srcRack: 30, sizeU: 42, x: 340, y: 120 });
+  // ...e il dietro dichiara il suo davanti (lib/rack-pair.js): e' una COPPIA, non due rack che si somigliano.
+  assert.deepEqual(byId('nb-rack-30-rear'), { id: 'nb-rack-30-rear', name: 'MDF · retro', rearOf: 'nb-rack-30', srcRack: 30, sizeU: 42, x: 340, y: 120 });
   const sw = state.nodes.find(n => n.id === 'nb-dev-100');
   const pp = state.nodes.find(n => n.id === 'nb-dev-200');
   assert.equal(sw.rackId, 'nb-rack-30'); assert.equal(sw.rackU, 40);        // fronte

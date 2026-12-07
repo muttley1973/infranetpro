@@ -31,6 +31,8 @@ import { _hasSnmpIntegration, _renderV3PendingChip, _v3NeedsCreds, _snmpIsStale 
 import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { nodePresenceClass } from '../lib/presence.js';
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
+import { rackFace, rearInletsHtml } from './app-rear-view.js';
+import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro ha UN segnaposto sulla planimetria   // il retro del rack: gli ingressi di alimentazione dove stanno davvero
 
 // «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
 function _ttMarks() { const tt = store._timeTravel; return tt && tt.only ? tt.marks : null; }
@@ -473,6 +475,8 @@ function _renderAllNow(){
     if(typeof _renderV3PendingChip === 'function') _renderV3PendingChip();
     const fS=document.getElementById('floor-structures'), fI=document.getElementById('floor-items');
     const ch=document.getElementById('rack-chassis'), bg=document.getElementById('floor-bg-img');
+    const _rear = rackFace() === 'rear';   // quale faccia del rack si guarda
+    if(ch) ch.classList.toggle('rack-rear', _rear);
     const rs=getRackSize();
     applyUiColors();
     // Altezza U in scala (var --ru-h via rackUPx). border-top:8 + border-bottom:19 = 27px
@@ -581,6 +585,9 @@ function _renderAllNow(){
             // che aveva, invece di vederselo sostituire da otto prese inventate.
             if(rendersOutletGrid(n)){
                 pts=_pduPowerGridHtml(n,sU)+_pduManagementHtml(n)+_pduAuxiliaryHtml(n);
+            } else if(_rear){
+                // Il RETRO: niente porte di rete (stanno sul fronte), solo gli ingressi di alimentazione dichiarati.
+                pts=rearInletsHtml(n,rackUPx());
             } else if(pc>0 || _fiberSlotRows(n, pc)){   // (un cassetto composto di sole lastre ha 0 porte ma ha slot da disegnare)
                 const _fpState=_frontPanelState(n, pc);
                 const sharedMediaSlots=new Set(_frontPanelSharedSlots(n, pc));
@@ -785,7 +792,8 @@ function _renderAllNow(){
             // Skin pannello custom: se presente e valida, sostituisce il layout
             // porte generato. Fallback TOTALE al generato se assente.
             let _hasSkin = false;
-            if(typeof _panelSkinRackHtml==='function'){ const _skin=_panelSkinRackHtml(n); if(_skin){ pts=_skin; _hasSkin=true; } }
+            if(!_rear && typeof _panelSkinRackHtml==='function'){ const _skin=_panelSkinRackHtml(n); if(_skin){ pts=_skin; _hasSkin=true; } }   // la skin è un frontale: sul retro non c'è
+            if(_rear) _clsDev += ' rear-face';
             // Con la skin: niente padding/bordo del device → l'artwork riempie tutto
             // il box (in scala 1U) e la cornice la disegna l'SVG stesso.
             if(_hasSkin) _clsDev += ' has-skin';
@@ -799,7 +807,7 @@ function _renderAllNow(){
                 // (el.title, gia' valorizzato con hostname/nome/IP). Senza skin
                 // resta com'era.
                 const _labelHtml = _hasSkin ? '' : `<div class="rack-label${_stackCls}">${escapeHTML(n.name)}${_l3Badge}${_v3Badge}</div>`;
-                _htmlDev=`${pts}${_labelHtml}${_radioPortHtml(n)}`;
+                _htmlDev=`${pts}${_labelHtml}${_rear ? '' : _radioPortHtml(n)}`;
             }
             vociCH.push({ key:String(n.id), className:_clsDev, cssText:_cssDev, title:(_ttHint(n.id) ? (_fullHoverInfo ? _fullHoverInfo + '\n\n' : '') + _ttHint(n.id) : (_fullHoverInfo||'')), html:_htmlDev });
         }
@@ -813,6 +821,7 @@ function _renderAllNow(){
     // ---- Icone rack sulla planimetria ----------------------------------------
     store.state.racks.forEach(rack=>{
         if(rack.x===undefined||rack.y===undefined) return;
+        if(frontOf(store.state.racks, rack.id) !== rack.id) return;   // il dietro di una coppia non ha un segnaposto suo
         _buildRackIconEl(rack, fI);
     });
 
@@ -952,6 +961,7 @@ function _renderFloorNow(){
     // era una copia riga per riga — la classe twin-renderer, di nuovo)
     store.state.racks.forEach(rack => {
         if(rack.x===undefined || rack.y===undefined) return;
+        if(frontOf(store.state.racks, rack.id) !== rack.id) return;   // il dietro di una coppia non ha un segnaposto suo
         _buildRackIconEl(rack, fI);
     });
     // Topology overlay deve girare DOPO layout (usa offsetWidth/Height)

@@ -564,15 +564,27 @@
                 </div>
             </div>
 
+            <div id="rack-xlayer" class="rack-xlayer" hidden></div>
             <div id="rack-viewport" onwheel="handleRackZoom(event)" onscroll="renderCables()">
                 <div class="rack-header rack-header-floating">
                     <select id="rack-select" data-change="rack-select"></select>
+                    <div class="rack-face-toggle" id="rack-side-toggle" role="group" hidden>
+                        <button type="button" class="rack-face-btn active" data-act="rack-side" data-side="front" aria-pressed="true" data-tip="Strato davanti: gli apparati montati davanti">F</button>
+                        <button type="button" class="rack-face-btn" data-act="rack-side" data-side="rear" aria-pressed="false" data-tip="Strato dietro: gli apparati montati dietro">R</button>
+                    </div>
+                    <div class="rack-face-toggle" id="rack-face-toggle" role="group">
+                        <button type="button" class="rack-face-btn active" data-act="rack-face" data-face="front" aria-pressed="true" data-i18n="rack.face.front" data-i18n-tip="rack.face.frontTip" data-tip="Pannello frontale degli apparati: porte e LED">Frontale</button>
+                        <button type="button" class="rack-face-btn" data-act="rack-face" data-face="rear" aria-pressed="false" data-i18n="rack.face.rear" data-i18n-tip="rack.face.rearTip" data-tip="Retro del rack: trascina un ingresso per metterlo dov&#8217;è davvero; tasto destro da un ingresso a una presa del PDU per tirare il cavo">Posteriore</button>
+                    </div>
                     <div id="rack-menu-wrap" style="position:relative">
                         <button class="toolbar-btn" id="rack-menu-btn" style="margin:0;padding:3px 9px" data-act="rack-menu-toggle" data-tip="Gestione rack">
                             <i class="fas fa-server"></i> Rack <i class="fas fa-chevron-down" style="font-size:0.62rem;opacity:.7;margin-left:4px"></i>
                         </button>
                         <div id="rack-menu-dropdown" class="rack-menu-dropdown" style="display:none">
                             <button class="rack-menu-item" data-act="rack-add"><i class="fas fa-plus"></i> <span data-i18n="rack.new">Nuovo rack</span></button>
+                            <button class="rack-menu-item" data-act="rack-add-pair" data-i18n-tip="rack.newPairTip" data-tip="Due strati della stessa altezza: gli apparati montati davanti e quelli montati dietro"><i class="fas fa-clone"></i> <span data-i18n="rack.newPair">Nuovo rack fronte + retro</span></button>
+                            <button class="rack-menu-item" id="btn-rack-add-rear" data-act="rack-add-rear" data-i18n-tip="rack.addRearTip" data-tip="Affianca a questo rack uno strato dietro, della stessa altezza"><i class="fas fa-layer-group"></i> <span data-i18n="rack.addRear">Aggiungi il retro</span></button>
+                            <button class="rack-menu-item" id="btn-rack-unlink-rear" data-act="rack-unlink-rear" hidden data-i18n-tip="rack.unlinkRearTip" data-tip="I due strati tornano due rack indipendenti: niente si perde"><i class="fas fa-link-slash"></i> <span data-i18n="rack.unlinkRear">Scollega il retro</span></button>
                             <button class="rack-menu-item" data-act="rack-rename"><i class="fas fa-pen"></i> <span data-i18n="rack.rename">Rinomina rack</span></button>
                             <div class="rack-menu-size-row">
                                 <span data-i18n="rack.size">Dimensione</span>

@@ -4682,6 +4682,412 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }
     });
 
+    await t.test('retro del rack: Fronte/Retro, ingressi in scala vera, si trascinano dentro l\'apparato, il cavo (tasto destro) fino al PDU si scrive SULLA PRESA', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 12 }]; st.currentRack = 'r1';
+          const mk = (nid, type, name, u, sz, extra) => Object.assign({ id: nid, type, name, rackId: 'r1', rackU: u, sizeU: sz, ports: type === 'server' ? 2 : 24 }, extra || {});
+          st.nodes = [
+            mk('pdu1', 'pdu', 'PDU-A', 12, 1, { pduOutletCount: 8 }),
+            mk('pdu2', 'pdu', 'PDU-B', 11, 1, { pduOutletCount: 8 }),
+            mk('srv1', 'server', 'SRV-01', 8, 2, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }, { label: 'PSU 2', type: 'iec-60320-c20', external: true }] }),
+            mk('srv2', 'server', 'SRV-02', 6, 1, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }] }),
+            mk('sw1', 'switch', 'SW-1', 4, 1),
+          ];
+          const dev = (nid, name, port) => ({ connectionOvr: { deviceId: nid, deviceName: name, portName: port } });
+          st.nodes[0].powerOutlets = [dev('srv1', 'SRV-01', 'PSU 1'), { name: 'P2' }, dev('srv2', 'SRV-02', 'PSU 1')];
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Retro prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+        const centro = async (sel) => { const b = await p.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+        const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
+
+        const retiPrima = await p.evaluate(() => JSON.stringify(state.links));   // il progetto di prova ha i suoi cavi di rete
+        // di partenza si vede il FRONTE: porte, nessun ingresso disegnato
+        assert.equal(await p.locator('.rear-inlet').count(), 0);
+        assert.ok(await p.locator('.rack-device[data-id="srv1"] [data-pid]').count() > 0, 'il fronte ha le porte');
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#rack-face-toggle button')].map((b) => b.getAttribute('aria-pressed'))), ['true', 'false']);
+
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
+        assert.equal(await p.locator('.rack-device[data-id="srv1"] [data-pid]').count(), 0, 'sul retro non ci sono le porte di rete');
+        assert.equal(await p.locator('.rear-inlet').count(), 3, 'tre ingressi dichiarati, tre sagome');
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] .rear-inlet').count(), 0, 'chi non ne ha dichiarati non ne mostra');
+        assert.equal(await p.locator('.power-cable').count(), 2, 'i due collegamenti scritti sulle prese sono disegnati come cavi');
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#rack-face-toggle button')].map((b) => b.getAttribute('aria-pressed'))), ['false', 'true']);
+        assert.ok(await p.evaluate(() => document.getElementById('rack-chassis').classList.contains('rack-rear')));
+
+        // SCALA VERA: un C14 è 28 × 20 mm e 1U è 44,45 mm, quindi alto meno di metà di una U e largo ~63% della sua altezza
+        const mis = await p.evaluate(() => {
+          const ru = rackUPx();
+          const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { w: b.width, h: b.height }; };
+          return { ru, c14: r('.rear-inlet[data-pinlet="srv1:0"] .pc-svg'), c20: r('.rear-inlet[data-pinlet="srv1:1"] .pc-svg') };
+        });
+        const k = mis.ru / 44.45;
+        assert.ok(Math.abs(mis.c14.w - 28 * k) < 0.6 && Math.abs(mis.c14.h - 20 * k) < 0.6, 'C14 in scala: ' + JSON.stringify(mis.c14) + ' attesi ' + (28 * k).toFixed(1) + ' x ' + (20 * k).toFixed(1));
+        assert.ok(Math.abs(mis.c20.w - 32.5 * k) < 0.6 && Math.abs(mis.c20.h - 24.5 * k) < 0.6, 'C20 in scala: ' + JSON.stringify(mis.c20));
+        assert.ok(mis.c14.h < mis.ru / 2, 'un C14 sta in meno di metà di una U');
+        assert.ok(mis.c20.w > mis.c14.w, 'un C20 è più grande di un C14');
+
+        // TRASCINARE (tasto sinistro): l'ingresso va dove lo si lascia, in frazione della scatola, dentro i limiti
+        const dev1 = await p.locator('.rack-device[data-id="srv1"]').boundingBox();
+        const a = await centro('.rear-inlet[data-pinlet="srv1:0"]');
+        await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(a.x - 30, a.y, { steps: 4 });
+        await p.mouse.move(dev1.x + dev1.width * 0.25, dev1.y + dev1.height * 0.4, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+        let inl = (await nodo('srv1')).powerInlets;
+        assert.ok(Math.abs(inl[0].x - 0.25) < 0.01 && Math.abs(inl[0].y - 0.4) < 0.01, 'posizione scritta: ' + inl[0].x + ', ' + inl[0].y);
+        assert.equal(inl[1].x, undefined, 'l\'altro ingresso non si e\' mosso e non ha un campo');
+        assert.equal(inl[0].type, 'iec-60320-c14', 'gli altri campi dell\'ingresso restano');
+        const a2 = await centro('.rear-inlet[data-pinlet="srv1:0"]');
+        assert.ok(Math.abs(a2.x - (dev1.x + dev1.width * 0.25)) < 1.5, 'e il disegno sta li\'');
+        await p.mouse.move(a2.x, a2.y); await p.mouse.down(); await p.mouse.move(dev1.x - 500, dev1.y - 500, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(250);
+        inl = (await nodo('srv1')).powerInlets;
+        assert.ok(inl[0].x >= 0.06 - 1e-9 && inl[0].y >= 0.22 - 1e-9, 'trascinato fuori dalla scatola: resta dentro i limiti (' + inl[0].x + ', ' + inl[0].y + ')');
+        // un click senza trascinare non sposta niente
+        const prima = JSON.stringify((await nodo('srv1')).powerInlets);
+        const c1 = await centro('.rear-inlet[data-pinlet="srv1:1"]');
+        await p.mouse.click(c1.x, c1.y); await p.waitForTimeout(200);
+        assert.equal(JSON.stringify((await nodo('srv1')).powerInlets), prima, 'un click non scrive');
+        // annulla: la foto è presa PRIMA dello spostamento
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.ok(Math.abs((await nodo('srv1')).powerInlets[0].x - 0.25) < 0.01, 'Ctrl+Z riporta l\'ingresso dov\'era');
+
+        // IL CAVO (tasto destro dall'ingresso alla presa): si scrive SULLA PRESA, col nome dell'ingresso
+        const b = await centro('.rear-inlet[data-pinlet="srv2:0"]');
+        const p5 = await centro('.rack-device[data-id="pdu2"] .pdu-power-outlet:nth-child(5)');
+        await p.mouse.move(b.x, b.y); await p.mouse.down({ button: 'right' });
+        await p.mouse.move(b.x - 50, b.y - 30, { steps: 4 }); await p.mouse.move(p5.x, p5.y, { steps: 6 });
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-mode')), true, 'cavo in mano');
+        assert.equal(await p.locator('.pdu-power-outlet.power-target').count(), 1, 'la presa sotto il puntatore si evidenzia');
+        assert.notEqual(await p.evaluate(() => document.getElementById('temp-link-rack').getAttribute('d')), '', 'la linea elastica segue il puntatore');
+        await p.mouse.up({ button: 'right' }); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('pdu2')).powerOutlets[4].connectionOvr, { deviceId: 'srv2', deviceName: 'SRV-02', portName: 'PSU 1' });
+        assert.equal((await nodo('pdu1')).powerOutlets[2].connectionOvr, undefined, 'il cavo si SPOSTA: la presa di prima si libera');
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-mode')), false);
+        assert.equal(await p.locator('.power-cable').count(), 2, 'sempre due cavi: uno e\' stato spostato');
+        assert.equal(await p.evaluate(() => JSON.stringify(state.links)), retiPrima, 'nessun cavo di rete nuovo: il collegamento sta sulla presa');
+
+        // una presa già usata non si ruba: si dice di chi è, e niente cambia
+        const c = await centro('.rear-inlet[data-pinlet="srv1:1"]');
+        const p1 = await centro('.rack-device[data-id="pdu1"] .pdu-power-outlet:nth-child(1)');
+        await p.mouse.move(c.x, c.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(p1.x, p1.y, { steps: 6 }); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('pdu1')).powerOutlets[0].connectionOvr, { deviceId: 'srv1', deviceName: 'SRV-01', portName: 'PSU 1' }, 'la presa P1 e\' ancora di SRV-01 PSU 1');
+        assert.match(await p.evaluate(() => document.body.innerText), /P1.*SRV-01|SRV-01.*P1/, 'il messaggio dice di chi e\' la presa');
+
+        // rilasciato fuori da una presa il cavo si annulla; Esc lo annulla in ogni momento
+        await p.mouse.move(c.x, c.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(c.x - 90, c.y - 40, { steps: 4 }); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(200);
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-mode')), false, 'rilasciato nel vuoto: annullato');
+        await p.mouse.move(c.x, c.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(c.x - 40, c.y - 20, { steps: 3 });
+        await p.keyboard.press('Escape');
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-mode')), false, 'Esc annulla subito, prima ancora del rilascio');
+        await p.mouse.up({ button: 'right' });
+        assert.equal(await p.evaluate(() => document.getElementById('temp-link-rack').getAttribute('d')), '', 'e toglie la linea elastica');
+
+        // la scheda «Alimentazione» legge lo stesso fatto dall'altro lato
+        await p.evaluate(() => { selType = 'node'; selId = 'srv2'; window._propsExplicit = true; renderProps(); });
+        await p.waitForTimeout(150);
+        assert.match(await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); d.open = true; return d.textContent; }), /PDU-B/, 'la scheda di SRV-02 dice PDU-B: stesso dato');
+
+        // di nuovo il fronte: le porte tornano, gli ingressi spariscono
+        await p.evaluate(() => switchRightTab('rack')); await p.waitForTimeout(300);   // la scheda Proprietà ha preso il posto del rack
+        await p.click('[data-act="rack-face"][data-face="front"]'); await p.waitForTimeout(400);
+        assert.equal(await p.locator('.rear-inlet').count(), 0);
+        assert.ok(await p.locator('.rack-device[data-id="srv1"] [data-pid]').count() > 0);
+        assert.equal(await p.locator('.power-cable').count(), 0, 'i cavi di alimentazione stanno solo sul retro');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('retro del rack: il cavo si seleziona con un clic e si toglie con Canc o col badge rosso, come sul fronte; uno importato dal DCIM no', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 12 }]; st.currentRack = 'r1';
+          const mk = (nid, type, name, u, sz, extra) => Object.assign({ id: nid, type, name, rackId: 'r1', rackU: u, sizeU: sz, ports: 2 }, extra || {});
+          st.nodes = [
+            mk('pdu1', 'pdu', 'PDU-A', 12, 1, { pduOutletCount: 8 }),
+            mk('pdu2', 'pdu', 'PDU-B', 11, 1, { pduOutletCount: 8 }),
+            mk('srv1', 'server', 'SRV-01', 8, 2, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }, { label: 'PSU 2', type: 'iec-60320-c14', x: 0.5, y: 0.5 }] }),
+            mk('srv2', 'server', 'SRV-02', 5, 1, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }] }),
+          ];
+          const dev = (nid, name, port) => ({ connectionOvr: { deviceId: nid, deviceName: name, portName: port } });
+          st.nodes[0].powerOutlets = [dev('srv1', 'SRV-01', 'PSU 1'), dev('srv2', 'SRV-02', 'PSU 1')];
+          st.nodes[1].powerOutlets = [{ connectedTo: { deviceName: 'SRV-01', portName: 'PSU 2' } }];   // importato dal DCIM
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Retro cavi prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+        const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
+        const stato = () => p.evaluate(() => ({
+          cavi: document.querySelectorAll('.power-cable').length,
+          scelti: document.querySelectorAll('.power-cable.selected').length,
+          badge: document.querySelectorAll('.power-cable-x').length,
+          testo: document.body.innerText,
+        }));
+        const meta = (pdu, outlet) => p.evaluate(([a, b]) => {
+          const el = document.querySelector('.power-cable-hit[data-pdu="' + a + '"][data-outlet="' + b + '"]');
+          const pt = el.getPointAtLength(el.getTotalLength() / 2), m = el.getScreenCTM();
+          return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f };
+        }, [pdu, outlet]);
+
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
+        assert.equal((await stato()).cavi, 3, 'due cavi a mano e uno importato');
+        assert.equal(await p.locator('.power-cable-hit').count(), 3, 'ognuno ha la sua area di clic');
+        assert.equal((await stato()).scelti, 0);
+
+        // l'area di clic NON copre gli estremi: sul centro dell'ingresso il bersaglio e' l'ingresso, non il cavo
+        const ing = await p.locator('.rear-inlet[data-pinlet="srv1:0"]').boundingBox();
+        assert.equal(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('.rear-inlet'), [ing.x + ing.width / 2, ing.y + ing.height / 2]), true, 'il centro dell\'ingresso resta dell\'ingresso');
+
+        // un clic sul cavo lo seleziona (si accende) e compare il badge rosso; un cavo importato non ha il badge
+        let m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
+        let s = await stato();
+        assert.deepEqual([s.scelti, s.badge], [1, 1], 'un cavo scelto, col suo badge');
+        assert.equal(await p.evaluate(() => document.querySelector('.power-cable.selected').getAttribute('class').includes('pf-')), true);
+        m = await meta('pdu2', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
+        s = await stato();
+        assert.deepEqual([s.scelti, s.badge], [1, 0], 'si sceglie un cavo solo alla volta, e quello importato non ha il badge');
+
+        // Canc su un cavo importato: non si toglie, e lo si dice
+        await p.keyboard.press('Delete'); await p.waitForTimeout(250);
+        s = await stato();
+        assert.equal(s.cavi, 3, 'il cavo del DCIM e\' ancora li\'');
+        assert.match(s.testo, /non si toglie da qui|cannot be removed from here/, 'e il messaggio dice perche\'');
+        assert.doesNotMatch(s.testo, /Tolto il cavo scritto a mano|hand-written cable is gone/, 'senza dire che qualcosa e\' stato tolto');
+        assert.equal(s.scelti, 0);
+
+        // Canc su un cavo a mano: via la connessione SULLA PRESA, e Ctrl+Z la riporta
+        m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
+        await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+        assert.equal((await nodo('pdu1')).powerOutlets[0].connectionOvr, undefined, 'la presa e\' libera');
+        assert.equal((await stato()).cavi, 2);
+        assert.match((await stato()).testo, /tolto|removed/i, 'un messaggio dice che e\' tolto');
+        assert.equal((await nodo('pdu1')).powerOutlets[1].connectionOvr.deviceId, 'srv2', 'l\'altro cavo e\' intatto');
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal((await nodo('pdu1')).powerOutlets[0].connectionOvr.deviceId, 'srv1', 'Ctrl+Z riporta il cavo');
+        assert.equal((await stato()).cavi, 3);
+
+        // il badge rosso fa lo stesso di Canc
+        m = await meta('pdu1', 1); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
+        const b = await p.locator('.power-cable-x').boundingBox();
+        await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(300);
+        assert.equal((await nodo('pdu1')).powerOutlets[1].connectionOvr, undefined, 'il badge toglie il cavo');
+        assert.equal((await stato()).cavi, 2);
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal((await stato()).cavi, 3);
+
+        // un clic altrove deseleziona; Esc pure
+        m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(200);
+        assert.equal((await stato()).scelti, 1);
+        const vuoto = await p.locator('.rack-device[data-id="srv2"]').boundingBox();
+        await p.mouse.click(vuoto.x + 20, vuoto.y + vuoto.height / 2); await p.waitForTimeout(250);
+        assert.equal((await stato()).scelti, 0, 'un clic altrove toglie la scelta');
+        m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(200);
+        await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+        assert.equal((await stato()).scelti, 0, 'Esc toglie la scelta');
+        assert.equal((await stato()).cavi, 3, 'e non toglie il cavo');
+
+        // con un APPARATO selezionato, Canc sul cavo toglie il cavo e non l'apparato (il gestore del tasto sul resto dell'app toglie nodi)
+        await p.evaluate(() => { selType = 'node'; selId = 'srv2'; });
+        m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(200);
+        await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+        assert.equal(await p.evaluate(() => !!nodeById('srv2')), true, 'l\'apparato selezionato non si è tolto');
+        assert.equal((await nodo('pdu1')).powerOutlets[0].connectionOvr, undefined, 'si è tolto il cavo');
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal((await nodo('pdu1')).powerOutlets[0].connectionOvr.deviceId, 'srv1');
+
+        // Canc con un campo di testo in primo piano e' del campo: il cavo resta
+        m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(200);
+        await p.evaluate(() => { const i = document.createElement('input'); i.id = 'prova-canc'; document.body.appendChild(i); i.focus(); });
+        await p.keyboard.press('Delete'); await p.waitForTimeout(200);
+        assert.equal((await nodo('pdu1')).powerOutlets[0].connectionOvr.deviceId, 'srv1', 'in un campo di testo il tasto e\' del campo');
+        await p.evaluate(() => document.getElementById('prova-canc').remove());
+
+        // un cavo di RETE scelto sul fronte non si toglie da dietro con Canc: cambiando faccia la scelta cade
+        await p.click('[data-act="rack-face"][data-face="front"]'); await p.waitForTimeout(300);
+        const reti = await p.evaluate(() => state.links.length);
+        assert.ok(reti > 0, 'il progetto di prova ha i suoi cavi di rete');
+        await p.evaluate(() => { selType = 'link'; selId = state.links[0].id; });
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(300);
+        await p.keyboard.press('Delete'); await p.waitForTimeout(200);
+        assert.equal(await p.evaluate(() => state.links.length), reti, 'Canc sul retro non tocca i cavi di rete');
+        assert.equal((await stato()).scelti, 0, 'e nessun cavo di alimentazione risulta scelto');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('coppia di rack (davanti + dietro): un armadio nel selettore, interruttore Davanti|Dietro, rimandi fra gli strati, creazione, retro aggiunto e scollegato', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      const creati = [];
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        const apri = async (nome, racks, nodi) => {
+          const id = await p.evaluate(async ([n, rs, ns]) => {
+            const st = _buildDefaultState();
+            st.racks = rs; st.currentRack = rs[0].id; st.nodes = ns;
+            const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: n, state: st }) });
+            return (await r.json()).id;
+          }, [nome, racks, nodi]);
+          creati.push(id);
+          await p.evaluate((i) => loadProject(i), id);
+          await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+          await p.waitForTimeout(500);
+          return id;
+        };
+        const mk = (nid, type, name, rack, u, sz, extra) => Object.assign({ id: nid, type, name, rackId: rack, rackU: u, sizeU: sz, ports: 8 }, extra || {});
+        const stato = () => p.evaluate(() => ({
+          opzioni: [...document.querySelectorAll('#rack-select option')].map((o) => o.textContent),
+          selezionato: document.getElementById('rack-select').value,
+          lato: { visibile: !document.getElementById('rack-side-toggle').hidden, premuto: [...document.querySelectorAll('#rack-side-toggle button')].map((b) => b.getAttribute('aria-pressed')),
+                  etichette: [...document.querySelectorAll('#rack-side-toggle button')].map((b) => b.textContent.trim()), suggerimenti: [...document.querySelectorAll('#rack-side-toggle button')].map((b) => b.getAttribute('data-tip')) },
+          corrente: state.currentRack,
+          apparati: [...document.querySelectorAll('.rack-device')].map((d) => d.dataset.id).sort(),
+          icone: [...document.querySelectorAll('.floor-rack')].map((d) => d.dataset.rackid),
+          menu: { aggiungi: !document.getElementById('btn-rack-add-rear').hidden, scollega: !document.getElementById('btn-rack-unlink-rear').hidden },
+          racks: state.racks.map((r) => ({ id: r.id, name: r.name, sizeU: r.sizeU, rearOf: r.rearOf || null })),
+        }));
+        const menu = async (azione) => { await p.click('[data-act="rack-menu-toggle"]'); await p.click('[data-act="' + azione + '"]'); await p.waitForTimeout(250); };
+        const nome = async (valore) => { await p.evaluate((v) => { document.getElementById('modal-input').value = v; modalResolve(true); }, valore); await p.waitForTimeout(350); };
+
+        const racks = [{ id: 'r1', name: 'Rack 1', sizeU: 12, x: 200, y: 200 }, { id: 'r1b', name: 'Rack 1 · retro', sizeU: 12, rearOf: 'r1', x: 400, y: 200 }, { id: 'r2', name: 'Rack 2', sizeU: 12 }];
+        const nodi = [
+          mk('srv1', 'server', 'SRV-01', 'r1', 8, 2, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }] }),
+          mk('sw1', 'switch', 'SW-1', 'r1', 5, 1, { ports: 24 }),
+          mk('pdu1', 'pdu', 'PDU-A', 'r1b', 12, 1, { pduOutletCount: 8, powerOutlets: [{ connectionOvr: { deviceId: 'srv1', deviceName: 'SRV-01', portName: 'PSU 1' } }] }),
+          mk('fw1', 'switch', 'FW-1', 'r1b', 5, 1, { ports: 8, powerInlets: [{ label: 'AC', type: 'iec-60320-c14' }] }),
+        ];
+        await apri('Coppia prova', racks, nodi);
+
+        // UN armadio nel selettore (e un solo segnaposto sulla planimetria); l'interruttore compare e dice lo strato
+        let s = await stato();
+        assert.deepEqual(s.opzioni, ['Rack 1 ⇄', 'Rack 2'], 'la coppia compare una volta, col segno ⇄');
+        assert.deepEqual([s.lato.visibile, s.lato.premuto, s.corrente], [true, ['true', 'false'], 'r1']);
+        assert.deepEqual(s.lato.etichette, ['F', 'R'], 'sui tasti, F e R: la parte dell’etichetta che distingue i due strati');
+        assert.match(s.lato.suggerimenti[1], /Rack 1 · retro/, 'e il nome intero dello strato nel suggerimento');
+        assert.deepEqual(s.apparati, ['srv1', 'sw1'], 'lo strato davanti mostra i SUOI apparati, per intero');
+        assert.deepEqual(s.icone, ['r1'], 'un segnaposto solo');
+        assert.deepEqual(s.menu, { aggiungi: false, scollega: true }, 'una coppia si scollega, non ha un retro da aggiungere');
+
+        // Davanti → Dietro: cambia lo strato (un rack vero), con i suoi apparati; il selettore resta sull'armadio
+        await p.click('[data-act="rack-side"][data-side="rear"]'); await p.waitForTimeout(400);
+        s = await stato();
+        assert.deepEqual([s.corrente, s.selezionato, s.lato.premuto], ['r1b', 'r1', ['false', 'true']]);
+        assert.equal(s.apparati.length, 2);
+        assert.ok(s.apparati.includes('pdu1'));
+
+        // sul retro, con la faccia Posteriore: la presa del PDU che alimenta un apparato dell'altro strato si segna e rimanda
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
+        assert.equal(await p.locator('.pdu-power-outlet.xlayer').count(), 1, 'la presa collegata all\'altro strato e\' segnata');
+        assert.equal(await p.locator('.power-xl').count(), 1, 'con una freccia sul bordo');
+        assert.match(await p.locator('#rack-xlayer').innerText(), /SRV-01.*PSU 1/s, 'e l\'elenco dice a chi va');
+        assert.equal(await p.locator('#rack-xlayer').isVisible(), true);
+        assert.equal(await p.locator('.power-cable:not(.xlayer)').count(), 0, 'nessun cavo intero: l\'altro capo non e\' su questo foglio');
+        // un clic sulla riga porta di la': sullo strato dell'apparato, selezionato
+        await p.click('.xl-item'); await p.waitForTimeout(400);
+        s = await stato();
+        assert.equal(s.corrente, 'r1', 'il clic porta allo strato davanti');
+        assert.equal(await p.evaluate(() => selId), 'srv1', 'e seleziona l\'apparato');
+        // dall'altro lato lo stesso cavo: l'ingresso del server e' segnato e rimanda al PDU
+        await p.evaluate(() => switchRightTab('rack')); await p.waitForTimeout(300);
+        assert.equal(await p.locator('.rear-inlet.xlayer').count(), 1, 'l\'ingresso collegato all\'altro strato e\' segnato');
+        assert.match(await p.locator('#rack-xlayer').innerText(), /PDU-A.*P1/s);
+        // sul fronte non c'e' l'elenco
+        await p.click('[data-act="rack-face"][data-face="front"]'); await p.waitForTimeout(300);
+        assert.equal(await p.locator('#rack-xlayer').isVisible(), false, 'l\'elenco dei rimandi e\' dei cavi di alimentazione: sul fronte non c\'e\'');
+
+        // l'altezza e' dell'armadio: cambiarla da uno strato la cambia in entrambi
+        await p.click('[data-act="rack-menu-toggle"]');   // il campo sta nel menu del rack
+        await p.fill('#rack-size-input', '16'); await p.press('#rack-size-input', 'Tab'); await p.waitForTimeout(300);
+        await p.click('[data-act="rack-menu-toggle"]'); await p.waitForTimeout(150);
+        assert.deepEqual((await stato()).racks.map((r) => r.sizeU), [16, 16, 12], 'la coppia ha una sola altezza');
+
+        // Nuovo rack fronte + retro: due strati legati, della stessa altezza
+        await menu('rack-add-pair'); await nome('Rack 3');
+        s = await stato();
+        const r3 = s.racks.find((r) => r.name === 'Rack 3/F'), r3b = s.racks.find((r) => r.name === 'Rack 3/R');
+        assert.ok(r3 && r3b, 'sono nati i due strati');
+        assert.deepEqual([r3b.rearOf, r3b.sizeU, r3.sizeU], [r3.id, 42, 42]);
+        assert.ok(s.opzioni.includes('Rack 3 ⇄'), 'nel selettore la parte in comune dei due nomi');
+        assert.equal(s.corrente, r3.id, 'si apre sullo strato davanti');
+        assert.deepEqual(s.lato.etichette, ['F', 'R'], 'i nomi dell’etichetta fisica: Rack 3/F e Rack 3/R');
+
+        // doppio clic sul tasto: si rinomina lo strato li', dove si legge («Rack 3/A», «Rack 3/B»)
+        await p.dblclick('#rack-side-toggle [data-side="rear"]'); await p.waitForTimeout(250);
+        assert.equal(await p.evaluate(() => document.getElementById('modal-input').value), 'Rack 3/R', 'il campo parte dal nome dello strato');
+        await nome('Rack 3/B');
+        s = await stato();
+        assert.deepEqual(s.lato.etichette, ['F', 'B'], 'sul tasto compare B');
+        assert.ok(s.opzioni.includes('Rack 3 ⇄'));
+        await p.dblclick('#rack-side-toggle [data-side="front"]'); await p.waitForTimeout(250);
+        await nome('Rack 3/A');
+        s = await stato();
+        assert.deepEqual(s.lato.etichette, ['A', 'B']);
+        assert.deepEqual(s.racks.filter((r) => r.name.startsWith('Rack 3/')).map((r) => r.name).sort(), ['Rack 3/A', 'Rack 3/B']);
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.deepEqual((await stato()).lato.etichette, ['F', 'B'], 'Ctrl+Z riporta il nome di prima');
+
+        // Aggiungi il retro a un rack da solo (Rack 2), e annulla
+        await p.selectOption('#rack-select', 'r2'); await p.waitForTimeout(300);
+        s = await stato();
+        assert.deepEqual([s.lato.visibile, s.menu.aggiungi, s.menu.scollega], [false, true, false], 'un rack da solo non ha l\'interruttore e offre di aggiungere il retro');
+        await menu('rack-add-rear');
+        s = await stato();
+        assert.equal(s.racks.filter((r) => r.rearOf === 'r2').length, 1, 'il retro e\' nato legato a Rack 2');
+        assert.equal(s.lato.visibile, true);
+        assert.equal(s.opzioni.filter((o) => o === 'Rack 2 ⇄').length, 1);
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        s = await stato();
+        assert.equal(s.racks.filter((r) => r.rearOf === 'r2').length, 0, 'Ctrl+Z toglie il retro appena aggiunto');
+        await menu('rack-add-rear');
+
+        // Scollega il retro: due rack indipendenti, niente si perde
+        await menu('rack-unlink-rear');
+        s = await stato();
+        assert.equal(s.lato.visibile, false);
+        assert.ok(s.opzioni.includes('Rack 2') && s.opzioni.includes('Rack 2/R'), 'tornano due rack nel selettore');
+        assert.equal(s.racks.some((r) => r.rearOf === 'r2'), false);
+
+        // Eliminare una coppia toglie entrambi gli strati
+        await p.selectOption('#rack-select', 'r1'); await p.waitForTimeout(300);
+        const prima = (await stato()).racks.length;
+        await menu('rack-delete');
+        await p.evaluate(() => modalResolve(true)); await p.waitForTimeout(400);
+        s = await stato();
+        assert.equal(s.racks.length, prima - 2, 'via il davanti e il dietro');
+        assert.equal(await p.evaluate(() => state.nodes.some((n) => ['srv1', 'sw1', 'pdu1', 'fw1'].includes(n.id))), false, 'e gli apparati di entrambi gli strati');
+
+        // Un progetto importato PRIMA del legame ritrova la sua coppia: i rack nb-rack-N e nb-rack-N-rear sono gia' una coppia
+        await apri('Import vecchio', [{ id: 'nb-rack-7', name: 'MDF', sizeU: 42 }, { id: 'nb-rack-7-rear', name: 'MDF · retro', sizeU: 42 }, { id: 'altro', name: 'Altro', sizeU: 42 }], []);
+        s = await stato();
+        assert.deepEqual(s.opzioni, ['MDF ⇄', 'Altro'], 'la coppia e\' tornata, e quello fatto a mano no');
+        assert.equal(s.racks.find((r) => r.id === 'nb-rack-7-rear').rearOf, 'nb-rack-7');
+      } finally {
+        await p.evaluate(async (ids) => { for (const i of ids) await fetch('/api/projects/' + i, { method: 'DELETE' }); }, creati).catch(() => {});
+        await p.close();
+      }
+    });
+
     await t.test('ASSE B harness change/input: rack size (change) + palette filter (input) via evento reale delegato', async () => {
       const r = await page.evaluate(() => {
         try {

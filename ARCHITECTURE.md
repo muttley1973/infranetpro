@@ -256,6 +256,12 @@ lib/                   Shared browser + test modules (the heart of the app)
                     name, connector from NetBox's own vocabulary, watts) and WHO powers it. The connection is written on the
                     OUTLET (`pduOutletConnection`, `connectionOvr`) and read from the other side here — never stored twice.
                     The one judgement (all connections on the same PDU) is derived; no thresholds, no UPS chain yet.
+                    `powerCables()` decides which inlet each outlet connection reaches (the name written on the outlet
+                    wins, then the free inlets in order) so the rack REAR can draw it.
+  power-connector.js  The drawing and the place of a power inlet seen from the back: one SVG per connector type, drawn in
+                    MILLIMETRES (a C14 is 28 × 20 mm…) so that at the rack's own scale (1U = 44.45 mm) it comes out at its
+                    real size, and the position as a fraction of the device's back (clamped; from the right by default).
+                    Pure; our own drawings, not a third-party set.
   project-schema.js  What every field of state/node/spec/port/link IS — document / measure /
                     derived / private / secret — and therefore what happens to it in a portable
                     export. A field a person can type in the UI stays a `document`: erring
@@ -681,6 +687,19 @@ src/app-fiberdrawer-composer.js  The fiber drawer's composer window: a palette o
                        paint built on pointer events (the HTML5 drag does not work with a finger), a
                        draft until Apply (one undo step), and the count of cables that sit on ports
                        that move. The logic is in lib/fiber-slot.js; this file is gestures and markup.
+lib/rack-pair.js       A cabinet with TWO LAYERS: the devices mounted at the front and those mounted at the back are two
+                       real racks, tied by ONE field on the rear rack (`rearOf` = the front rack's id; the other side is
+                       derived). A tie that does not hold (front gone, a chain, two rears for one front) just means two
+                       racks again. Pairs a NetBox import wrote before the tie existed (`nb-rack-N` / `nb-rack-N-rear`).
+src/app-rear-view.js   The rack REAR: the front/rear switch's state, each device's declared power inlets drawn
+                       as connector shapes at their own place and real size, and the power cables from an
+                       inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
+                       OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
+src/app-rear-pointer.js  The rear's gestures: left button drags an inlet inside its device (the place is saved as
+                       a fraction of the back), right button from an inlet to a PDU outlet runs the cable
+                       (written on the outlet by `connectPowerInlet`; a taken outlet is not stolen; Esc cancels); a click on the
+                       middle of a cable selects it, Delete or the red badge removes it (`removePowerCable`; one that
+                       comes from the DCIM is not removed from here).
 src/app-org-context.js "Where am I": answers whether the OPEN project is a site declared by the
                        organisation (site.projectRef — read, never guessed by name), so the
                        sub-header can offer the step back up. Imports NOTHING on purpose: the
@@ -2199,7 +2218,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,955 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **5,969 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

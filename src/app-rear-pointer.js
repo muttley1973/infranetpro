@@ -1,0 +1,226 @@
+// ============================================================
+// RETRO DEL RACK — i gesti. Il disegno sta in app-rear-view.js; qui si scrive.
+//
+//   · TASTO SINISTRO su un ingresso: lo si TRASCINA dentro la scatola dell'apparato e lo si lascia dove sta nella realtà. Si
+//     scrive la posizione (frazione 0..1 del retro) in `node.powerInlets[i].x/.y`; un click senza trascinare seleziona
+//     l'apparato.
+//   · TASTO DESTRO su un ingresso: parte un cavo, come per le porte di rete (stesso gesto del resto dell'app). Lo si rilascia
+//     su una presa del PDU e il collegamento si scrive SULLA PRESA (connectPowerInlet), non in un cavo a parte. Rilasciato
+//     altrove, il cavo si annulla; Esc lo annulla in ogni momento.
+//
+// Ogni gesto si ferma per un visualizzatore (o per chi guarda il passato): non scrive niente.
+// ============================================================
+import { store } from './store.js';
+import { t } from './_bridge.js';
+import { nodeById, markDirty, pushHistory, _showToast, renderCables } from './app.js';
+import { renderAll, getRackCablePath } from './app-render-core.js';
+import { isReadOnly } from './app-viewer-lock.js';
+import { rackDeviceEl } from './app-util.js';
+import { connectPowerInlet, removePowerCable } from './app-properties-node-devices.js';
+import { selectAndFocusNode } from './app-search-zoom-rack.js';
+import { clampInletPos } from '../lib/power-connector.js';
+import { isTextEditingTarget } from '../lib/undo-history.js';
+import { rackFace, parseInletKey, inletEl } from './app-rear-view.js';
+
+const DRAG_THRESHOLD_PX = 4;       // sotto questa distanza un click non è un trascinamento
+let _drag = null;                  // { nodeId, index, el, x0, y0, moved, pos }
+
+function _inletFromEvent(e){
+    const el = e.target && e.target.closest ? e.target.closest('.rear-inlet') : null;
+    if(!el) return null;
+    const key = parseInletKey(el.dataset.pinlet);
+    return key ? { el, nodeId: key.nodeId, index: key.index } : null;
+}
+
+/** Il cavo in corso (o niente). `store._powerLink` = { nodeId, index, justStarted }. */
+export function cancelPowerLink(){
+    if(!store._powerLink) return false;
+    const el = store._powerLink.el;
+    if(el && el.classList) el.classList.remove('link-start');
+    store._powerLink = null;
+    document.body.classList.remove('power-link-mode');
+    document.querySelectorAll('.pdu-power-outlet.power-target').forEach(o => o.classList.remove('power-target'));
+    const tl = document.getElementById('temp-link-rack');
+    if(tl) tl.setAttribute('d', '');
+    return true;
+}
+
+// ── Selezionare e togliere un cavo, come sul fronte: un clic lo seleziona (si accende), Canc o il badge rosso lo toglie. ──
+// `store._rearCable` = { pduId, outlet }: è come si guarda, non cosa c'è — non entra nel progetto e non cambia il pannello.
+export function clearRearCable(){
+    if(!store._rearCable) return false;
+    store._rearCable = null;
+    renderCables();
+    return true;
+}
+
+function _selectRearCable(el){
+    store._rearCable = { pduId: el.dataset.pdu, outlet: Number.parseInt(el.dataset.outlet, 10) };
+    renderCables();
+}
+
+/** Toglie il cavo selezionato. @returns {boolean} true se ha preso il gesto (anche per dire di no). */
+export function deleteRearCable(sel){
+    const cable = sel || store._rearCable;
+    if(!cable) return false;
+    if(isReadOnly()) return true;                // un visualizzatore non toglie niente
+    const res = removePowerCable(cable.pduId, cable.outlet);
+    store._rearCable = null;
+    if(res.ok) _showToast(t(res.stillImported ? 'pwi.rear.cableBack' : 'pwi.rear.cableRemoved'), 'ok');
+    else if(res.reason === 'imported') { _showToast(t('pwi.rear.cableImported'), 'warn'); renderCables(); }
+    else renderCables();
+    return true;
+}
+
+// Canc sul cavo selezionato, prima di ogni altro gestore del tasto (quello di app.js toglie nodi e cavi di rete: sul retro
+// non devono sentirlo). In un campo di testo il tasto è del campo.
+document.addEventListener('keydown', (e) => {
+    if(e.key !== 'Delete' || !store._rearCable || rackFace() !== 'rear') return;
+    if(isTextEditingTarget(document.activeElement) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    deleteRearCable();
+}, true);
+
+/** @returns {boolean} true = il gesto è stato preso qui, il resto del pointerdown non deve girare */
+export function rearPointerDown(e){
+    if(rackFace() !== 'rear') return false;
+    // Il badge rosso del cavo selezionato lo toglie; l'area di clic del cavo lo seleziona. Un click sinistro altrove deseleziona.
+    const onBadge = e.target && e.target.closest ? e.target.closest('.power-cable-x') : null;
+    const onCable = e.target && e.target.closest ? e.target.closest('.power-cable-hit') : null;
+    if(e.button === 0 && onBadge){
+        e.preventDefault(); e.stopPropagation();
+        deleteRearCable({ pduId: onBadge.dataset.pdu, outlet: Number.parseInt(onBadge.dataset.outlet, 10) });
+        return true;
+    }
+    if(e.button === 0 && onCable){
+        e.preventDefault(); e.stopPropagation();
+        _selectRearCable(onCable);
+        return true;
+    }
+    // Un rimando verso l'altro strato (freccia sul bordo o riga dell'elenco): un clic porta di la', sull'apparato dell'altro capo.
+    const onAway = e.target && e.target.closest ? e.target.closest('.power-xl, .xl-item') : null;
+    if(e.button === 0 && onAway){
+        e.preventDefault(); e.stopPropagation();
+        const target = nodeById(onAway.dataset.xlNode);
+        if(target) selectAndFocusNode(target);
+        return true;
+    }
+    if(e.button === 0) clearRearCable();
+    // Un cavo in corso e un click sinistro altrove: si annulla, e il click fa il suo lavoro di sempre.
+    if(store._powerLink && e.button === 0 && !(e.target.closest && e.target.closest('.pdu-power-outlet'))) cancelPowerLink();
+    const hit = _inletFromEvent(e);
+    if(!hit) return false;
+    if(isReadOnly()) return false;               // un visualizzatore non sposta e non collega: il gesto resta un normale click
+    e.preventDefault(); e.stopPropagation();
+    if(e.button === 2){
+        cancelPowerLink();
+        hit.el.classList.add('link-start');
+        store._powerLink = { nodeId: hit.nodeId, index: hit.index, el: hit.el, justStarted: true };
+        document.body.classList.add('power-link-mode');
+        return true;
+    }
+    if(e.button !== 0) return true;
+    _drag = { nodeId: hit.nodeId, index: hit.index, el: hit.el, x0: e.clientX, y0: e.clientY, moved: false, pos: null };
+    return true;
+}
+
+function _moveInlet(e){
+    const d = _drag;
+    if(!d.moved){
+        const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+        if(dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) return;
+        d.moved = true;
+        d.el.classList.add('dragging');
+    }
+    const dev = rackDeviceEl(d.nodeId);
+    if(!dev) return;
+    const r = dev.getBoundingClientRect();
+    if(!(r.width > 0 && r.height > 0)) return;
+    // La frazione si misura sul riquadro INTERNO (senza il bordo): è quello rispetto a cui il CSS posiziona l'ingresso
+    // (`left: x%` del contenitore posizionato). Misurata sul bordo esterno, l'ingresso saltava di un paio di pixel al rilascio.
+    const sx = r.width / (dev.offsetWidth || r.width), sy = r.height / (dev.offsetHeight || r.height);
+    const left = r.left + dev.clientLeft * sx, top = r.top + dev.clientTop * sy;
+    const w = dev.clientWidth * sx, h = dev.clientHeight * sy;
+    if(!(w > 0 && h > 0)) return;
+    const pos = clampInletPos((e.clientX - left) / w, (e.clientY - top) / h);
+    if(!pos) return;
+    d.pos = pos;
+    d.el.style.left = (pos.x * 100) + '%';
+    d.el.style.top = (pos.y * 100) + '%';
+    renderCables();            // i cavi seguono l'ingresso mentre si sposta
+}
+
+function _moveCable(e){
+    const link = store._powerLink;
+    const vpEl = document.getElementById('rack-viewport');
+    const tl = document.getElementById('temp-link-rack');
+    if(!link || !vpEl || !tl) return;
+    const from = inletEl(link.nodeId, link.index) || link.el;
+    if(!from || !from.isConnected) return;
+    const vp = vpEl.getBoundingClientRect(), sr = from.getBoundingClientRect();
+    const x1 = sr.left - vp.left + sr.width / 2, y1 = sr.top - vp.top + sr.height / 2;
+    tl.setAttribute('d', getRackCablePath(x1, y1, e.clientX - vp.left, e.clientY - vp.top));
+    tl.setAttribute('stroke', 'var(--idle-color)');
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const target = over && over.closest ? over.closest('.pdu-power-outlet') : null;
+    document.querySelectorAll('.pdu-power-outlet.power-target').forEach(o => { if(o !== target) o.classList.remove('power-target'); });
+    if(target) target.classList.add('power-target');
+}
+
+/** @returns {boolean} true = il movimento è di un gesto del retro (un ingresso che si trascina, o un cavo che si tira) */
+export function rearPointerMove(e){
+    if(_drag){ _moveInlet(e); return true; }
+    if(store._powerLink){ _moveCable(e); return true; }
+    return false;
+}
+
+function _finishCable(e){
+    const link = store._powerLink;
+    const justStarted = link.justStarted;
+    link.justStarted = false;
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const cell = over && over.closest ? over.closest('.pdu-power-outlet') : null;
+    if(!cell){
+        // Il primo rilascio sul punto di partenza lascia il cavo «in mano» (si può cliccare la presa dopo); altrove, si annulla.
+        const back = over && over.closest ? over.closest('.rear-inlet') : null;
+        if(!(justStarted && back === link.el)) cancelPowerLink();
+        return;
+    }
+    const pduEl = cell.closest('.rack-device');
+    const pduId = cell.dataset.pduNode || (pduEl && pduEl.dataset.id);
+    const outlets = pduEl ? [...pduEl.querySelectorAll('.pdu-power-outlet')] : [];
+    const outletIndex = outlets.indexOf(cell);
+    const { nodeId, index } = link;
+    cancelPowerLink();
+    if(!pduId || outletIndex < 0) return;
+    const res = connectPowerInlet(nodeId, index, pduId, outletIndex);
+    if(!res.ok && res.reason === 'taken'){
+        _showToast(t('pwi.rear.taken', { outlet: cell.dataset.pduLabel || ('P' + (outletIndex + 1)), who: res.who }), 'warn');
+    }
+}
+
+/** @returns {boolean} true = il rilascio chiude un gesto del retro */
+export function rearPointerUp(e){
+    if(_drag){
+        const d = _drag;
+        _drag = null;
+        d.el.classList.remove('dragging');
+        if(d.moved && d.pos){
+            const node = nodeById(d.nodeId);
+            const inlet = node && Array.isArray(node.powerInlets) ? node.powerInlets[d.index] : null;
+            if(inlet && typeof inlet === 'object'){
+                pushHistory();
+                inlet.x = d.pos.x; inlet.y = d.pos.y;
+                markDirty();
+            }
+            renderAll();
+        } else {
+            // Un click senza trascinare: seleziona l'apparato (e ne mostra le proprietà), come un click sul suo telaio.
+            store.selType = 'node'; store.selId = d.nodeId;
+            renderAll();
+        }
+        return true;
+    }
+    if(store._powerLink && e.button === 2){ _finishCable(e); return true; }
+    return false;
+}

@@ -26,6 +26,7 @@ import { _focusLagForPort, _toggleLagPort } from './app-ports.js';   // ritiro p
 import { _clearTopoHighlight, _highlightTopoLinks } from './app-topology-discover.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _assignWirelessBss } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _resolveRackOverlap } from './app-topology-crawl.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
+import { rearPointerDown, rearPointerMove, rearPointerUp, cancelPowerLink } from './app-rear-pointer.js';   // il retro del rack: sposta un ingresso (sinistro), tira un cavo fino al PDU (destro)
 import { isReadOnly } from './app-viewer-lock.js';   // si puo' scrivere? Non con un account visualizzatore, e non mentre la pagina mostra il PASSATO (Time Machine): i gesti che modificano il progetto non partono
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: regola unica condivisa con piazza-rack/segmento/sotto-barra
 import { portAnchorEl, floorNodeEl, rackDeviceEl, isDrawable, FLOOR_NODE_SEL } from './app-util.js';   // ancore visuali: data-pid/data-id sono dual-use, il primo del documento è spesso un controllo del pannello
@@ -380,6 +381,7 @@ function handlePointerDown(e){
     _deselectOnTap = false;
     _lastPt = { x: e.clientX, y: e.clientY };
     cancelTouchHold();   // un tocco nuovo: nessuna pressione lunga del gesto di prima resta in attesa
+    if(rearPointerDown(e)) return;   // retro del rack: un ingresso di alimentazione (trascina / cavo), prima di ogni altro gesto
 
     // Space + click sinistro → pan ovunque sulla mappa
     if(e.target.closest('#floorplan') && store._spaceDown && e.button===0){
@@ -699,6 +701,7 @@ function _deselectOnEmptyMap(){
 
 function handlePointerMove(e){
     _lastPt = { x: e.clientX, y: e.clientY };
+    if(rearPointerMove(e)) return;   // retro del rack: l'ingresso che si trascina o il cavo che si tira
     // Threshold drag/click: finche' il puntatore non si e' mosso > 5px (10 col dito)
     // dal pointerdown, blocchiamo l'avanzamento dei drag attivi (rack
     // device, floor node, rack icon, resize). Pan e link-trace non sono
@@ -811,6 +814,7 @@ function handlePointerMove(e){
 }
 
 export function _cancelLink(){
+    cancelPowerLink();   // il cavo di alimentazione tirato dal retro del rack, se c'e'
     document.getElementById('temp-link').setAttribute('d','');
     document.getElementById('temp-link-rack').setAttribute('d','');
     store.linkStart=null; store._linkJustStarted=false;
@@ -904,6 +908,7 @@ function _pointerMoved(e){
 
 function handlePointerUp(e){
     cancelTouchHold();   // rilascio: niente pressione lunga in sospeso, niente apparato "sollevato"
+    if(rearPointerUp(e)){ store._dragArmed=false; store._dragDownPt=null; return; }   // retro del rack
     // Drag/resize: solo tasto sinistro
     if(e.button===0){
         if(store.isPanningFloor){

@@ -16,7 +16,9 @@ import { renderAll, rackUPx } from './app-render-core.js';   // ritiro ponte fas
 import { TYPES, typeName, _nodeSpecView } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
 import { trace } from './app-pointer.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { macMatchesQuery } from '../lib/mac-class.js';   // la ricerca per MAC confronta chiavi, non testo
+import { pairOf, frontOf, otherSide, listed, pairLabels } from '../lib/rack-pair.js';   // un armadio con due strati (davanti / dietro): UN campo sul rack dietro
 import { floorFit, isFactoryView, cutOffAtFactory } from '../lib/floor-fit.js';   // «vedi tutto» e l'apertura inquadrata
+import { isReadOnly } from './app-viewer-lock.js';   // il doppio clic sul tasto di uno strato rinomina: non per un visualizzatore
 import { snapFloor, FLOOR_SNAP_STEP } from '../lib/floor-snap.js';   // aggancio alla griglia: stessa regola del drag (rispetta gridHidden) + il passo che la griglia DISEGNA
 
 // Stato ricerca: module-local (prima era `let` in app.js, usato SOLO qui).
@@ -630,7 +632,8 @@ export function _updateFloorToolbarVisibility(){
 // ============================================================
 export function _updateRackFloorBtn(){
     const btn=document.getElementById('btn-rack-floor'); if(!btn) return;
-    const rack=store.state.racks.find(r=>r.id===store.state.currentRack);
+    // In una coppia il segnaposto sulla planimetria e' UNO, quello del rack davanti.
+    const rack=store.state.racks.find(r=>r.id===frontOf(store.state.racks, store.state.currentRack));
     const onFloor=rack&&rack.x!==undefined;
     const _t=(typeof t==='function')?t:(k=>k);
     btn.setAttribute('data-tip', onFloor?_t('rack.titleRemove'):_t('rack.titlePlace'));
@@ -640,7 +643,7 @@ export function _updateRackFloorBtn(){
 }
 
 function toggleRackOnFloor(){
-    const rack=store.state.racks.find(r=>r.id===store.state.currentRack); if(!rack) return;
+    const rack=store.state.racks.find(r=>r.id===frontOf(store.state.racks, store.state.currentRack)); if(!rack) return;   // coppia: il segnaposto e' del rack davanti
     pushHistory();
     if(rack.x!==undefined){
         delete rack.x; delete rack.y;
@@ -659,16 +662,85 @@ function toggleRackOnFloor(){
 
 export function renderRackTabs(){
     const sel=document.getElementById('rack-select'); sel.innerHTML='';
-    store.state.racks.forEach(r=>{
+    // Una coppia (davanti + dietro) e' UN armadio: nel selettore compare una volta, col rack davanti, e l'interruttore
+    // «Davanti | Dietro» passa da uno strato all'altro. Il segno ⇄ dice che ha due strati.
+    const current = frontOf(store.state.racks, store.state.currentRack);
+    listed(store.state.racks).forEach(r=>{
         // Un render NON scrive nel documento: l'altezza non dichiarata resta tale
         // (il ripiego 42U lo mette getRackSize sotto, solo per disegnare).
         const opt=document.createElement('option');
-        opt.value=r.id; opt.innerText=r.name;
-        if(r.id===store.state.currentRack)opt.selected=true;
+        // un armadio a due strati si chiama con la parte in comune dei due nomi («Rack 1» per «Rack 1/F» e «Rack 1/R»)
+        const lab=pairLabels(store.state.racks, r.id);
+        opt.value=r.id; opt.innerText=lab ? lab.base+' ⇄' : r.name;
+        if(r.id===current)opt.selected=true;
         sel.appendChild(opt);
     });
     document.getElementById('rack-size-input').value=getRackSize();
     _updateRackFloorBtn();
+    _updateRackSideUi();
+}
+// L'interruttore «Davanti | Dietro» (solo in una coppia) e le voci del menu che dipendono dalla coppia.
+export function _updateRackSideUi(){
+    const pair = pairOf(store.state.racks, store.state.currentRack);
+    const lab = pairLabels(store.state.racks, store.state.currentRack);
+    const tg = document.getElementById('rack-side-toggle');
+    if(tg){
+        tg.hidden = !pair;
+        if(!tg.dataset.bound){ tg.dataset.bound = '1'; tg.addEventListener('dblclick', _renameLayerFromButton); }
+        tg.querySelectorAll('[data-side]').forEach(b => {
+            const on = !!pair && b.dataset.side === pair.side;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            // Sul tasto, la parte dell'etichetta che distingue lo strato (F, R, o A, B…); il nome intero e' nel suggerimento.
+            if(lab){
+                const L = b.dataset.side === 'rear' ? lab.rear : lab.front;
+                b.textContent = L.tag;
+                b.setAttribute('data-tip', t(b.dataset.side === 'rear' ? 'rack.side.tipRear' : 'rack.side.tipFront', { name: L.name }));
+                b.setAttribute('aria-label', L.name);
+            }
+        });
+    }
+    const addRear = document.getElementById('btn-rack-add-rear');
+    if(addRear) addRear.hidden = !!pair;
+    const unlink = document.getElementById('btn-rack-unlink-rear');
+    if(unlink) unlink.hidden = !pair;
+}
+// Doppio clic sul tasto di uno strato: ne rinomina l'etichetta («Rack 1/F», «Rack 1/A»…), li' dove si legge.
+function _renameLayerFromButton(e){
+    const b = e.target && e.target.closest ? e.target.closest('[data-side]') : null;
+    if(!b || isReadOnly()) return;
+    const p = pairOf(store.state.racks, store.state.currentRack); if(!p) return;
+    const rack = getRackById(b.dataset.side === 'rear' ? p.rear : p.front); if(!rack) return;
+    showPrompt(t('rack.side.renamePrompt'), rack.name, name => {
+        if(!name || !name.trim()) return;
+        pushHistory();
+        rack.name = name.trim();
+        renderRackTabs(); renderAll(); markDirty();
+    });
+}
+// Passa all'altro strato dell'armadio (davanti ↔ dietro). Ogni strato e' un rack vero: cambia il rack mostrato, e con lui
+// gli apparati che si aggiungono (finiscono nello strato che stai guardando).
+export function setRackSide(side){
+    const p = pairOf(store.state.racks, store.state.currentRack);
+    if(!p) return;
+    const target = side === 'rear' ? p.rear : p.front;
+    if(target === store.state.currentRack) return;
+    store._rearCable = null;
+    switchRack(target);
+}
+// Fronte o retro del rack. Non si salva nel progetto: è come si guarda, non cosa c'è. I pulsanti dicono quale è accesa.
+export function setRackFace(face){
+    store._rackFace = face === 'rear' ? 'rear' : 'front';
+    // Cambiando faccia si lascia ciò che era scelto sull'altra: un cavo di rete o una porta selezionati sul fronte non si vedono
+    // sul retro, e un Canc li toglierebbe senza che se ne veda il motivo; il cavo di alimentazione scelto sul retro, viceversa.
+    store._rearCable = null;
+    if(store.selType === 'link' || store.selType === 'port'){ store.selType = null; store.selId = null; }
+    document.querySelectorAll('#rack-face-toggle [data-face]').forEach(b => {
+        const on = b.dataset.face === store._rackFace;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderAll();
 }
 export function switchRack(id){
     store.state.currentRack=id;
@@ -677,14 +749,36 @@ export function switchRack(id){
     if(!store.linkStart) store.selId=null;
     renderRackTabs(); renderAll(); markDirty();
 }
-function addRack(){
-    showPrompt('Nome del rack:','Rack '+(store.state.racks.length+1),name=>{
+function addRack(withRear){
+    showPrompt('Nome del rack:','Rack '+(listed(store.state.racks).length+1),name=>{
         if(!name||!name.trim()) return;
         pushHistory();
-        store.state.racks.push({id:uid('rack'),name:name.trim(),sizeU:42});
-        store.state.currentRack=store.state.racks[store.state.racks.length-1].id;
+        // «Fronte + retro»: due strati della stessa altezza, legati da UN campo sul rack dietro (lib/rack-pair.js), con i nomi
+        // dell'etichetta fisica: «Rack 1/F» davanti, «Rack 1/R» dietro.
+        const front={id:uid('rack'),name:name.trim()+(withRear ? '/F' : ''),sizeU:42};
+        store.state.racks.push(front);
+        if(withRear) store.state.racks.push({id:uid('rack'),name:name.trim()+'/R',sizeU:42,rearOf:front.id});
+        store.state.currentRack=front.id;
         renderRackTabs();renderAll();markDirty();
     });
+}
+// «Aggiungi il retro»: al rack mostrato, che e' da solo, si affianca il suo strato dietro, della stessa altezza.
+function addRearToCurrent(){
+    const rack=getRackById(store.state.currentRack);
+    if(!rack || rack.rearOf || pairOf(store.state.racks, rack.id)) return;
+    pushHistory();
+    const rear={id:uid('rack'),name:rack.name+'/R',sizeU:rack.sizeU||42,rearOf:rack.id};
+    if(rack.uNumberFromTop) rear.uNumberFromTop=true;
+    store.state.racks.push(rear);
+    renderRackTabs();renderAll();markDirty();
+}
+// «Scollega il retro»: i due strati tornano due rack indipendenti (niente si perde: i loro apparati restano dove sono).
+function unlinkRear(){
+    const p=pairOf(store.state.racks, store.state.currentRack); if(!p) return;
+    const rear=getRackById(p.rear); if(!rear) return;
+    pushHistory();
+    delete rear.rearOf;
+    renderRackTabs();renderAll();markDirty();
 }
 function renameRack(){
     const rack=getRackById(store.state.currentRack); if(!rack) return;
@@ -747,33 +841,39 @@ function updateRackSize(value){
     const newSize = normalizeNumber(value, 42, 6, 60);
     const oldSize = rack.sizeU || 42;
 
-    // Validazione riduzione: verifica che gli apparati esistenti ci stiano.
+    // I due strati di una coppia sono lo STESSO armadio: hanno sempre la stessa altezza.
+    const pair = pairOf(store.state.racks, rack.id);
+    const members = (pair ? [pair.front, pair.rear] : [rack.id]).map(getRackById).filter(Boolean);
+    // Validazione riduzione: verifica che gli apparati esistenti ci stiano, in ciascuno strato.
     if(newSize < oldSize){
-        const devices = store.state.nodes.filter(n => TYPES[n.type]?.isRack && n.rackId === rack.id);
-        let totalU = 0, maxU = 0;
-        for(const n of devices){
-            const su = normalizeNumber(n.sizeU, TYPES[n.type]?.sizeU || 1, 1, oldSize);
-            totalU += su;
-            if(su > maxU) maxU = su;
-        }
-        const _restoreInput = () => {
-            const inp = document.getElementById('rack-size-input');
-            if(inp) inp.value = oldSize;
-        };
-        if(maxU > newSize){
-            showAlert(t('msg.rack.shrinkMaxU',{newSize:newSize,maxU:maxU}));
-            _restoreInput();
-            return;
-        }
-        if(totalU > newSize){
-            showAlert(t('msg.rack.shrinkTotalU',{newSize:newSize,totalU:totalU}));
-            _restoreInput();
-            return;
+        for(const member of members){
+            const memberOld = member.sizeU || 42;
+            const devices = store.state.nodes.filter(n => TYPES[n.type]?.isRack && n.rackId === member.id);
+            let totalU = 0, maxU = 0;
+            for(const n of devices){
+                const su = normalizeNumber(n.sizeU, TYPES[n.type]?.sizeU || 1, 1, memberOld);
+                totalU += su;
+                if(su > maxU) maxU = su;
+            }
+            const _restoreInput = () => {
+                const inp = document.getElementById('rack-size-input');
+                if(inp) inp.value = oldSize;
+            };
+            if(maxU > newSize){
+                showAlert(t('msg.rack.shrinkMaxU',{newSize:newSize,maxU:maxU}));
+                _restoreInput();
+                return;
+            }
+            if(totalU > newSize){
+                showAlert(t('msg.rack.shrinkTotalU',{newSize:newSize,totalU:totalU}));
+                _restoreInput();
+                return;
+            }
         }
     }
 
     pushHistory();
-    rack.sizeU = newSize;
+    members.forEach(m => { m.sizeU = newSize; });
     // _repairRackPlacements ridistribuisce con algoritmo no-overlap:
     // sostituisce il vecchio clampRackDevice che causava sovrapposizioni.
     _repairRackPlacements(store.state);
@@ -783,6 +883,9 @@ function toggleRackUNumbering(){
     const rack = getRackById(store.state.currentRack); if(!rack) return;
     pushHistory();
     rack.uNumberFromTop = !rack.uNumberFromTop;
+    // lo stesso armadio, la stessa numerazione: l'altro strato di una coppia la segue
+    const otherId = otherSide(store.state.racks, rack.id), other = otherId ? getRackById(otherId) : null;
+    if(other) other.uNumberFromTop = rack.uNumberFromTop;
     renderAll(); markDirty();
     _updateRackUNumLabel();
 }
@@ -794,16 +897,20 @@ function _updateRackUNumLabel(){
     lbl.textContent = r?.uNumberFromTop ? _t('rack.uNumFromBottom') : _t('rack.uNumFromTop');
 }
 function deleteCurrentRack(){
-    if(store.state.racks.length<=1){showAlert(t('msg.rack.cannotDeleteOnly'));return;}
-    showConfirm(t('msg.rack.confirmDelete'),()=>{
+    // Una coppia e' un armadio solo: si toglie intera (davanti e dietro, con gli apparati di entrambi). Per toglierne uno
+    // strato si scollega prima il retro.
+    const pair=pairOf(store.state.racks, store.state.currentRack);
+    const gone=new Set(pair ? [pair.front, pair.rear] : [store.state.currentRack]);
+    if(store.state.racks.length<=gone.size){showAlert(t('msg.rack.cannotDeleteOnly'));return;}
+    showConfirm(t(pair ? 'msg.rack.confirmDeletePair' : 'msg.rack.confirmDelete'),()=>{
         pushHistory();
-        const ids=[...new Set(store.state.nodes.filter(n=>TYPES[n.type]?.isRack&&n.rackId===store.state.currentRack).map(n=>n.id))];
+        const ids=[...new Set(store.state.nodes.filter(n=>TYPES[n.type]?.isRack&&gone.has(n.rackId)).map(n=>n.id))];
         // Delego a _removeNodeById (una via sola): rimuove nodo + cavi + porte E
         // ripulisce topoCache, avvistamenti di scoperta e il partner HA sopravvissuto.
         // La vecchia rimozione inline del rack saltava le ultime tre (gruppo G, smoke 06/09).
         ids.forEach(id => _removeNodeById(id));
-        store.state.racks=store.state.racks.filter(r=>r.id!==store.state.currentRack);
-        store.state.currentRack=store.state.racks[0].id;
+        store.state.racks=store.state.racks.filter(r=>!gone.has(r.id));
+        store.state.currentRack=listed(store.state.racks)[0].id;
         _resetSelection(); renderRackTabs();renderAll();markDirty();
     });
 }
@@ -946,6 +1053,11 @@ registerClickActions({
     'floor-fit':           () => { if(fitFloor()) markDirty(); },
     'zoom-rack':           (el) => zoomRack(parseFloat(el.dataset.delta)),
     'rack-fit':            () => fitRack(),
+    'rack-face':           (el) => setRackFace(el.dataset.face),
+    'rack-side':           (el) => setRackSide(el.dataset.side),
+    'rack-add-pair':       () => { addRack(true); closeRackMenu(); },
+    'rack-add-rear':       () => { addRearToCurrent(); closeRackMenu(); },
+    'rack-unlink-rear':    () => { unlinkRear(); closeRackMenu(); },
     'rack-panel-toggle':   () => toggleRackPanel(),
     'rack-menu-toggle':    () => toggleRackMenu(),
     'rack-add':            () => { addRack(); closeRackMenu(); },

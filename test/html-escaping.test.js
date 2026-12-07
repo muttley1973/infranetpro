@@ -361,6 +361,9 @@ const CAPS = {
     // layout puro (lib/inter-site-geo.js, sotto test). I nomi delle sedi e i numeri
     // dei gradi sono TESTO, e passano da `_esc`: lo scanner lo prova, non sta nei 72.
     'lib/inter-site-svg.js': 72,
+    // Il retro del rack (src/app-rear-view.js). L'unico residuo e' `${powerConnectorSvg(...)}`: una COSTANTE di quel modulo
+    // (tavola congelata), scelta per il tipo del connettore; tutto cio' che viene dal progetto (id, nome, watt) passa da escapeHTML.
+    'src/app-rear-view.js': 1,
     'src/app-audit.js': 3,
     'src/app-auth.js': 6,
     // L'unico residuo e' `${c}` nelle intestazioni dell'anteprima CSV, dove `c`

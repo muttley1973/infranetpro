@@ -1,6 +1,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
+import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro: il dietro non ha un segnaposto suo
 import { nodeById, getPortNodeId, _showToast, _chainAmbiguousLinkIds, _chainVlanColors } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { _portDisplayName } from './app-ports.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
@@ -288,6 +289,8 @@ function _renderTopoOverlayNow(){
     const els = { nodes: new Map(), racks: new Map() };
     for(const el of document.querySelectorAll('.floor-node[data-id]')){ const id=el.getAttribute('data-id'); if(!els.nodes.has(id)) els.nodes.set(id, el); }
     for(const el of document.querySelectorAll('.floor-rack[data-rackid]')){ const id=el.getAttribute('data-rackid'); if(!els.racks.has(id)) els.racks.set(id, el); }
+    // il dietro di una coppia non ha un segnaposto: i suoi apparati si agganciano a quello del rack davanti
+    for(const r of (store.state.racks||[])){ const f=frontOf(store.state.racks, r.id); if(f!==r.id && !els.racks.has(r.id) && els.racks.has(f)) els.racks.set(r.id, els.racks.get(f)); }
 
     const { pairs, fanout, rackAlerts, hidden } = win.buildTopoLines(_buildTopoModel());
     // La legenda DOPO le linee: solo la lib pura sa quante ne ha tolte il filtro.
