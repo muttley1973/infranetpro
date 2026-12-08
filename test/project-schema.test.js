@@ -125,6 +125,9 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Gli ingressi di alimentazione di un apparato (07/12): una lista che esiste solo dopo che qualcuno la scrive nella scheda
     // «Alimentazione». `document`, come `powerOutlets` che gli sta accanto sulle prese. Campo vero, non finto.
     'powerInlets',
+    // Console, USB e ventole del retro di un apparato (08/12, lib/rear-items.js): una lista che esiste solo dopo che qualcuno la
+    // scrive nella scheda «Retro». `document`, come `powerInlets` che le sta accanto. Campo vero, non finto.
+    'rearItems',
     // I gruppi di prese di un UPS/PDU (lib/power-groups.js): una lista che esiste solo dopo che qualcuno li crea nel pannello.
     // Lo ha trovato il guard sui progetti veri (07/12): nessun progetto di CI ce l'ha. `document`. Campo vero, non finto.
     'powerGroups',

@@ -19,6 +19,8 @@ import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFiel
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
 import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, powerCables, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
+import { MAX_REAR_ITEMS, REAR_ITEM_TYPES, rearItemsIndexed, rearItemsSummary, clampItemPos } from '../lib/rear-items.js';
+import { clampInletPos } from '../lib/power-connector.js';   // console, USB e ventole del retro: dichiarati, mai dedotti
 import { MAX_POWER_GROUPS, powerGroups, powerGroupView, nextGroupId, normalizeGroupId, normalizeSwitching, normalizeBackup } from '../lib/power-groups.js';   // gruppi di prese: due assi soli, dichiarati
 import { nodeById, getNodeByPortId, getNodeDisplayName, markDirty, pushHistory, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
 import { renderAll } from './app-render-core.js';
@@ -58,10 +60,13 @@ registerClickActions({
     'power-inlet-add': (el) => addPowerInlet(el.dataset.nid),
     'power-inlet-del': (el) => removePowerInlet(el.dataset.nid, +el.dataset.iindex),
     'power-goto': (el) => _powerGoto(el.dataset.nid),
+    'rear-item-add': (el) => addRearItem(el.dataset.nid, el.dataset.kind),
+    'rear-item-del': (el) => removeRearItem(el.dataset.nid, +el.dataset.iindex),
 });
 registerChangeActions({
     'power-inlet-field': (el) => setPowerInletField(el.dataset.nid, +el.dataset.iindex, el.dataset.ifield, el.dataset.ifield === 'external' ? el.checked : el.value),
     'power-connect': (el) => connectToPduOutlet(el.dataset.nid, el.value),
+    'rear-item-field': (el) => setRearItemField(el.dataset.nid, +el.dataset.iindex, el.dataset.ifield, el.value),
 });
 
 // ── GRUPPI DI PRESE — la parola dell'utente, scritta sul nodo ───────────────
@@ -329,6 +334,7 @@ function removePowerInlet(nodeId, index){
     if(!n || !Array.isArray(n.powerInlets) || !n.powerInlets[index]) return;
     n.powerInlets.splice(index, 1);
     if(!n.powerInlets.length) delete n.powerInlets;
+    store._rearSel = null;
     markDirty();
     renderProps();
 }
@@ -349,6 +355,90 @@ function setPowerInletField(nodeId, index, field, value){
     }
     markDirty();
     renderProps();
+}
+
+// La parola del nome di partenza di una voce («Console 2», «USB 1», «Ventola 3»), per famiglia.
+function _rearDefaultKey(kind){ return kind === 'fan' ? 'rit.defaultFan' : (kind === 'usb' ? 'rit.defaultUsb' : 'rit.defaultConsole'); }
+
+// ── RETRO: console, USB e ventole dichiarati (lib/rear-items.js). Si scrive SOLO sul nodo; il disegno sul retro del rack legge da qui. ──
+function addRearItem(nodeId, kind){
+    const n = nodeById(nodeId);
+    if(!n || !_powerInletsOwner(n) || !['console', 'usb', 'fan'].includes(kind)) return;
+    if(!Array.isArray(n.rearItems)) n.rearItems = [];
+    if(n.rearItems.length >= MAX_REAR_ITEMS) return;
+    const nth = n.rearItems.filter(r => r && r.kind === kind).length + 1;
+    n.rearItems.push({ kind: kind, type: '', label: t(_rearDefaultKey(kind), { n: nth }) });
+    markDirty();
+    renderProps();
+    renderAll();
+}
+
+function removeRearItem(nodeId, index){
+    const n = nodeById(nodeId);
+    if(!n || !Array.isArray(n.rearItems) || !n.rearItems[index]) return;
+    n.rearItems.splice(index, 1);
+    if(!n.rearItems.length) delete n.rearItems;
+    store._rearSel = null;
+    markDirty();
+    renderProps();
+    renderAll();
+}
+
+function setRearItemField(nodeId, index, field, value){
+    const n = nodeById(nodeId);
+    const item = n && Array.isArray(n.rearItems) ? n.rearItems[index] : null;
+    if(!item || !['label', 'type'].includes(field)) return;
+    if(field === 'label') item.label = String(value == null ? '' : value).trim().slice(0, 24);
+    else item.type = (REAR_ITEM_TYPES[item.kind] || []).includes(value) ? value : '';
+    markDirty();
+    renderProps();
+    renderAll();
+}
+
+// ── LIBRERIA DEL RETRO: un elemento trascinato dalla tessera nasce DICHIARATO, nel punto di rilascio ──
+// `kind`: 'power' (un ingresso di alimentazione, in `node.powerInlets`) | 'console' | 'usb' | 'fan' (in `node.rearItems`).
+// `place` = { fx, fy, wPx, hPx, boxW, boxH }: dove l'ha lasciato la persona (frazione del retro) e la misura del disegno in pixel
+// di schermo, per tenerlo INTERO dentro l'apparato. Una foto per l'annulla, un ridisegno. Chi non ha la scheda (PDU, UPS, ATS,
+// passivi, strutture) non lo riceve: si dice perché, e niente cambia.
+export function addRearElement(nodeId, kind, type, place){
+    const n = nodeById(nodeId);
+    if(!n || !_powerInletsOwner(n)) return { ok:false, reason:'owner', name: n ? (getNodeDisplayName(n) || n.name || n.id) : '' };
+    const p = place || {};
+    if(kind === 'power'){
+        if(!POWER_INLET_TYPES.includes(type)) return { ok:false, reason:'type' };
+        if((Array.isArray(n.powerInlets) ? n.powerInlets.length : 0) >= MAX_POWER_INLETS) return { ok:false, reason:'full', max: MAX_POWER_INLETS, name: getNodeDisplayName(n) || n.name || n.id };
+        pushHistory();
+        if(!Array.isArray(n.powerInlets)) n.powerInlets = [];
+        const inlet = { label: t('pwi.defaultName', { n: n.powerInlets.length + 1 }), type: type, maxW: null };
+        const pos = clampInletPos(p.fx, p.fy);
+        if(pos){ inlet.x = pos.x; inlet.y = pos.y; }
+        n.powerInlets.push(inlet);
+        markDirty(); renderProps(); renderAll();
+        return { ok:true, kind:'inlet', index: n.powerInlets.length - 1 };
+    }
+    if(!['console', 'usb', 'fan'].includes(kind) || !(REAR_ITEM_TYPES[kind] || []).includes(type)) return { ok:false, reason:'type' };
+    if((Array.isArray(n.rearItems) ? n.rearItems.length : 0) >= MAX_REAR_ITEMS) return { ok:false, reason:'full', max: MAX_REAR_ITEMS, name: getNodeDisplayName(n) || n.name || n.id };
+    pushHistory();
+    if(!Array.isArray(n.rearItems)) n.rearItems = [];
+    const nth = n.rearItems.filter(r => r && r.kind === kind).length + 1;
+    const item = { kind: kind, type: type, label: t(_rearDefaultKey(kind), { n: nth }) };
+    const pos = clampItemPos(p.fx, p.fy, p.wPx, p.hPx, p.boxW, p.boxH);
+    if(pos){ item.x = pos.x; item.y = pos.y; }
+    n.rearItems.push(item);
+    markDirty(); renderProps(); renderAll();
+    return { ok:true, kind:'item', index: n.rearItems.length - 1 };
+}
+
+// Togliere dal RETRO un elemento selezionato (Canc): una foto per l'annulla; l'ultimo toglie anche la lista.
+export function deleteRearElement(nodeId, kind, index){
+    const n = nodeById(nodeId);
+    const list = n && (kind === 'inlet' ? n.powerInlets : n.rearItems);
+    if(!Array.isArray(list) || !list[index]) return { ok:false };
+    pushHistory();
+    list.splice(index, 1);
+    if(!list.length) delete n[kind === 'inlet' ? 'powerInlets' : 'rearItems'];
+    markDirty(); renderProps(); renderAll();
+    return { ok:true };
 }
 
 // «Collega a una presa»: scrive SULLA PRESA, con lo stesso setter del pannello del PDU (stesso override, stesso posto).
@@ -432,6 +522,33 @@ function _powerInletRowHtml(n, inlet, index){
     </div>`;
 }
 
+function _rearItemTypeOptionsHtml(kind, current){
+    return `<option value="">${escapeHTML(t('rit.typeNone'))}</option>`
+        + (REAR_ITEM_TYPES[kind] || []).map(ty => `<option value="${escapeHTML(ty)}" ${selected(current, ty)}>${escapeHTML(t('rit.type.' + ty))}</option>`).join('');
+}
+
+function _rearItemRowHtml(n, entry, nth){
+    const item = entry.item, ix = String(entry.index);
+    const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : 'fa-terminal');
+    return `<div class="pdu-connection-row">
+        <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas ${escapeHTML(icon)}"></i>${escapeHTML(t(item.kind === 'fan' ? 'rit.item.fan' : (item.kind === 'usb' ? 'rit.item.usb' : 'rit.item.console'), { n: nth }))}</span>
+            <button class="pwg-del" type="button" title="${escapeHTML(t('rit.removeItem'))}" aria-label="${escapeHTML(t('rit.removeItem'))}" data-act="rear-item-del" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}"><i class="fas fa-trash"></i></button></div>
+        <div class="pdu-connection-fields">
+            <label class="pdu-connection-field"><span>${escapeHTML(t('rit.itemLabel'))}</span><input value="${escapeHTML(item.label)}" maxlength="24" data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="label"></label>
+            <label class="pdu-connection-field"><span>${escapeHTML(t(item.kind === 'fan' ? 'rit.fanSize' : 'rit.itemType'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="type">${_rearItemTypeOptionsHtml(item.kind, item.type)}</select></label>
+        </div>
+    </div>`;
+}
+
+// Un blocco per famiglia (console e USB · ventole): titolo, le sue voci, il pulsante per aggiungerne.
+function _rearItemsBlockHtml(n, kind, entries, total){
+    let html = `<div class="pwi-by">${escapeHTML(t(kind === 'fan' ? 'rit.fanTitle' : (kind === 'usb' ? 'rit.usbTitle' : 'rit.consoleTitle')))}</div>`;
+    if(!entries.length) html += `<div class="pwg-empty">${escapeHTML(t(kind === 'fan' ? 'rit.noFans' : (kind === 'usb' ? 'rit.noUsb' : 'rit.noConsoles')))}</div>`;
+    entries.forEach((entry, i) => { html += _rearItemRowHtml(n, entry, i + 1); });
+    const addDisabled = total >= MAX_REAR_ITEMS ? 'disabled' : '';
+    return html + `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="rear-item-add" data-nid="${escapeHTML(n.id)}" data-kind="${escapeHTML(kind)}"><i class="fas fa-plus"></i> ${escapeHTML(t(kind === 'fan' ? 'rit.addFan' : (kind === 'usb' ? 'rit.addUsb' : 'rit.addConsole')))}</button>`;
+}
+
 // La riga di giudizio: una frase sola, scelta dal derivato. Tono: «warn» solo per lo stesso PDU, il resto informa.
 function _powerSummaryLine(sum, conns, poeN){
     // Il PoE è un'alimentazione documentata (dal cavo): «non documentata» accanto alla riga PoE si contraddirebbe.
@@ -456,6 +573,11 @@ function _powerInletsSectionHtml(n){
     else if(poe.length) preview = t('pwi.prev.poe');
     else if(sum.declared) preview = t('pwi.prev.declaredOnly', { declared: sum.declared });
     if(sum.external && sum.declared) preview += ' · ' + t('pwi.prev.external', { n: sum.external });
+    const rearEntries = rearItemsIndexed(n);
+    const rearSum = rearItemsSummary(rearEntries.map(r => r.item));
+    if(rearSum.console) preview += ' · ' + t('rit.prev.console', { n: rearSum.console });
+    if(rearSum.usb) preview += ' · ' + t('rit.prev.usb', { n: rearSum.usb });
+    if(rearSum.fan) preview += ' · ' + t('rit.prev.fan', { n: rearSum.fan });
     const mine = new Set(conns.map(c => c.pduId + '::' + c.outlet));
     const choices = outletChoices(store.state, TYPES, (pduId, index) => {
         const holder = nodeById(pduId);
@@ -463,8 +585,9 @@ function _powerInletsSectionHtml(n){
         return c.connected ? (c.deviceName || c.portName || '?') : '';
     });
     let html = `<details class="props-collapsible props-secondary pwi-section" ${escapeHTML(_propsSectionIsOpen('power-inlets') ? 'open' : '')} data-toggle="props-section" data-section="power-inlets">
-        <summary class="props-collapsible-head"><span><i class="fas fa-bolt"></i> ${escapeHTML(t('pwi.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
+        <summary class="props-collapsible-head"><span><i class="fas fa-plug-circle-bolt"></i> ${escapeHTML(t('rit.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
         <div class="props-collapsible-body"><div>
+            <div class="pwi-by">${escapeHTML(t('pwi.title'))}</div>
             <div class="pdu-connection-hint" data-tip="${escapeHTML(t('pwi.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('pwi.hint'))}</div>`;
     for(const p of poe){
         const from = nodeById(p.fromId);
@@ -497,6 +620,10 @@ function _powerInletsSectionHtml(n){
     inlets.forEach((inlet, index) => { html += _powerInletRowHtml(n, inlet, index); });
     const addDisabled = inlets.length >= MAX_POWER_INLETS ? 'disabled' : '';
     html += `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="power-inlet-add" data-nid="${escapeHTML(n.id)}"><i class="fas fa-plus"></i> ${escapeHTML(t('pwi.addInlet'))}</button>`;
+    html += `<div class="pdu-connection-hint" data-tip="${escapeHTML(t('rit.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('rit.hint'))}</div>`;
+    html += _rearItemsBlockHtml(n, 'console', rearEntries.filter(r => r.item.kind === 'console'), rearEntries.length);
+    html += _rearItemsBlockHtml(n, 'usb', rearEntries.filter(r => r.item.kind === 'usb'), rearEntries.length);
+    html += _rearItemsBlockHtml(n, 'fan', rearEntries.filter(r => r.item.kind === 'fan'), rearEntries.length);
     return html + `</div></div></details>`;
 }
 

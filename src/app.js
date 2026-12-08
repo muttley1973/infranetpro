@@ -791,6 +791,7 @@ export function bindEventsOnce() {
             if (lagSelMode) { cancelLag(); return; }
             if (linkStart || store._powerLink) { _cancelLink(); renderCables(); return; }   // anche il cavo di alimentazione dal retro del rack
             if (store._rearCable) { store._rearCable = null; renderCables(); return; }       // e il cavo di alimentazione selezionato sul retro
+            if (store._rearSel) { store._rearSel = null; renderAll(); return; }              // e l'elemento selezionato sul retro (ingresso, console, USB, ventola)
             // Esc senza link/lag attivo: deseleziona qualunque elemento
             // (porta/nodo/link/rack) e pulisci eventuali highlight topologici.
             // Convenzione UX: Esc = "annulla / esci dalla selezione corrente".

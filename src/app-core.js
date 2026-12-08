@@ -9,6 +9,7 @@ import { store, resetProjectRuntime } from './store.js';   // ritiro ponte fase 
 import { _invalidateIdx, logAudit, _clearDirty, dirtyEpoch, _migrateState, resetHistory, _buildDefaultState, bindEventsOnce, _loadDefaultLocal, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderRackTabs, updateTransforms, _updateFloorToolbarVisibility, initPaletteUi, frameFloorOnOpen } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
+import { initRearLibrary } from './app-rear-library.js';
 import { _restoreTopoSession } from './app-topology-discover.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _startAutoMonitor } from './app-drift.js';   // monitoraggio automatico unificato: rearm dello scheduler al load progetto (ciclo benigno: solo a runtime)
 import { createSnapshot } from './app-snapshots.js';   // snapshot su Salva manuale (ciclo benigno: solo a runtime)
@@ -366,6 +367,7 @@ function _maybeSnapshotOnSave(){
 async function _initApp() {
     bindEventsOnce();
     initPaletteUi();
+    initRearLibrary();   // la scheda «Retro» della libreria (console, USB, ventole, ingressi da trascinare sul retro)
     _updateFloorToolbarVisibility();
     try {
         let list = await apiFetch(API);

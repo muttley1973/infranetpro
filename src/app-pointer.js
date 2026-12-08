@@ -27,6 +27,7 @@ import { _clearTopoHighlight, _highlightTopoLinks } from './app-topology-discove
 import { _assignWirelessBss } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _resolveRackOverlap } from './app-topology-crawl.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { rearPointerDown, rearPointerMove, rearPointerUp, cancelPowerLink } from './app-rear-pointer.js';   // il retro del rack: sposta un ingresso (sinistro), tira un cavo fino al PDU (destro)
+import { rearLibraryDrop } from './app-rear-library.js';   // la scheda «Retro» della libreria: una tessera rilasciata sul rack
 import { isReadOnly } from './app-viewer-lock.js';   // si puo' scrivere? Non con un account visualizzatore, e non mentre la pagina mostra il PASSATO (Time Machine): i gesti che modificano il progetto non partono
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: regola unica condivisa con piazza-rack/segmento/sotto-barra
 import { portAnchorEl, floorNodeEl, rackDeviceEl, isDrawable, FLOOR_NODE_SEL } from './app-util.js';   // ancore visuali: data-pid/data-id sono dual-use, il primo del documento è spesso un controllo del pannello
@@ -263,7 +264,10 @@ function onDragStart(e){
 
 function handleDrop(e,zone){
     if(isReadOnly()) return;   // rete sotto il blocco della libreria: niente rilascio che aggiunga un apparato
-    const t=e.dataTransfer.getData('text/plain'); if(!t||!TYPES[t]) return;
+    const t=e.dataTransfer.getData('text/plain');
+    // Una tessera della libreria del RETRO (console, USB, ventola, ingresso): la gestisce il retro del rack, non è un apparato.
+    if(t && String(t).startsWith('rear:')){ if(zone==='rack') rearLibraryDrop(e,t); else store._paletteDragType=''; return; }
+    if(!t||!TYPES[t]) return;
     store._paletteDragType='';
     const d=TYPES[t];
     const n={id:_nextNodeId(t),type:t,typeManual:true,name:d.name+' '+Math.floor(Math.random()*100),ports:d.ports};

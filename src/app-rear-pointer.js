@@ -16,19 +16,28 @@ import { nodeById, markDirty, pushHistory, _showToast, renderCables } from './ap
 import { renderAll, getRackCablePath } from './app-render-core.js';
 import { isReadOnly } from './app-viewer-lock.js';
 import { rackDeviceEl } from './app-util.js';
-import { connectPowerInlet, removePowerCable } from './app-properties-node-devices.js';
+import { connectPowerInlet, removePowerCable, deleteRearElement } from './app-properties-node-devices.js';
 import { selectAndFocusNode } from './app-search-zoom-rack.js';
 import { clampInletPos } from '../lib/power-connector.js';
+import { clampItemPos } from '../lib/rear-items.js';
 import { isTextEditingTarget } from '../lib/undo-history.js';
 import { rackFace, parseInletKey, inletEl } from './app-rear-view.js';
 
 const DRAG_THRESHOLD_PX = 4;       // sotto questa distanza un click non è un trascinamento
-let _drag = null;                  // { nodeId, index, el, x0, y0, moved, pos }
+let _drag = null;                  // { kind: 'inlet' | 'item', nodeId, index, el, x0, y0, moved, pos }
 
 function _inletFromEvent(e){
     const el = e.target && e.target.closest ? e.target.closest('.rear-inlet') : null;
     if(!el) return null;
     const key = parseInletKey(el.dataset.pinlet);
+    return key ? { el, nodeId: key.nodeId, index: key.index } : null;
+}
+
+// Console, USB e ventole (lib/rear-items.js): si trascinano come gli ingressi, ma non hanno cavi — il tasto destro non fa niente.
+function _itemFromEvent(e){
+    const el = e.target && e.target.closest ? e.target.closest('.rear-item') : null;
+    if(!el) return null;
+    const key = parseInletKey(el.dataset.pitem);
     return key ? { el, nodeId: key.nodeId, index: key.index } : null;
 }
 
@@ -45,7 +54,26 @@ export function cancelPowerLink(){
     return true;
 }
 
-// ── Selezionare e togliere un cavo, come sul fronte: un clic lo seleziona (si accende), Canc o il badge rosso lo toglie. ──
+// ── Selezionare e togliere un ELEMENTO del retro (ingresso, console, USB, ventola): un clic lo accende, Canc lo toglie (o il cestino della scheda «Retro»). ──
+// `store._rearSel` = { kind: 'inlet' | 'item', nodeId, index }: come si guarda, non cosa c'è — non entra nel progetto.
+export function clearRearSel(){
+    if(!store._rearSel) return false;
+    store._rearSel = null;
+    renderAll();
+    return true;
+}
+
+/** Toglie l'elemento selezionato. @returns {boolean} true se ha preso il gesto (anche per dire di no: un visualizzatore non toglie). */
+export function deleteRearSelection(){
+    const s = store._rearSel;
+    if(!s) return false;
+    if(isReadOnly()) return true;
+    store._rearSel = null;
+    deleteRearElement(s.nodeId, s.kind, s.index);
+    return true;
+}
+
+// ── Selezionare e togliere un cavo, come sul fronte: un clic lo seleziona (si accende), Canc lo toglie. ──
 // `store._rearCable` = { pduId, outlet }: è come si guarda, non cosa c'è — non entra nel progetto e non cambia il pannello.
 export function clearRearCable(){
     if(!store._rearCable) return false;
@@ -55,13 +83,14 @@ export function clearRearCable(){
 }
 
 function _selectRearCable(el){
+    store._rearSel = null;
     store._rearCable = { pduId: el.dataset.pdu, outlet: Number.parseInt(el.dataset.outlet, 10) };
     renderCables();
 }
 
 /** Toglie il cavo selezionato. @returns {boolean} true se ha preso il gesto (anche per dire di no). */
-export function deleteRearCable(sel){
-    const cable = sel || store._rearCable;
+export function deleteRearCable(){
+    const cable = store._rearCable;
     if(!cable) return false;
     if(isReadOnly()) return true;                // un visualizzatore non toglie niente
     const res = removePowerCable(cable.pduId, cable.outlet);
@@ -75,23 +104,17 @@ export function deleteRearCable(sel){
 // Canc sul cavo selezionato, prima di ogni altro gestore del tasto (quello di app.js toglie nodi e cavi di rete: sul retro
 // non devono sentirlo). In un campo di testo il tasto è del campo.
 document.addEventListener('keydown', (e) => {
-    if(e.key !== 'Delete' || !store._rearCable || rackFace() !== 'rear') return;
+    if(e.key !== 'Delete' || (!store._rearCable && !store._rearSel) || rackFace() !== 'rear') return;
     if(isTextEditingTarget(document.activeElement) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    deleteRearCable();
+    if(store._rearSel) deleteRearSelection(); else deleteRearCable();
 }, true);
 
 /** @returns {boolean} true = il gesto è stato preso qui, il resto del pointerdown non deve girare */
 export function rearPointerDown(e){
     if(rackFace() !== 'rear') return false;
-    // Il badge rosso del cavo selezionato lo toglie; l'area di clic del cavo lo seleziona. Un click sinistro altrove deseleziona.
-    const onBadge = e.target && e.target.closest ? e.target.closest('.power-cable-x') : null;
+    // L'area di clic del cavo lo seleziona. Un click sinistro altrove deseleziona.
     const onCable = e.target && e.target.closest ? e.target.closest('.power-cable-hit') : null;
-    if(e.button === 0 && onBadge){
-        e.preventDefault(); e.stopPropagation();
-        deleteRearCable({ pduId: onBadge.dataset.pdu, outlet: Number.parseInt(onBadge.dataset.outlet, 10) });
-        return true;
-    }
     if(e.button === 0 && onCable){
         e.preventDefault(); e.stopPropagation();
         _selectRearCable(onCable);
@@ -106,8 +129,17 @@ export function rearPointerDown(e){
         return true;
     }
     if(e.button === 0) clearRearCable();
+    if(e.button === 0 && store._rearSel && !_itemFromEvent(e) && !_inletFromEvent(e)) clearRearSel();
     // Un cavo in corso e un click sinistro altrove: si annulla, e il click fa il suo lavoro di sempre.
     if(store._powerLink && e.button === 0 && !(e.target.closest && e.target.closest('.pdu-power-outlet'))) cancelPowerLink();
+    const item = _itemFromEvent(e);
+    if(item){
+        if(isReadOnly()) return false;           // un visualizzatore non sposta niente: il gesto resta un normale click
+        e.preventDefault(); e.stopPropagation();
+        if(e.button !== 0) return true;
+        _drag = { kind: 'item', nodeId: item.nodeId, index: item.index, el: item.el, x0: e.clientX, y0: e.clientY, moved: false, pos: null };
+        return true;
+    }
     const hit = _inletFromEvent(e);
     if(!hit) return false;
     if(isReadOnly()) return false;               // un visualizzatore non sposta e non collega: il gesto resta un normale click
@@ -120,7 +152,7 @@ export function rearPointerDown(e){
         return true;
     }
     if(e.button !== 0) return true;
-    _drag = { nodeId: hit.nodeId, index: hit.index, el: hit.el, x0: e.clientX, y0: e.clientY, moved: false, pos: null };
+    _drag = { kind: 'inlet', nodeId: hit.nodeId, index: hit.index, el: hit.el, x0: e.clientX, y0: e.clientY, moved: false, pos: null };
     return true;
 }
 
@@ -142,7 +174,13 @@ function _moveInlet(e){
     const left = r.left + dev.clientLeft * sx, top = r.top + dev.clientTop * sy;
     const w = dev.clientWidth * sx, h = dev.clientHeight * sy;
     if(!(w > 0 && h > 0)) return;
-    const pos = clampInletPos((e.clientX - left) / w, (e.clientY - top) / h);
+    // Un ingresso resta nei limiti fissi di clampInletPos; console e ventole nell'INTERO disegno dentro il retro (la loro misura vera).
+    const fx = (e.clientX - left) / w, fy = (e.clientY - top) / h;
+    let pos;
+    if(d.kind === 'item'){
+        const er = d.el.getBoundingClientRect();
+        pos = clampItemPos(fx, fy, er.width, er.height, w, h);
+    } else pos = clampInletPos(fx, fy);
     if(!pos) return;
     d.pos = pos;
     d.el.style.left = (pos.x * 100) + '%';
@@ -207,16 +245,19 @@ export function rearPointerUp(e){
         d.el.classList.remove('dragging');
         if(d.moved && d.pos){
             const node = nodeById(d.nodeId);
-            const inlet = node && Array.isArray(node.powerInlets) ? node.powerInlets[d.index] : null;
+            const list = node && (d.kind === 'item' ? node.rearItems : node.powerInlets);
+            const inlet = Array.isArray(list) ? list[d.index] : null;
             if(inlet && typeof inlet === 'object'){
                 pushHistory();
                 inlet.x = d.pos.x; inlet.y = d.pos.y;
                 markDirty();
             }
+            store._rearSel = { kind: d.kind, nodeId: d.nodeId, index: d.index }; store._rearCable = null;
             renderAll();
         } else {
-            // Un click senza trascinare: seleziona l'apparato (e ne mostra le proprietà), come un click sul suo telaio.
+            // Un click senza trascinare: seleziona l'apparato (e ne mostra le proprietà), come un click sul suo telaio, e accende l'elemento.
             store.selType = 'node'; store.selId = d.nodeId;
+            store._rearSel = { kind: d.kind, nodeId: d.nodeId, index: d.index }; store._rearCable = null;
             renderAll();
         }
         return true;

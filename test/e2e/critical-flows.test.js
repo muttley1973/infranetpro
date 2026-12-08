@@ -4808,7 +4808,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }
     });
 
-    await t.test('retro del rack: il cavo si seleziona con un clic e si toglie con Canc o col badge rosso, come sul fronte; uno importato dal DCIM no', async () => {
+    await t.test('retro del rack: il cavo si seleziona con un clic e si toglie con Canc (nessun pulsante sul disegno), come sul fronte; uno importato dal DCIM no', async () => {
       const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
       let id = null;
       try {
@@ -4838,7 +4838,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         const stato = () => p.evaluate(() => ({
           cavi: document.querySelectorAll('.power-cable').length,
           scelti: document.querySelectorAll('.power-cable.selected').length,
-          badge: document.querySelectorAll('.power-cable-x').length,
+          pulsanti: document.querySelectorAll('.power-cable-x, .rear-x').length,   // nessun pulsante sul disegno: si toglie con Canc
           testo: document.body.innerText,
         }));
         const meta = (pdu, outlet) => p.evaluate(([a, b]) => {
@@ -4856,14 +4856,14 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         const ing = await p.locator('.rear-inlet[data-pinlet="srv1:0"]').boundingBox();
         assert.equal(await p.evaluate(([x, y]) => !!document.elementFromPoint(x, y).closest('.rear-inlet'), [ing.x + ing.width / 2, ing.y + ing.height / 2]), true, 'il centro dell\'ingresso resta dell\'ingresso');
 
-        // un clic sul cavo lo seleziona (si accende) e compare il badge rosso; un cavo importato non ha il badge
+        // un clic sul cavo lo seleziona (si accende) e basta: nessun pulsante rosso sul disegno
         let m = await meta('pdu1', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
         let s = await stato();
-        assert.deepEqual([s.scelti, s.badge], [1, 1], 'un cavo scelto, col suo badge');
+        assert.deepEqual([s.scelti, s.pulsanti], [1, 0], 'un cavo scelto, senza pulsanti sul disegno');
         assert.equal(await p.evaluate(() => document.querySelector('.power-cable.selected').getAttribute('class').includes('pf-')), true);
         m = await meta('pdu2', 0); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
         s = await stato();
-        assert.deepEqual([s.scelti, s.badge], [1, 0], 'si sceglie un cavo solo alla volta, e quello importato non ha il badge');
+        assert.deepEqual([s.scelti, s.pulsanti], [1, 0], 'si sceglie un cavo solo alla volta');
 
         // Canc su un cavo importato: non si toglie, e lo si dice
         await p.keyboard.press('Delete'); await p.waitForTimeout(250);
@@ -4882,15 +4882,6 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal((await nodo('pdu1')).powerOutlets[1].connectionOvr.deviceId, 'srv2', 'l\'altro cavo e\' intatto');
         await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
         assert.equal((await nodo('pdu1')).powerOutlets[0].connectionOvr.deviceId, 'srv1', 'Ctrl+Z riporta il cavo');
-        assert.equal((await stato()).cavi, 3);
-
-        // il badge rosso fa lo stesso di Canc
-        m = await meta('pdu1', 1); await p.mouse.click(m.x, m.y); await p.waitForTimeout(250);
-        const b = await p.locator('.power-cable-x').boundingBox();
-        await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(300);
-        assert.equal((await nodo('pdu1')).powerOutlets[1].connectionOvr, undefined, 'il badge toglie il cavo');
-        assert.equal((await stato()).cavi, 2);
-        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
         assert.equal((await stato()).cavi, 3);
 
         // un clic altrove deseleziona; Esc pure
@@ -4929,6 +4920,288 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.keyboard.press('Delete'); await p.waitForTimeout(200);
         assert.equal(await p.evaluate(() => state.links.length), reti, 'Canc sul retro non tocca i cavi di rete');
         assert.equal((await stato()).scelti, 0, 'e nessun cavo di alimentazione risulta scelto');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('scheda «Retro»: console, USB e ventole si dichiarano, compaiono sul retro in scala vera senza sovrapporsi, si trascinano dentro l\'apparato e si tolgono', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 8 }]; st.currentRack = 'r1';
+          const mk = (nid, type, name, u, sz, extra) => Object.assign({ id: nid, type, name, rackId: 'r1', rackU: u, sizeU: sz, ports: type === 'server' ? 2 : 24 }, extra || {});
+          st.nodes = [
+            mk('srv1', 'server', 'SRV-01', 5, 2, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }, { label: 'PSU 2', type: 'iec-60320-c14' }] }),
+            mk('srv2', 'server', 'SRV-02', 3, 1),
+            mk('pdu1', 'pdu', 'PDU-A', 8, 1, { pduOutletCount: 8 }),
+            mk('sw1', 'switch', 'SW-1', 1, 1),
+          ];
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Retro voci prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+        const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
+        const scheda = async (nid) => {
+          await p.evaluate((n) => { selType = 'node'; selId = n; window._propsExplicit = true; renderProps(); }, nid);
+          await p.waitForTimeout(150);
+          await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
+        };
+
+        // la scheda c'è per chi non ha prese sue (con il titolo «Retro»); un PDU ha le sue prese e non ce l'ha; aprirla non scrive niente
+        await scheda('pdu1');
+        assert.equal(await p.locator('[data-section="power-inlets"]').count(), 0, 'un PDU non ha la scheda');
+        await scheda('srv1');
+        assert.match(await p.evaluate(() => document.querySelector('[data-section="power-inlets"] summary').textContent), /Retro|Rear/);
+        assert.equal((await nodo('srv1')).rearItems, undefined, 'aprire la scheda non scrive niente nel documento');
+
+        // dichiarare: una console, due ventole (una da 40 e una da 60 mm), ognuna col suo tipo
+        await p.click('[data-act="rear-item-add"][data-kind="console"]'); await p.waitForTimeout(150);
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.click('[data-act="rear-item-add"][data-kind="fan"]'); await p.waitForTimeout(150);
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.click('[data-act="rear-item-add"][data-kind="fan"]'); await p.waitForTimeout(150);
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        let items = (await nodo('srv1')).rearItems;
+        assert.deepEqual(items.map((i) => [i.kind, i.type]), [['console', ''], ['fan', ''], ['fan', '']], 'tre voci, tipo non ancora indicato');
+        assert.ok(items.every((i) => i.label && i.x === undefined), 'hanno un nome di partenza e nessuna posizione scritta');
+        await p.selectOption('select[data-change="rear-item-field"][data-ifield="type"] >> nth=0', 'rj-45');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.selectOption('select[data-change="rear-item-field"][data-ifield="type"] >> nth=1', 'fan-40');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.selectOption('select[data-change="rear-item-field"][data-ifield="type"] >> nth=2', 'fan-60');
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        await p.fill('input[data-change="rear-item-field"][data-ifield="label"] >> nth=0', '  Console di servizio  '); await p.press('input[data-change="rear-item-field"][data-ifield="label"] >> nth=0', 'Tab'); await p.waitForTimeout(150);
+        items = (await nodo('srv1')).rearItems;
+        assert.deepEqual(items.map((i) => [i.kind, i.type, i.label === 'Console di servizio' || undefined]), [['console', 'rj-45', true], ['fan', 'fan-40', undefined], ['fan', 'fan-60', undefined]]);
+        const prev = await p.evaluate(() => document.querySelector('[data-section="power-inlets"] .props-collapsible-preview').textContent);
+        assert.match(prev, /(console): 1/); assert.match(prev, /(ventole|fans): 2/);
+        // il tipo di una famiglia non vale per l'altra: un tipo fuori elenco diventa «non indicato»
+        await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
+        const liste = await p.evaluate(() => [...document.querySelectorAll('select[data-change="rear-item-field"]')].map((s) => [...s.options].map((o) => o.value)));
+        assert.equal(liste.length, 3, 'un menu per voce');
+        assert.ok(liste[0].includes('rj-45') && liste[0].includes('de-9') && !liste[0].includes('usb-c') && !liste[0].includes('fan-40'), 'la console offre i suoi connettori, non USB né ventole');
+        for (const l of liste.slice(1)) assert.ok(l.includes('fan-40') && l.includes('fan-80') && !l.includes('rj-45'), 'una ventola offre le sue misure, non i connettori');
+        // chi ha un tipo di apparato senza scheda (passivo) non ne può aggiungere
+        await scheda('srv2');
+        assert.equal((await nodo('srv2')).rearItems, undefined);
+
+        // IL RETRO: tre sagome sul server, niente sugli altri, in scala vera e senza sovrapporsi
+        // (con un apparato selezionato l'app porta in primo piano le Proprietà a ogni disegno: per guardare il rack si deseleziona)
+        await p.evaluate(() => { selType = null; selId = null; window._propsExplicit = false; switchRightTab('rack'); }); await p.waitForTimeout(300);
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
+        assert.equal(await p.locator('.rack-device[data-id="srv1"] .rear-item').count(), 3);
+        assert.equal(await p.locator('.rack-device[data-id="srv2"] .rear-item').count(), 0, 'chi non ne ha dichiarati non ne mostra');
+        assert.equal(await p.locator('.rack-device[data-id="srv1"] .rear-inlet').count(), 2, 'gli ingressi restano');
+        const geom = await p.evaluate(() => {
+          const ru = rackUPx(), dev = document.querySelector('.rack-device[data-id="srv1"]').getBoundingClientRect();
+          const box = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+          return { ru, dev: { l: dev.left, r: dev.right, t: dev.top, b: dev.bottom },
+            voci: [...document.querySelectorAll('.rack-device[data-id="srv1"] .rear-item .pc-svg')].map(box), ingressi: [...document.querySelectorAll('.rack-device[data-id="srv1"] .rear-inlet .pc-svg')].map(box) };
+        });
+        const k = geom.ru / 44.45;
+        assert.ok(Math.abs(geom.voci[0].w - 16 * k) < 0.6 && Math.abs(geom.voci[0].h - 13.5 * k) < 0.6, 'RJ-45 in scala: ' + JSON.stringify(geom.voci[0]));
+        assert.ok(Math.abs(geom.voci[1].w - 40 * k) < 0.6 && Math.abs(geom.voci[1].h - 40 * k) < 0.6, 'ventola 40 in scala');
+        assert.ok(Math.abs(geom.voci[2].w - 60 * k) < 0.6, 'ventola 60 in scala');
+        const tutte = geom.voci.concat(geom.ingressi);
+        for (const b of tutte) assert.ok(b.l >= geom.dev.l - 1 && b.r <= geom.dev.r + 1 && b.t >= geom.dev.t - 1 && b.b <= geom.dev.b + 1, 'sta dentro l\'apparato: ' + JSON.stringify(b));
+        for (let i = 0; i < tutte.length; i++) for (let j = i + 1; j < tutte.length; j++) {
+          const a = tutte[i], b = tutte[j];
+          assert.ok(a.r <= b.l + 0.5 || b.r <= a.l + 0.5 || a.b <= b.t + 0.5 || b.b <= a.t + 0.5, 'si sovrappongono: ' + i + ' e ' + j);
+        }
+        assert.match(await p.evaluate(() => document.querySelector('.rear-item[data-pitem="srv1:0"]').getAttribute('title')), /Console di servizio.*RJ-45/, 'il nome e il tipo stanno nel suggerimento');
+        assert.equal(await p.locator('.power-cable').count(), 0, 'console e ventole non hanno cavi');
+
+        // TRASCINARE: la console va dove la si lascia (frazione della scatola), dentro i limiti; un click non scrive; Ctrl+Z annulla
+        const dev1 = await p.locator('.rack-device[data-id="srv1"]').boundingBox();
+        const c0 = await p.locator('.rear-item[data-pitem="srv1:0"]').boundingBox();
+        const cx = c0.x + c0.width / 2, cy = c0.y + c0.height / 2;
+        await p.mouse.move(cx, cy); await p.mouse.down(); await p.mouse.move(cx + 25, cy, { steps: 4 });
+        await p.mouse.move(dev1.x + dev1.width * 0.3, dev1.y + dev1.height * 0.4, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+        items = (await nodo('srv1')).rearItems;
+        assert.ok(Math.abs(items[0].x - 0.3) < 0.015 && Math.abs(items[0].y - 0.4) < 0.015, 'posizione scritta: ' + items[0].x + ', ' + items[0].y);
+        assert.equal(items[1].x, undefined, 'le altre voci non si sono mosse e non hanno un campo');
+        assert.equal(items[0].type, 'rj-45', 'gli altri campi della voce restano');
+        const nuovo = await p.locator('.rear-item[data-pitem="srv1:0"]').boundingBox();
+        assert.ok(Math.abs(nuovo.x + nuovo.width / 2 - (dev1.x + dev1.width * 0.3)) < 1.5, 'e il disegno sta lì');
+        // fuori dalla scatola: l'INTERO disegno resta dentro (la ventola da 40 mm in 2U ha poco margine in alto e in basso)
+        const f = await p.locator('.rear-item[data-pitem="srv1:1"]').boundingBox();
+        await p.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await p.mouse.down(); await p.mouse.move(dev1.x - 400, dev1.y - 400, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+        const xAlto = (await nodo('srv1')).rearItems[1].x;   // dopo il primo spostamento (in alto a sinistra): è dove deve tornare l'annulla
+        // Il VALORE scritto tiene l'intero disegno dentro: il ridisegno lo rimetterebbe a posto comunque (e un valore fuori misura
+        // resterebbe nel documento), quindi si controlla la frazione scritta, non solo dove si vede.
+        const interno = await p.evaluate(() => { const d = document.querySelector('.rack-device[data-id="srv1"]'); return { w: d.clientWidth, h: d.clientHeight }; });
+        const scritta = (await nodo('srv1')).rearItems[1], mezzoX = (fb0w) => fb0w / 2 / interno.w;
+        const fb0 = await p.locator('.rear-item[data-pitem="srv1:1"] .pc-svg').boundingBox();
+        assert.ok(scritta.x >= mezzoX(fb0.width) - 0.004 && scritta.y >= fb0.height / 2 / interno.h - 0.004, 'la posizione SCRITTA tiene tutto il disegno dentro (in alto a sinistra): ' + scritta.x + ', ' + scritta.y);
+        const fb = await p.locator('.rear-item[data-pitem="srv1:1"] .pc-svg').boundingBox();
+        // dentro il riquadro INTERNO (il telaio ha 1 px di bordo in alto e 3 a sinistra): l'intero disegno, non solo il suo centro
+        assert.ok(fb.x >= dev1.x + 2 && fb.y >= dev1.y + 0.5, 'la ventola trascinata in alto a sinistra resta tutta dentro: ' + JSON.stringify(fb));
+        await p.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await p.mouse.down(); await p.mouse.move(dev1.x + dev1.width + 400, dev1.y + dev1.height + 400, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(250);
+        const fc = await p.locator('.rear-item[data-pitem="srv1:1"] .pc-svg').boundingBox();
+        assert.ok(fc.x + fc.width <= dev1.x + dev1.width - 0.5 && fc.y + fc.height <= dev1.y + dev1.height - 1.5, 'e in basso a destra: ' + JSON.stringify(fc));
+        const scritta2 = (await nodo('srv1')).rearItems[1];
+        assert.ok(scritta2.x <= 1 - fc.width / 2 / interno.w + 0.004 && scritta2.y <= 1 - fc.height / 2 / interno.h + 0.004, 'la posizione SCRITTA tiene tutto il disegno dentro (in basso a destra): ' + scritta2.x + ', ' + scritta2.y);
+        const prima = JSON.stringify((await nodo('srv1')).rearItems);
+        const c2 = await p.locator('.rear-item[data-pitem="srv1:2"]').boundingBox();
+        await p.mouse.click(c2.x + c2.width / 2, c2.y + c2.height / 2); await p.waitForTimeout(200);
+        assert.equal(JSON.stringify((await nodo('srv1')).rearItems), prima, 'un click non scrive');
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal((await nodo('srv1')).rearItems[1].x, xAlto, 'Ctrl+Z annulla l\'ULTIMO spostamento della ventola (in basso a destra) e la riporta dov\'era prima (in alto a sinistra)');
+        assert.ok(Math.abs((await nodo('srv1')).rearItems[0].x - 0.3) < 0.015, 'e lascia la console dov\'è');
+
+        // toglierle: dalla scheda; l'ultima toglie anche la lista
+        await p.evaluate(() => switchRightTab('props')); await p.waitForTimeout(200);
+        await scheda('srv1');
+        for (let n = 0; n < 3; n++) { await p.click('[data-act="rear-item-del"] >> nth=0'); await p.waitForTimeout(120); await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; }); }
+        assert.equal((await nodo('srv1')).rearItems, undefined, 'l\'ultima voce tolta toglie anche la lista');
+        await p.evaluate(() => switchRightTab('rack')); await p.waitForTimeout(300);
+        assert.equal(await p.locator('.rear-item').count(), 0, 'e il retro non le disegna più');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('libreria «Retro»: una scheda a parte, le tessere si trascinano sul retro e nascono dichiarate dove si lasciano, si selezionano e si tolgono', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 8 }]; st.currentRack = 'r1';
+          const mk = (nid, type, name, u, sz, extra) => Object.assign({ id: nid, type, name, rackId: 'r1', rackU: u, sizeU: sz, ports: 2 }, extra || {});
+          st.nodes = [
+            mk('srv1', 'server', 'SRV-01', 4, 3, { powerInlets: [{ label: 'PSU 1', type: 'iec-60320-c14' }] }),
+            mk('pdu1', 'pdu', 'PDU-A', 8, 1, { pduOutletCount: 8 }),
+            mk('sw1', 'switch', 'SW-1', 1, 1),
+          ];
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Libreria retro prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+        const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
+        const visibili = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent !== null).length, sel);
+        const toast = () => p.evaluate(() => document.body.innerText);
+        const sul = (tessera, nid, x, y) => p.dragAndDrop('.equip-item[data-type="' + tessera + '"]', '.rack-device[data-id="' + nid + '"]', { targetPosition: { x, y } });
+
+        // DUE SCHEDE: «Dispositivi» (come sempre) e «Retro»; la seconda NON sostituisce la prima
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .lib-tab')].map((b) => b.dataset.tab + (b.classList.contains('active') ? '*' : ''))), ['devices*', 'rear']);
+        const gruppiDisp = await visibili('#sidebar-left .palette-group:not(.rear-lib)');
+        assert.ok(gruppiDisp >= 3, 'i gruppi dei dispositivi si vedono');
+        assert.equal(await visibili('#sidebar-left .palette-group.rear-lib'), 0, 'quelli del retro no');
+        assert.ok(await visibili('#sidebar-left .equip-item[data-type="server"]') >= 1, 'e i dispositivi restano trascinabili');
+        await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
+        assert.equal(await visibili('#sidebar-left .palette-group:not(.rear-lib)'), 0, 'sulla scheda Retro i dispositivi si nascondono');
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_console', 'rear_usb', 'rear_fan']);
+        const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
+        for (const g of ['rear:power:iec-60320-c20', 'rear:console:rj-45', 'rear:console:de-9', 'rear:usb:usb-c', 'rear:fan:fan-40', 'rear:fan:fan-80']) assert.ok(gettoni.includes(g), 'tessera ' + g);
+        assert.equal(gettoni.includes('rear:fan:other'), false, '«non indicato» non è una tessera');
+        assert.ok(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].every((e) => e.draggable && e.querySelector('svg') && e.querySelector('.rt-name').textContent.trim())), 'ogni tessera ha disegno, nome e si trascina');
+        // la ricerca vale anche qui: «40 mm» lascia solo la ventola da 40
+        await p.fill('#palette-search', '40 mm'); await p.waitForTimeout(200);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].filter((e) => e.style.display !== 'none').map((e) => e.dataset.type)), ['rear:fan:fan-40']);
+        assert.equal(await visibili('#sidebar-left .palette-group.rear-lib'), 1, 'e i gruppi vuoti spariscono');
+        await p.fill('#palette-search', ''); await p.waitForTimeout(200);
+        // la scheda si ricorda
+        await p.reload({ waitUntil: 'load' });
+        await p.waitForFunction(() => document.body.classList.contains('lib-tab-rear'), null, { timeout: 10000 });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+
+        // SUL FRONTE non si posa niente: nessuna scrittura e una frase che dice come fare
+        await sul('rear:console:rj-45', 'srv1', 120, 25); await p.waitForTimeout(300);
+        assert.equal((await nodo('srv1')).rearItems, undefined, 'sul fronte non nasce niente');
+        assert.match(await toast(), /Posteriore|Rear panel/, 'e si dice di aprire il retro');
+
+        // SUL RETRO: la tessera nasce dove la si lascia, dichiarata, e resta selezionata
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
+        const dev = await p.locator('.rack-device[data-id="srv1"]').boundingBox();
+        await sul('rear:console:rj-45', 'srv1', 120, 40); await p.waitForTimeout(400);
+        let items = (await nodo('srv1')).rearItems;
+        assert.deepEqual(items.map((i) => [i.kind, i.type]), [['console', 'rj-45']], 'una console RJ-45 dichiarata');
+        assert.ok(items[0].label && Number.isFinite(items[0].x) && Number.isFinite(items[0].y), 'con un nome di partenza e la posizione scritta');
+        const c0 = await p.locator('.rear-item[data-pitem="srv1:0"]').boundingBox();
+        assert.ok(Math.abs(c0.x + c0.width / 2 - (dev.x + 120)) < 3 && Math.abs(c0.y + c0.height / 2 - (dev.y + 40)) < 3, 'e il disegno sta dove l\'hai lasciata: ' + JSON.stringify([c0, dev]));
+        assert.equal(await p.locator('.rear-item.selected').count(), 1, 'appena nata è selezionata');
+        assert.equal(await p.locator('.rear-x').count(), 0, 'senza pulsanti sul disegno: si toglie con Canc o col cestino della scheda');
+        // Ctrl+Z annulla (una foto per rilascio) e il documento torna com'era
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal((await nodo('srv1')).rearItems, undefined, 'Ctrl+Z toglie la tessera e anche la lista');
+        // più tessere: console, ventola, USB, ingresso (questo finisce fra gli ingressi dell'apparato). Posizioni DENTRO l'apparato (largo ~318 px) e senza
+        // sovrapporsi (i clic che seguono devono colpire l'elemento giusto); l'ingresso già presente sta a destra (x≈0,89).
+        await sul('rear:console:rj-45', 'srv1', 120, 40); await p.waitForTimeout(300);
+        await sul('rear:fan:fan-40', 'srv1', 170, 45); await p.waitForTimeout(300);
+        await sul('rear:usb:usb-c', 'srv1', 230, 70); await p.waitForTimeout(300);
+        await sul('rear:power:iec-60320-c20', 'srv1', 230, 20); await p.waitForTimeout(300);
+        const n1 = await nodo('srv1');
+        assert.deepEqual(n1.rearItems.map((i) => [i.kind, i.type]), [['console', 'rj-45'], ['fan', 'fan-40'], ['usb', 'usb-c']]);
+        assert.deepEqual(n1.powerInlets.map((i) => i.type), ['iec-60320-c14', 'iec-60320-c20'], 'l\'ingresso va con gli ingressi, dopo quello che c\'era');
+        assert.ok(Number.isFinite(n1.powerInlets[1].x), 'con la sua posizione');
+        assert.equal(await p.locator('.rack-device[data-id="srv1"] .rear-item').count(), 3);
+        assert.equal(await p.locator('.rack-device[data-id="srv1"] .rear-inlet').count(), 2);
+        // in un angolo: il disegno INTERO resta dentro, anche il valore scritto
+        await sul('rear:fan:fan-80', 'srv1', dev.width - 8, dev.height - 6); await p.waitForTimeout(300);
+        const f80 = (await nodo('srv1')).rearItems[3], fb = await p.locator('.rear-item[data-pitem="srv1:3"] .pc-svg').boundingBox();
+        assert.ok(f80.x < 1 && f80.y < 1, 'la frazione scritta è dentro la scatola: ' + f80.x + ', ' + f80.y);
+        assert.ok(fb.x + fb.width <= dev.x + dev.width - 0.5 && fb.y + fb.height <= dev.y + dev.height - 0.5, 'e il disegno sta tutto dentro: ' + JSON.stringify([fb, dev]));
+        // un apparato che non ha un retro da dichiarare (il PDU) rifiuta, con una frase
+        const sulPdu = (await nodo('pdu1')).rearItems;
+        await sul('rear:console:rj-45', 'pdu1', 100, 12); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('pdu1')).rearItems, sulPdu, 'il PDU non riceve niente');
+        assert.match(await toast(), /«PDU-A»/, 'e si dice perché');
+
+        // SELEZIONARE e TOGLIERE: clic sull'elemento lo seleziona (uno solo); Canc lo toglie; Ctrl+Z lo riporta
+        const fan = await p.locator('.rear-item[data-pitem="srv1:1"]').boundingBox();
+        await p.mouse.click(fan.x + fan.width / 2, fan.y + fan.height / 2); await p.waitForTimeout(200);
+        assert.equal(await p.locator('.rear-item.selected').count() + await p.locator('.rear-inlet.selected').count(), 1, 'un solo elemento selezionato');
+        assert.equal(await p.locator('.rear-item[data-pitem="srv1:1"].selected').count(), 1, 'è la ventola');
+        const prima = JSON.stringify((await nodo('srv1')).rearItems);
+        await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+        items = (await nodo('srv1')).rearItems;
+        assert.deepEqual(items.map((i) => i.kind), ['console', 'usb', 'fan'], 'Canc toglie solo la ventola da 40 (restano console, USB e la ventola da 80)');
+        assert.equal(await p.locator('.rear-item.selected, .rear-inlet.selected').count(), 0, 'e non resta niente di selezionato');
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal(JSON.stringify((await nodo('srv1')).rearItems), prima, 'Ctrl+Z la riporta, identica');
+        // Esc deseleziona senza scrivere
+        const usb = await p.locator('.rear-item[data-pitem="srv1:2"]').boundingBox();
+        await p.mouse.click(usb.x + usb.width / 2, usb.y + usb.height / 2); await p.waitForTimeout(200);
+        assert.equal(await p.locator('.rear-item[data-pitem="srv1:2"].selected').count(), 1, 'un clic sulla USB la seleziona');
+        await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+        assert.equal(await p.locator('.rear-item.selected').count(), 0, 'Esc deseleziona');
+        assert.equal(JSON.stringify((await nodo('srv1')).rearItems), prima, 'senza scrivere');
+        // riselezionata: nessun pulsante rosso sul disegno, si toglie solo con Canc (o col cestino della scheda)
+        await p.mouse.click(usb.x + usb.width / 2, usb.y + usb.height / 2); await p.waitForTimeout(200);
+        assert.equal(await p.locator('.rear-x').count(), 0, 'nessun pulsante rosso sul disegno');
+        await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('srv1')).rearItems.map((i) => i.kind), ['console', 'fan', 'fan'], 'Canc toglie la USB scelta');
+        // l'ingresso aggiunto dalla libreria si seleziona e si toglie come gli altri elementi (e lascia quello che c'era)
+        const ing = await p.locator('.rear-inlet[data-pinlet="srv1:1"]').boundingBox();
+        await p.mouse.click(ing.x + ing.width / 2, ing.y + ing.height / 2); await p.waitForTimeout(200);
+        assert.equal(await p.locator('.rear-inlet[data-pinlet="srv1:1"].selected').count(), 1, 'anche un ingresso si seleziona');
+        await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('srv1')).powerInlets.map((i) => i.type), ['iec-60320-c14'], 'e si toglie con Canc');
+
+        // IL TETTO: a 16 voci non ne nascono altre, con una frase
+        await p.evaluate(() => { const n = nodeById('srv1'); n.rearItems = Array.from({ length: 16 }, (_, i) => ({ kind: 'fan', type: 'fan-40', label: 'V' + i, x: 0.05 + 0.05 * i, y: 0.5 })); renderAll(); });
+        await p.waitForTimeout(300);
+        await sul('rear:usb:usb-c', 'srv1', 200, 40); await p.waitForTimeout(300);
+        assert.equal((await nodo('srv1')).rearItems.length, 16, 'oltre il tetto non si aggiunge');
+        assert.match(await toast(), /non ce ne stanno altri \(massimo 16\)|No room for more on «SRV-01» \(maximum 16\)/, 'e si dice quanti ne stanno');
       } finally {
         if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
         await p.close();

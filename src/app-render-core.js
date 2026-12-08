@@ -31,7 +31,7 @@ import { _hasSnmpIntegration, _renderV3PendingChip, _v3NeedsCreds, _snmpIsStale 
 import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { nodePresenceClass } from '../lib/presence.js';
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
-import { rackFace, rearInletsHtml } from './app-rear-view.js';
+import { rackFace, rearInletsHtml, rearItemsHtml } from './app-rear-view.js';
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro ha UN segnaposto sulla planimetria   // il retro del rack: gli ingressi di alimentazione dove stanno davvero
 
 // «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
@@ -586,8 +586,8 @@ function _renderAllNow(){
             if(rendersOutletGrid(n)){
                 pts=_pduPowerGridHtml(n,sU)+_pduManagementHtml(n)+_pduAuxiliaryHtml(n);
             } else if(_rear){
-                // Il RETRO: niente porte di rete (stanno sul fronte), solo gli ingressi di alimentazione dichiarati.
-                pts=rearInletsHtml(n,rackUPx());
+                // Il RETRO: niente porte di rete (stanno sul fronte), solo ciò che la persona dichiara — ingressi di alimentazione, console/USB, ventole.
+                pts=rearInletsHtml(n,rackUPx())+rearItemsHtml(n,rackUPx(),sU);
             } else if(pc>0 || _fiberSlotRows(n, pc)){   // (un cassetto composto di sole lastre ha 0 porte ma ha slot da disegnare)
                 const _fpState=_frontPanelState(n, pc);
                 const sharedMediaSlots=new Set(_frontPanelSharedSlots(n, pc));

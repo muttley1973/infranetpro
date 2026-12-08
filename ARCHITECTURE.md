@@ -262,6 +262,18 @@ lib/                   Shared browser + test modules (the heart of the app)
                     MILLIMETRES (a C14 is 28 × 20 mm…) so that at the rack's own scale (1U = 44.45 mm) it comes out at its
                     real size, and the position as a fraction of the device's back (clamped; from the right by default).
                     Pure; our own drawings, not a third-party set.
+  rear-connector.js  The drawings of everything else on a device's back: console ports (RJ-45, DE-9, mini-DIN, USB A / B /
+                    mini-B / micro-B / C), network ports (RJ-45, SFP, QSFP, QSFP-DD, OSFP) and fans (40 / 60 / 80 mm), in
+                    MILLIMETRES like the power inlets and with the same CSS classes (`pc-*`). Type names are NetBox's;
+                    an unknown type is the dashed neutral shape. Pure; our own drawings.
+  rear-items.js     The console / USB / fan items a person DECLARES on the back (`node.rearItems`: `{kind, type, label,
+                    x?, y?}`, closed vocabularies, nothing assumed). The starting layout is computed in millimetres — left to
+                    right, each at its real width, skipping the power inlets and the items already moved by hand — and
+                    `clampItemPos` keeps the WHOLE drawing inside the back. `rearItemsIndexed` keeps each item's place in
+                    the written list, so a skipped entry never shifts the one being dragged or deleted.
+  rear-library.js   What the library's «Rear» tab offers and how a dropped tile is recognised: four groups (power inlets, console,
+                    USB, fans), each type straight from the closed vocabularies (no «other» tile), the token `rear:<kind>:<type>`
+                    (`parseRearToken` accepts it only if the kind and the type really exist) and the tile's drawing size. Pure.
   project-schema.js  What every field of state/node/spec/port/link IS — document / measure /
                     derived / private / secret — and therefore what happens to it in a portable
                     export. A field a person can type in the UI stays a `document`: erring
@@ -691,15 +703,20 @@ lib/rack-pair.js       A cabinet with TWO LAYERS: the devices mounted at the fro
                        real racks, tied by ONE field on the rear rack (`rearOf` = the front rack's id; the other side is
                        derived). A tie that does not hold (front gone, a chain, two rears for one front) just means two
                        racks again. Pairs a NetBox import wrote before the tie existed (`nb-rack-N` / `nb-rack-N-rear`).
-src/app-rear-view.js   The rack REAR: the front/rear switch's state, each device's declared power inlets drawn
-                       as connector shapes at their own place and real size, and the power cables from an
+src/app-rear-view.js   The rack REAR: the front/rear switch's state, each device's declared power inlets, console / USB
+                       and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
-src/app-rear-pointer.js  The rear's gestures: left button drags an inlet inside its device (the place is saved as
+src/app-rear-pointer.js  The rear's gestures: left button drags an inlet, a console / USB port or a fan inside its device (the place is saved as
                        a fraction of the back), right button from an inlet to a PDU outlet runs the cable
                        (written on the outlet by `connectPowerInlet`; a taken outlet is not stolen; Esc cancels); a click on the
-                       middle of a cable selects it, Delete or the red badge removes it (`removePowerCable`; one that
+                       middle of a cable selects it, Delete removes it (`removePowerCable`; no button is drawn on the rack; one that
                        comes from the DCIM is not removed from here).
+src/app-rear-library.js  The library's «Devices | Rear» tabs and the Rear tiles (built once at start, after the device tiles). A tile
+                       dragged onto a device in the Rear view creates the declared element where it is dropped — through the SAME
+                       `addRearElement` as the card (one history photo, same cap) — and leaves it selected (`store._rearSel`, never
+                       saved); on the Front view, on a PDU or in read-only mode nothing is written (a toast says why). The tab is
+                       remembered in `localStorage` and shown by `body.lib-tab-rear`.
 src/app-org-context.js "Where am I": answers whether the OPEN project is a site declared by the
                        organisation (site.projectRef — read, never guessed by name), so the
                        sub-header can offer the step back up. Imports NOTHING on purpose: the

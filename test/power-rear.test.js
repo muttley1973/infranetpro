@@ -138,7 +138,7 @@ test('il retro e\' cablato: azione, disegno, gesti, cavo sulla presa, parole', (
   assert.match(ptr, /addEventListener\('keydown'[\s\S]{0,400}stopImmediatePropagation\(\)[\s\S]{0,200}\}, true\)/, 'Canc sul cavo si prende in cattura, prima del gestore che toglie i nodi');
   assert.match(leggi('src/app.js'), /if \(store\._rearCable\) \{ store\._rearCable = null;/, 'Esc toglie la scelta del cavo');
   assert.match(leggi('src/app-search-zoom-rack.js'), /store\._rearCable = null;[\s\S]{0,300}store\.selType === 'link'/, 'cambiando faccia cade la scelta di un cavo di rete');
-  for (const k of ['rack.face.front', 'rack.face.rear', 'rack.face.frontTip', 'rack.face.rearTip', 'pwi.rear.taken', 'pwi.rear.cableTip', 'pwi.rear.cableDelete', 'pwi.rear.cableRemoved', 'pwi.rear.cableBack', 'pwi.rear.cableImported']) {
+  for (const k of ['rack.face.front', 'rack.face.rear', 'rack.face.frontTip', 'rack.face.rearTip', 'pwi.rear.taken', 'pwi.rear.cableTip', 'pwi.rear.cableRemoved', 'pwi.rear.cableBack', 'pwi.rear.cableImported']) {
     assert.ok(I18N.it[k] && I18N.en[k], k + ' manca in una lingua');
   }
 });

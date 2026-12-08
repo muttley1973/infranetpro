@@ -18,6 +18,8 @@ import { escapeHTML, rackDeviceEl } from './app-util.js';
 import { normalizeInlets, powerCables, outletsAway } from '../lib/power-inlets.js';
 import { pduOutletSource } from '../lib/pdu-layout.js';
 import { inletPos, powerConnectorSvg, powerConnectorMm, pixelsPerMm } from '../lib/power-connector.js';
+import { rearConnectorSvg } from '../lib/rear-connector.js';
+import { rearItemsIndexed, rearItemPositions, rearItemMm } from '../lib/rear-items.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -28,6 +30,12 @@ export function rackFace(){ return store._rackFace === 'rear' ? 'rear' : 'front'
 export function rearConnectorPx(type, ruPx){
     const mm = powerConnectorMm(type), k = pixelsPerMm(ruPx);
     return { w: Math.round(mm.w * k * 10) / 10, h: Math.round(mm.h * k * 10) / 10 };
+}
+
+/** L'elemento selezionato sul retro (click): `store._rearSel` = { kind: 'inlet' | 'item', nodeId, index }. Si accende; lo toglie Canc (o il cestino della scheda «Retro»). */
+function _isRearSel(kind, nodeId, index){
+    const s = store._rearSel;
+    return !!s && s.kind === kind && String(s.nodeId) === String(nodeId) && s.index === index;
 }
 
 /** Il nome mostrato di un ingresso: quello scritto, o «Ingresso N». */
@@ -43,7 +51,37 @@ export function rearInletsHtml(n, ruPx){
         const typeName = inlet.type ? t('pwi.type.' + inlet.type) : t('pwi.typeNone');
         const title = [_inletName(inlet, i), typeName, inlet.maxW ? inlet.maxW + ' W' : '', inlet.external ? t('pwi.externalBadge') : ''].filter(Boolean).join(' · ');
         // Il disegno è una costante di lib/power-connector.js (tavola congelata): nessun dato del progetto ci entra.
-        return `<div class="rear-inlet${inlet.external ? ' external' : ''}" data-pinlet="${escapeHTML(n.id + ':' + i)}" style="left:${escapeHTML(String(p.x * 100))}%;top:${escapeHTML(String(p.y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${powerConnectorSvg(inlet.type)}</div>`;
+        const sel = _isRearSel('inlet', n.id, i);
+        return `<div class="rear-inlet${inlet.external ? ' external' : ''}${sel ? ' selected' : ''}" data-pinlet="${escapeHTML(n.id + ':' + i)}" style="left:${escapeHTML(String(p.x * 100))}%;top:${escapeHTML(String(p.y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${powerConnectorSvg(inlet.type)}</div>`;
+    }).join('');
+}
+
+/** Il nome mostrato di un elemento del retro: quello scritto, o «Console N» / «Ventola N» contando quelli della sua famiglia. */
+function _itemName(item, nth){
+    return item.label || t(item.kind === 'fan' ? 'rit.defaultFan' : (item.kind === 'usb' ? 'rit.defaultUsb' : 'rit.defaultConsole'), { n: nth });
+}
+
+/**
+ * Console, USB e ventole di un apparato visti da dietro, ciascuno al suo posto (quello trascinato, o quello di partenza calcolato
+ * in millimetri fra gli ingressi: lib/rear-items.js). Stessa scala degli ingressi. Vuoto se non ne ha dichiarati.
+ * `data-pitem="id:i"`: `i` è il posto nell'elenco SCRITTO (`node.rearItems`), perché chi trascina scrive lì.
+ */
+export function rearItemsHtml(n, ruPx, sizeU){
+    const list = rearItemsIndexed(n);
+    if(!list.length) return '';
+    const pos = rearItemPositions(list.map(r => r.item), normalizeInlets(n), sizeU);
+    const k = pixelsPerMm(ruPx);
+    const nth = { console: 0, usb: 0, fan: 0 };
+    return list.map((r, i) => {
+        const item = r.item;
+        nth[item.kind]++;
+        const mm = rearItemMm(item);
+        const px = { w: Math.round(mm.w * k * 10) / 10, h: Math.round(mm.h * k * 10) / 10 };
+        const typeName = item.type ? t('rit.type.' + item.type) : t('rit.typeNone');
+        const sel = _isRearSel('item', n.id, r.index);
+        const title = [_itemName(item, nth[item.kind]), typeName].join(' · ');
+        // Il disegno è una costante di lib/rear-connector.js (tavola congelata): nessun dato del progetto ci entra.
+        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : 'console')}${sel ? ' selected' : ''}" data-pitem="${escapeHTML(n.id + ':' + r.index)}" style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearConnectorSvg(item.type)}</div>`;
     }).join('');
 }
 
@@ -70,8 +108,8 @@ function _center(el, vp){
 }
 
 // La parte CENTRALE di una curva «M x y Q cx cy x y» (quella di getRackCablePath), come curva a sé: serve all'area di clic del
-// cavo, che non deve coprire gli estremi — lì stanno l'ingresso (si trascina) e la presa (si seleziona). Torna anche il punto
-// di mezzo, dove sta il badge che toglie il cavo. Una curva di altra forma non ha area di clic (null).
+// cavo, che non deve coprire gli estremi — lì stanno l'ingresso (si trascina) e la presa (si seleziona). Una curva di altra
+// forma non ha area di clic (null).
 function _middlePart(d, t0, t1){
     const nums = String(d).match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g);
     if(!nums || nums.length !== 6 || !/^\s*M[^Q]*Q[^A-Za-z]*$/.test(String(d))) return null;
@@ -80,8 +118,7 @@ function _middlePart(d, t0, t1){
     const [ax, ay] = at(t0), [bx, by] = at(t1);
     const k = t1 - t0;   // il punto di controllo del tratto: A + (t1 - t0) · (B'(t0) / 2)
     const tx = (1 - t0) * (cx - x0) + t0 * (x1 - cx), ty = (1 - t0) * (cy - y0) + t0 * (y1 - cy);
-    const mid = at((t0 + t1) / 2);
-    return { d: 'M ' + ax + ' ' + ay + ' Q ' + (ax + k * tx) + ' ' + (ay + k * ty) + ' ' + bx + ' ' + by, mx: mid[0], my: mid[1] };
+    return { d: 'M ' + ax + ' ' + ay + ' Q ' + (ax + k * tx) + ' ' + (ay + k * ty) + ' ' + bx + ' ' + by };
 }
 
 /**
@@ -111,7 +148,7 @@ export function drawPowerCables(rov, vp, pathFn){
         path.setAttribute('d', d);
         rov.appendChild(path);
         // L'area di clic: il cavo disegnato non prende il mouse (coprirebbe l'ingresso e la presa), questa si' — ma solo nel tratto
-        // di mezzo. Il clic seleziona il cavo, il tasto Canc (o il badge rosso) lo toglie, come sul fronte.
+        // di mezzo. Il clic seleziona il cavo, il tasto Canc lo toglie (o la presa, dal pannello del PDU).
         const mid = _middlePart(d, 0.18, 0.82);
         if(mid){
             const hit = document.createElementNS(SVG_NS, 'path');
@@ -122,17 +159,6 @@ export function drawPowerCables(rov, vp, pathFn){
             tip.textContent = t('pwi.rear.cableTip');
             hit.appendChild(tip);
             rov.appendChild(hit);
-            if(isSel && r.manual){
-                const g = document.createElementNS(SVG_NS, 'g');
-                g.setAttribute('class', 'power-cable-x');
-                g.setAttribute('transform', 'translate(' + mid.mx + ' ' + mid.my + ')');
-                g.dataset.pdu = String(r.pduId); g.dataset.outlet = String(r.outlet);
-                g.innerHTML = '<circle r="8"/><path d="M-3 -3L3 3M3 -3L-3 3"/>';
-                const gt = document.createElementNS(SVG_NS, 'title');
-                gt.textContent = t('pwi.rear.cableDelete');
-                g.appendChild(gt);
-                rov.appendChild(g);
-            }
         }
         drawn++;
     }

@@ -734,6 +734,7 @@ export function setRackFace(face){
     // Cambiando faccia si lascia ciò che era scelto sull'altra: un cavo di rete o una porta selezionati sul fronte non si vedono
     // sul retro, e un Canc li toglierebbe senza che se ne veda il motivo; il cavo di alimentazione scelto sul retro, viceversa.
     store._rearCable = null;
+    store._rearSel = null;
     if(store.selType === 'link' || store.selType === 'port'){ store.selType = null; store.selId = null; }
     document.querySelectorAll('#rack-face-toggle [data-face]').forEach(b => {
         const on = b.dataset.face === store._rackFace;
