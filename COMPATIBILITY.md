@@ -68,6 +68,8 @@ Legend: ✅ verified on real hardware · 🧪 covered by a replay fixture ·
   `GigabitEthernet23` via `.4`), IEEE 802.3ad LAG (static LAG1 = Gi3+Gi6, correctly *not*
   labelled "passive" — see quirks below).
 - **MikroTik RouterOS CHR** (2026-07-21, live) — IF-MIB, LLDP (local port `ether2` → SW-CORE).
+- **Zyxel GS1900-24 running OpenWrt 24.10** (2026-12-08, live) — net-snmp on Linux. IF-MIB lists 30 rows for 26 ports: `lo`, the CPU's
+  `eth0`, the bridge `switch` and the management VLAN `switch.1` next to `lan1…lan26`, all ethernet and all with the base MAC (see the quirk below).
 - **Net-SNMP / Linux** — system group (public BSD snapshot).
 - Simulated profiles (Cisco/Juniper/Fortinet/Aruba/APC) via `tools/snmp-sim/network-sim.js`.
 
@@ -85,6 +87,13 @@ Legend: ✅ verified on real hardware · 🧪 covered by a replay fixture ·
   bind-mounts/subvolumes → filtered + de-duplicated.
 - **SNMPv3 without credentials**: a v3 agent answers a report on the engineID/USM
   handshake even with an empty user → used to *detect* v3 in discovery.
+- **A Linux switch lists its own interfaces next to the ports.** The standard (RFC 2863) gives every layer a row of `ifTable` and does not say which
+  rows are ports; `ifConnectorPresent` is hard-coded to *true* by net-snmp and `ifStackTable` is absent. Measured on a GS1900-24 running OpenWrt: the CPU's
+  `eth0`, the bridge `switch` and the management VLAN `switch.1`, all ethernet with the base MAC, made the CPU «port 1» and shifted every real port by one.
+  No signal separates a CPU NIC from a real out-of-band management port (Eltex `oob`, Huawei `MEth0/0/1`, Comware, Zyxel `enet0` have the same fingerprint:
+  468 captured walks, 13 change, none reordered), so the reader splits **proven** from **ambiguous**: `parent.N` with the parent present and the same MAC is a
+  logical sub-interface; a non-bridge-port that carries a bridge port's MAC is a *service interface*, kept out of the numbering and listed for the person to
+  decide (service / port / ignore). A bridge table that comes back *cut* (timeout, time budget) decides nothing: the read is flagged incomplete.
 - **Consumer/ISP all-in-one boxes cannot report wireless associations**, and locked-down
   SNMP is only half the reason. Even where the agent answers, these boxes keep the Wi-Fi
   and the LAN sockets in one bridge (`br0`), so a client that associated over the air and

@@ -795,7 +795,9 @@ src/app-time-changes.js The "Changes" TAB of the right panel (`#tab-changes` / `
 src/app-time-detail.js  How a change reads: the name of a field, `before → after`, the "read by Sync" tag, as HTML and as plain text (the node's `title`).
 src/_bridge.js         Migration bridge: win.* read, expose() publish (sparirà a fine migrazione)
 src/store.js           Shared mutable view-state behind a proxy (state/selId/… ex-win.*)
-src/app-delegation.js  Delegated click/change/input listeners: data-act/change/input="key" → imported fn
+src/app-delegation.js  Delegated click/change/input listeners: data-act/change/input="key" → imported fn. Also one capture `wheel` listener: a wheel
+                       over a FOCUSED number field blurs it first, so the browser cannot change its value (a «number of ports» went 26 → 30 and
+                       locked itself when the field lost focus on a click elsewhere); the keyboard arrows stay.
 test/                  node --test: pure-lib tests + smoke-app (vm + DOM stub)
 ```
 

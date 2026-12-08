@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>80 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>84 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>83 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>86 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -121,7 +121,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 80 pages in Italian, 83 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 84 pages in Italian, 86 in English.</sub>
 </p>
 
 <p align="center">
@@ -192,6 +192,10 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - 19″ rack view with colour-coded port LEDs; drag-and-drop units from 1U to 8U.
 - **Apply model** — pick a real model and its port count and front panel are set natively; the list follows the device's type (a switch is offered switches, a firewall firewalls, a UPS UPS), and *Show all models* lists everything. The catalogue ships ~5,600 models across 295 vendors, generated from public-domain device data.
 - Front panels with a dedicated MGMT block and a separate SFP block; per-device port layout.
+- **A rack with a front and a rear.** A cabinet can have two layers (front and rear), and a switch at the top-left of the rack flips between *Interfaces* and *Rear*. The rear draws what each device declares at its real size — power inlets (C14, C20, NEMA, DC terminals…), console and USB ports, fans — and a **Modules** tab in the library offers those elements plus hot-swap power supplies, fan trays, line cards, supervisors and blank plates, only what the device can really carry. The device card *Rear* says who powers each inlet.
+- **Modular chassis with slots.** A network device from 2U up (or any with slots) can declare its slots; every port belongs to a slot, and applying a model never rewrites the ports of a device that already has a chassis.
+- **What is inside an SFP / QSFP cage.** Declare *fibre, copper, DAC or empty* for each cage; the cable you draw only suggests it. The Overview counts free SFP slots, not "fibre ports".
+- **See everything on the floor plan** — one button next to the zoom frames the whole plan; a NetBox import lays floors and rooms out to fit the screen.
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
@@ -222,7 +226,9 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - v1 / v2c / v3 discovery of interfaces, VLANs, LAG, LLDP/CDP neighbours and ENTITY-MIB inventory; wireless associations from the bridge FDB and the L3 neighbour table.
 - Read-only live cards (system, spanning-tree, Printer-MIB, HOST-RESOURCES, UPS/ATS) that never overwrite what you typed. The spanning-tree card shows the version the switch speaks (STP, RSTP, MSTP, or Cisco PVST+, Rapid-PVST+ and MST), the root, the root port and the blocked ports of the default tree — named *VLAN 1* or *instance 0 (CIST)* where the Cisco mode proves it — and a blocked port — or every member of a blocked Port-channel — gets a thin diagonal line on its LED — a reading, never a verdict.
 - Topology walk, off-segment discovery through the SNMP ARP table, port mapping by ifName, deep scan with confidence scoring, mDNS/SSDP/ONVIF listen; one device per chassis — the NICs of one box are folded together on authoritative keys only, never on a name or a MAC.
-- A port shut on purpose is told apart from one simply without link, in the rack, the PDF and draw.io.
+- A port shut on purpose is told apart from one simply without link, in the rack, the PDF and draw.io. A port without link for three verifies is **grey**, like an empty one; the warning sits on its **cable** (dashed and faded), and a port whose cable was removed goes back to neutral at the next Verify.
+- **What is a port is decided by what the device proves, for any vendor or firmware.** A switch running Linux can answer with its own CPU NIC, its bridge and its management VLAN as "interfaces", next to the real ports: children such as `lan1.10` become logical sub-interfaces, and the ambiguous ones are listed under **Service interfaces** in the node panel, where you choose *Service / It is a port / Ignore* per name — nothing shifts the port numbers. A read that comes back incomplete (the bridge table cut by a timeout) decides nothing and never adds ports. *Interface health* counts the ports only.
+- **A neighbour heard through an unmanaged switch is not a cable.** An unmanaged switch forwards LLDP, so the switch above "hears" a PC two hops away; the proof it is not a direct cable is on the same port's MAC table (many MACs, or the MAC of a documented device), and such a neighbour is reported as *behind a shared segment* instead of being drawn.
 - **Reality Check / Drift Report** — nine categories: consistent ports, state discrepancies, hardware identity changed, IP change on the same MAC, documented-but-absent, not verifiable, on-network-but-undocumented, ghost cables, cables on a shut port.
 - **Honest presence** — red only from a signal a live host cannot suppress; a merely silent device, or one on a subnet the sweep never reached, is *not verified*, never wrongly absent.
 - One click per row: update the document, ignore until the condition changes, investigate; **Adopt** undocumented devices.
@@ -253,6 +259,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Segment editor on the TIA-568 hierarchy, copper and fibre reach validation, end-to-end physical path trace, progressive patch-panel numbering.
 - The passive layer stays true by derivation: the run inside the wall never changes, so the wall socket is derived from the switch port.
 - Printable label sheets (Avery, Dymo) and CSV.
+- **One port, one cable.** A device with a single port has one cable: after a move the old deduced cable goes, and a camera behind an unmanaged switch gets one cable; a cable you drew or an LLDP/CDP one is never overruled, and a phone with a PC behind it keeps its two.
 
 **🕓 History & automation**
 - One **Automatic monitoring** scheduler (Light / Full), opt-in autosave, a verification timeline with a trend, and restorable snapshots kept outside the project file.
@@ -269,7 +276,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~80-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~84-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
