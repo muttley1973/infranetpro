@@ -6,7 +6,7 @@
 //  soprattutto i casi in cui un numero SEMBRA una risposta e non lo e':
 //    - l'infrastruttura conta fra gli indirizzabili (niente hasIP sugli attivi);
 //    - un nome uguale all'indirizzo NON e' un nome;
-//    - zero porte in fibra libere != nessuna porta in fibra dichiarata;
+//    - zero alloggiamenti SFP liberi != nessun alloggiamento SFP dichiarato;
 //    - le porte libere ma viste attive non sono margine disponibile;
 //    - il dato assente esce come 'none', mai come 0.
 // ============================================================

@@ -6,12 +6,13 @@
 // ============================================================
 import { win, expose, t } from './_bridge.js';
 import { store, resetProjectRuntime } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
-import { _invalidateIdx, logAudit, _clearDirty, dirtyEpoch, _migrateState, resetHistory, _buildDefaultState, bindEventsOnce, _loadDefaultLocal, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { _invalidateIdx, logAudit, _clearDirty, markDirty, dirtyEpoch, _migrateState, resetHistory, _buildDefaultState, bindEventsOnce, _loadDefaultLocal, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderRackTabs, updateTransforms, _updateFloorToolbarVisibility, initPaletteUi, frameFloorOnOpen } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { initRearLibrary } from './app-rear-library.js';
 import { _restoreTopoSession } from './app-topology-discover.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _startAutoMonitor } from './app-drift.js';   // monitoraggio automatico unificato: rearm dello scheduler al load progetto (ciclo benigno: solo a runtime)
+import { settleEndpointCablesNow } from './app-autolink.js';   // un apparato a UNA porta ha UN cavo: i progetti che ne hanno due dedotti si sistemano all'apertura
 import { createSnapshot } from './app-snapshots.js';   // snapshot su Salva manuale (ciclo benigno: solo a runtime)
 import { createSaveBrake } from '../lib/snapshot-retention.js';   // il freno delle fotografie, uno per progetto
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: bottoni progetto (data-act) + selettore progetto (data-change)
@@ -142,6 +143,10 @@ async function loadProject(id) {
     _invalidateIdx();
     resetHistory();
     _clearDirty();
+    // Un apparato a UNA porta (telecamera, TV, stampante…) ha UN cavo, e lo dice la scheda sopra l'apparato: i progetti che il Sync ha lasciato con due
+    // cavi DEDOTTI sulla stessa porta (uno spostamento, o due letture diverse) si sistemano qui, e si dice quanti (lib/endpoint-cable.js).
+    const _doppi = settleEndpointCablesNow();
+    if (_doppi.length) { markDirty(); _showToast(t('ep.cable.settled', { n: _doppi.length }), 'info'); }
     _startAutoMonitor();   // rearm del monitoraggio automatico sul progetto caricato (stop+start idempotente)
     renderRackTabs(); updateTransforms(); renderAll();
     requestAnimationFrame(frameFloorOnOpen);   // dopo il disegno: un progetto mai inquadrato si apre mostrando tutto
@@ -367,7 +372,7 @@ function _maybeSnapshotOnSave(){
 async function _initApp() {
     bindEventsOnce();
     initPaletteUi();
-    initRearLibrary();   // la scheda «Retro» della libreria (console, USB, ventole, ingressi da trascinare sul retro)
+    initRearLibrary();   // la scheda «Moduli» della libreria (console, USB, ventole, ingressi da trascinare sul retro)
     _updateFloorToolbarVisibility();
     try {
         let list = await apiFetch(API);

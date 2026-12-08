@@ -1454,6 +1454,10 @@ async function walkSession(session, opts = {}) {
   // Nella STESSA ondata di sysName viaggia sysObjectID: due richieste in parallelo non allungano il
   // test di raggiungibilita' (un host morto le perde insieme), e dice a CHI appartiene l'apparato
   // prima che si scelgano le famiglie da leggere (v. `_baseApplies`).
+  // Le basi che NON sono state lette per intero (timeout, walk interrotta, saltate dal tetto di tempo): chi classifica le interfacce deve sapere
+  // se la tabella che gli manca e' VUOTA (l'agente non la ha) o TAGLIATA (non si sa). Non e' un varbind: sta sul risultato, non enumerabile.
+  const failed = new Set();
+  Object.defineProperty(result, '__failedBases', { value: failed, enumerable: false });
   await _runWalks(session, [OID.sysName, OID.sysObjectID], result, 'SNMP');
   const hasSysName = Object.keys(result).some(oid => oid.startsWith(OID.sysName + '.'));
   if (!hasSysName) {
@@ -1472,7 +1476,7 @@ async function walkSession(session, opts = {}) {
   const entityDeadline = opts.deadline
     ? Math.min(opts.deadline, Date.now() + Math.ceil((opts.deadline - Date.now()) / 3))
     : 0;
-  await _runWalks(session, ENTITY_BASES, result, 'SNMP-ENT', WALK_CONCURRENCY, { deadline: entityDeadline });
+  await _runWalks(session, ENTITY_BASES, result, 'SNMP-ENT', WALK_CONCURRENCY, { deadline: entityDeadline, failed });
   // L'APPARTENENZA ai LAG (ifStack + 802.3ad) si legge SUBITO DOPO, nello stesso modo e per la stessa
   // ragione: stava nel fondo dell'elenco comune, e il fondo e' cio' che il tetto di tempo sacrifica.
   // Misurato il 18/11/2026 su uno Zyxel GS1900 con un LAG STATICO (LAG1 = porte 3+6): le tre subtree
@@ -1483,7 +1487,7 @@ async function walkSession(session, opts = {}) {
   const lagDeadline = opts.deadline
     ? Math.min(opts.deadline, Date.now() + Math.ceil((opts.deadline - Date.now()) / 3))
     : 0;
-  await _runWalks(session, LAG_BASES, result, 'SNMP-LAG', WALK_CONCURRENCY, { deadline: lagDeadline });
+  await _runWalks(session, LAG_BASES, result, 'SNMP-LAG', WALK_CONCURRENCY, { deadline: lagDeadline, failed });
   // Device raggiungibile: interroga il resto degli OID a concorrenza limitata,
   // così non si sommerge l'agente SNMP (root-cause del troncamento delle walk).
   // Deadline (opzionale): stesso guard-rail della walk vicini per un device che
@@ -1491,7 +1495,7 @@ async function walkSession(session, opts = {}) {
   // Le famiglie proprietarie di un ALTRO fornitore non si chiedono (v. `_baseApplies`): su un agente che
   // non le implementa e non risponde ne' «non esiste» ne' altro, ognuna costa quattro timeout.
   const rest = BASE_OIDS.filter(b => b !== OID.sysName && b !== OID.sysObjectID && !ENTITY_BASES.includes(b) && !LAG_BASES.includes(b) && _baseApplies(b, agentPen));
-  await _runWalks(session, rest, result, 'SNMP', WALK_CONCURRENCY, { deadline: opts.deadline });
+  await _runWalks(session, rest, result, 'SNMP', WALK_CONCURRENCY, { deadline: opts.deadline, failed });
   return result;
 }
 
@@ -2130,6 +2134,70 @@ function extractData(vbs, opts) {
     if (present.filter(([i]) => inventoryPorts.has(Number(i))).length * 2 <= present.length) inventoryPorts = null;
   }
 
+  // ---- Interfacce che NON sono porte: le FIGLIE e quelle «di SERVIZIO» ----------------------------------------------------
+  // Lo standard (RFC 2863, §3.1.1) vuole una riga di ifTable per OGNI sottolivello — una VLAN, un bridge, un aggregato, un'interfaccia
+  // virtuale — e non dice quali righe sono porte: l'ha mostrato un GS1900-24 con OpenWrt (08/12/2026), che accanto alle 26 porte vere
+  // elencava `eth0` (la scheda della CPU), `switch` (il bridge) e `switch.1` (la VLAN di gestione, con l'IP): tutte ifType 6, tutte col
+  // MAC di base. La CPU era la «porta 1» e ogni porta vera scalava di uno. `ifConnectorPresent` non aiuta (net-snmp lo mette a «vero»
+  // per tutte), `ifStackTable` non c'e' su Linux, e il corpus (468 walk) dice che NESSUN segnale strutturale separa una scheda interna
+  // da una porta di gestione fuori banda vera: hanno la stessa impronta. Percio' si distingue cio' che e' PROVATO da cio' che e' AMBIGUO:
+  //   · FIGLIA provata — `padre.N` con il padre presente fra le interfacce e lo stesso MAC (la VLAN eredita il MAC del padre): non e'
+  //     una porta, ma non si butta — porta l'IP e la VLAN di gestione —: esce come interfaccia LOGICA (`subInterfaces`, come una `Gi1.99`).
+  //     La VLAN NON si ricava dal numero nel nome: non e' una misura.
+  //   · «di SERVIZIO» (ambigua) — non e' porta del bridge (dot1dBasePortIfIndex), ha il MAC di una che lo e', non e' di un LAG: puo' essere la
+  //     CPU o una porta di gestione vera. NON si cancella e NON si numera: esce a parte in `serviceInterfaces`, e la persona decide
+  //     (porta / ignora). Serve una tabella del bridge con almeno due porte: l'assenza della tabella e' silenzio, non un «no».
+  // Nessuna regola per marca, per sistema operativo o per nome (salvo la forma `padre.N`): vale per ogni firmware.
+  //   · LETTURA INCOMPLETA — se la tabella del bridge (o una di quelle da cui si classifica) e' stata TAGLIATA e non solo trovata vuota (timeout, tetto
+  //     di tempo: su un GS1900 con le famiglie mute il fondo dell'elenco salta), non si decide niente: una tabella a meta' farebbe passare per «di
+  //     servizio» porte vere, una mancante farebbe tornare la CPU fra le porte. La lettura esce con `interfacesIncomplete` e chi la applica non la
+  //     usa per aggiungere porte ne' per alzare il conteggio (un apparato che le ha gia' le tiene com'erano).
+  const childIf = new Map();      // ifIndex → ifIndex del padre
+  const serviceIf = new Set();
+  let interfacesIncomplete = false;
+  {
+    const _failedB = vbs && vbs.__failedBases;
+    const _bridgeCut = !!(_failedB && _failedB.has(OID.bridgePortIf));
+    const _inputCut = !!(_failedB && [OID.ifDescr, OID.ifType, OID.ifPhysAddress, OID.ifStackStatus].some(b => _failedB.has(b)));
+    const eth = (f) => [6, 62, 117].includes(f.type || 6);
+    const isBridgePort = (i) => !!(bridgeIfIdx && bridgeIfIdx.has(i));
+    const idxByName = new Map();
+    for (const [k, f] of Object.entries(ifaces)) {
+      const nm = String(f.name || '').trim().toLowerCase();
+      if (nm && eth(f) && !idxByName.has(nm)) idxByName.set(nm, Number(k));
+    }
+    for (const [k, f] of Object.entries(ifaces)) {
+      const i = Number(k);
+      if (!eth(f) || isBridgePort(i)) continue;
+      const m = /^(.+)\.(\d{1,4})$/.exec(String(f.name || '').trim());
+      const parent = m ? idxByName.get(m[1].toLowerCase()) : undefined;
+      if (!parent || parent === i) continue;
+      const mp = macToStr(ifaces[parent].macBuf), mc = macToStr(f.macBuf);
+      if (mp && mc && mp !== mc) continue;                      // una VLAN eredita il MAC del padre: se e' un altro, non e' una figlia
+      childIf.set(i, parent);
+    }
+    if (bridgeIfIdx && bridgeIfIdx.size >= 2 && !_bridgeCut) {
+      const bridgeMacs = new Set();
+      for (const i of bridgeIfIdx) { const mm = macToStr(ifaces[i] && ifaces[i].macBuf); if (mm) bridgeMacs.add(mm); }
+      for (const [k, f] of Object.entries(ifaces)) {
+        const i = Number(k);
+        if (!eth(f) || isBridgePort(i) || childIf.has(i)) continue;
+        if ((f.lagId || 0) > 0 || _isAggregator(f)) continue;     // i membri di un LAG non stanno nel bridge (ci sta l'aggregato) e ne condividono il MAC
+        if (stackLower[i] !== undefined) continue;                // ha livelli SOTTO di se' (ifStack): e' un multiplexer — un aggregato, un bridge —, non una scheda
+        const mm = macToStr(f.macBuf);
+        if (mm && bridgeMacs.has(mm)) serviceIf.add(i);
+      }
+    }
+    if (_inputCut) interfacesIncomplete = true;
+    else if (_bridgeCut) {
+      // Il danno c'e' solo dove la forma e' quella ambigua: due righe (non figlie) con lo stesso MAC. Un router senza BRIDGE-MIB non ha niente da perdere.
+      const per = new Map();
+      for (const [k, f] of Object.entries(ifaces)) { if (!eth(f) || childIf.has(Number(k))) continue; const mm = macToStr(f.macBuf); if (mm) per.set(mm, (per.get(mm) || 0) + 1); }
+      interfacesIncomplete = [...per.values()].some(c => c >= 2);
+    }
+  }
+  const serviceIfs = [];
+
   for (const idx of Object.keys(ifaces).map(Number).sort((a, b) => a - b)) {
     const f     = ifaces[idx];
     const t     = f.type || 6;
@@ -2239,8 +2307,15 @@ function extractData(vbs, opts) {
       const virtName = VIRTUAL_IF_RE.test((f.name || '').toLowerCase());
 
       if (inventoryPorts && f.oper === 6 && !inventoryPorts.has(idx)) _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SKIP posto vuoto (non presente e fuori dall\'inventario)' });
-      else if (!virtName) { physical.push(obj); _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'PHYS' }); }
-      else _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SKIP nome-virtuale' });
+      else if (childIf.has(idx)) {
+        // figlia PROVATA (`padre.N`): interfaccia logica, non porta — ma l'IP e la VLAN di gestione stanno li', quindi non si butta
+        subIfs.push({ index: idx, name: obj.name, alias: obj.alias, adminStatus: obj.adminStatus, operStatus: obj.operStatus, mac,
+                      parentIndex: childIf.get(idx), vlan: undefined });
+        _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: `SUB-IF per nome (\`padre.N\`, padre ifIndex ${childIf.get(idx)}, stesso MAC)` });
+      }
+      else if (virtName) _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SKIP nome-virtuale' });
+      else if (serviceIf.has(idx)) { serviceIfs.push(obj); _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SERVIZIO (non e\' porta del bridge, ha il MAC di una porta del bridge)' }); }
+      else { physical.push(obj); _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'PHYS' }); }
       // caso 2 e 4: nome virtuale → escludi (indipendentemente dal MAC)
     }
     else if (_isAggregator(f)) { lags.push(obj); _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: `LAG (ifType=${t})` }); }
@@ -2470,7 +2545,7 @@ function extractData(vbs, opts) {
   const ip6 = _ownIp6FromVbs(vbs);
 
   snmpDebug(`  [VLANS] ${hostname||'?'}: ${vlansOut.length} VLAN rilevate (PVID+egress+trunk): [${vlansOut.join(',')}]`);
-  return { hostname, interfaces: physical, lags, subInterfaces: subIfs, vlans: vlansOut, vlanNames, inventory, system, printer, hostResources, stp, stpMode, cluster, ip6 };
+  return { hostname, interfaces: physical, serviceInterfaces: serviceIfs, ...(interfacesIncomplete ? { interfacesIncomplete: true } : {}), lags, subInterfaces: subIfs, vlans: vlansOut, vlanNames, inventory, system, printer, hostResources, stp, stpMode, cluster, ip6 };
 }
 
 // ---- Session factory -------------------------------------------------------
@@ -3547,10 +3622,15 @@ const HEALTH = require('../lib/health-store.js');
 const HEALTH_MAX_ROWS = 4096;
 
 // vbs (oid → valore grezzo) → righe `{ ifName, oper, admin, inErrors, … }`. Pura: niente rete.
+// ifType (IF-MIB): serve a UNA cosa nella salute — lasciare fuori il loopback software (24), che non e' una porta di nessun apparato. NON e' una colonna
+// della riga (il formato su disco resta com'e'): si legge, si usa per scartare, e non si salva.
+const HEALTH_IFTYPE_OID = '1.3.6.1.2.1.2.2.1.3';
+const IFTYPE_SOFTWARE_LOOPBACK = 24;
 function extractHealthIf(vbs, nameBase) {
   const colOf = {};   // OID base della colonna → chiave
   for (const k of Object.keys(HEALTH.HEALTH_IF_OIDS)) colOf[HEALTH.HEALTH_IF_OIDS[k]] = k;
   const names = {};
+  const types = {};
   const cols = {};
   for (const k of Object.keys(HEALTH.HEALTH_IF_OIDS)) cols[k] = {};
   for (const oid of Object.keys(vbs)) {
@@ -3559,6 +3639,7 @@ function extractHealthIf(vbs, nameBase) {
     const base = oid.slice(0, dot), idx = oid.slice(dot + 1);
     if (!/^\d+$/.test(idx)) continue;
     if (base === nameBase) names[idx] = bufToStr(vbs[oid]);
+    else if (base === HEALTH_IFTYPE_OID) types[idx] = vbs[oid];
     else if (colOf[base]) cols[colOf[base]][idx] = vbs[oid];
   }
   const int = (v) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
@@ -3566,6 +3647,7 @@ function extractHealthIf(vbs, nameBase) {
   for (const idx of Object.keys(names).sort((a, b) => a - b)) {
     if (rows.length >= HEALTH_MAX_ROWS) break;
     if (!names[idx]) continue;
+    if (types[idx] === IFTYPE_SOFTWARE_LOOPBACK) continue;   // il loopback (`lo`) non e' una porta: la salute dice le interfacce dell'apparato, non quella di se stesso
     const c = (k) => (idx in cols[k] ? cols[k][idx] : null);
     rows.push({
       ifName: names[idx],
@@ -3748,7 +3830,7 @@ async function _readSensors(session, timeoutMs) {
 // La lettura su una sessione GIA' aperta (cosi' si prova con una sessione finta). `opts.sensors === false` salta i sensori.
 async function _readHealth(session, timeoutMs, opts) {
   const vbs = {};
-  const bases = [HEALTH.HEALTH_IF_NAME_OID].concat(Object.keys(HEALTH.HEALTH_IF_OIDS).map(k => HEALTH.HEALTH_IF_OIDS[k]));
+  const bases = [HEALTH.HEALTH_IF_NAME_OID, HEALTH_IFTYPE_OID].concat(Object.keys(HEALTH.HEALTH_IF_OIDS).map(k => HEALTH.HEALTH_IF_OIDS[k]));
   const deadline = _walkDeadline(timeoutMs, 5, 25000);
   let errs = await _runWalks(session, bases, vbs, 'SNMP-HEALTH', WALK_CONCURRENCY, { deadline });
   // ifName manca sugli agenti molto vecchi: si ripiega su ifDescr, come `_findIfIndex`.

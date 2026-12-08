@@ -572,10 +572,6 @@
                         <button type="button" class="rack-face-btn active" data-act="rack-side" data-side="front" aria-pressed="true" data-tip="Strato davanti: gli apparati montati davanti">F</button>
                         <button type="button" class="rack-face-btn" data-act="rack-side" data-side="rear" aria-pressed="false" data-tip="Strato dietro: gli apparati montati dietro">R</button>
                     </div>
-                    <div class="rack-face-toggle" id="rack-face-toggle" role="group">
-                        <button type="button" class="rack-face-btn active" data-act="rack-face" data-face="front" aria-pressed="true" data-i18n="rack.face.front" data-i18n-tip="rack.face.frontTip" data-tip="Pannello frontale degli apparati: porte e LED">Frontale</button>
-                        <button type="button" class="rack-face-btn" data-act="rack-face" data-face="rear" aria-pressed="false" data-i18n="rack.face.rear" data-i18n-tip="rack.face.rearTip" data-tip="Retro del rack: trascina un ingresso per metterlo dov&#8217;è davvero; tasto destro da un ingresso a una presa del PDU per tirare il cavo">Posteriore</button>
-                    </div>
                     <div id="rack-menu-wrap" style="position:relative">
                         <button class="toolbar-btn" id="rack-menu-btn" style="margin:0;padding:3px 9px" data-act="rack-menu-toggle" data-tip="Gestione rack">
                             <i class="fas fa-server"></i> Rack <i class="fas fa-chevron-down" style="font-size:0.62rem;opacity:.7;margin-left:4px"></i>
@@ -594,6 +590,13 @@
                             <button class="rack-menu-item" id="btn-rack-unum" data-act="rack-unumber" data-i18n-tip="rack.uNumTip" data-tip="Inverte solo la visualizzazione: 1 in alto come nei rack telco/ETSI"><i class="fas fa-arrows-up-down"></i> <span id="btn-rack-unum-label" data-i18n="rack.uNumFromTop">Numerazione U dall'alto</span></button>
                             <button class="rack-menu-item danger" data-act="rack-delete"><i class="fas fa-trash"></i> <span data-i18n="rack.delete">Elimina rack</span></button>
                         </div>
+                    </div>
+                </div>
+                <!-- La FACCIA di cio' che si guarda (Interfacce | Alimentazione) sta nello spazio bianco del rack, in alto a sinistra, sotto la testata: in flusso, cosi' il rack parte sotto la barra e non ne viene coperto. L'interruttore dei due STRATI (F | R) sta nella testata, solo in una coppia. -->
+                <div class="rack-face-bar">
+                    <div class="rack-face-toggle" id="rack-face-toggle" role="group" data-i18n-aria="rack.face.group" aria-label="Cosa si guarda sugli apparati">
+                        <button type="button" class="rack-face-btn active" data-act="rack-face" data-face="front" aria-pressed="true" data-i18n-aria="rack.face.front" aria-label="Interfacce" data-i18n-tip="rack.face.frontTip" data-tip="Interfacce: porte e LED degli apparati"><i class="fas fa-ethernet" aria-hidden="true"></i></button>
+                        <button type="button" class="rack-face-btn" data-act="rack-face" data-face="rear" aria-pressed="false" data-i18n-aria="rack.face.rear" aria-label="Alimentazione" data-i18n-tip="rack.face.rearTip" data-tip="Alimentazione (e il resto del retro: console, USB, ventole, moduli): trascina un ingresso per metterlo dov&#8217;è davvero; tasto destro da un ingresso a una presa del PDU per tirare il cavo"><i class="fas fa-bolt" aria-hidden="true"></i></button>
                     </div>
                 </div>
                 <svg id="rack-cable-overlay"><path id="temp-link-rack" d=""></path></svg>
@@ -1307,6 +1310,7 @@
 <script src="/lib/cable-labels.js"></script>
 <!-- cable-category PRIMA del validatore: gli dice cosa sia una categoria di cavo (anche `cat6a` o `fiber-sm`, come li scrive l'import) -->
 <script src="/lib/cable-category.js"></script>
+<script src="/lib/port-transceiver.js"></script>
 <script src="/lib/cable-validate.js"></script>
 <script src="/lib/port-id.js"></script>
 <script src="/lib/correlate.js"></script>

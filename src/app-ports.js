@@ -16,6 +16,7 @@
 //     il modulo li inizializza al load e li usa via win.*; i classic, essendo
 //     non-strict, scrivono la stessa proprietà di window.
 import { win, expose, t } from './_bridge.js';
+import { normalizeTransceiver } from '../lib/port-transceiver.js';   // il modulo dichiarato in un alloggiamento: un vocabolario chiuso
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, uid, normalizePortStatus, hasPortStatus, hasPortVlan, portAnchorEl } from './app-util.js';   // portAnchorEl: il LED della porta, non il primo controllo del pannello con lo stesso data-pid
 import { nodeById, markDirty, getNodeByPortId, getPortNodeId, pushHistory, renderCables, _patchPanelOffset } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
@@ -480,6 +481,8 @@ export function portTip(pid){
     const parts = [t('pnl.dev.portN',{n:portNumLabel(pid)})];
     const desc = pi.desc || (pi.alias && pi.alias!==pi.ifName ? pi.alias : '') || pi.ifName || '';
     if(desc) parts.push(desc);
+    const tx = normalizeTransceiver(pi.transceiver);
+    if(tx) parts.push(t('port.tx.tip.' + tx));   // il modulo dichiarato, anche sul LED: dice cosa c'e' nel foro senza aprire il pannello
     const spd = pi.speedOvr ?? pi.speed;
     if(spd){
         const s = spd>=1000 ? `${(spd/1000).toFixed(spd%1000?1:0)}G` : `${spd}M`;
@@ -547,6 +550,8 @@ function setPortField(pid, field, val){
     if(field === 'ip') val = String(val == null ? '' : val).trim();
     // L'MTU è un intero positivo o niente (campo svuotato o valore che non è un MTU).
     if(field === 'mtu'){ const n = Number(val); val = (Number.isInteger(n) && n > 0 && n <= 65536) ? n : ''; }
+    // Il modulo dichiarato e' uno dei quattro del vocabolario chiuso (lib/port-transceiver.js) o niente: mai un valore inventato.
+    if(field === 'transceiver') val = normalizeTransceiver(val);
     if(val===null || val===undefined || val==='') delete state.ports[pid][field];
     else state.ports[pid][field] = val;
     forgetFromRead(state.ports[pid], field);   // scritto (o svuotato) da una persona: non e' piu' «copiato dalla lettura»

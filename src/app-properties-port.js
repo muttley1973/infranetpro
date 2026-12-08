@@ -17,7 +17,7 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { escapeHTML, normalizePortStatus, hasPortStatus, hasPortVlan } from './app-util.js';
 import { DOWN_STREAK_N, portShade, portStatusSource, stpBlockedState } from '../lib/port-state.js';   // lib pura importata ESM: la stessa misura che colora il LED
 import { nodeById, getNodeByPortId, getPortNodeId, _isRadioPid, _enableManualValueInProps } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
-import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
+import { TYPES, _portIsCage } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { _effPortVlan, _getLinkTrunk, _parseTrunkVlans, _runActiveAnchor, _voipVoiceVlan, _portEffTrunk,
          setPortMode, setPortTrunkVlans, setPortRoutedNet, setNodeVoiceVlan } from './app-vlan-autopoll.js';   // ritiro ponte + ASSE B: funzioni foglia UI/vlan + azioni porta (ex win.*)
 import { prefixesOf, prefixesWithoutVlan } from '../lib/ipam-model.js';   // l'autorità sui prefissi, e su che cosa vuol dire «senza VLAN»
@@ -26,12 +26,13 @@ import { fieldSource } from '../lib/field-provenance.js';   // descrizione e ind
 import { renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsSectionIsOpen, _ctyMark, _ctyLegendHtml } from './app-properties.js';   // ritiro ponte + ASSE B: dispatcher + builder header (ex win.*)
 import { _vlanLabel } from './app-popup.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*) — carica anche le azioni CONDIVISE port-field/port-speed
 import { _floorAccessVlanRow } from './app-properties-node-devices.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
-import { getPassivePortLagInfo, clearPortField, removePortFromLag, togglePortVlanLock } from './app-ports.js';   // ritiro ponte + ASSE B: fn del dominio porta (ex win.*)
+import { getPassivePortLagInfo, clearPortField, setPortField, removePortFromLag, togglePortVlanLock } from './app-ports.js';   // ritiro ponte + ASSE B: fn del dominio porta (ex win.*)
 import { registerClickActions, registerChangeActions, registerBlurActions } from './app-delegation.js';   // ASSE B: handler del pannello PORTA via event delegation (ex on* inline)
 import { _renderRadioProps } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _sharedSegmentHtml } from './app-shared-segment.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { normalizePduOutletCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, pduOutletSource } from '../lib/pdu-layout.js';
 import { pduConnectionDeviceSelect } from './app-pdu-connection.js';
+import { TRANSCEIVERS, normalizeTransceiver, linkMedium, transceiverVsCable } from '../lib/port-transceiver.js';   // cosa c'e' dentro un alloggiamento: dichiarato, e confrontato col cavo
 import { portLiveHtml, bindPortLive } from './app-port-live.js';   // la card «Lettura dal vivo» (traffico, errori, stato): foglia, non importa app.js
 
 // ASSE B (ritiro ponte): azioni delegate SPECIFICHE del pannello Proprieta' PORTA.
@@ -47,6 +48,8 @@ registerClickActions({
     'port-mode':              (el) => setPortMode(el.dataset.pid, el.dataset.mode),
 });
 registerChangeActions({
+    // Il modulo cambia anche il SUGGERIMENTO sotto il campo (avviso o «dal cavo»): il pannello si rifa.
+    'port-transceiver': (el) => { setPortField(el.dataset.pid, 'transceiver', el.value); renderProps(); },
     'port-trunk-vlans': (el) => setPortTrunkVlans(el.dataset.pid, el.value),
     'port-routed-net':  (el) => setPortRoutedNet(el.dataset.pid, el.value),
     'node-voice-vlan':  (el) => setNodeVoiceVlan(el.dataset.nid, el.value),
@@ -271,7 +274,7 @@ export function _renderPortProps(panel){
             const s = portShade(pi, DOWN_STREAK_N);
             if(!s) return '';
             const sep = snmpParts.length ? ' &middot; ' : '';
-            const bg = s === 'shut' ? 'var(--shut-color)' : 'var(--nolink-color)';
+            const bg = s === 'shut' ? 'var(--shut-color)' : 'var(--inactive-color)';
             const txt = s === 'shut' ? t('port.shut') : t('port.noLink', { n: Number(pi.downStreak) || DOWN_STREAK_N });
             return `${sep}<span style="background:${bg};color:var(--text-main);border-radius:3px;padding:1px 6px">${escapeHTML(txt)}</span>`;
         };
@@ -345,6 +348,28 @@ export function _renderPortProps(panel){
               ${warn}
             </div>`;
         })();
+        // ── Modulo inserito ─────────────────────────────────────────────
+        // Solo dove c'e' un ALLOGGIAMENTO (SFP/QSFP, combo, o la scheda SFP/QSFP di un telaio: `_portIsCage`), e dove un valore e' gia' scritto (un dato
+        // dichiarato non sparisce da solo). E' un FORO, non un mezzo: la persona dice cosa c'e' dentro; il cavo lo SUGGERISCE («Dal cavo: fibra») e lo
+        // CONFRONTA (avviso se i due dichiarati si contraddicono), ma non lo scrive mai.
+        const _txGroup = (()=>{
+            if(_floorLeaf) return '';   // un endpoint non ha moduli; la tappa passiva nemmeno (_portIsCage), salvo il media converter
+            const declared = normalizeTransceiver(pi.transceiver);
+            if(!declared && !_portIsCage(portNode, portNum, portNode && portNode.ports)) return '';
+            const link = (state.links || []).find(l => l && (l.src === pid || l.dst === pid));
+            const medium = linkMedium(link);
+            const verdict = link ? transceiverVsCable(declared, medium) : null;
+            let hint = '', warn = false;
+            if(verdict === 'module-empty'){ hint = t('port.tx.hintEmptyCabled'); warn = true; }
+            else if(verdict === 'module-medium'){ hint = t('port.tx.hintMismatch', { module: t('port.tx.word.' + declared), medium: t('port.tx.med.' + medium) }); warn = true; }
+            else if(!declared && medium) hint = t('port.tx.hintFromCable', { medium: t('port.tx.med.' + medium) });
+            else if(declared === 'empty') hint = t('port.tx.hintEmptyFree');
+            const opts = [''].concat(TRANSCEIVERS).map(v => `<option value="${escapeHTML(v)}" ${declared === v ? 'selected' : ''}>${escapeHTML(t(v ? 'port.tx.o.' + v : 'port.tx.o.none'))}</option>`).join('');
+            return `<div class="prop-group"><label>${t('port.transceiver')}</label>
+              <select class="${declared ? 'ovr' : ''}" data-change="port-transceiver" data-pid="${escapeHTML(pid)}">${opts}</select>
+              ${hint ? `<div class="prop-hint${warn ? ' warn' : ''}">${escapeHTML(hint)}</div>` : ''}
+            </div>`;
+        })();
         // Chip "Membro LAG" (viola, identico al badge del cavo) + chip delle porte
         // del bonding (porta corrente evidenziata), quando la porta e' in LAG.
         const _lagHead = (()=>{
@@ -390,14 +415,14 @@ export function _renderPortProps(panel){
             ${_passiveConduit ? `<div class="prop-group"><label>${t('common.status')}${_ctyMark(effStatus, effStatus, portStatusSource(pi) === 'measured')}</label>
               ${_statusSelect()}
               <div class="prop-hint">${t('port.passiveStatusHint')}</div>
-            </div>` : (_floorLeaf ? `<div class="prop-group"><label>${t('common.status')}</label>
+            </div>${_txGroup}` : (_floorLeaf ? `<div class="prop-group"><label>${t('common.status')}</label>
               ${_roBox(_leafKnown ? escapeHTML(_statusLabel(_leafStatus)) : `<span style="color:var(--text-muted)">${t('port.statusUnknown')}</span>`)}
             </div>
             <div class="prop-group"><label>${t('port.speed')}</label>
               ${_roBox(_leafSpd ? escapeHTML(_leafSpd) : '—')}
             </div>` : `<div class="prop-group"><label>${t('common.status')}${_ctyMark(effStatus, effStatus, portStatusSource(pi) === 'measured')}</label>
               ${_statusSelect()}
-            </div>
+            </div>${_txGroup}
             <div class="prop-group"><label>${t('port.speed')}</label>
               <div style="display:flex;gap:5px">
                 <input value="${escapeHTML(spdDisplay)}" placeholder="${escapeHTML(spdPh)}"

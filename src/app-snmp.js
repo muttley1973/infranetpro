@@ -769,6 +769,25 @@ function _applySnmpBasePortFields(pid, iface){
 export function applyPollResult(nodeId, data, opts={}){
     const n=nodeById(nodeId); if(!n) return;
     if(!opts.noHistory) pushHistory();
+    // Interfacce «di SERVIZIO»: elencate dall'apparato ma NON numerate come porte (non sono porte del bridge e portano il MAC di una che lo e': la CPU,
+    // il bridge, una porta di gestione — da fuori identiche). Si tengono sul nodo come lettura (`serviceInterfaces`) e il pannello le mostra; la
+    // persona decide per nome (`ifaceRoles`): 'port' → entra fra le porte, in coda; 'ignore' → resta in elenco, spenta. Senza la chiave (un
+    // server piu' vecchio) non si tocca niente.
+    // LETTURA INCOMPLETA (`interfacesIncomplete`: il lettore ha trovato TAGLIATA la tabella da cui si decide quali righe sono porte): non e' una
+    // prova ne' di «queste sono porte» ne' di «queste non lo sono». Su un apparato che le porte le ha gia', non si aggiunge niente e non si alza il
+    // conteggio — se no la CPU (o un bridge) rientra fra le porte e li' resta, anche dopo la lettura completa —, e l'elenco di servizio non si tocca.
+    // Al primo giro (nessuna porta ancora) si applica com'e': senza, un apparato nuovo non avrebbe porte.
+    const _incompleta = data.interfacesIncomplete === true && Object.keys(store.state.ports || {}).some(pid => getPortNodeId(pid) === nodeId && store.state.ports[pid] && store.state.ports[pid].ifName);
+    if(!_incompleta && Array.isArray(data.serviceInterfaces) && Array.isArray(data.interfaces)){
+        const _roles = n.ifaceRoles || {};
+        const _rk = s => String((s && s.name) || '').trim().toLowerCase();
+        const _promoted = data.serviceInterfaces.filter(s => _roles[_rk(s)] === 'port');
+        const _rest = data.serviceInterfaces.filter(s => _roles[_rk(s)] !== 'port')
+            .map(s => ({ name: String(s.name || ''), mac: s.mac || '', up: s.operStatus === 1 ? true : (s.operStatus === 2 ? false : undefined),
+                         role: _roles[_rk(s)] === 'ignore' ? 'ignore' : 'service' }));
+        if(_rest.length) n.serviceInterfaces = _rest; else delete n.serviceInterfaces;
+        if(_promoted.length) data = Object.assign({}, data, { interfaces: data.interfaces.concat(_promoted) });
+    }
     // Dopo un failover l'indirizzo del CLUSTER risponde con l'altra unita': il suo nome e il suo IPv6 sono
     // dell'altra unita', non del nodo che il documento tiene su quell'indirizzo. Scriverli qui faceva avere a
     // DUE nodi lo stesso hostname (visto sul banco: il firewall B con hostname «FGT-A») — e un vicino che si
@@ -826,7 +845,7 @@ export function applyPollResult(nodeId, data, opts={}){
         const pid = byIf || `${nodeId}-${idx+1}`;
         _pidByIdx[idx] = pid;
         // Salta SOLO una porta posizionale cablata a mano e senza ifName pregresso.
-        const skip = !byIf && _manualPids.has(pid) && !(store.state.ports[pid] && store.state.ports[pid].ifName);
+        const skip = (!byIf && _incompleta) || (!byIf && _manualPids.has(pid) && !(store.state.ports[pid] && store.state.ports[pid].ifName));
         _skipByIdx[idx] = skip;
         // Conflitto REALE da segnalare (non silenziare!): la porta cablata a mano viene
         // preservata, ma l'interfaccia SNMP che le corrisponderebbe risulta membro
@@ -849,7 +868,7 @@ export function applyPollResult(nodeId, data, opts={}){
     // non si alza, la misura piu' alta diventa una PROPOSTA in `portsMeasured` (come
     // `ip6Real`) e il pannello offre «Adotta porte rilevate». Mai ridurre su walk
     // parziale. Semantica single-source in lib/ports-reconcile.js (+ test unit).
-    if(data.interfaces && data.interfaces.length > 0){
+    if(!_incompleta && data.interfaces && data.interfaces.length > 0){
         const _pr = reconcilePortCount({ declared: n.ports || 0, measured: data.interfaces.length, pinned: !!n.portsManual });
         if(_pr){
             n.ports = _pr.ports;

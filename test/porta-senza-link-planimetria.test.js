@@ -72,11 +72,11 @@ test('nodo a PIÙ porte: la classe arriva sulle spie, e solo su quella giù', ()
     // esercita `getPortHTML`, che è l'altro punto da cui la misura può cadere.
     const h = floor({ id: 'nas1', type: 'nasdesktop', name: 'NAS', x: 10, y: 10, w: 60, h: 40, ports: 4 },
         { 'nas1-2': GIU });
-    assert.equal((h.match(/\bno-link\b/g) || []).length, 1, 'una sola porta è giù: una sola spia ambra');
+    assert.equal((h.match(/\bno-link\b/g) || []).length, 1, 'una sola porta è giù: una sola spia senza link');
     assert.match(h, /data-pid="nas1-2"[^>]*>/, 'la spia esiste');
 });
 
-test('una porta chiusa a mano NON diventa ambra: è l’altro fatto', () => {
+test('una porta chiusa a mano NON diventa «senza link»: è l’altro fatto', () => {
     const h = floor({ id: 'pc2', type: 'pc', name: 'PC', x: 10, y: 10, w: 60, h: 40, ports: 1 },
         { 'pc2-1': { adminDown: true, operUp: false, downStreak: 9, status: 'active' } });
     assert.doesNotMatch(h, /\bno-link\b/, '«spenta a mano» batte «senza link», come nel rack');
@@ -95,11 +95,12 @@ test('il colore c’è, viene DOPO «attiva» e «guasta», e «spenta a mano» 
     const iNoLink = css.indexOf('.port.no-link');
     const iActive = css.indexOf('.port.active');
     const iFault = css.indexOf('.port.fault');
-    assert.ok(iNoLink > 0, 'manca la regola .port.no-link: in planimetria l’ambra non esiste');
+    assert.ok(iNoLink > 0, 'manca la regola .port.no-link: in planimetria una porta giù resterebbe col colore che dice il documento');
     assert.ok(iNoLink > iActive && iNoLink > iFault,
         'scritta PRIMA di .port.active/.port.fault perde a parità di specificità: un documento ' +
         'che dice «attiva» coprirebbe la misura dello switch');
-    assert.match(css.slice(iNoLink, iNoLink + 90), /var\(--nolink-color\)/, 'il colore va preso dal token');
+    assert.match(css.slice(iNoLink, iNoLink + 90), /var\(--inactive-color\)/, 'il colore è il grigio dell’inattiva, dal token');
+    assert.doesNotMatch(css.slice(iNoLink, iNoLink + 90), /nolink|d29922/, 'nessuna ambra: il segno sta sul cavo');
     assert.equal(css.includes('.port.admin-down'), false,
         'in planimetria il nero non si dipinge: l’icona è il dispositivo, e sparirebbe');
 });

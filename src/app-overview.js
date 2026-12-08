@@ -128,7 +128,7 @@ function _lagMembers(st) {
 }
 
 // Un solo giro sui nodi: costruisce insieme i device per il report porte libere,
-// il conteggio delle porte in fibra e le capacita' hardware per apparato.
+// il conteggio degli alloggiamenti SFP e le capacita' hardware per apparato.
 // I timestamp «vivi» viaggiano come ISO (n.snmpLastOk, integration.lastPoll,
 // n.powerLiveAt); qualche progetto vecchio può portarli in ms. 0 = non databile —
 // e una misura che non si sa quando è stata presa non tinge di verde nulla.

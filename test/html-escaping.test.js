@@ -365,6 +365,10 @@ const CAPS = {
     // `${rearConnectorSvg(...)}` (console, USB, ventole): COSTANTI dei loro moduli (tavole congelate), scelte per il tipo del
     // connettore; tutto cio' che viene dal progetto (id, nome, watt, tipo) passa da escapeHTML.
     'src/app-rear-view.js': 2,
+    // Il frontale di un telaio modulare (src/app-chassis-view.js). L'unico residuo e' `${units}`: l'HTML delle porte, che questa foglia riceve
+    // da CHI CHIAMA (`mkUnit` = `_chassisPortUnit` in app-render-core.js, dove id, numeri e suggerimenti passano da escapeHTML); i banchi che
+    // ci avvolge sono costanti. Il resto (indici, tipo di slot, nome) passa da escapeHTML.
+    'src/app-chassis-view.js': 1,
     // La libreria del retro (src/app-rear-library.js): l'unico residuo e' `${g.svg(ty)}` — il disegno, una COSTANTE delle tavole congelate
     // di lib/power-connector.js e lib/rear-connector.js; il resto (token, nomi, misure) passa da escapeHTML.
     'src/app-rear-library.js': 1,

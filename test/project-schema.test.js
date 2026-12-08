@@ -128,6 +128,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Console, USB e ventole del retro di un apparato (08/12, lib/rear-items.js): una lista che esiste solo dopo che qualcuno la
     // scrive nella scheda «Retro». `document`, come `powerInlets` che le sta accanto. Campo vero, non finto.
     'rearItems',
+    // Gli slot di un telaio modulare (lib/chassis.js): schede con porte, supervisor, lastre; lo dichiara la persona. `document`. Campo vero, non finto.
+    'chassis',
     // I gruppi di prese di un UPS/PDU (lib/power-groups.js): una lista che esiste solo dopo che qualcuno li crea nel pannello.
     // Lo ha trovato il guard sui progetti veri (07/12): nessun progetto di CI ce l'ha. `document`. Campo vero, non finto.
     'powerGroups',
@@ -139,6 +141,11 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     'formFactor', 'ownership',
     // L'MTU dichiarato di una porta (pannello porta e import DCIM): nuovo, nessun progetto del campione lo ha. `document`.
     'mtu',
+    // Le interfacce «di servizio» (08/12, drivers/snmp.js): `serviceInterfaces` la scrive una LETTURA solo se l'apparato ne elenca (`measure`);
+    // `ifaceRoles` e' la scelta della persona su una di esse (`document`). Campi veri, non finti.
+    'serviceInterfaces', 'ifaceRoles',
+    // Il modulo che la persona dichiara in un alloggiamento SFP/QSFP o in una porta combo (08/12): esiste solo dopo una scelta. `document`.
+    'transceiver',
     // Il separatore delle descrizioni di porta (03/10): lo scrive il report «Descrizioni di porta»
     // SOLO quando la persona sceglie un carattere diverso da `|`, e con `|` il campo SPARISCE dal
     // progetto invece di portarsi dietro un valore uguale al predefinito. Quindi nessun progetto
@@ -175,6 +182,9 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Verifica su una rete con un cavo spostato — il censimento del 28/08 non poteva contenerlo — e l'ha trovato il
     // guard sui progetti veri, su una rete vera. Derivato: si ricalcola, non esce nell'export.
     'miscabled',
+    // Il cavo fantasma (08/12): lo accende la Verifica su un cavo DEDOTTO la cui porta d'accesso e' giu' da N Sync, e lo toglie quando la porta
+    // torna su. Esiste solo in un progetto SALVATO dopo una Verifica con un cavo fantasma; l'ha trovato il guard sui progetti veri. Derivato.
+    'portDown',
     // Capacita' dell'hypervisor, VLAN di gestione e sistema operativo dichiarato (17/10): select e campi del pannello
     // che esistono solo dopo che una persona li compila — il censimento del 28/08 non aveva nessun hypervisor compilato.
     // Dichiarazioni: escono nell'export. Il guard sui progetti veri li ha trovati sul PC di sviluppo.

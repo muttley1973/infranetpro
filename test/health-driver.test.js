@@ -17,6 +17,7 @@ const H = require('../lib/health-store.js');
 
 const NAME = H.HEALTH_IF_NAME_OID, DESCR = H.HEALTH_IF_DESCR_OID;
 const O = H.HEALTH_IF_OIDS;
+const IFTYPE = '1.3.6.1.2.1.2.2.1.3';   // ifType: serve solo a lasciare fuori il loopback software; non e' una colonna della riga
 
 // Sessione finta: `subtree` percorre le colonne, `get` risponde a sysUpTime. `set` NON esiste: chiamarlo e' un errore.
 function fakeSession(table, opts) {
@@ -136,10 +137,10 @@ test('lettura: righe, sysUpTime e istante; il resultato passa per la lib senza p
   assert.deepEqual(clean.rows[1], r.rows[1]);
 });
 
-test('lettura: le INTERFACCE leggono NOME e le otto colonne, e basta (nessun OID di un fornitore)', async () => {
+test('lettura: le INTERFACCE leggono NOME, TIPO e le otto colonne, e basta (nessun OID di un fornitore)', async () => {
   const s = fakeSession(device(1));
   await _readHealth(s, 3000, { sensors: false });
-  const want = [NAME].concat(Object.values(O)).sort();
+  const want = [NAME, IFTYPE].concat(Object.values(O)).sort();
   assert.deepEqual(s.calls.subtree.slice().sort(), want);
   for (const b of s.calls.subtree) assert.match(b, /^1\.3\.6\.1\.2\.1\.(2\.2|31\.1\.1|10\.7)\./, 'IF-MIB / ifX / EtherLike: ' + b);
 });
@@ -199,4 +200,27 @@ test('rotta: /api/poll-health solo admin, e il driver espone pollHealth', () => 
 
 test('rotta: senza host il driver rifiuta, non apre una sessione', async () => {
   await assert.rejects(() => D.pollHealth({ host: '  ', driver: 'snmp-v2c' }), /Host/);
+});
+
+// ── il loopback non e' una porta ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Uno switch con OpenWrt elencava `lo` fra le interfacce della salute: 26 porte + eth0 + switch + switch.1 + lo = 30 «interfacce». Il lettore scarta per TIPO
+// (softwareLoopback, 24): nessun nome, nessuna marca. Le altre righe, e una lettura senza la colonna del tipo, restano come prima.
+test('salute: il loopback software (ifType 24) non e una riga; il resto resta', () => {
+  const t = device(3);
+  t[`${NAME}.9`] = Buffer.from('lo');
+  t[`${IFTYPE}.9`] = 24;
+  for (let i = 1; i <= 3; i++) t[`${IFTYPE}.${i}`] = 6;
+  assert.deepEqual(extractHealthIf(t, NAME).map(r => r.ifName), ['Gi1/0/1', 'Gi1/0/2', 'Gi1/0/3']);
+});
+
+test('salute: senza la colonna del tipo (un agente che non la da) nessuna riga sparisce', () => {
+  const t = device(3);
+  t[`${NAME}.9`] = Buffer.from('lo');
+  assert.deepEqual(extractHealthIf(t, NAME).map(r => r.ifName), ['Gi1/0/1', 'Gi1/0/2', 'Gi1/0/3', 'lo'], 'senza la prova non si scarta');
+});
+
+test('salute: lo scarto e per tipo, non per nome: un\'interfaccia ethernet chiamata lo resta', () => {
+  const t = device(1);
+  t[`${NAME}.9`] = Buffer.from('lo'); t[`${IFTYPE}.9`] = 6; t[`${IFTYPE}.1`] = 6;
+  assert.ok(extractHealthIf(t, NAME).some(r => r.ifName === 'lo'));
 });

@@ -25,7 +25,8 @@ import { pairSig } from '../lib/correlate.js';   // Layer 4c: firma-coppia canon
 import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione MAC (stessa del resto del motore)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
-import { endpointAttachDecision } from '../lib/endpoint-attach.js';   // Layer 4: cosa fare di un endpoint foglia (pura, bundle-only)
+import { endpointAttachDecision } from '../lib/endpoint-attach.js';
+import { candidateOnEndpoint, settleEndpointCables, isInferredEndpointLink } from '../lib/endpoint-cable.js';   // un endpoint a UNA porta ha UN cavo (pura)   // Layer 4: cosa fare di un endpoint foglia (pura, bundle-only)
 import { hasSnmpTarget, snmpTargetHost } from '../lib/snmp-target.js';   // «si interroga con SNMP?» e «a quale indirizzo?»: la definizione sta in un posto solo
 // ============================================================
 // AUTO-LINK DISCOVERY — algoritmo multi-layer trasparente
@@ -140,6 +141,30 @@ export function _isLeafEndpoint(type, node){
     const d = TYPES[type];
     if(type === 'pdu' && node && pduManagementPortCount(node) <= 0) return false;
     return !!(d && d.hasIP && !d.isActive && (d.ports === 1));
+}
+
+// La porta di un apparato a UNA porta che non fa da passante (telecamera, TV, stampante, PC, AP…): su quella porta c'e' UN cavo solo. Un telefono con
+// il PC dietro ne ha due per costruzione (`passThrough`) e non e' "a una porta". '' se non lo e'.
+function _singleCablePid(pid){
+    const n = nodeById(getPortNodeId(pid));
+    if(!n || !_isLeafEndpoint(n.type, n) || TYPES[n.type].passThrough) return '';
+    const pc = n.ports !== undefined ? n.ports : TYPES[n.type].ports;
+    return pc === 1 && pid === `${n.id}-1` ? pid : '';
+}
+// Su quale porta-endpoint sta questo cavo? Solo se UN capo e' un endpoint a una porta e l'altro no (un cavo fra due endpoint non e' una deduzione da una FDB).
+function _endpointPidOf(l){
+    const a = _singleCablePid(l && l.src), b = _singleCablePid(l && l.dst);
+    return a && !b ? a : (b && !a ? b : '');
+}
+
+/**
+ * Sistema i cavi in piu' sugli endpoint a una porta (v. lib/endpoint-cable.js): muta `store.state.links`, ritorna i cavi tolti. `fresh` = i cavi che il
+ * Sync in corso ha scritto o riletto (a pari grado battono gli altri). Usata dal Sync e, per i progetti che il difetto l'hanno gia', all'apertura.
+ */
+export function settleEndpointCablesNow(fresh){
+    const r = settleEndpointCables(store.state.links, _endpointPidOf, { fresh });
+    if(r.removed.length){ store.state.links = r.links; _invalidateIdx(); }
+    return r.removed;
 }
 
 // Cronologia discovery: il cuore PURO (sfoltimento aging+cap e normalizzazione
@@ -394,7 +419,8 @@ function _resolveEndpointSwitchPort(node){
     let transit = null;   // primo hit scartato perche' su porta di transito
     for(const h of hits){
         let macsOnPort = 0;
-        for(const v of Object.values(store._topoFdbCache[h.swId] || {})) if(v===h.ifName) macsOnPort++;
+        const macsHere = [];   // i MAC appresi su QUESTA porta (servono a sapere chi c'e' all'altro capo del cavo)
+        for(const [mm, v] of Object.entries(store._topoFdbCache[h.swId] || {})) if(v===h.ifName){ macsOnPort++; macsHere.push(mm); }
         // ESCLUSIONE DURA #0: un MAC appreso su un'interfaccia AGGREGATA
         // (LAG/Po/ae/Eth-Trunk/bond…) arriva DA un uplink — è dietro il
         // collegamento, MAI attaccato direttamente qui, a prescindere dal
@@ -413,6 +439,18 @@ function _resolveEndpointSwitchPort(node){
         // una penalita' di score: con pochi MAC dietro il trunk il candidato
         // vinceva comunque e l'endpoint (es. VM) veniva attaccato al trunk.
         if(_isTransitPort(swPid, h.swId)){
+            if(!transit) transit = { swId:h.swId, ifName:h.ifName, swPid, macsOnPort };
+            continue;
+        }
+        // Sulla stessa porta si impara anche il MAC di un apparato di rete DOCUMENTATO (anche se l'uplink non e' ancora un link): e' lui
+        // l'altro capo del cavo (un cavo ha due capi) e l'endpoint sta DIETRO di lui — con 2 MAC soltanto, dove la soglia dei 4 non scatta.
+        // Stessa prova di lib/correlate.js (neighborBehindSegment / buildFdbCandidates). Conta come porta di transito.
+        if(typeof isForwardingInfraNode === 'function' && macsHere.some(mm => {
+            if(mm === mac) return false;
+            const k = _normMacKey(mm);
+            const nd = k && store.state.nodes.find(x => x.id !== h.swId && x.id !== node.id && _normMacKey(x.mac) === k);
+            return !!nd && isForwardingInfraNode(nd);
+        })){
             if(!transit) transit = { swId:h.swId, ifName:h.ifName, swPid, macsOnPort };
             continue;
         }
@@ -758,6 +796,10 @@ async function _autoDiscoverLinks(nodeIds){
     // Adiacenze senza porta viste in QUESTO giro. Si sostituiscono in blocco a fine
     // corsa: un Sync è una fotografia, e una fotografia non si somma alla precedente.
     const _adjSeen = [];
+    // Vicini annunciati in QUESTO giro ma arrivati ATTRAVERSO un segmento (lib/correlate.js,
+    // neighborBehindSegment): non sono all'altro capo del cavo, e i cavi che li agganciavano a
+    // quella porta (scritti da un giro che non lo sapeva) vanno tolti — v. «dietro un segmento».
+    const _behindSeen = [];
 
     const _portNodeId = pid => getPortNodeId(pid);
     const _pairSig = win.pairSig; // lib/correlate.js (logica invariata)
@@ -1049,6 +1091,12 @@ async function _autoDiscoverLinks(nodeIds){
             }
         }
 
+        // Cosa dice la tabella MAC di QUESTO switch su ciascuna porta (lib/correlate.js, <script> globali: niente `win.`, il cricchetto del
+        // ponte non cresce). Serve al fallback LLDP qui sotto e al ramo FDB piu' avanti: un annuncio o un MAC che arriva su una porta
+        // dove si impara anche un apparato di rete documentato (o piu' di 4 MAC) sta DIETRO quel segmento, non alla fine di un cavo.
+        const _segEv = (typeof buildSegmentEvidence === 'function' && typeof buildPortIndex === 'function' && data.fdbTable)
+            ? buildSegmentEvidence(n.id, data.fdbTable, _projCtxNodes, buildPortIndex(_projCtxPorts, _projCtxLagGroups)) : null;
+
         // Layer 1+2: LLDP/CDP — usa i candidati già calcolati dal server se disponibili,
         // altrimenti esegue il matching client-side (fallback, comportamento precedente).
         if(Array.isArray(data.suggestedLinks) && data.suggestedLinks.length > 0){
@@ -1079,6 +1127,7 @@ async function _autoDiscoverLinks(nodeIds){
             }
         } else {
             // Fallback: matching LLDP/CDP lato browser
+            // Stessa prova del server: l'annuncio che arriva attraverso un segmento non e' un cavo.
             for(const nb of (data.neighbors || [])){
                 let remNode = _matchNodeByIdent(nb.remoteDevice, nb.remoteIP);
                 // Fallback match-by-MAC: alcuni device (es. Zyxel) annunciano i vicini
@@ -1095,6 +1144,13 @@ async function _autoDiscoverLinks(nodeIds){
                     continue;
                 }
                 const lp = _findPortByIfName(n.id, nb.localPort);
+                const _behind = _segEv && lp ? neighborBehindSegment(remNode, lp, _segEv) : '';
+                if(_behind){
+                    diag.neighborReasons = diag.neighborReasons || {};
+                    diag.neighborReasons['behind-segment'] = (diag.neighborReasons['behind-segment'] || 0) + 1;
+                    _behindSeen.push({ localPortId: lp, remoteNodeId: remNode.id, segment: _behind });
+                    continue;
+                }
                 let rp = _findPortByIfName(remNode.id, nb.remotePort);
                 if(!rp){
                     const remPorts = remNode.ports !== undefined ? remNode.ports : (TYPES[remNode.type]?.ports || 0);
@@ -1160,6 +1216,11 @@ async function _autoDiscoverLinks(nodeIds){
             // (L'osservazione discovery sopra resta registrata per la history.)
             if(_isTransitPort(lp, n.id)) continue;
 
+            // Il MAC e' appreso su una porta dove si impara anche un apparato di rete DOCUMENTATO (quello e' l'altro capo del cavo,
+            // anche se l'uplink non e' ancora un link): l'endpoint sta dietro di lui. Stessa regola di buildFdbCandidates.
+            const _epNode = remEntry ? nodeById(remEntry.nodeId) : (ipFromArp ? _findNodeByIp(ipFromArp) : null);
+            if(_segEv && _epNode && neighborBehindSegment(_epNode, lp, _segEv)) continue;
+
             // GAP 3 — soglie graduate (specchio di lib/correlate.js):
             //   1 MAC → 0.85 · 2 MAC → 0.80 · 3-4 MAC → 0.68 (sotto soglia 0.80)
             const confByCount = learnedOnPort <= 1 ? 0.85
@@ -1223,6 +1284,12 @@ async function _autoDiscoverLinks(nodeIds){
             for(const u of data.unresolvedNeighbors){
                 const r = String(u && u.reason || 'unknown');
                 diag.neighborReasons[r] = (diag.neighborReasons[r] || 0) + 1;
+                // «Dietro un segmento»: i due apparati NON sono adiacenti (c'e' uno switch non gestito in mezzo), quindi niente adiacenza
+                // da disegnare — e i cavi che li univano, scritti da un giro che non lo sapeva, si tolgono piu' sotto.
+                if(u && u.reason === 'behind-segment'){
+                    if(u.localPortId && u.remoteNodeId) _behindSeen.push({ localPortId: u.localPortId, remoteNodeId: u.remoteNodeId, segment: u.segment || '' });
+                    continue;
+                }
                 // Quando ENTRAMBI gli apparati sono noti e a mancare è solo la porta,
                 // l'adiacenza è un fatto: va sulla mappa con `?` al posto della porta,
                 // invece di far sembrare estranei due apparati che si annunciano.
@@ -1250,7 +1317,7 @@ async function _autoDiscoverLinks(nodeIds){
         // qui restano gli EFFETTI. ⚠️ Il risolutore si passa come funzione e la potatura si applica
         // QUI, prima del nodo dopo: `_resolveEndpointSwitchPort` rilegge `store.state.links`, quindi
         // la potatura di un endpoint cambia ciò che vede il successivo (l'ordine dei nodi conta).
-        const dec = endpointAttachDecision(ex, () => _resolveEndpointSwitchPort(node));
+        const dec = endpointAttachDecision(ex, () => _resolveEndpointSwitchPort(node));   // (la persona che ha detto «dietro lo switch X» — FDB-SEGMENT — vale come un cavo suo: v. endpoint-attach)
         if(dec.action === 'keep-manual'){
             diag.endpointReasons['manual-link'] = (diag.endpointReasons['manual-link']||0) + 1;
             continue;
@@ -1506,10 +1573,45 @@ async function _autoDiscoverLinks(nodeIds){
     }
     console.log(`[AutoLink] candidati fisici=${_cset.size()}, applicabili=${Object.keys(physicalCandidates).length}`);
 
+    // ---- Un vicino che la tabella MAC dice «dietro un segmento»: via i cavi dedotti che lo agganciavano a quella porta ----
+    // Un giro che non sapeva dello switch non gestito in mezzo ha scritto «il PC sta sulla porta 9» (LLDP+MAC 0.99): l'LLDP e' attraversato
+    // il segmento e la tabella MAC di quella porta (8 MAC, o il MAC dello switch a valle) lo smentisce. Si toglie SOLO ciò che il Sync ha dedotto:
+    //   · un cavo scritto o confermato dalla persona (niente `autoLinked`) o scelto da lei in «Segmento L2 condiviso» (FDB-SEGMENT) non si tocca;
+    //   · l'endpoint e' VIVO (lo si e' appena letto), quindi un suo altro cavo dedotto verso una porta GIU' e' quello vecchio, di prima dello
+    //     spostamento: va via anch'esso, altrimenti il PC resterebbe «collegato» allo switch che ha lasciato.
+    if(_behindSeen.length){
+        const _isDown = pid => { const pi = store.state.ports[pid] || {}; return pi.operUp === false || pi.status === 'inactive'; };
+        const _deduced = l => !!l.autoLinked && l.protocol !== 'FDB-SEGMENT';
+        const _gone = new Set();
+        for(const b of _behindSeen){
+            for(const w of store.state.links){
+                if(!_deduced(w)) continue;
+                const onThatPort = (w.src === b.localPortId && _portNodeId(w.dst) === b.remoteNodeId) ||
+                                   (w.dst === b.localPortId && _portNodeId(w.src) === b.remoteNodeId);
+                if(!onThatPort) continue;
+                _gone.add(w);
+                // la porta dell'endpoint su cui stava il cavo sbagliato: un altro cavo DEDOTTO su di essa, con l'altro capo GIU', e' la posizione di prima
+                const epPid = _portNodeId(w.src) === b.remoteNodeId ? w.src : w.dst;
+                for(const l of store.state.links){
+                    if(l === w || !_deduced(l) || (l.src !== epPid && l.dst !== epPid)) continue;
+                    if(_isDown(l.src === epPid ? l.dst : l.src)) _gone.add(l);
+                }
+            }
+        }
+        if(_gone.size){
+            store.state.links = store.state.links.filter(l => !_gone.has(l));
+            for(const l of _gone){
+                prunedEndpointLinks++;
+                console.log(`[AutoLink] vicino dietro un segmento: tolto ${l.src} <-> ${l.dst} (${l.protocol})`);
+            }
+        }
+    }
+
     // ---- Applica candidati fisici con confidence >= THRESHOLD ----------------
     let created = 0, updated = 0;
     const protocols = new Set();
     const existingByPair = Object.create(null);
+    const freshLinks = new Set(), createdLinks = new Set();   // i cavi scritti o riletti in QUESTO giro (per la regola «un endpoint, un cavo»)
 
     for(const l of store.state.links){
         const pKey = _pairSig(l.src, l.dst);
@@ -1537,6 +1639,14 @@ async function _autoDiscoverLinks(nodeIds){
 
         const existing = existingByPair[pairKey] || null;
 
+        // Un endpoint a una porta ha UN cavo: se la sua porta ne ha gia' uno che la FDB non puo' scalzare (scritto a mano, LLDP/CDP, o una deduzione
+        // piu' specifica) questo cavo dedotto non nasce — era il «collegato a due porte» (lib/endpoint-cable.js).
+        const _epPid = isInferredEndpointLink({ autoLinked:true, protocol:cand.protocol }) ? _endpointPidOf(cand) : '';
+        if(_epPid && candidateOnEndpoint(cand.protocol, store.state.links.filter(l => l !== existing && _linkTouchesPort(l, _epPid))) === 'skip'){
+            diag.endpointReasons['already-cabled'] = (diag.endpointReasons['already-cabled'] || 0) + 1;
+            continue;
+        }
+
         if(existing){
             if(existing.autoLinked){
                 existing.src = cand.src;
@@ -1554,6 +1664,7 @@ async function _autoDiscoverLinks(nodeIds){
                 }
                 _applyLinkTrunkMeta(existing, cand.src, cand.dst);
                 for(const p of cand.protocols) protocols.add(p);
+                freshLinks.add(existing);
                 updated++;
             }
             continue; // manual link: non toccare
@@ -1574,10 +1685,21 @@ async function _autoDiscoverLinks(nodeIds){
         }
         _applyLinkTrunkMeta(linkObj, cand.src, cand.dst);
 
-        store.state.links.push(typeof _normalizeLinkMetadata === 'function' ? _normalizeLinkMetadata(linkObj) : linkObj);
+        const _pushed = typeof _normalizeLinkMetadata === 'function' ? _normalizeLinkMetadata(linkObj) : linkObj;
+        store.state.links.push(_pushed);
         existingByPair[_pairSig(linkObj.src, linkObj.dst)] = linkObj;
         for(const p of cand.protocols) protocols.add(p);
+        freshLinks.add(_pushed); createdLinks.add(_pushed);
         created++;
+    }
+
+    // Un endpoint a una porta e' passato da una porta all'altra (il cavo vecchio, dedotto, e' ormai falso), o due letture diverse lo hanno
+    // cablato due volte: resta UN cavo (lib/endpoint-cable.js). Cio' che questo giro aveva appena creato e viene tolto non conta come creato.
+    for(const rl of settleEndpointCablesNow(freshLinks)){
+        delete existingByPair[_pairSig(rl.src, rl.dst)];
+        if(createdLinks.has(rl)) created--;
+        prunedEndpointLinks++;
+        console.log(`[AutoLink] un endpoint, un cavo: tolto ${rl.src} <-> ${rl.dst} (${rl.protocol})`);
     }
 
     // ---- A2 (audit 2026-07-20): un'adiacenza = un solo cavo ------------------

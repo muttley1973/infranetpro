@@ -8,6 +8,8 @@
 // ============================================================
 import { win, expose, t } from './_bridge.js';
 import { fiberDrawerRows } from '../lib/fiber-slot.js';   // lib pura: layout e file degli slot del cassetto ottico
+import { normalizeChassis, portMedia } from '../lib/chassis.js';   // un telaio dichiarato: la famiglia delle porte la dice la scheda
+import { isCagePort } from '../lib/port-transceiver.js';   // la regola «ha un alloggiamento?» sta in un posto solo
 import { _patchPanelOffset } from './app.js';   // ritiro ponte: funzioni getter/label/props/disc (ex win.*)
 
 // Catalogo immutabile dei tipi di dispositivo. Costante: definita una volta,
@@ -248,6 +250,18 @@ export function _frontPanelSharedSlots(node, portCount){
     return (_frontPanelState(node, portCount).sharedMediaSlots || []).map(item => item.slot);
 }
 
+// La porta ha un ALLOGGIAMENTO per un modulo (SFP, SFP+, QSFP…) o e' una combo, e quindi puo' dichiarare cosa c'e' dentro?
+// Telaio modulare: lo dice la scheda; apparato fisso: la porta SFP/uplink del frontale o la combo. Un apparato PASSIVO (patch panel, presa,
+// cassetto ottico, UPS, PDU) non ha moduli: li' non si chiede — salvo il media converter (`passThrough:'device'`), che un alloggiamento SFP ce l'ha davvero.
+export function _portIsCage(node, portNum, portCount){
+    const T = node && TYPES[node.type];
+    if(!node || (T && T.isPassive && T.passThrough !== 'device')) return false;
+    const n = Number(portNum);
+    if(!Number.isInteger(n) || n < 1) return false;
+    const ch = normalizeChassis(node);
+    return isCagePort(ch ? portMedia(ch, n) : null, _frontPanelIsUplink(node, n, portCount), _frontPanelSharedSlots(node, portCount).includes(n));
+}
+
 // Le file di SLOT di un cassetto ottico (una per U, 24 slot a fila, dall'alto; ogni slot = { key, plan, ports }), o
 // `null` se non si disegnano slot e vale il frontale generico. Un solo posto che lo decide: lo chiamano sia le righe
 // del frontale sia il render. Il cassetto e' uniforme o composto (un modulo per slot): lo dice la lib.
@@ -389,5 +403,5 @@ expose({
     NODE_ID_PREFIX,
     _fixedRackLabel, _isNodeSpecField, _ensureNodeSpec, _compactNodeSpec, _nodeSpecView,
     _frontPanelState, _frontPanelSfpPorts, _frontPanelSfpGroups,
-    _frontPanelRows, _frontPanelIsUplink, _frontPanelSharedSlots, _frontPanelPortLabel, isPatchLike,
+    _frontPanelRows, _frontPanelIsUplink, _frontPanelSharedSlots, _frontPanelPortLabel, isPatchLike, _portIsCage,
 });

@@ -48,3 +48,33 @@ test('cavo fantasma: porta manuale (no ifName) NON conta; porta ifName inactive 
   assert.equal(r.streakManual, 0, 'la porta manuale (no ifName) ha lo streak azzerato');
   assert.ok(r.streakIfName >= 3, 'la porta ifName inactive continua ad accumulare streak');
 });
+
+// «Senza link» (ambra) vale per una porta con un CAVO. Il caso reale: l'uplink e' passato dalla porta 6 alla 9, il cavo vecchio sulla 6
+// e' stato tolto, ma lo `downStreak` (3) era salvato nel progetto e la porta restava ambra — vuota, e comunque «da guardare».
+test('porta SENZA cavo: lo streak si azzera e la porta torna neutra (niente ambra su una porta vuota)', () => {
+  const out = run(APP.ctx, `(() => {
+    state = _buildDefaultState();
+    state.nodes.length = 0; state.links.length = 0; state.ports = {};
+    state.nodes.push({ id:'sw', type:'switch', name:'SW', ports:8, ip:'10.0.0.1', snmpStatus:'ok' },
+                     { id:'pc', type:'pc', name:'PC', ports:1, ip:'10.0.0.50' });
+    state.ports['sw-6'] = { status:'inactive', operUp:false, ifName:'lan5', downStreak:3 };   // ex porta dell'uplink: nessun cavo
+    state.ports['sw-9'] = { status:'inactive', operUp:false, ifName:'lan8', downStreak:3 };   // porta CON cavo, giu'
+    state.links.push({ id:'c', src:'pc-1', dst:'sw-9', autoLinked:true });
+    if(typeof _invalidateIdx==='function') _invalidateIdx();
+    const docSnap = _driftBuildDocSnapshot();
+    // il Sync toglie il cavo DOPO l'istantanea: la porta 9 ora e' vuota anche lei
+    const dopoSync = JSON.parse(JSON.stringify(docSnap));
+    _driftComputeFromDoc(docSnap, {});
+    const conCavo = state.ports['sw-9'].downStreak, vuota = state.ports['sw-6'].downStreak;
+    state.links.length = 0;
+    _driftComputeFromDoc(dopoSync, {});
+    return JSON.stringify({ vuota, conCavo, dopoSync: state.ports['sw-9'].downStreak,
+      ombra: portShade(state.ports['sw-6'], DOWN_STREAK_N), ombraDopo: portShade(state.ports['sw-9'], DOWN_STREAK_N) });
+  })()`);
+  const r = JSON.parse(out);
+  assert.equal(r.vuota, 0, 'sw-6 non ha cavo: lo streak vecchio non resta a tingerla');
+  assert.equal(r.ombra, null, 'e la porta non e\' piu\' «senza link»');
+  assert.ok(r.conCavo >= 3, 'una porta CON cavo e giu\' continua ad accumulare: l\'ambra resta per chi ha un cavo che non passa');
+  assert.equal(r.dopoSync, 0, 'toglie il cavo (anche dopo l\'istantanea presa prima del Sync) e lo streak se ne va');
+  assert.equal(r.ombraDopo, null);
+});

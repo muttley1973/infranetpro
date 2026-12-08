@@ -5,6 +5,7 @@ const {
   pairSig, createCandidateSet,
   matchNodeByIdent, buildPortIndex, buildMacIndex, collectNodeMacs,
   buildPortMacIndex, findPortByIfName, buildNeighborCandidates, buildFdbCandidates,
+  buildSegmentEvidence, neighborBehindSegment,
 } = require('../lib/correlate.js');
 const { linkState } = require('../lib/linkstate.js');
 
@@ -970,4 +971,128 @@ test('unresolved: senza il raccoglitore il motore si comporta esattamente come p
   const neighbors = [{ protocol: 'LLDP', remoteDevice: 'SW-CHE-NON-CE', localPort: 'GigabitEthernet23' }];
   const cset = buildNeighborCandidates('sw', neighbors, _nodiBase(), buildPortIndex(_portiBase()), {}, {});
   assert.equal(cset.size(), 0, 'nessuna eccezione, nessun cambio di comportamento');
+});
+
+// ---- un annuncio LLDP arrivato ATTRAVERSO un segmento non è un cavo ----------------------------------------------------------
+// Caso reale (GS1900 + GS1200 non gestito): il PC «CaciLaMa» sta sul GS1200 al piano di sopra, e il GS1200 INOLTRA i pacchetti LLDP
+// (un ponte conforme non lo fa, uno economico sì). Il GS1900 sente allora il PC sulla sua porta 9 — la stessa dove ha l'uplink verso
+// il GS1200, 8 MAC appresi — e il motore lo cablava lì, con la fiducia piena di LLDP (0.97, «LLDP+MAC» 0.99).
+// La prova che non è un cavo sta nella tabella MAC della STESSA porta, non nel vendor né nel nome.
+
+const PC_MAC = '18:60:24:78:37:0b', GS12_MAC = 'bc:cf:4f:d0:41:90';
+const _segNodi = () => ([
+  { id: 'sw3',  type: 'switch', hostname: 'GS1900',   name: 'GS1900',   ports: 24, mac: 'bc:cf:4f:d0:41:30', isActive: true },
+  { id: 'sw2',  type: 'switch', hostname: 'GS1200',   name: 'GS1200',   ports: 8,  mac: GS12_MAC, isActive: true },
+  { id: 'pc1',  type: 'pc',     hostname: 'CaciLaMa', name: 'CaciLaMa', ports: 25, mac: PC_MAC, ip: '192.168.1.178' },
+]);
+const _segPorte = () => ({ 'sw3-9': { ifName: 'lan8' }, 'sw3-6': { ifName: 'lan5' }, 'pc1-1': { ifName: 'Ethernet', mac: PC_MAC } });
+const _annuncioPc = (localPort) => ([{ protocol: 'LLDP', remoteDevice: PC_MAC, remoteMac: PC_MAC, remotePortMac: PC_MAC, remotePort: '', localPort }]);
+const _macs = (n, ifName, prefix = '02:00:00:00:00:') => { const o = {}; for (let i = 1; i <= n; i++) o[prefix + String(i).padStart(2, '0')] = ifName; return o; };
+const _run = (neighbors, fdbTable, opts = {}) => {
+  const nodes = _segNodi(), ports = _segPorte(), unresolved = [];
+  const cset = buildNeighborCandidates('sw3', neighbors, nodes, buildPortIndex(ports), buildMacIndex(nodes, ports), buildPortMacIndex(ports),
+    { unresolved, fdbTable, ...opts });
+  return { cset, unresolved };
+};
+
+test('dietro un segmento: il PC annunciato su una porta con 8 MAC NON diventa un cavo (il caso CaciLaMa)', () => {
+  const fdb = { [GS12_MAC]: 'lan8', [PC_MAC]: 'lan8', ..._macs(6, 'lan8') };   // 8 MAC: lo switch a valle, il PC e altri sei
+  const { cset, unresolved } = _run(_annuncioPc('lan8'), fdb);
+  assert.equal(cset.size(), 0, 'il PC sta DIETRO il segmento: nessun cavo PC ↔ porta 9');
+  assert.equal(unresolved.length, 1, 'e non sparisce in silenzio: esce col suo motivo');
+  assert.equal(unresolved[0].reason, 'behind-segment');
+  assert.equal(unresolved[0].segment, 'shared-segment');
+  assert.equal(unresolved[0].localPortId, 'sw3-9', 'la porta locale arriva risolta: serve a togliere il cavo che un giro vecchio aveva scritto');
+  assert.equal(unresolved[0].remoteNodeId, 'pc1');
+});
+
+test('dietro un segmento: bastano POCHI MAC se uno è lo switch a valle documentato (un cavo ha due capi)', () => {
+  const fdb = { [GS12_MAC]: 'lan8', [PC_MAC]: 'lan8' };    // 2 MAC soltanto: sotto la soglia dei 4
+  const { cset, unresolved } = _run(_annuncioPc('lan8'), fdb);
+  assert.equal(cset.size(), 0, 'l\'altro capo del cavo è il GS1200: il PC sta dietro di lui');
+  assert.equal(unresolved[0].reason, 'behind-segment');
+  assert.equal(unresolved[0].segment, 'bridge-behind');
+});
+
+test('dietro un segmento: sulla porta del PC c\'è solo il PC → è un cavo (nessuna regressione)', () => {
+  const { cset, unresolved } = _run(_annuncioPc('lan8'), { [PC_MAC]: 'lan8' });
+  assert.equal(cset.size(), 1, 'un annuncio su una porta dedicata resta il cavo di sempre');
+  assert.equal(unresolved.length, 0);
+  assert.equal(cset.values()[0].protocol, 'LLDP');
+});
+
+test('dietro un segmento: senza la tabella MAC il motore si comporta esattamente come prima', () => {
+  const { cset, unresolved } = _run(_annuncioPc('lan8'), undefined);
+  assert.equal(cset.size(), 1, 'non c\'è niente con cui smentire l\'annuncio: resta il cavo');
+  assert.equal(unresolved.length, 0);
+});
+
+test('dietro un segmento: un APPARATO DI RETE annunciato su una porta affollata è l\'uplink, non si tocca', () => {
+  const swAnn = [{ protocol: 'LLDP', remoteDevice: 'GS1200', remoteMac: GS12_MAC, remotePort: '', localPort: 'lan8' }];
+  const fdb = { [GS12_MAC]: 'lan8', [PC_MAC]: 'lan8', ..._macs(10, 'lan8') };   // 12 MAC: tutti dietro il GS1200, com'è normale
+  const { cset, unresolved } = _run(swAnn, fdb);
+  assert.equal(cset.size(), 1, 'i MAC che ha dietro non smentiscono un switch che si annuncia da solo');
+  assert.equal(unresolved.length, 0);
+});
+
+test('dietro un segmento: i MAC VIRTUALI (VM, Docker) non fanno segmento', () => {
+  // un PC con un hypervisor: 6 MAC virtuali + il suo. Senza il filtro sarebbero 7 → «segmento»; con, ne resta 1 → è il cavo.
+  const virt = _macs(6, 'lan8', '02:42:ac:00:00:');
+  const fdb = { [PC_MAC]: 'lan8', ...virt };
+  const isVirtualMac = (m) => String(m).toLowerCase().startsWith('02:42:ac');
+  assert.equal(_run(_annuncioPc('lan8'), fdb).cset.size(), 0, 'se li contassi, sarebbe un segmento');
+  assert.equal(_run(_annuncioPc('lan8'), fdb, { isVirtualMac }).cset.size(), 1, 'ma sono ospiti virtuali: la porta è dedicata');
+});
+
+test('dietro un segmento: la porta di un vicino scartato NON resta prenotata per quelli che restano', () => {
+  const nodes = [
+    { id: 'sw3', type: 'switch', hostname: 'GS1900', ports: 24, isActive: true },
+    { id: 'nas', type: 'nas', hostname: 'NAS', ports: 4, mac: 'aa:aa:aa:00:00:07' },
+  ];
+  const ports = { 'sw3-1': { ifName: 'lan0' }, 'sw3-9': { ifName: 'lan8' } };
+  const unresolved = [];
+  const neighbors = [   // il NAS annunciato PRIMA su una porta-segmento, POI sulla sua porta vera: il secondo deve prendere nas-1
+    { protocol: 'LLDP', remoteDevice: 'NAS', remoteMac: 'aa:aa:aa:00:00:07', localPort: 'lan8' },
+    { protocol: 'LLDP', remoteDevice: 'NAS', remoteMac: 'aa:aa:aa:00:00:07', localPort: 'lan0' },
+  ];
+  const fdb = { ..._macs(6, 'lan8'), 'aa:aa:aa:00:00:07': 'lan0' };
+  const cset = buildNeighborCandidates('sw3', neighbors, nodes, buildPortIndex(ports), {}, {}, { unresolved, fdbTable: fdb });
+  assert.equal(cset.size(), 1);
+  const c = cset.values()[0];
+  assert.ok(c.src === 'sw3-1' || c.dst === 'sw3-1');
+  assert.ok(c.src === 'nas-1' || c.dst === 'nas-1', 'la porta remota non è stata consumata dal vicino scartato');
+  assert.deepEqual(unresolved.map((u) => u.reason), ['behind-segment']);
+});
+
+test('neighborBehindSegment: la decisione è pura e dice PERCHÉ', () => {
+  const ev = { physical: { 'a-1': 5, 'a-2': 2, 'a-3': 1 }, infra: { 'a-2': new Set(['sw2']) } };
+  const pc = { id: 'pc', type: 'pc' }, sw = { id: 'sw2', type: 'switch' };
+  assert.equal(neighborBehindSegment(pc, 'a-1', ev), 'shared-segment');
+  assert.equal(neighborBehindSegment(pc, 'a-2', ev), 'bridge-behind');
+  assert.equal(neighborBehindSegment(pc, 'a-3', ev), '');
+  assert.equal(neighborBehindSegment(sw, 'a-1', ev), '', 'un apparato di rete non è mai «dietro»');
+  assert.equal(neighborBehindSegment(pc, 'a-2', { physical: {}, infra: { 'a-2': new Set(['pc']) } }), '', 'l\'unico apparato di rete visto sulla porta è il vicino stesso');
+  assert.equal(neighborBehindSegment(pc, '', ev), '');
+  assert.equal(neighborBehindSegment(pc, 'a-1', null), '');
+});
+
+test('buildSegmentEvidence: conta i MAC fisici per porta e registra gli apparati di rete documentati', () => {
+  const nodes = _segNodi(), ports = _segPorte();
+  const ev = buildSegmentEvidence('sw3', { [GS12_MAC]: 'lan8', [PC_MAC]: 'lan8', '02:00:00:00:00:01': 'lan5' }, nodes, buildPortIndex(ports));
+  assert.equal(ev.physical['sw3-9'], 2);
+  assert.equal(ev.physical['sw3-6'], 1);
+  assert.deepEqual([...ev.infra['sw3-9']], ['sw2'], 'solo lo switch è «di rete»: il PC no');
+  assert.equal(ev.infra['sw3-6'], undefined);
+});
+
+// Lo stesso principio vale per i MAC dell'FDB: un endpoint appreso su una porta dove si impara anche un apparato di rete documentato
+// sta dietro di lui — anche con 2-3 MAC, dove la soglia dei 4 non scatta e il motore lo cablava (0.80, sopra la soglia).
+test('buildFdbCandidates: un endpoint appreso accanto a uno switch documentato sulla stessa porta NON si cabla lì', () => {
+  const nodes = _segNodi(), ports = _segPorte();
+  const idx = buildPortIndex(ports), pmac = buildPortMacIndex(ports);
+  const dietro = buildFdbCandidates('sw3', { [GS12_MAC]: 'lan8', [PC_MAC]: 'lan8' }, {}, nodes, idx, pmac);
+  const prot = dietro.cset.values().map((c) => c.protocol);
+  assert.deepEqual(prot, ['MAC-UPLINK'], 'resta solo l\'uplink verso il GS1200: il PC è dietro di lui');
+  const solo = buildFdbCandidates('sw3', { [PC_MAC]: 'lan8', '02:00:00:00:00:09': 'lan5' }, {}, nodes, idx, pmac);
+  assert.deepEqual(solo.cset.values().map((c) => c.protocol), ['MAC'], 'senza un apparato di rete accanto è il cavo di sempre');
 });

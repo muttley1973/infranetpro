@@ -18,8 +18,8 @@ import { escapeHTML, rackDeviceEl } from './app-util.js';
 import { normalizeInlets, powerCables, outletsAway } from '../lib/power-inlets.js';
 import { pduOutletSource } from '../lib/pdu-layout.js';
 import { inletPos, powerConnectorSvg, powerConnectorMm, pixelsPerMm } from '../lib/power-connector.js';
-import { rearConnectorSvg } from '../lib/rear-connector.js';
-import { rearItemsIndexed, rearItemPositions, rearItemMm } from '../lib/rear-items.js';
+import { rearModuleSvg, rearModuleInletAnchor } from '../lib/rear-modules.js';
+import { rearItemsIndexed, rearItemPositions, rearItemMm, rearItemSvg, rearInletMm } from '../lib/rear-items.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -47,18 +47,24 @@ function _inletName(inlet, index){
 export function rearInletsHtml(n, ruPx){
     return normalizeInlets(n).map((inlet, i) => {
         const p = inletPos(inlet, i);
-        const px = rearConnectorPx(inlet.type, ruPx);
+        const mod = inlet.module === true;
+        const mm = rearInletMm(inlet), k = pixelsPerMm(ruPx);
+        const px = mod ? { w: Math.round(mm.w * k * 10) / 10, h: Math.round(mm.h * k * 10) / 10 } : rearConnectorPx(inlet.type, ruPx);
         const typeName = inlet.type ? t('pwi.type.' + inlet.type) : t('pwi.typeNone');
-        const title = [_inletName(inlet, i), typeName, inlet.maxW ? inlet.maxW + ' W' : '', inlet.external ? t('pwi.externalBadge') : ''].filter(Boolean).join(' · ');
+        const title = [_inletName(inlet, i), typeName, inlet.maxW ? inlet.maxW + ' W' : '', mod ? t('pwi.moduleBadge') : '', inlet.external ? t('pwi.externalBadge') : ''].filter(Boolean).join(' · ');
         // Il disegno è una costante di lib/power-connector.js (tavola congelata): nessun dato del progetto ci entra.
         const sel = _isRearSel('inlet', n.id, i);
-        return `<div class="rear-inlet${inlet.external ? ' external' : ''}${sel ? ' selected' : ''}" data-pinlet="${escapeHTML(n.id + ':' + i)}" style="left:${escapeHTML(String(p.x * 100))}%;top:${escapeHTML(String(p.y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${powerConnectorSvg(inlet.type)}</div>`;
+        // Un alimentatore a MODULO: la cornice del modulo attorno all'ingresso (lib/rear-modules.js). Il cavo si attacca all'INGRESSO dentro la
+        // cornice (`.rear-anchor`, al punto in cui sta nel disegno), non al centro del modulo.
+        const anchor = mod ? rearModuleInletAnchor(inlet.type) : null;
+        const body = mod ? rearModuleSvg('psu-1u', inlet.type) + `<span class="rear-anchor" style="left:${escapeHTML(String(anchor.x * 100))}%;top:${escapeHTML(String(anchor.y * 100))}%"></span>` : powerConnectorSvg(inlet.type);
+        return `<div class="rear-inlet${mod ? ' module' : ''}${inlet.external ? ' external' : ''}${sel ? ' selected' : ''}" data-pinlet="${escapeHTML(n.id + ':' + i)}" style="left:${escapeHTML(String(p.x * 100))}%;top:${escapeHTML(String(p.y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${body}</div>`;
     }).join('');
 }
 
 /** Il nome mostrato di un elemento del retro: quello scritto, o «Console N» / «Ventola N» contando quelli della sua famiglia. */
 function _itemName(item, nth){
-    return item.label || t(item.kind === 'fan' ? 'rit.defaultFan' : (item.kind === 'usb' ? 'rit.defaultUsb' : 'rit.defaultConsole'), { n: nth });
+    return item.label || t(item.kind === 'fan' ? 'rit.defaultFan' : (item.kind === 'usb' ? 'rit.defaultUsb' : (item.kind === 'module' ? 'rit.defaultModule' : 'rit.defaultConsole')), { n: nth });
 }
 
 /**
@@ -71,7 +77,7 @@ export function rearItemsHtml(n, ruPx, sizeU){
     if(!list.length) return '';
     const pos = rearItemPositions(list.map(r => r.item), normalizeInlets(n), sizeU);
     const k = pixelsPerMm(ruPx);
-    const nth = { console: 0, usb: 0, fan: 0 };
+    const nth = { console: 0, usb: 0, fan: 0, module: 0 };
     return list.map((r, i) => {
         const item = r.item;
         nth[item.kind]++;
@@ -80,8 +86,8 @@ export function rearItemsHtml(n, ruPx, sizeU){
         const typeName = item.type ? t('rit.type.' + item.type) : t('rit.typeNone');
         const sel = _isRearSel('item', n.id, r.index);
         const title = [_itemName(item, nth[item.kind]), typeName].join(' · ');
-        // Il disegno è una costante di lib/rear-connector.js (tavola congelata): nessun dato del progetto ci entra.
-        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : 'console')}${sel ? ' selected' : ''}" data-pitem="${escapeHTML(n.id + ':' + r.index)}" style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearConnectorSvg(item.type)}</div>`;
+        // Il disegno è una costante di lib/rear-connector.js o rear-modules.js (tavole congelate): nessun dato del progetto ci entra.
+        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : (item.kind === 'module' ? 'module' : 'console'))}${sel ? ' selected' : ''}" data-pitem="${escapeHTML(n.id + ':' + r.index)}" style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearItemSvg(item)}</div>`;
     }).join('');
 }
 
@@ -101,9 +107,12 @@ export function inletEl(nodeId, index){
     return dev.querySelector('.rear-inlet[data-pinlet="' + String(nodeId).replace(/["\\]/g, '\\$&') + ':' + index + '"]');
 }
 
+/** L'elemento a cui si attacca il cavo: l'ingresso dentro la cornice di un alimentatore a modulo (`.rear-anchor`), altrimenti l'elemento stesso. */
+export function cableAnchorEl(el){ return (el && el.querySelector && el.querySelector('.rear-anchor')) || el; }
+
 /** Il centro di un elemento nel sistema di coordinate dell'overlay (relativo al viewport del rack). */
 function _center(el, vp){
-    const r = el.getBoundingClientRect();
+    const r = cableAnchorEl(el).getBoundingClientRect();
     return { x: r.left - vp.left + r.width / 2, y: r.top - vp.top + r.height / 2, w: r.width, h: r.height };
 }
 

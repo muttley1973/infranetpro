@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const R = require('../lib/rear-items.js');
 const C = require('../lib/rear-connector.js');
+const MOD = require('../lib/rear-modules.js');
+const PC = require('../lib/power-connector.js');
 const P = require('../lib/power-inlets.js');
 const { classifyField } = require('../lib/project-schema.js');
 const I18N = require('../lib/i18n.js')._i18nDict;
@@ -28,7 +30,7 @@ test('le voci si puliscono: famiglia ignota scartata, tipo fuori elenco = non in
   assert.deepEqual(r.map((i) => [i.kind, i.type]), [['console', 'rj-45'], ['fan', 'fan-40'], ['console', ''], ['fan', ''], ['usb', 'usb-c'], ['console', '']]);
   assert.equal(r[0].label, 'Console');
   assert.equal(r[4].label.length, 24);
-  assert.deepEqual(R.rearItemsSummary(r), { console: 3, usb: 1, fan: 2, total: 6 }, 'console, USB e ventole si contano a parte');
+  assert.deepEqual(R.rearItemsSummary(r), { console: 3, usb: 1, fan: 2, module: 0, total: 6 }, 'console, USB e ventole si contano a parte');
   assert.ok(R.normalizeRearItems({ rearItems: Array.from({ length: 40 }, () => ({ kind: 'fan', type: 'fan-40' })) }).length <= R.MAX_REAR_ITEMS);
 });
 
@@ -50,8 +52,8 @@ test('ogni voce porta il SUO posto nella lista scritta: una scartata non fa scor
 });
 
 test('il riepilogo conta per famiglia', () => {
-  assert.deepEqual(R.rearItemsSummary(R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-40' }, { kind: 'console', type: 'de-9' }, { kind: 'fan', type: '' }] })), { console: 1, usb: 0, fan: 2, total: 3 });
-  assert.deepEqual(R.rearItemsSummary(null), { console: 0, usb: 0, fan: 0, total: 0 });
+  assert.deepEqual(R.rearItemsSummary(R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-40' }, { kind: 'console', type: 'de-9' }, { kind: 'fan', type: '' }] })), { console: 1, usb: 0, fan: 2, module: 0, total: 3 });
+  assert.deepEqual(R.rearItemsSummary(null), { console: 0, usb: 0, fan: 0, module: 0, total: 0 });
 });
 
 test('la disposizione di partenza non sovrappone nulla (nemmeno la targhetta del nome): quattro ventole da 40 mm, una console e due alimentatori', () => {
@@ -111,8 +113,8 @@ test('il retro tiene tutto il disegno dentro; più alto del retro = centrato', (
   assert.ok(R.rearBoxHeightMm(2) > R.rearBoxHeightMm(1) * 2 - 0.01);
 });
 
-test('ogni tipo delle famiglie ha un disegno (sono i vocabolari di rear-connector)', () => {
-  for (const kind of R.REAR_ITEM_KINDS) for (const t of R.REAR_ITEM_TYPES[kind]) assert.ok(C.REAR_CONNECTOR_TYPES.includes(t), kind + ' ' + t);
+test('ogni tipo delle famiglie ha un disegno (i vocabolari di rear-connector e di rear-modules)', () => {
+  for (const kind of R.REAR_ITEM_KINDS) for (const t of R.REAR_ITEM_TYPES[kind]) assert.ok(C.REAR_CONNECTOR_TYPES.includes(t) || MOD.REAR_MODULE_TYPES.includes(t), kind + ' ' + t);
 });
 
 test('il campo è del documento e ha un posto solo: schema, azioni della scheda, retro, trascinamento, parole', () => {
@@ -129,4 +131,54 @@ test('il campo è del documento e ha un posto solo: schema, azioni della scheda,
   for (const t of C.REAR_FAN_TYPES) chiavi.add('rit.type.' + t);
   assert.ok(chiavi.size > 15, 'sono ' + chiavi.size);
   for (const lingua of ['it', 'en']) for (const k of chiavi) assert.ok(I18N[lingua][k], lingua + ' ' + k);
+});
+
+// ── I MODULI (lib/rear-modules.js): vassoi ventole dentro le ventole, la famiglia «module», l'alimentatore a modulo come ingresso ──
+test('i vassoi ventole sono ventole; schede, schede di linea e lastre sono «moduli»; l\'alimentatore a modulo NON è un elemento ma un ingresso', () => {
+  assert.deepEqual(R.REAR_ITEM_KINDS, ['console', 'usb', 'fan', 'module']);
+  assert.deepEqual(R.REAR_ITEM_TYPES.fan, ['fan-40', 'fan-60', 'fan-80', 'fan-tray-1u', 'fan-tray-2u', 'other']);
+  assert.deepEqual(R.REAR_ITEM_TYPES.module, ['line-card', 'supervisor', 'blank-psu', 'blank-card', 'other']);
+  const r = R.normalizeRearItems({ rearItems: [
+    { kind: 'fan', type: 'fan-tray-2u' }, { kind: 'module', type: 'line-card' },
+    { kind: 'module', type: 'psu-1u' },             // l'alimentatore a modulo è un ingresso (`powerInlets[i].module`), non un elemento: tipo ignoto
+    { kind: 'module', type: 'fan-40' },             // una ventola non è un modulo
+    { kind: 'fan', type: 'line-card' },             // e un modulo non è una ventola
+  ] });
+  assert.deepEqual(r.map((i) => [i.kind, i.type]), [['fan', 'fan-tray-2u'], ['module', 'line-card'], ['module', ''], ['module', ''], ['fan', '']]);
+  assert.deepEqual(R.rearItemsSummary(r), { console: 0, usb: 0, fan: 2, module: 3, total: 5 });
+});
+
+test('un modulo è largo e ha limiti di posizione larghi (l\'intero disegno lo tiene dentro `clampItemPos`); gli altri elementi restano come prima', () => {
+  const [m, c] = R.normalizeRearItems({ rearItems: [{ kind: 'module', type: 'blank-psu', x: 0.03, y: 0.04 }, { kind: 'console', type: 'rj-45', x: 0.03, y: 0.04 }] });
+  assert.deepEqual([m.x, m.y], [0.03, 0.04], 'un modulo in alto a sinistra resta lì (anche in un apparato alto)');
+  assert.deepEqual([c.x, c.y], [0.06, 0.22], 'una console resta nei limiti stretti di sempre');
+  const mm = R.rearItemMm({ kind: 'module', type: 'blank-psu' }), H = R.rearBoxHeightMm(1);
+  const p = R.clampItemPos(0.03, 0.04, mm.w, mm.h, R.REAR_BOX_W_MM, H);
+  assert.ok(p.x >= (mm.w / 2) / R.REAR_BOX_W_MM - 0.001, 'il disegno intero sta dentro a sinistra');
+  assert.equal(R.clampLoosePos, undefined, 'i limiti larghi sono di power-connector, non esportati qui');
+});
+
+test('misura e disegno di una voce: i moduli e i vassoi da rear-modules, console/USB/ventole singole da rear-connector', () => {
+  assert.deepEqual(R.rearItemMm({ kind: 'module', type: 'line-card' }), { w: 379, h: 40.6 });
+  assert.deepEqual(R.rearItemMm({ kind: 'fan', type: 'fan-tray-1u' }), MOD.rearModuleMm('fan-tray-1u'));
+  assert.deepEqual(R.rearItemMm({ kind: 'fan', type: 'fan-40' }), C.rearConnectorMm('fan-40'));
+  assert.deepEqual(R.rearItemMm({ kind: 'module', type: '' }), MOD.rearModuleMm(''), 'un modulo non indicato è la sagoma neutra dei moduli');
+  assert.deepEqual(R.rearItemMm({ kind: 'fan', type: '' }), C.rearConnectorMm(''), 'una ventola non indicata, quella delle ventole');
+  assert.equal(R.rearItemSvg({ kind: 'module', type: 'supervisor' }), MOD.rearModuleSvg('supervisor'));
+  assert.equal(R.rearItemSvg({ kind: 'fan', type: 'fan-tray-2u' }), MOD.rearModuleSvg('fan-tray-2u'));
+  assert.equal(R.rearItemSvg({ kind: 'usb', type: 'usb-c' }), C.rearConnectorSvg('usb-c'));
+  assert.deepEqual(R.rearInletMm({ type: 'iec-60320-c14' }), PC.powerConnectorMm('iec-60320-c14'));
+  assert.deepEqual(R.rearInletMm({ type: 'iec-60320-c14', module: true }), { w: 73.5, h: 39 }, 'con la cornice del modulo l\'ingresso occupa il modulo intero');
+});
+
+test('un alimentatore a modulo occupa il suo posto da destra: la disposizione di partenza degli altri elementi non lo copre', () => {
+  const ins = P.normalizeInlets({ powerInlets: [{ type: 'iec-60320-c14', module: true }, { type: 'iec-60320-c14', module: true }] });
+  assert.equal(ins[0].module, true);
+  const items = R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-tray-1u' }, { kind: 'fan', type: 'fan-tray-1u' }] });
+  const pos = R.rearItemPositions(items, ins, 2), W = R.REAR_BOX_W_MM;
+  const box = (it, p) => { const m = R.rearItemMm(it); return [p.x * W - m.w / 2, p.x * W + m.w / 2]; };
+  const taken = ins.map((i, k) => { const c = PC.inletPos(i, k), m = R.rearInletMm(i); return [c.x * W - m.w / 2, c.x * W + m.w / 2]; });
+  const all = items.map((it, i) => box(it, pos[i])).concat(taken);
+  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) assert.ok(all[a][1] <= all[b][0] + 0.5 || all[b][1] <= all[a][0] + 0.5, 'si sovrappongono: ' + a + ' e ' + b);
+  assert.ok(taken[0][1] <= W && taken[1][1] <= taken[0][0] + 0.5, 'due moduli a destra, uno accanto all\'altro, dentro il retro');
 });

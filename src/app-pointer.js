@@ -27,7 +27,7 @@ import { _clearTopoHighlight, _highlightTopoLinks } from './app-topology-discove
 import { _assignWirelessBss } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _resolveRackOverlap } from './app-topology-crawl.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { rearPointerDown, rearPointerMove, rearPointerUp, cancelPowerLink } from './app-rear-pointer.js';   // il retro del rack: sposta un ingresso (sinistro), tira un cavo fino al PDU (destro)
-import { rearLibraryDrop } from './app-rear-library.js';   // la scheda «Retro» della libreria: una tessera rilasciata sul rack
+import { rearLibraryDrop } from './app-rear-library.js';   // la scheda «Moduli» della libreria: una tessera rilasciata sul rack
 import { isReadOnly } from './app-viewer-lock.js';   // si puo' scrivere? Non con un account visualizzatore, e non mentre la pagina mostra il PASSATO (Time Machine): i gesti che modificano il progetto non partono
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: regola unica condivisa con piazza-rack/segmento/sotto-barra
 import { portAnchorEl, floorNodeEl, rackDeviceEl, isDrawable, FLOOR_NODE_SEL } from './app-util.js';   // ancore visuali: data-pid/data-id sono dual-use, il primo del documento è spesso un controllo del pannello

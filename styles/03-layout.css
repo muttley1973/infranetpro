@@ -122,7 +122,7 @@
         body.lib-tab-rear .palette-group.rear-lib.empty { display:none; }
         body.lib-tab-rear .rear-lib-hint { display:block; margin:0 0 9px; padding:7px 9px; border-left:3px solid var(--accent); border-radius:var(--radius-xs); background:var(--surface-2); color:var(--text-muted); font-size:var(--fs-xs); line-height:1.35; }
         .rear-tile { gap:10px; }
-        .rear-tile .rt-svg { flex:0 0 36px; width:36px; height:32px; display:flex; align-items:center; justify-content:center; }
+        .rear-tile .rt-svg { flex:0 0 var(--rt-w, 36px); width:var(--rt-w, 36px); height:var(--rt-h, 32px); display:flex; align-items:center; justify-content:center; }
         .rear-tile .rt-svg .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }
         .rear-tile .rt-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .equip-item { display:flex; align-items:center; gap:9px; padding:7px 9px; background:var(--surface-2); border:1px solid var(--panel-border); border-radius: var(--radius-sm); margin-bottom:7px; cursor:grab; font-size:var(--fs-md); box-shadow:var(--shadow-sm); transition:box-shadow .15s, transform .12s, background .15s; }

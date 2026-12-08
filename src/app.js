@@ -1602,8 +1602,12 @@ function _renderCablesNow(){
         const _proofCls = _proofOn
             ? (_CABLE_PROOF_CLS[cableProof(l, (nodeById(_snId)||{}).proof, (nodeById(_dnId)||{}).proof)] || '')
             : '';
+        // «Senza link»: il LED della porta e' grigio come ogni porta vuota, quindi l'avviso sta sul CAVO (tratteggiato, sbiadito).
+        // Solo sul DICHIARATO (`!l.autoLinked`, come in cableProof — anche prima di ogni Verifica, quando `_proofCls` e' vuota per tutti): i dedotti
+        // nella stessa situazione sono gia' fantasma, e shut/review hanno il loro alone.
+        const _noLinkCls = (!_proofCls && !l.autoLinked && (portShade(state.ports[l.src], DOWN_STREAK_N) === 'no-link' || portShade(state.ports[l.dst], DOWN_STREAK_N) === 'no-link')) ? ' cable-nolink' : '';
         const _ttOn = store._timeTravel && store._timeTravel.only ? store._timeTravel.marks : null;   // Time Machine, «solo i cambiamenti»
-        const cls=`cable${_amb}${_wl}${_emph}${_modeEmph?' mode-emph':''}${_proofCls}${tmMarkClass(_ttOn, 'links', tmLinkKey(l))}`;
+        const cls=`cable${_amb}${_wl}${_emph}${_modeEmph?' mode-emph':''}${_proofCls}${_noLinkCls}${tmMarkClass(_ttOn, 'links', tmLinkKey(l))}`;
         const path=document.createElementNS('http://www.w3.org/2000/svg','path');
         path.setAttribute('class',cls);
         path.setAttribute('stroke',color);

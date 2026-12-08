@@ -366,7 +366,7 @@ test('export: _cableLabelRows + _nodeRoomName — etichette cavo coerenti', () =
 // switch dà in `shutdown`: la carta non ha un tooltip da interrogare, quindi è
 // proprio lì che una bugia dura di più. Stessa scala monocroma del rack a schermo,
 // stessa regola (portShade), nessun colore riscritto qui dentro.
-test('export: nel rack SVG la porta spenta a mano è quasi nera, quella senza link grigio scuro', () => {
+test('export: nel rack SVG la porta spenta a mano è quasi nera, quella senza link grigia come ogni porta vuota (mai ambra)', () => {
   const out = run(APP.ctx, `(() => {
     try {
       ${SETUP}
@@ -378,22 +378,22 @@ test('export: nel rack SVG la porta spenta a mano è quasi nera, quella senza li
       const svg = _exportInternals._buildRackSVG(state.currentRack, { pdfMode:true }).svg;
       return JSON.stringify({ ok:true,
         hasShut:   svg.includes('#0a0d11'),
-        hasNoLink: svg.includes('#d29922'),
+        ambra:     svg.includes('#d29922'),
         shutCount:   (svg.match(/#0a0d11/g)||[]).length,
-        nolinkCount: (svg.match(/#d29922/g)||[]).length });
+        grigi:       (svg.match(/#6e7681/g)||[]).length });
     } catch(e){ return JSON.stringify({ ok:false, err:String(e&&e.stack||e) }); }
   })()`);
   const r = JSON.parse(out);
   assert.ok(r.ok, '_buildRackSVG lancia: ' + r.err);
   assert.ok(r.hasShut, 'la porta in shutdown esce col quasi-nero, non col verde del documento');
-  assert.ok(r.hasNoLink, 'la porta senza link da >=3 verifiche esce col grigio scuro');
-  // Una sola per colore: il blip sotto soglia, quella di controllo e quella
-  // DICHIARATA dall'utente (manual-first) non devono tingersi.
+  // «Senza link» NON ha più un colore suo: sul LED sembrava un guasto del disegno. Il segno sta sul cavo; qui la porta è grigia come ogni porta vuota.
+  assert.equal(r.ambra, false, 'nessuna ambra: la porta senza link da >=3 verifiche esce grigia');
+  assert.ok(r.grigi >= 2, 'la porta sw-2 (downStreak 4) e il blip sw-3 sono entrambi grigi');
+  // Il quasi-nero resta uno solo: la dichiarata dall'utente (manual-first) non deve tingersi.
   assert.equal(r.shutCount, 1, 'solo la porta misurata shut — la dichiarata dall\'utente resta sua');
-  assert.equal(r.nolinkCount, 1, 'solo la porta oltre soglia — un blip non è un fatto');
 });
 
-test('export: senza porte misurate il rack SVG non contiene i due grigi', () => {
+test('export: senza porte misurate il rack SVG non contiene il quasi-nero né un\'ambra', () => {
   // Controprova: i colori non compaiono "da soli" (es. da un bordo o da un default).
   const out = run(APP.ctx, `(() => {
     try {

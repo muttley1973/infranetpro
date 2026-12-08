@@ -606,6 +606,9 @@ export function _renderLinkProps(panel){
                                          // L'MTU che ciascun capo DICHIARA: la lettura dal vivo non lo salva.
                                          srcMtu: _vsp.mtu || null,
                                          dstMtu: _vdp.mtu || null,
+                                         // Il modulo che ciascun capo DICHIARA (lib/port-transceiver.js): mai letto dal vivo.
+                                         srcModule: _vsp.transceiver || null,
+                                         dstModule: _vdp.transceiver || null,
                                          srcNative: _bothActive ? _effPortVlan(l.src) : null,
                                          dstNative: _bothActive ? _effPortVlan(l.dst) : null,
                                          // Le VLAN TRASPORTATE da ciascun capo, per il confronto delle

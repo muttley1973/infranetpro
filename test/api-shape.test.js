@@ -415,8 +415,8 @@ test('projectToLinks: i due capi, i dati dichiarati, e niente note ne\' persone'
   const out = projectToLinks(linksProject());
   assert.deepEqual(out.map(l => l.id), ['l1', 'l2', 'l3', 'l4']);
   const [l1, l2, l3, l4] = out;
-  assert.deepEqual(l1.a, { device: 'nb-sw-1', deviceName: 'SW-ACC', port: '24', portName: 'PP1-14' });
-  assert.deepEqual(l1.b, { device: 'srv', deviceName: 'SRV', port: '1', portName: 'eno1' });
+  assert.deepEqual(l1.a, { device: 'nb-sw-1', deviceName: 'SW-ACC', port: '24', portName: 'PP1-14', transceiver: null });
+  assert.deepEqual(l1.b, { device: 'srv', deviceName: 'SRV', port: '1', portName: 'eno1', transceiver: null });
   assert.equal(l1.kind, 'cable');
   assert.equal(l1.origin, 'declared');
   assert.equal(l1.protocol, null);
@@ -433,7 +433,7 @@ test('projectToLinks: i due capi, i dati dichiarati, e niente note ne\' persone'
   assert.equal(l3.kind, 'wireless');
   assert.equal(l3.a.deviceName, 'AP');
   // un capo che non e' di un apparato noto resta com'e' scritto, senza inventarne uno
-  assert.deepEqual(l4.b, { device: null, deviceName: null, port: 'sparito-9', portName: null });
+  assert.deepEqual(l4.b, { device: null, deviceName: null, port: 'sparito-9', portName: null, transceiver: null });
   const testo = JSON.stringify(out);
   assert.ok(!/hunter2|password|Mario Rossi/.test(testo), 'note libere e nomi di persone non escono');
 });

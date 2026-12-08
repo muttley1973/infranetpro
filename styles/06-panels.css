@@ -603,7 +603,7 @@
         /* ⚠️ L'alone del «senza link» va ripetuto QUI o non arriva mai allo schermo: e'
            questa riga a portare l'`!important`, e un `box-shadow:none` qui cancellava
            silenziosamente la regola scritta in 04-floor-rack.css. */
-        .port-led.no-link     { background:var(--nolink-color) !important; box-shadow:0 0 5px var(--nolink-color) !important; }
+        .port-led.no-link     { background:var(--inactive-color) !important; box-shadow:none !important; }
         /* Bundle selezionato: violetto coerente col badge "Membro LAG" (#a371f7) */
         .port-led.lag-focus   { background:#a371f7 !important;
                                 box-shadow:0 0 7px #a371f7cc !important; z-index:2; }

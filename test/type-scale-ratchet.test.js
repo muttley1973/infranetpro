@@ -114,8 +114,10 @@ test('scala tipografica: i token non si riscrivono a mano', () => {
 // derivano da 01-tokens.css, quindi `0.7rem` è diventato vietato nell'istante in cui
 // il token è nato. È il motivo per cui l'elenco non si scrive a mano.
 // Quando ne assorbi altri, ABBASSA questo numero a quello stampato dal test.
+// 08/12: 183 → 184 col numero dello slot di un telaio (`.chassis-no`, 6px): sta DENTRO il frontale del rack, nelle coordinate che si
+// scalano con lo zoom, come `.port-num` (4px) — lì un corpo in rem non ha senso e non c'è un token da riusare.
 // ⚠️ Il tetto si scrive QUI e in nessun altro posto: le note lo citano per NOME.
-const MAX_OFFSCALE_FONTS = 183;
+const MAX_OFFSCALE_FONTS = 184;
 
 test('scala tipografica: i corpi fuori scala possono solo calare', () => {
   const off = declarations().filter((d) => !/^var\(--fs-/.test(d.value));

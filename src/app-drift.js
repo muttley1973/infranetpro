@@ -100,7 +100,17 @@ export function _driftBuildDocSnapshot(){
 // quando si smette di saperla non possono stare in due file diversi.
 function _driftUpdateStreaks(docSnap){
     const state = store.state;
+    // Lo «senza link» ambra dice «c'e' un cavo e non passa niente»: ha senso SOLO su una porta con un cavo. L'istantanea del
+    // documento e' presa PRIMA del Sync (che puo' aver tolto un cavo sbagliato) e `downStreak` si salva col progetto: senza
+    // questo, la porta da cui il cavo e' sparito restava ambra per sempre — una porta vuota che «chiede» di essere guardata,
+    // che sull'interfaccia si legge come un difetto. Senza cavo non c'e' niente da perdere: si azzera, e la porta torna neutra.
+    const cabled = new Set();
+    for(const l of (state.links || [])){ if(l && l.src) cabled.add(l.src); if(l && l.dst) cabled.add(l.dst); }
+    for(const [pid, pi] of Object.entries(state.ports || {})){
+        if(pi && pi.downStreak && !cabled.has(pid)) pi.downStreak = 0;
+    }
     for(const pid of Object.keys(docSnap.ports)){
+        if(!cabled.has(pid)) continue;     // il cavo e' sparito dopo l'istantanea: lo streak e' gia' a zero qui sopra
         const nodeId = getPortNodeId(pid);
         const n = nodeById(nodeId);   // importato da app.js (guardia win.* ridondante rimossa)
         // DRIFT-M7 (audit 2026-07-21): switch MUTO → non verificabile in QUESTO ciclo.

@@ -32,6 +32,8 @@ import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda f
 import { nodePresenceClass } from '../lib/presence.js';
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
 import { rackFace, rearInletsHtml, rearItemsHtml } from './app-rear-view.js';
+import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
+import { normalizeChassis } from '../lib/chassis.js';
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro ha UN segnaposto sulla planimetria   // il retro del rack: gli ingressi di alimentazione dove stanno davvero
 
 // «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
@@ -120,6 +122,25 @@ function _pduPowerGridHtml(n, sizeU=1){
         return `<div class="pdu-power-outlet ${status}${selected}${escapeHTML(groupCls ? " " + groupCls : "")}" data-pdu-outlet="${escapeHTML(`${n.id}:${key}`)}" data-pdu-selection="${escapeHTML(selection)}" data-pdu-node="${escapeHTML(n.id)}" data-pdu-key="${escapeHTML(String(key))}" data-pdu-label="${escapeHTML(label)}" data-pdu-number="${escapeHTML(number)}" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}"></div>`;
     }).join('');
     return `<div class="rack-ports pdu-power-ports" aria-label="PDU power outlets"><div class="pdu-power-grid" style="--pdu-cols:${grid.columns};--pdu-rows:${grid.rows};--pdu-cell-w:${cell.width}px;--pdu-cell-h:${cell.height}px;--pdu-font:${cell.fontSize}px">${cells}</div></div>`;
+}
+
+// Una porta di un TELAIO MODULARE (lib/chassis.js): la stessa unità dei switch di sempre (LED col suo stato, numero sotto, stesso pid e quindi stessi cavi),
+// ma il numero stampato è quello DENTRO la scheda (come sulla scheda vera) e il suggerimento dice slot, porta e numero progressivo.
+function _chassisPortUnit(n, i, slotNo, portNo, media){
+    const pid = `${n.id}-${i}`;
+    const pi = store.state.ports[pid] || {};
+    if(pi.hidden) return '';   // interfaccia nascosta (virtuale)
+    const st = normalizePortStatus(pi.statusOvr ?? pi.status) + _portStateCls(pi);
+    const lagSelCls = store.lagSelMode && store.lagSelPorts.has(pid) ? ' lag-sel' : '';
+    const lagGid = _portLagGid(pid);
+    const lagMemCls = lagGid ? ' lag-member' : '';
+    const lagFocCls = _isLagFocusedPort(pid) ? ' lag-focus' : '';
+    const lagDataAttr = lagGid ? ` data-lag="${escapeHTML(lagGid)}"` : '';
+    const base = String(portTip(pid) || '');
+    const cut = base.indexOf(' · ');   // «Porta 36 · VLAN 10» → il resto (VLAN, stato…) si tiene, il numero lo dice la riga nuova
+    const tip = t('chs.portTip', { slot: slotNo, port: portNo, n: i }) + (cut >= 0 ? base.slice(cut) : '');
+    const cage = media === 'sfp' || media === 'qsfp' ? ' uplink' : '';   // gabbia argento delle porte SFP/uplink di sempre
+    return `<div class="rack-port-unit${cage}"><div class="port-led ${escapeHTML(st)}${lagSelCls}${lagMemCls}${lagFocCls}" data-pid="${pid}"${lagDataAttr} title="${escapeHTML(tip)}"></div><span class="port-num" title="${escapeHTML(String(portNo))}">${escapeHTML(String(portNo))}</span></div>`;
 }
 
 function _pduManagementHtml(n){
@@ -588,6 +609,9 @@ function _renderAllNow(){
             } else if(_rear){
                 // Il RETRO: niente porte di rete (stanno sul fronte), solo ciò che la persona dichiara — ingressi di alimentazione, console/USB, ventole.
                 pts=rearInletsHtml(n,rackUPx())+rearItemsHtml(n,rackUPx(),sU);
+            } else if(normalizeChassis(n)){
+                // Un TELAIO MODULARE: il frontale sono i suoi slot (schede con porte, supervisor, lastre); le porte sono numerate di seguito.
+                pts=chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisPortUnit(n, i, slotNo, portNo, media));
             } else if(pc>0 || _fiberSlotRows(n, pc)){   // (un cassetto composto di sole lastre ha 0 porte ma ha slot da disegnare)
                 const _fpState=_frontPanelState(n, pc);
                 const sharedMediaSlots=new Set(_frontPanelSharedSlots(n, pc));

@@ -271,9 +271,30 @@ lib/                   Shared browser + test modules (the heart of the app)
                     right, each at its real width, skipping the power inlets and the items already moved by hand — and
                     `clampItemPos` keeps the WHOLE drawing inside the back. `rearItemsIndexed` keeps each item's place in
                     the written list, so a skipped entry never shifts the one being dragged or deleted.
-  rear-library.js   What the library's «Rear» tab offers and how a dropped tile is recognised: four groups (power inlets, console,
+  rear-library.js   What the library's «Modules» tab offers and how a dropped tile is recognised: four groups (power inlets, console,
                     USB, fans), each type straight from the closed vocabularies (no «other» tile), the token `rear:<kind>:<type>`
                     (`parseRearToken` accepts it only if the kind and the type really exist) and the tile's drawing size. Pure.
+  rear-modules.js   The drawings of the MODULES that plug into a device's back: a PSU module (an inlet with the module frame around
+                    it — it carries its own inlet, the same drawing as `power-connector.js`, so the cable still attaches to the
+                    inlet), fan trays, line cards / supervisor, blank plates — ONLY what is mounted and seen from outside the device
+                    (PCIe cards, disks, RAM are inside: not here). In millimetres (CRPS PSU 73.5 × 39; line card / supervisor
+                    379 × 40.6, Cisco Catalyst 9400); a cage or port inside a card is a drawing only. Pure.
+                    Wired as data in two places: a fan tray is a `fan` item and everything else a `module` item of `node.rearItems`;
+                    a PSU module is NOT an item but an inlet with `powerInlets[i].module` (declared, only `true` counts), drawn with
+                    the frame and with a `.rear-anchor` where the inlet sits inside it, which is where the cable attaches.
+  chassis.js        A MODULAR device declared slot by slot (`node.chassis = {axis: 'h'|'v', slots: [{kind: card|supervisor|blank, label,
+                    ports 0..96, media}]}`, closed vocabularies, no card catalogue, no vendor named). The ports are numbered one
+                    after the other across the slots and `node.ports` is their SUM (written by whoever edits the slots), so every other
+                    place sees an ordinary device. `affectedRange` says WHICH ports shift or vanish when a card's port count changes or a slot
+                    goes, `portsInUse` which of them have a cable or data: the editor refuses instead of moving a cable to another port.
+                    `portLayout` decides how ports sit INSIDE a card: odd over even in one grid (stacked), odd|even pairs in balanced banks
+                    (side by side). `chassisSectionVisible`: network devices from 2U up, or always when slots already exist. Pure.
+  port-transceiver.js  What is INSIDE a slot (an SFP / QSFP cage or a combo port): `ports[pid].transceiver`, DECLARED by hand, a closed
+                    vocabulary — `empty` · `fiber` · `copper` · `dac`, the last three being exactly the cable's `link.medium`, so comparing
+                    them is an equality. `transceiverVsCable` gives the verdict for one end of a cable (`module-empty`, `module-medium`, or
+                    nothing when either side is undeclared: never guessed); `isCagePort` says whether a port has a slot at all (a modular
+                    switch's card by its family, a fixed device by its SFP/uplink and combo ports). The cable never writes the field: it
+                    suggests it and checks it (`cable-validate.js` rule 10d). No module catalogue — model and serial are another job. Pure.
   project-schema.js  What every field of state/node/spec/port/link IS — document / measure /
                     derived / private / secret — and therefore what happens to it in a portable
                     export. A field a person can type in the UI stays a `document`: erring
@@ -485,7 +506,30 @@ lib/                   Shared browser + test modules (the heart of the app)
                     MAC (MAC, ARP-MAC, MAC+ARP; never LLDP or MAC-WALLPORT). Layer 4 of
                     `_autoDiscoverLinks`, decision only: the effects (counting the reasons,
                     proposing, reassigning `state.links`) stay in the glue. The resolver is
-                    passed as a function on purpose — see §9, pruning order  (pure)
+                    passed as a function on purpose — see §9, pruning order. A `FDB-SEGMENT` cable (born from the person's «shared L2
+                    segment» choice) counts as the person's own: the FDB does not overrule it  (pure)
+  endpoint-cable.js  A device with ONE port (camera, TV, printer, PC, AP…) has ONE cable. The Sync deduces an endpoint's cable from
+                    the switches' MAC tables, and the pair-based dedup left two on the same port after a MOVE (the old, now false, cable
+                    stayed) or with two readings of the same device («behind the unmanaged switch» — `FDB-SEGMENT` — and «its MAC is seen
+                    upstream» — `MAC`). `candidateOnEndpoint` says whether a new deduced cable may be born next to what the port already
+                    has; `settleEndpointCables` leaves one: a manual or neighbour-declaring (LLDP/CDP) cable is never discussed (the
+                    MAC-deduced ones yield), among deduced ones the most specific wins (`FDB-SEGMENT`), then the one the running Sync just
+                    re-read, then the most confident, then the latest. Pass-through devices (a phone with a PC behind) have two cables by
+                    construction and are not «one-port». Glue in `app-autolink.js` (`settleEndpointCablesNow`), also run when a project is
+                    opened, with a toast saying how many were removed  (pure)
+  correlate.js     (also) **A neighbour heard THROUGH a segment is not a cable.** LLDP is link-local, but an unmanaged switch forwards its
+                    frames, so the switch upstream «hears» a PC two hops away on its uplink port and `buildNeighborCandidates` drew it as a
+                    cable at full LLDP trust. `buildSegmentEvidence(srcNodeId, fdbTable, nodes, portIndex)` reads, per port, how many
+                    PHYSICAL MACs it learns (virtual ones don't count) and which documented network devices; `neighborBehindSegment`
+                    says `'shared-segment'` (more than 4 MACs — the threshold `buildFdbCandidates` already uses) or `'bridge-behind'` (the
+                    MAC of a documented network device other than the neighbour is learned there — a cable has two ends) for a neighbour
+                    that is NOT itself a forwarding device; a switch/router/AP announced on a crowded port is a real uplink and is left
+                    alone. The neighbour comes out as an `unresolvedNeighbors` entry with reason `behind-segment`, `localPortId`,
+                    `remoteNodeId` and `segment` — never as a candidate, and never as an adjacency. The same `bridge-behind` test guards
+                    the FDB paths (`buildFdbCandidates`, the client mirror and `_resolveEndpointSwitchPort`). In `app-autolink.js` the
+                    verdict also REMOVES what an earlier run wrote: the deduced cable on that port to that device, plus its other deduced
+                    cable to a port now DOWN (its position before it moved); a cable without `autoLinked` and `FDB-SEGMENT` are the
+                    person's and are never touched. Pure; the client reads the lib through bare globals (the bridge ratchet does not grow)
   port-descriptions.js  portDescriptionCensus → how many ports carry a description in the
                     «jack | text» format, where the text comes from (typed by a person: `desc`,
                     always wins; or read from the device: `alias`, i.e. ifAlias), and — when the
@@ -703,7 +747,7 @@ lib/rack-pair.js       A cabinet with TWO LAYERS: the devices mounted at the fro
                        real racks, tied by ONE field on the rear rack (`rearOf` = the front rack's id; the other side is
                        derived). A tie that does not hold (front gone, a chain, two rears for one front) just means two
                        racks again. Pairs a NetBox import wrote before the tie existed (`nb-rack-N` / `nb-rack-N-rear`).
-src/app-rear-view.js   The rack REAR: the front/rear switch's state, each device's declared power inlets, console / USB
+src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state — `_rackFace`, never saved — as opposed to the F | R switch of the two layers of a cabinet), each device's declared power inlets, console / USB
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
@@ -712,7 +756,15 @@ src/app-rear-pointer.js  The rear's gestures: left button drags an inlet, a cons
                        (written on the outlet by `connectPowerInlet`; a taken outlet is not stolen; Esc cancels); a click on the
                        middle of a cable selects it, Delete removes it (`removePowerCable`; no button is drawn on the rack; one that
                        comes from the DCIM is not removed from here).
-src/app-rear-library.js  The library's «Devices | Rear» tabs and the Rear tiles (built once at start, after the device tiles). A tile
+src/app-chassis-view.js  The front of a modular device: the declared slots drawn as cards (handles, a supervisor's grille, a blank plate's two
+                       screws) with their REAL ports inside. A leaf: the port unit comes from the caller (`_chassisPortUnit` in the
+                       renderer, the same LED / state / `data-pid` as every other port, so cables attach as ever); this file only says where
+                       the units go (`portLayout`). SFP / QSFP get the existing `uplink` silver cage.
+src/app-properties-node-chassis.js  The «Chassis slots» card: add / edit / remove slots, the stacked | side-by-side axis. Every write goes through
+                       one commit that sets `node.ports` to the sum; a change that would shift cabled or written ports is refused with a toast
+                       naming the first one (`affectedRange` + `portsInUse`). The first slot of a device whose ports already have cables is
+                       refused too. Viewer mode blocks its actions with the rest of the panel.
+src/app-rear-library.js  The library's «Devices | Modules» tabs and the Modules tiles (built once at start, after the device tiles). A tile
                        dragged onto a device in the Rear view creates the declared element where it is dropped — through the SAME
                        `addRearElement` as the card (one history photo, same cap) — and leaves it selected (`store._rearSel`, never
                        saved); on the Front view, on a PDU or in read-only mode nothing is written (a toast says why). The tab is
@@ -1129,28 +1181,31 @@ write `vm.state` — and only where it is empty or the run wrote it (`vm.stateAu
 a symptom (device off, dead NIC, SFP pulled), the second a decision written on the
 device — and the rack draws them apart *because* they are apart. A port in `shutdown`
 keeps the near-black `--shut-color`: a decision asks nothing of anybody, and whoever
-made it knows. No link across `DOWN_STREAK_N` verifies takes **amber** `--nolink-color`,
-because an ambiguous symptom is precisely the thing somebody has to walk over and look
-at. Everything unknown stays plain grey — a port nobody has measured is not a symptom.
-Neither of the two glows: the live states glow because they are lit, these signal
-without pretending to be.
+made it knows. No link across `DOWN_STREAK_N` verifies was amber (`--nolink-color`) until
+08/12 and is now **plain grey, like any empty port** — the LED says only the physical state
+(green · red · grey · near-black); an amber one read as a defect of the drawing, and a
+port whose cable had gone stayed yellow for good. The warning moved to where the
+documentation is at stake, the **cable**: a declared cable whose port is measured without
+link is dashed and faded (`.cable-nolink`, set in `_renderCablesNow` only when the cable
+carries no proof class of its own), and a deduced one is already `.cable-ghost`. The word
+stays in the port's tooltip and panel chip. Everything unknown stays plain grey too — a
+port nobody has measured is not a symptom. Neither of the two glows.
 
-⚠️ That amber is deliberately **not** `#f5a623`, the interface's generic warning amber
-(AI chips, verification rows, overridden fields): two ambers that coincide get merged by
-the eye and the colour stops saying anything. On the ports themselves there is now only
-one amber, because the port state that used to own the other — `idle` — is gone. It said
+⚠️ (History.) The amber was deliberately **not** `#f5a623`, the interface's generic warning amber
+(AI chips, verification rows, overridden fields). The port state that used to own the
+other port amber — `idle` — is gone. It said
 four different things depending on the layer reading it, nothing consulted it to decide
 anything, and the same SNMP reading that produced it also started the down-streak that
-turned it into *this* amber three verifies later. A port switches, does not switch, or is
+turned it into the `no-link` amber three verifies later. A port switches, does not switch, or is
 faulty; the two readings that had no colour (`testing`, `dormant`) survive as `operWait`,
-a measurement printed in the port panel in the device's own words. And the hex is written
-**three times** — the CSS token plus the
-two exports, which build files outside the browser where a token does not exist — which
-is this project's most expensive shape of defect, here landing on a PDF handed to a
-customer with a port one colour on screen and another on paper. Unifying is impossible
-(a `.css` cannot be imported from Node), so the second house recipe applies:
-`test/porta-senza-link-colore.test.js` compares the three copies and refuses any two of
-the five port states that resolve to the same value.
+a measurement printed in the port panel in the device's own words. The near-black of
+`shutdown` is written **three times** — the CSS token plus the two exports, which build
+files outside the browser where a token does not exist — which is this project's most
+expensive shape of defect, here landing on a PDF handed to a customer with a port one
+colour on screen and another on paper. Unifying is impossible (a `.css` cannot be
+imported from Node), so the second house recipe applies:
+`test/porta-senza-link-colore.test.js` compares the copies, checks that the exports paint
+«no link» with the same grey as an inactive port, and that no amber token comes back.
 
 The rule is `portShade()` in **`lib/port-state.js`**, read by both renderers (the
 generated front panel and the vector skin), by the port Properties, by the PDF dossier
@@ -1250,6 +1305,10 @@ every SNMP route; the server keeps nothing) → `pollHealth` in `drivers/snmp.js
 sensors — first only the value column of ENTITY-SENSOR-MIB and the other four columns only if it has rows (on a
 real Zyxel that took the pass from 16.7 s to 2.5 s) — → the client merges the reading into the saved one
 (`healthFold` in `lib/health-store.js`) and sends the result with `PUT /api/projects/:id/history/health`. The
+health counts the **ports**, like the rest of the application: the reader (`extractHealthIf`) drops the software
+loopback by `ifType` 24 — read as one extra column that is never stored, so the on-disk format is unchanged — and
+`pollHealthForNodes` drops, before the merge, the names the project keeps out of the port list: the node's
+`serviceInterfaces` (kept or ignored) and its logical ports (`_nonPortNames`). A promoted port stays. The
 neighbours come from the topology step the full Sync already runs: `src/app-neighbors.js` takes what
 `store._topoNeighborsCache` holds (no extra read) and `neighborFold` keeps it in `neighbors.json`.
 
@@ -2511,6 +2570,35 @@ copy of the file *before*, and existing files are tightened at startup.
   The mapping is believed only when every port entity has an ifIndex and it covers more
   than half of the present interfaces; otherwise everything stays. The alias table is
   walked in a pass of its own, only where an interface is not present.
+- **Not every row of the interface table is a port.** RFC 2863 gives every layer — VLAN, bridge, aggregate,
+  the CPU's NIC — a row, and says nothing about which rows are ports; `ifConnectorPresent` is the RFC's own
+  physical test but net-snmp hard-codes it to 1, and the mainstream tools decide by name lists per vendor.
+  A GS1900-24 on OpenWrt answered 29 «ports» for 26: `eth0` (CPU), `switch` (bridge), `switch.1` (management
+  VLAN), all ethernet type, all with the base MAC; the CPU became port 1 and every port shifted by one.
+  `extractData` in `drivers/snmp.js` sorts the rows by what it can **prove**, with no vendor or agent gate:
+  - **Children** (`childIf`): the name is `parent.N`, the parent is among the ethernet-type rows and the MAC is
+    the same → `subInterfaces`, logical, never a port. The VLAN is **not** taken from the number in the name.
+  - **Service interfaces** (`serviceIf`, ambiguous): not a bridge port (`dot1dBasePortIfIndex`), types 6/62/117,
+    the MAC of a bridge port, a bridge table of at least two ports, not a LAG member or aggregator, nothing
+    below it in `ifStack` → `serviceInterfaces`, not numbered, not counted. Silence is not a «no»: no bridge
+    table, nothing leaves the list.
+  - **The price is stated, not hidden.** Over 468 captured walks 13 change and none is reordered; out-of-band
+    management ports (Eltex, Huawei, Comware, Zyxel, BDCOM), a 10G Cisco uplink and a `link-aggregation N`
+    aggregate also match, because the same-MAC signature cannot tell them from the CPU. So the person decides
+    per name: `node.ifaceRoles` (`'port'` | `'ignore'`, keys lowercase, document class) is read by
+    `applyPollResult` in `src/app-snmp.js` — a promoted row is appended **after** the real ports (no other port
+    moves), the rest is stored in `node.serviceInterfaces` (measure class) and listed in the node panel by
+    `src/app-properties-service-if.js` (`setIfaceRole`, delegated `iface-role` action). A reordering that put
+    bridge ports first was measured to move four walks and was dropped.
+  - **An incomplete read decides nothing.** `walkSession` records the bases it could not read in full (error,
+    aborted walk, skipped by the time budget) in a non-enumerable `__failedBases`; an *empty* table is not in it.
+    If the bridge table is among them, `extractData` skips the service-interface rule (a half table would hide
+    real ports) and returns `interfacesIncomplete: true` — also when the type, MAC, descr or ifStack tables were
+    cut; for the bridge only where the ambiguous shape exists (two non-child rows with one MAC). `applyPollResult`
+    then, on a node that already has named ports, adds no new port, does not call `reconcilePortCount` and leaves
+    `serviceInterfaces` as it was. The corpus (no marker) is unchanged: 455 identical, 13 as before.
+  - Already-imported nodes keep their positions: the Sync matches by interface name first, by position only
+    after; nothing repairs an existing project.
 - **VLAN membership has a fallback chain.** `dot1qVlanCurrentTable` first; where it is
   silent, `dot1qVlanStaticTable`, then the static table of IEEE8021-Q-BRIDGE-MIB
   (`1.3.111.2.802.1.1.4`, some switches publish nothing else). The static tables are

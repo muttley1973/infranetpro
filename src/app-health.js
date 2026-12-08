@@ -107,6 +107,19 @@ function _persist(put) {
     } catch (_) { /* best-effort */ }
 }
 
+// Le interfacce che il progetto NON conta fra le porte di un apparato: quelle «di servizio» (in elenco o da ignorare: `serviceInterfaces`) e le
+// LOGICHE (`padre.N`). La salute dice le porte, come il resto dell'app: senza questo uno switch da 26 porte ne mostrava 30 (la CPU, il bridge, la
+// VLAN di gestione: la scelta «Ignora» non contava). Il loopback lo scarta gia' il lettore, per tipo.
+const _ifKey = (s) => String(s == null ? '' : s).trim().toLowerCase();
+function _nonPortNames(n) {
+    const out = new Set();
+    for (const s of ((n && n.serviceInterfaces) || [])) if (s && s.name) out.add(_ifKey(s.name));
+    const ports = (store.state && store.state.ports) || {};
+    const prefix = n.id + '-';
+    for (const pid of Object.keys(ports)) { const p = ports[pid]; if (pid.startsWith(prefix) && p && p.logical && p.ifName) out.add(_ifKey(p.ifName)); }
+    return out;
+}
+
 // Legge la salute degli apparati di rete fra `nodes`. Chi ha una lettura che non torna resta com'era: niente zero
 // inventato al suo posto. Ritorna { ok, err }.
 export async function pollHealthForNodes(nodes) {
@@ -121,7 +134,9 @@ export async function pollHealthForNodes(nodes) {
         try {
             const r = await postJsonWithDeadline(READ_URL, _requestBody(n), snmpReadBudgetMs({ timeout: (n.integration && n.integration.timeout) || 3 }));
             // `sensors.rows` e' null quando il passo dei sensori non e' riuscito: la lib lo tiene «non letto», diverso da «nessuno».
-            const rd = r && r.ok ? healthReading({ at: r.at, upCs: r.upCs, rows: r.rows, sensors: r.sensors ? r.sensors.rows : undefined }) : null;
+            const fuori = r && r.ok && Array.isArray(r.rows) ? _nonPortNames(n) : null;
+            const righeSalute = fuori && fuori.size ? r.rows.filter(x => !fuori.has(_ifKey(x && x.ifName))) : (r && r.rows);
+            const rd = r && r.ok ? healthReading({ at: r.at, upCs: r.upCs, rows: righeSalute, sensors: r.sensors ? r.sensors.rows : undefined }) : null;
             if (rd) { put.nodes[n.id] = rd; out.ok++; } else out.err++;
         } catch (_) { out.err++; }
     };

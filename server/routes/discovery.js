@@ -827,7 +827,8 @@ router.post('/api/topology', auth.requireAdmin, async (req, res) => {
           portIndex,
           macIndex,
           portMacIndex,
-          { unresolved }
+          // la tabella MAC dello switch che ha parlato: dice se l'annuncio e' arrivato su un cavo o attraverso un segmento
+          { unresolved, fdbTable: data.fdbTable || {}, isVirtualMac: _isVirtualMac }
         );
         const fdbRes = buildFdbCandidates(
           cfg.srcNodeId,

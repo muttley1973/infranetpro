@@ -37,6 +37,9 @@ import { getLagGroupsForNode, setLagMode, setLagVlan, renameLag, dissolveLag } f
 import { _nodeDeviceChainHtml } from './app-properties-node-devices.js';   // ritiro ponte: alias-block sciolto (ex win.*)
 import { _l3SviSectionHtml } from './app-l3.js';   // ritiro ponte: alias-block sciolto (ex win.*)
 import { _panelSkinSectionHtml } from './app-panel-skin.js';   // ritiro ponte: alias-block sciolto (ex win.*)
+import { normalizeChassis } from '../lib/chassis.js';
+import { _serviceIfHtml } from './app-properties-service-if.js';   // «Interfacce di servizio»: le non-porte che il lettore non numera, e la scelta della persona
+import { chassisSectionHtml, chassisLayoutHtml } from './app-properties-node-chassis.js';   // «Slot del telaio»: schede con porte dichiarate (apparati modulari)
 import { _deviceTypeApplyHtml } from './app-device-types.js';   // "Applica modello" (catalogo device-type)
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';   // ASSE B (Blocco 4): event delegation degli handler inline del pannello NODE
 import { updateIntegration, pollSNMP } from './app-snmp.js';   // ritiro ponte: integrazione SNMP (ex win.*)
@@ -455,7 +458,7 @@ export function _renderNodeProps(panel){
                     _layoutPortsHtml = `<details class="props-collapsible" ${_propsSectionIsOpen('layout-ports')?'open':''} data-toggle="props-section" data-section="layout-ports"><summary class="props-collapsible-head"><span><i class="fas fa-grip-vertical"></i> ${t('sec.portLayout')}</span>${_lpPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">${(typeof _deviceTypeApplyHtml==='function' && !isPatch) ? _deviceTypeApplyHtml(n) : ''}
 ${n.type==='pdu' ? '' : `<div class="prop-row2">
   <div class="prop-group" style="grid-column:1/-1"><label>${t('field.portCount')}</label>
-    <input type="number" min="0" max="96" value="${escapeHTML(n.ports!==undefined?n.ports:d.ports)}" data-change="update-n" data-nfield="ports" data-ncoerce="int" data-ndef="${d.ports}" data-nmin="0" data-nmax="96"${_fdComposed?' disabled':''}>${_fdComposed?`<div class="fd-ports-derived" style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-circle-info" style="margin-right:5px"></i>${t('pnl.fd.portsDerived')}</div>`:''}${n.portsReal?`<div style="font-size:0.78rem;color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('field.portCount.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('field.portCount.drift',{n:n.portsReal}))}</div>`:''}${n.portsMeasured?`<div style="font-size:0.78rem;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:#e3b341" data-tip="${escapeHTML(t('field.portCount.measuredTip'))}"><i class="fas fa-satellite-dish"></i> ${escapeHTML(t('field.portCount.measured',{n:n.portsMeasured}))}</span><button type="button" data-act="adopt-ports" data-nid="${escapeHTML(n.id)}" style="padding:2px 8px;border-radius:4px;border:1px solid #d29922;background:#d2992222;color:#e3b341;cursor:pointer">${escapeHTML(t('field.portCount.adopt'))}</button></div>`:''}
+    <input type="number" min="0" max="96" value="${escapeHTML(n.ports!==undefined?n.ports:d.ports)}" data-change="update-n" data-nfield="ports" data-ncoerce="int" data-ndef="${d.ports}" data-nmin="0" data-nmax="96"${_fdComposed?' disabled':''}>${_fdComposed?`<div class="fd-ports-derived" style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-circle-info" style="margin-right:5px"></i>${t('pnl.fd.portsDerived')}</div>`:''}${n.portsReal?`<div style="font-size:0.78rem;color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('field.portCount.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('field.portCount.drift',{n:n.portsReal}))}</div>`:''}${n.portsMeasured?`<div style="font-size:0.78rem;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:#e3b341" data-tip="${escapeHTML(t('field.portCount.measuredTip'))}"><i class="fas fa-satellite-dish"></i> ${escapeHTML(t('field.portCount.measured',{n:n.portsMeasured}))}</span><button type="button" data-act="adopt-ports" data-nid="${escapeHTML(n.id)}" style="padding:2px 8px;border-radius:4px;border:1px solid #d29922;background:#d2992222;color:#e3b341;cursor:pointer">${escapeHTML(t('field.portCount.adopt'))}</button></div>`:''}${_serviceIfHtml(n)}
   </div>
 </div>`}
 <div class="prop-group" style="margin-top:6px"><label>${t('f.baseLayout')}</label>
@@ -1237,6 +1240,8 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             // Layout porte → LAG → Integrazione. I floor non usano queste
             // variabili (rimangono nel loro flusso lineare con h+= diretto).
             if(d.isRack){
+                const _chassisHtml = chassisSectionHtml(n);   // «Slot del telaio»: solo per gli apparati di rete dai 2U (o con un telaio già dichiarato)
+                if(_chassisHtml && normalizeChassis(n)) _layoutPortsHtml = chassisLayoutHtml(n);   // con gli slot le porte non si dispongono a mano: la scheda dice come stanno
                 // Inventario (Marca/Modello/Seriale/Firmware) e' ora dentro
                 // ogni fisarmonica device-specifica come primi campi; la
                 // variabile _inventoryHtml resta a stringa vuota e non viene
@@ -1244,6 +1249,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 h += _devSpecHtml
                    + _patchPanelHtml
                    + _networkAccessHtml
+                   + _chassisHtml
                    + _layoutPortsHtml
                    + _powerInletsHtml
                    + _healthHtml

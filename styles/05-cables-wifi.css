@@ -249,6 +249,14 @@
            dismesso e nessuno l'ha scritto. */
         .cable.cable-shut,
         .cable-xrack.cable-shut { filter: drop-shadow(0 0 1.8px var(--fault-color)); }
+        /* nolink: il cavo e' DICHIARATO (e resta tale) ma lo switch misura la sua porta senza link da
+           >=3 verifiche — `portShade` = 'no-link'. Il LED resta grigio come ogni porta vuota: il segno
+           sta QUI, tratteggiato e sbiadito (stesso linguaggio del fantasma, ma piu' leggibile — lo ha
+           tirato una persona). I cavi DEDOTTI nella stessa situazione sono gia' `.cable-ghost`. */
+        .cable.cable-nolink,
+        .cable-xrack.cable-nolink { stroke-dasharray: 5 5; }
+        .cable.cable-nolink:not(.highlight):not(.sel),
+        .cable-xrack.cable-nolink:not(.highlight):not(.sel) { opacity: .55; }
         .cable-hit { fill:none; stroke:transparent; stroke-width:14; stroke-linecap:round; cursor:pointer; pointer-events:stroke; }
         /* Wireless: banda di click più larga (l'onda esce dalla linea dritta) */
         .cable-hit.cable-hit-wireless { stroke-width:26; }

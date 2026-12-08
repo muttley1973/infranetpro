@@ -600,13 +600,16 @@ test('draw.io: porta spenta a mano -> quasi nera, anche se il documento la dice 
   assert.match(cellOf(xml, 'sw1-2'), /#39d353/, 'la porta accanto resta verde');
 });
 
-test('draw.io: porta senza link da >=N verifiche -> grigio scuro', () => {
+test('draw.io: porta senza link da >=N verifiche -> grigia come ogni porta vuota (mai ambra, mai il verde del documento)', () => {
   const xml = build({
-    ports: { 'sw1-1': { status: 'inactive', downStreak: 4 }, 'sw1-2': { status: 'inactive', downStreak: 1 } },
+    ports: { 'sw1-1': { status: 'inactive', downStreak: 4 }, 'sw1-2': { status: 'inactive', downStreak: 1 }, 'sw1-3': { status: 'active', downStreak: 4 } },
     helpers: { types: TYPES, portShade },
   });
-  assert.match(cellOf(xml, 'sw1-1'), /#d29922/);
+  assert.match(cellOf(xml, 'sw1-1'), /#6e7681/);
+  assert.doesNotMatch(cellOf(xml, 'sw1-1'), /#d29922/, 'l\'ambra sul LED si leggeva come un guasto: il segno sta sul cavo');
   assert.match(cellOf(xml, 'sw1-2'), /#6e7681/, 'un blip sotto soglia resta grigio neutro');
+  assert.match(cellOf(xml, 'sw1-3'), /#6e7681/, 'la misura batte lo stato dichiarato: il documento dice attiva, lo switch no');
+  assert.doesNotMatch(cellOf(xml, 'sw1-3'), /#39d353/);
 });
 
 test('draw.io: la misura batte anche il ciano del LAG', () => {

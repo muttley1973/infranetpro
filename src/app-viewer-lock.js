@@ -183,6 +183,24 @@ function _osservaPassato(region, conNota) {
     _osservatoriPassato.push(obs);
 }
 
+/**
+ * Gli elementi della libreria (ri)costruiti DOPO il blocco — la scheda «Retro» si ricostruisce a ogni cambio di lingua — nascono fermi, se l'app e' in
+ * sola lettura (un visualizzatore) o mostra il passato. Idempotente. Il blocco di avvio (`_spegniOssatura`, `enterPastLock`) li prende una volta sola.
+ */
+export function lockNewLibraryItems() {
+    const els = document.querySelectorAll('.equip-item');
+    if (isViewer()) {
+        els.forEach((el) => { el.setAttribute('draggable', 'false'); el.classList.add('viewer-off'); el.setAttribute('aria-disabled', 'true'); });
+    }
+    if (_passatoOn) {
+        els.forEach((el) => {
+            if (el.classList.contains('past-off')) return;
+            _prima.set(el, { drag: el.getAttribute('draggable') });
+            el.setAttribute('draggable', 'false'); el.classList.add('past-off'); el.setAttribute('aria-disabled', 'true');
+        });
+    }
+}
+
 /** Si entra nel passato: i comandi che scrivono si spengono, la libreria non si afferra, il pannello diventa di sola lettura. */
 export function enterPastLock() {
     if (_passatoOn) return;

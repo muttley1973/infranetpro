@@ -1,10 +1,10 @@
 // ============================================================
-// LIBRERIA DEL RETRO — una SCHEDA a parte della libreria a sinistra («Dispositivi» | «Retro»), non una sostituzione: chi vuole
-// i dispositivi li ha lì, chi vuole gli elementi del retro apre l'altra scheda.
+// LIBRERIA DEL RETRO — una SCHEDA a parte della libreria a sinistra («Dispositivi» | «Moduli»), non una sostituzione: chi vuole
+// i dispositivi li ha lì, chi vuole gli elementi del retro (ingressi, console, USB, ventole, moduli) apre l'altra scheda.
 //
 // Le tessere sono gli elementi che un retro può avere, con i nomi dei tipi di NetBox (lib/power-connector.js e
 // lib/rear-connector.js): ingressi di alimentazione, console, USB, ventole. Ogni tessera mostra il suo disegno e si TRASCINA sul retro
-// di un apparato (vista Posteriore del rack): nasce lì, già dichiarata, dentro i limiti (`addRearElement`, stessa scrittura della
+// di un apparato (vista Alimentazione del rack): nasce lì, già dichiarata, dentro i limiti (`addRearElement`, stessa scrittura della
 // scheda «Retro» delle Proprietà). Niente di inventato: ciò che non passa da NetBox/CC0 (video, antenne, vite di terra…) non è in
 // libreria finché non lo si decide.
 //
@@ -13,7 +13,7 @@
 import { t } from './_bridge.js';
 import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
-import { isReadOnly } from './app-viewer-lock.js';
+import { isReadOnly, lockNewLibraryItems } from './app-viewer-lock.js';
 import { registerClickActions } from './app-delegation.js';
 import { nodeById, _showToast } from './app.js';
 import { rackUPx, renderAll } from './app-render-core.js';
@@ -27,9 +27,9 @@ const TAB_KEY = 'inp.libTab';
 export { REAR_LIBRARY_GROUPS, parseRearToken };
 
 function _tileHtml(g, ty){
-    const { w, h } = rearTileSizePx(g.mm(ty));
+    const { w, h } = rearTileSizePx(g.mm(ty), g.tile);
     const key = g.name(ty);
-    return `<div class="equip-item rear-tile" draggable="true" data-dragstart="equip" data-type="${escapeHTML(rearToken(g.kind, ty))}"><span class="rt-svg" style="--pc-w:${escapeHTML(String(w))}px;--pc-h:${escapeHTML(String(h))}px">${g.svg(ty)}</span><span class="rt-name" data-i18n="${escapeHTML(key)}">${escapeHTML(t(key))}</span></div>`;
+    return `<div class="equip-item rear-tile" draggable="true" data-dragstart="equip" data-type="${escapeHTML(rearToken(g.kind, ty))}"><span class="rt-svg" style="--rt-w:${escapeHTML(String(g.tile[0] + 4))}px;--rt-h:${escapeHTML(String(g.tile[1]))}px;--pc-w:${escapeHTML(String(w))}px;--pc-h:${escapeHTML(String(h))}px">${g.svg(ty)}</span><span class="rt-name" data-i18n="${escapeHTML(key)}">${escapeHTML(t(key))}</span></div>`;
 }
 
 function _groupHtml(g){
@@ -81,6 +81,7 @@ export function buildRearLibrary(){
         sec.innerHTML = _groupHtml(g);
         parent.insertBefore(sec, ref);
     }
+    lockNewLibraryItems();   // ricostruita (anche a ogni cambio di lingua): per un visualizzatore o nel passato le tessere nascono ferme
 }
 
 export function initRearLibrary(){
@@ -108,7 +109,7 @@ registerClickActions({
 });
 
 /**
- * Una tessera rilasciata sul rack. Nasce SOLO sul retro di un apparato (la vista Posteriore): sul fronte non c'è un punto vero
+ * Una tessera rilasciata sul rack. Nasce SOLO sul retro di un apparato (la vista Alimentazione): sul fronte non c'è un punto vero
  * dove metterla, e se ne dice il motivo. @returns {boolean} true = il rilascio è stato di una tessera del retro (anche se rifiutato)
  */
 export function rearLibraryDrop(e, token){

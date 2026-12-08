@@ -814,6 +814,59 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         `il DICHIARATO è legge: cavo manuale verso estremo muto resta pieno, senza classe proof (era: ${r.declared})`);
     });
 
+    await t.test('porta senza link: il LED è GRIGIO come una porta vuota e il segno sta sul CAVO dichiarato (tratteggiato, sbiadito)', async () => {
+      const r = await page.evaluate(async (incoming) => {
+        state = Object.assign(_buildDefaultState(), structuredClone(incoming));
+        state = _migrateState(state);
+        _invalidateIdx();
+        state.currentRack = 'rk-acc';
+        _viewMode = 'map'; _topoVisible = false;
+        const raf = () => new Promise((res) => requestAnimationFrame(() => res()));
+        const L = () => state.links.find((l) => l.id === 'l81');
+        const portOf = (pid) => (state.ports[pid] = state.ports[pid] || {});
+        const reset = () => { for (const pid of [L().src, L().dst]) { const p = portOf(pid); delete p.downStreak; delete p.adminDown; delete p.operUp; } };
+        const shot = async () => {
+          // il cavo di prova si vede quando se ne traccia il percorso (come nel sottotest del proof-state qui sopra)
+          selType = 'port'; selId = 'nasd1-1'; highPath.clear(); trace('nasd1-1'); renderNow(); renderCables(); await raf(); await raf();
+          const p = document.querySelector('#cable-overlay path.cable[data-link-id="l81"]') || document.querySelector('#rack-cable-overlay path.cable[data-link-id="l81"]');
+          if (!p) return null;
+          const cs = getComputedStyle(p);
+          return { cls: p.getAttribute('class'), dash: cs.strokeDasharray, op: cs.opacity };
+        };
+        const out = {};
+        Object.assign(L(), { autoLinked: false }); delete L().protocol; delete L().confidence;
+        reset(); out.sano = await shot();
+        reset(); portOf(L().dst).downStreak = 3; portOf(L().dst).operUp = false; out.giu = await shot();
+        reset(); portOf(L().src).downStreak = 3; portOf(L().src).operUp = false; out.giuSrc = await shot();
+        reset(); portOf(L().dst).downStreak = 1; out.blip = await shot();
+        reset(); portOf(L().dst).downStreak = 9; portOf(L().dst).adminDown = true; out.spenta = await shot();
+        // un cavo DEDOTTO con la porta giù: non e' il nostro caso (e' gia' fantasma/derivato), niente doppio segno
+        reset(); Object.assign(L(), { autoLinked: true, protocol: 'MAC', confidence: 0.85 }); portOf(L().dst).downStreak = 3; portOf(L().dst).operUp = false; out.dedotto = await shot();
+        // il LED: stessa faccia di una porta vuota, senza alone
+        // l'opacità si misura su un cavo NON evidenziato (l'evidenziato torna pieno, di proposito): un campione nello stesso overlay
+        const ov = document.querySelector('#cable-overlay') || document.querySelector('#rack-cable-overlay');
+        const camp = document.createElementNS('http://www.w3.org/2000/svg', 'path'); camp.setAttribute('class', 'cable cable-nolink'); camp.setAttribute('d', 'M 0 0 L 10 10'); ov.appendChild(camp);
+        const ccs = getComputedStyle(camp); out.campione = { dash: ccs.strokeDasharray, op: ccs.opacity }; camp.remove();
+        const mk = (c) => { const d = document.createElement('div'); d.className = c; document.body.appendChild(d); const cs = getComputedStyle(d); const o = { bg: cs.backgroundColor, sh: cs.boxShadow }; d.remove(); return o; };
+        out.ledVuoto = mk('port-led'); out.ledNoLink = mk('port-led no-link'); out.ledAttivo = mk('port-led active');
+        return out;
+      }, CABLE_RENDER_FIXTURE);
+      const has = (o, s) => !!o && (o.cls || '').split(/\s+/).indexOf(s) >= 0;
+      assert.ok(r.sano && !has(r.sano, 'cable-nolink'), `senza misure il cavo è pieno (era: ${r.sano && r.sano.cls})`);
+      for (const k of ['giu', 'giuSrc']) {
+        assert.ok(has(r[k], 'cable-nolink'), `${k}: porta senza link da 3 verifiche → cavo cable-nolink (era: ${r[k] && r[k].cls})`);
+        assert.notEqual(r[k].dash, 'none', `${k}: il cavo è tratteggiato`);
+      }
+      assert.notEqual(r.campione.dash, 'none', 'la regola CSS tratteggia il cavo');
+      assert.ok(+r.campione.op < 1 && +r.campione.op > 0.3, `sbiadito ma leggibile (opacità ${r.campione.op})`);
+      assert.ok(!has(r.blip, 'cable-nolink'), 'un blip sotto soglia non è un fatto: il cavo resta pieno');
+      assert.ok(!has(r.spenta, 'cable-nolink'), '«spenta a mano» è un\'altra cosa: batte «senza link», niente segno');
+      assert.ok(!has(r.dedotto, 'cable-nolink'), 'un cavo DEDOTTO ha già il suo linguaggio (derivato/fantasma): niente doppio segno');
+      assert.equal(r.ledNoLink.bg, r.ledVuoto.bg, 'il LED senza link ha lo stesso grigio di una porta vuota');
+      assert.notEqual(r.ledNoLink.bg, r.ledAttivo.bg, 'e non è il verde del documento');
+      assert.ok(/none/.test(r.ledNoLink.sh), `nessun alone sul LED senza link (era: ${r.ledNoLink.sh})`);
+    });
+
     await t.test('instradamento cavi: validMidTypes/canRouteThrough applicano la gerarchia TIA-568', async () => {
       const r = await page.evaluate(() => ({
         wpSwitch: validMidTypes('wallport', 'switch'),
@@ -5071,7 +5124,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }
     });
 
-    await t.test('libreria «Retro»: una scheda a parte, le tessere si trascinano sul retro e nascono dichiarate dove si lasciano, si selezionano e si tolgono', async () => {
+    await t.test('libreria «Moduli»: una scheda a parte, le tessere si trascinano sul retro e nascono dichiarate dove si lasciano, si selezionano e si tolgono', async () => {
       const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
       let id = null;
       try {
@@ -5098,7 +5151,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         const toast = () => p.evaluate(() => document.body.innerText);
         const sul = (tessera, nid, x, y) => p.dragAndDrop('.equip-item[data-type="' + tessera + '"]', '.rack-device[data-id="' + nid + '"]', { targetPosition: { x, y } });
 
-        // DUE SCHEDE: «Dispositivi» (come sempre) e «Retro»; la seconda NON sostituisce la prima
+        // DUE SCHEDE: «Dispositivi» (come sempre) e «Moduli»; la seconda NON sostituisce la prima
         assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .lib-tab')].map((b) => b.dataset.tab + (b.classList.contains('active') ? '*' : ''))), ['devices*', 'rear']);
         const gruppiDisp = await visibili('#sidebar-left .palette-group:not(.rear-lib)');
         assert.ok(gruppiDisp >= 3, 'i gruppi dei dispositivi si vedono');
@@ -5106,7 +5159,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.ok(await visibili('#sidebar-left .equip-item[data-type="server"]') >= 1, 'e i dispositivi restano trascinabili');
         await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
         assert.equal(await visibili('#sidebar-left .palette-group:not(.rear-lib)'), 0, 'sulla scheda Retro i dispositivi si nascondono');
-        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_console', 'rear_usb', 'rear_fan']);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_fan', 'rear_module']);
         const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
         for (const g of ['rear:power:iec-60320-c20', 'rear:console:rj-45', 'rear:console:de-9', 'rear:usb:usb-c', 'rear:fan:fan-40', 'rear:fan:fan-80']) assert.ok(gettoni.includes(g), 'tessera ' + g);
         assert.equal(gettoni.includes('rear:fan:other'), false, '«non indicato» non è una tessera');
@@ -5126,7 +5179,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         // SUL FRONTE non si posa niente: nessuna scrittura e una frase che dice come fare
         await sul('rear:console:rj-45', 'srv1', 120, 25); await p.waitForTimeout(300);
         assert.equal((await nodo('srv1')).rearItems, undefined, 'sul fronte non nasce niente');
-        assert.match(await toast(), /Posteriore|Rear panel/, 'e si dice di aprire il retro');
+        assert.match(await toast(), /Alimentazione|Power/, 'e si dice di aprire il retro');
 
         // SUL RETRO: la tessera nasce dove la si lascia, dichiarata, e resta selezionata
         await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
@@ -5208,6 +5261,630 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }
     });
 
+    await t.test('moduli sul retro: alimentatore a modulo (ingresso con la cornice, il cavo resta attaccato all\'ingresso), vassoi, schede di linea e lastre dalla libreria e dalla scheda', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 12 }]; st.currentRack = 'r1';
+          const mk = (nid, type, name, u, sz, extra) => Object.assign({ id: nid, type, name, rackId: 'r1', rackU: u, sizeU: sz, ports: 2 }, extra || {});
+          st.nodes = [mk('srv1', 'server', 'SRV-01', 5, 2), mk('sw2', 'switch', 'CHASSIS-1', 8, 3), mk('pdu1', 'pdu', 'PDU-A', 12, 1, { pduOutletCount: 8 }), mk('sw1', 'switch', 'SW-1', 1, 1)];
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Moduli retro prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+        const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
+        const sul = async (tessera, nid, x, y) => { await p.evaluate((s) => { const e = document.querySelector('.equip-item[data-type="' + s + '"]'); if (e) e.scrollIntoView({ block: 'center' }); }, tessera); await p.dragAndDrop('.equip-item[data-type="' + tessera + '"]', '.rack-device[data-id="' + nid + '"]', { targetPosition: { x, y } }); await p.waitForTimeout(350); };
+        // dentro l'apparato: il disegno INTERO sta nel riquadro dell'apparato
+        const dentro = async (sel, nid) => {
+          const d = await p.locator('.rack-device[data-id="' + nid + '"]').boundingBox(), b = await p.locator(sel + ' > svg').first().boundingBox();
+          return b.x >= d.x - 0.5 && b.y >= d.y - 0.5 && b.x + b.width <= d.x + d.width + 0.5 && b.y + b.height <= d.y + d.height + 0.5;
+        };
+
+        // LA LIBRERIA: sei gruppi; i moduli e i vassoi hanno le loro tessere
+        await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_fan', 'rear_module']);
+        const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
+        for (const g of ['rear:psu:iec-60320-c14', 'rear:psu:dc-terminal', 'rear:fan:fan-tray-1u', 'rear:fan:fan-tray-2u', 'rear:module:blank-card', 'rear:module:line-card', 'rear:module:supervisor', 'rear:module:blank-psu']) assert.ok(gettoni.includes(g), 'tessera ' + g);
+        assert.equal(gettoni.some((g) => /pcie/.test(g)), false, 'nessun modulo INTERNO: niente schede PCIe (solo cio che si monta e si vede dal retro)');
+        assert.equal(gettoni.includes('rear:module:other'), false, '«non indicato» non è una tessera');
+        await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
+        const dev = await p.locator('.rack-device[data-id="srv1"]').boundingBox();
+
+        // ALIMENTATORE A MODULO: nasce come INGRESSO con la cornice; l'intero modulo sta dentro l'apparato
+        await sul('rear:psu:iec-60320-c14', 'srv1', dev.width - 50, 28);
+        let n1 = await nodo('srv1');
+        assert.deepEqual(n1.powerInlets.map((i) => [i.type, i.module]), [['iec-60320-c14', true]], 'un ingresso C14 con la cornice del modulo');
+        assert.ok(Number.isFinite(n1.powerInlets[0].x), 'con la sua posizione');
+        assert.equal(await p.locator('.rear-inlet.module[data-pinlet="srv1:0"]').count(), 1);
+        assert.equal(await p.locator('.rear-inlet.module[data-pinlet="srv1:0"].selected').count(), 1, 'appena nato è selezionato');
+        assert.equal(await dentro('.rear-inlet.module[data-pinlet="srv1:0"]', 'srv1'), true, 'il modulo intero è dentro l\'apparato');
+        const k = (await p.evaluate(() => rackUPx())) / 44.45, mb = await p.locator('.rear-inlet.module[data-pinlet="srv1:0"] > svg').boundingBox();
+        assert.ok(Math.abs(mb.width - 73.5 * k) < 0.8 && Math.abs(mb.height - 39 * k) < 0.8, 'in scala vera: 73,5 × 39 mm (' + mb.width + ' × ' + mb.height + ')');
+        await sul('rear:psu:iec-60320-c14', 'srv1', dev.width - 120, 28);
+
+        // MODULI e VASSOI dalla libreria: nascono come elementi del retro, con un nome di partenza e dentro l'apparato
+        await sul('rear:module:blank-psu', 'srv1', 100, 28);
+        await sul('rear:fan:fan-tray-1u', 'srv1', 220, 28);
+        let items = (await nodo('srv1')).rearItems;
+        assert.deepEqual(items.map((i) => [i.kind, i.type]), [['module', 'blank-psu'], ['fan', 'fan-tray-1u']]);
+        assert.ok(items.every((i) => i.label && Number.isFinite(i.x)), 'con un nome e la posizione scritta');
+        assert.equal(await dentro('.rear-item[data-pitem="srv1:0"]', 'srv1'), true, 'la lastra del vano alimentatore sta dentro l\'apparato');
+        const sch = await p.locator('.rear-item[data-pitem="srv1:0"] > svg').boundingBox();
+        assert.ok(Math.abs(sch.width - 73.5 * k) < 0.8 && Math.abs(sch.height - 39 * k) < 0.8, 'in scala vera: 73,5 × 39 mm');
+
+        // il telaio da 3U: scheda di linea, supervisor, lastra, ingresso C20 a modulo, vassoio 2U; tutto dentro, il bordo non taglia niente
+        const dev2 = await p.locator('.rack-device[data-id="sw2"]').boundingBox();
+        await sul('rear:module:supervisor', 'sw2', 130, 24);
+        await sul('rear:module:line-card', 'sw2', 130, 62);
+        await sul('rear:module:line-card', 'sw2', 2, 2);       // all'angolo: l'intero disegno resta dentro
+        await sul('rear:psu:iec-60320-c20', 'sw2', dev2.width - 45, 24);
+        await sul('rear:module:blank-psu', 'sw2', dev2.width - 45, 62);
+        await sul('rear:psu:iec-60320-c14', 'sw2', 2, 2);      // un alimentatore a modulo all'angolo: l'INTERO modulo resta dentro (non i limiti stretti degli ingressi)
+        const it2 = (await nodo('sw2')).rearItems;
+        assert.deepEqual(it2.map((i) => [i.kind, i.type]), [['module', 'supervisor'], ['module', 'line-card'], ['module', 'line-card'], ['module', 'blank-psu']]);
+        for (let i = 0; i < it2.length; i++) assert.equal(await dentro('.rear-item[data-pitem="sw2:' + i + '"]', 'sw2'), true, 'sw2 modulo ' + i + ' dentro');
+        assert.equal(await dentro('.rear-inlet.module[data-pinlet="sw2:0"]', 'sw2'), true, 'anche l\'alimentatore del telaio');
+        assert.equal(await dentro('.rear-inlet.module[data-pinlet="sw2:1"]', 'sw2'), true, 'e quello lasciato all\'angolo');
+        const angolo = it2[2];
+        assert.ok(angolo.x > 0.2 && angolo.y >= 0.02, 'la posizione SCRITTA tiene il disegno dentro (' + angolo.x + ', ' + angolo.y + ')');
+
+        // CANC toglie l'alimentatore a modulo selezionato (un click lo seleziona); l'altro resta
+        const m2 = await p.locator('.rear-inlet.module[data-pinlet="srv1:1"] > svg').boundingBox();
+        await p.mouse.click(m2.x + 6, m2.y + m2.height / 2); await p.waitForTimeout(200);
+        assert.equal(await p.locator('.rear-inlet.module[data-pinlet="srv1:1"].selected').count(), 1, 'un click lo seleziona');
+        await p.keyboard.press('Delete'); await p.waitForTimeout(300);
+        assert.equal((await nodo('srv1')).powerInlets.length, 1, 'Canc toglie un alimentatore');
+        await p.keyboard.press('Control+z'); await p.waitForTimeout(300);
+        assert.equal((await nodo('srv1')).powerInlets.length, 2, 'Ctrl+Z lo riporta');
+
+        // TRASCINARE un alimentatore a modulo fuori dall'apparato: l'INTERO modulo resta dentro (limiti larghi, non quelli stretti degli ingressi)
+        const m3 = await p.locator('.rear-inlet.module[data-pinlet="srv1:1"] > svg').boundingBox();
+        await p.mouse.move(m3.x + 6, m3.y + m3.height / 2); await p.mouse.down(); await p.mouse.move(dev.x - 300, dev.y - 300, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(300);
+        const pi = (await nodo('srv1')).powerInlets[1];
+        assert.ok(pi.x >= (73.5 / 2) / 480 - 0.004 && pi.x < 0.2, 'la posizione SCRITTA tiene il modulo intero dentro a sinistra (' + pi.x + ')');
+        assert.equal(await dentro('.rear-inlet.module[data-pinlet="srv1:1"]', 'srv1'), true, 'e il disegno sta dentro');
+
+        // LA SCHEDA: «Alimentatore a modulo» si spunta e si toglie sull'ingresso; il blocco «Moduli» ha i suoi tipi
+        await p.evaluate(() => { selType = 'node'; selId = 'srv1'; window._propsExplicit = true; renderProps(); }); await p.waitForTimeout(250);
+        await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
+        const casella = p.locator('input[data-ifield="module"] >> nth=0');
+        assert.equal(await casella.isChecked(), true, 'l\'ingresso nato dalla libreria ha la spunta');
+        await casella.uncheck(); await p.waitForTimeout(250);
+        assert.equal('module' in (await nodo('srv1')).powerInlets[0], false, 'tolta la spunta, il campo sparisce (mai un false scritto)');
+        await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
+        await p.locator('input[data-ifield="module"] >> nth=0').check(); await p.waitForTimeout(250);
+        assert.equal((await nodo('srv1')).powerInlets[0].module, true, 'rimessa');
+        await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
+        await p.click('[data-act="rear-item-add"][data-kind="module"]'); await p.waitForTimeout(250);
+        items = (await nodo('srv1')).rearItems;
+        assert.deepEqual([items[2].kind, items[2].type], ['module', ''], 'dalla scheda nasce un modulo non indicato');
+        await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
+        const menu = await p.evaluate(() => [...document.querySelectorAll('select[data-change="rear-item-field"]')].map((s) => [...s.options].map((o) => o.value)));
+        const mm = menu[menu.length - 1], vent = menu.find((l) => l.includes('fan-40'));
+        assert.ok(mm.includes('supervisor') && mm.includes('line-card') && mm.includes('blank-card') && !mm.includes('fan-40') && !mm.includes('psu-1u') && !mm.some((v) => /pcie/.test(v)), 'un modulo offre i suoi tipi (non le ventole, non l\'alimentatore: quello e\' un ingresso)');
+        assert.ok(vent.includes('fan-tray-1u') && vent.includes('fan-tray-2u') && vent.includes('fan-80'), 'una ventola offre anche i vassoi');
+        assert.match(await p.evaluate(() => document.querySelector('[data-section="power-inlets"] .props-collapsible-preview').textContent), /(moduli|modules): 2/);
+        // IL CAVO (per ultimo: il cavo disegnato copre l'apparato sotto di se' e i rilasci della libreria ci inciamperebbero).
+        // Si torna al rack: con un apparato selezionato l'app porta in primo piano le Proprieta'.
+        await p.evaluate(() => { selType = null; selId = null; window._propsExplicit = false; switchRightTab('rack'); }); await p.waitForTimeout(300);
+        // si attacca all'INGRESSO dentro la cornice (non al centro del modulo)
+        const anc = await p.evaluate(() => { const a = document.querySelector('.rear-inlet.module[data-pinlet="srv1:0"] .rear-anchor').getBoundingClientRect(); return { x: a.x + a.width / 2, y: a.y + a.height / 2 }; });
+        const mb0 = await p.locator('.rear-inlet.module[data-pinlet="srv1:0"]').boundingBox();
+        assert.ok(anc.x > mb0.x + mb0.width / 2 + 3, 'il punto d\'attacco sta a destra del centro del modulo, dov\'e\' l\'ingresso');
+        const presa = await p.locator('.rack-device[data-id="pdu1"] .pdu-power-outlet >> nth=2').boundingBox();
+        await p.mouse.move(anc.x, anc.y); await p.mouse.down({ button: 'right' });
+        await p.mouse.move(presa.x + presa.width / 2, presa.y + presa.height / 2, { steps: 8 }); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(400);
+        const sp = (await nodo('pdu1')).powerOutlets;
+        assert.equal(sp[2].connectionOvr.deviceId, 'srv1', 'il collegamento sta SULLA PRESA, come sempre');
+        assert.equal(sp[2].connectionOvr.portName, 'Ingresso 1');
+        assert.equal(await p.locator('.power-cable').count(), 1, 'e il cavo si disegna');
+        const inizio = await p.evaluate(() => { const c = document.querySelector('.power-cable'), vp = document.getElementById('rack-viewport').getBoundingClientRect(), m = /M\s*(-?[\d.]+)[ ,]+(-?[\d.]+)/.exec(c.getAttribute('d')); return { x: +m[1] + vp.left, y: +m[2] + vp.top }; });
+        assert.ok(Math.abs(inizio.x - anc.x) < 2 && Math.abs(inizio.y - anc.y) < 2, 'il cavo parte dal punto d\'attacco dell\'ingresso: ' + JSON.stringify([inizio, anc]));
+
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('telaio modulare: la sezione «Slot» dai 2U, schede dichiarate a mano con porte VERE numerate di seguito, disposizione a coppie (anche in banchi), supervisor accanto alla grata, un cavo ferma lo spostamento, un modello a catalogo non toglie le porte', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 1500 } });
+      let id = null;
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => {
+          const st = _buildDefaultState();
+          st.racks = [{ id: 'r1', name: 'Rack 1', sizeU: 24 }]; st.currentRack = 'r1';
+          const mk = (nid, type, name, u, sz, ports) => ({ id: nid, type, name, rackId: 'r1', rackU: u, sizeU: sz, ports });
+          st.nodes = [mk('sw1', 'switch', 'CORE-1', 3, 6, 0), mk('sw2', 'switch', 'SW-24', 1, 1, 24), mk('srv1', 'server', 'SRV-1', 20, 2, 2), mk('sw3', 'switch', 'EDGE-2U', 10, 2, 8)];
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Telaio prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
+        await p.waitForTimeout(500);
+        const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
+        const apri = () => p.evaluate(() => { const d = document.querySelector('[data-section="chassis"]'); if (d) d.open = true; });
+        const sezione = async (nid) => { await p.evaluate((x) => { selType = 'node'; selId = x; window._propsExplicit = true; renderProps(); }, nid); await apri(); return (await p.locator('[data-section="chassis"]').count()) === 1; };
+        const aggiungi = async () => { await apri(); await p.click('[data-act="chassis-add"]'); await p.waitForTimeout(250); await apri(); };
+        const campo = async (i, f, v) => { await apri(); const sel = '[data-sindex="' + i + '"][data-sfield="' + f + '"]'; if (f === 'kind' || f === 'media') await p.selectOption(sel, v); else { await p.fill(sel, String(v)); await p.press(sel, 'Tab'); } await p.waitForTimeout(250); await apri(); };
+        const alRack = async () => { await p.evaluate(() => { selType = null; selId = null; window._propsExplicit = false; switchRightTab('rack'); renderAll(); }); await p.waitForTimeout(400); };
+        const box = (pid) => p.locator('.rack-device[data-id="sw1"] [data-pid="' + pid + '"]').boundingBox();
+        // tutte le porte di uno slot stanno dentro la cornice dello slot (il disegno non esce dalla scheda)
+        const dentroSlot = async (n) => {
+          const s = await p.locator('.rack-device[data-id="sw1"] .chassis-slot[data-slot="' + n + '"]').boundingBox();
+          const bs = await p.locator('.rack-device[data-id="sw1"] .chassis-slot[data-slot="' + n + '"] [data-pid]').evaluateAll((els) => els.map((e) => { const b = e.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }));
+          return bs.length > 0 && bs.every(([x, y, w, h]) => x >= s.x - 0.5 && y >= s.y - 0.5 && x + w <= s.x + s.width + 0.5 && y + h <= s.y + s.height + 0.5);
+        };
+
+        // LA SEZIONE: solo per gli apparati di rete dai 2U in su (un 1U e un server no)
+        assert.equal(await sezione('sw2'), false, 'su un 1U non compare');
+        assert.equal(await sezione('srv1'), false, 'su un server non compare');
+        assert.equal(await sezione('sw1'), true, 'su un 6U compare');
+        assert.equal(await sezione('sw3'), true, 'su un 2U compare');
+
+        // un apparato con porte già CABLATE non passa agli slot (quelle porte sparirebbero dal frontale): si dice e non si tocca
+        await p.evaluate(() => { state.links.push({ id: 'L0', src: 'sw3-1', dst: 'srv1-2' }); renderAll(); });
+        await sezione('sw3'); await p.click('[data-act="chassis-add"]'); await p.waitForTimeout(250);
+        let n3 = await nodo('sw3');
+        assert.equal(n3.chassis, undefined, 'con un cavo sulle porte il primo slot non nasce');
+        assert.equal(n3.ports, 8, 'e le porte restano');
+        await p.evaluate(() => { state.links = state.links.filter((l) => l.id !== 'L0'); renderAll(); });
+
+        // IL TELAIO: 4 slot dichiarati a mano → 74 porte vere (24 + 48 + 2) e una lastra
+        await sezione('sw1');
+        await aggiungi(); await campo(0, 'ports', 24); await campo(0, 'media', 'sfp'); await campo(0, 'label', 'X9400-LC-24XY');
+        await aggiungi(); await campo(1, 'ports', 48); await campo(1, 'media', 'rj45');
+        await aggiungi(); await campo(2, 'kind', 'supervisor'); await campo(2, 'ports', 2); await campo(2, 'media', 'sfp');
+        await aggiungi(); await campo(3, 'kind', 'blank');
+        let n1 = await nodo('sw1');
+        assert.equal(n1.ports, 74, '`node.ports` è la somma delle porte degli slot');
+        assert.deepEqual(n1.chassis.slots.map((s) => [s.kind, s.ports, s.media, s.label]), [['card', 24, 'sfp', 'X9400-LC-24XY'], ['card', 48, 'rj45', ''], ['supervisor', 2, 'sfp', ''], ['blank', 0, '', '']]);
+        assert.match(await p.evaluate(() => document.querySelector('[data-section="chassis"]').textContent), /1.{1,3}24/, 'la scheda dice quali porte ha');
+
+        // IL FRONTALE (uno sopra l'altro): porte vere, tutte dentro la loro scheda, a coppie con le dispari sopra
+        await alRack();
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] [data-pid]').count(), 74, 'le 74 porte sono disegnate');
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] .chassis-slot').count(), 4);
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] .chassis-slot.chassis-blank .chassis-screw').count(), 2, 'la lastra ha le sue due viti');
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] .chassis-slot.chassis-blank [data-pid]').count(), 0, 'e nessuna porta');
+        for (const s of [1, 2, 3]) assert.equal(await dentroSlot(s), true, 'slot ' + s + ': le porte stanno dentro la scheda (anche le 48)');
+        const [b1, b2, b3] = [await box('sw1-1'), await box('sw1-2'), await box('sw1-3')];
+        assert.ok(Math.abs(b1.x - b2.x) < 1 && b2.y > b1.y + 4, 'la 1 sta sopra la 2');
+        assert.ok(Math.abs(b1.y - b3.y) < 1 && b3.x > b1.x + 4, 'e la 3 accanto alla 1, sulla stessa riga');
+        assert.equal(await p.locator('.chassis-slot[data-slot="2"] .port-num').evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').length), 48, 'sulle 48 porte i numeri ci sono');
+        assert.equal(await p.locator('.chassis-slot[data-slot="1"] .rack-port-unit.uplink').count(), 24, 'le porte SFP hanno la gabbia argento');
+        assert.equal(await p.locator('.chassis-slot[data-slot="2"] .rack-port-unit.uplink').count(), 0, 'quelle RJ-45 no');
+        assert.match(await p.locator('.rack-device[data-id="sw1"] [data-pid="sw1-30"]').getAttribute('title'), /2.*6.*30/, 'la porta 30 si dice: slot 2, porta 6, n° 30');
+        assert.equal(await p.locator('.chassis-slot[data-slot="1"] .port-num >> nth=23').textContent(), '24', 'il numero stampato è quello della scheda');
+        // il supervisor: le sue porte accanto alla leva, MAI sopra la grata d'aria
+        const sp = await box('sw1-73'), grata = await p.locator('.chassis-slot[data-slot="3"] .chassis-vents').boundingBox();
+        assert.ok(sp.x + sp.width <= grata.x, 'le porte del supervisor stanno a sinistra della grata');
+
+        // UN CAVO sulla porta 30 (slot 2): cambiare le porte dello slot 1 o toglierlo è RIFIUTATO, niente si sposta
+        await p.evaluate(() => { state.links.push({ id: 'L1', src: 'sw1-30', dst: 'srv1-1' }); renderAll(); });
+        await sezione('sw1'); await campo(0, 'ports', 20);
+        assert.equal((await nodo('sw1')).chassis.slots[0].ports, 24, 'con un cavo più avanti le porte dello slot 1 non cambiano');
+        assert.match(await p.evaluate(() => document.body.innerText), /30/, 'e si dice quale porta si muoverebbe');
+        await apri(); await p.click('[data-act="chassis-del"][data-sindex="0"]'); await p.waitForTimeout(250);
+        assert.equal((await nodo('sw1')).chassis.slots.length, 4, 'togliere lo slot 1 è rifiutato per lo stesso motivo');
+        // un cavo DENTRO la parte che non si muove non ferma niente: aggiungere porte allo slot 3 sposta solo ciò che viene dopo (nulla)
+        await campo(2, 'ports', 4);
+        assert.equal((await nodo('sw1')).ports, 76, 'allo slot 3 si possono aggiungere porte: nessun cavo dopo');
+        await campo(2, 'ports', 2);
+        await p.evaluate(() => { state.links = state.links.filter((l) => l.id !== 'L1'); renderAll(); });
+        await campo(0, 'ports', 20);
+        assert.equal((await nodo('sw1')).ports, 70, 'senza il cavo si può: 20 + 48 + 2');
+        await campo(0, 'ports', 24);
+        assert.equal((await nodo('sw1')).ports, 74);
+
+        // SLOT AFFIANCATI: banchi a due colonne (dispari | pari), bilanciati, dentro la scheda; le porte del supervisor in alto, sopra la grata MAI
+        await apri(); await p.selectOption('[data-change="chassis-axis"]', 'v'); await p.waitForTimeout(300);
+        await alRack();
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] .chassis-slots.chassis-v').count(), 1);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.rack-device[data-id="sw1"] .chassis-slot[data-slot]')].map((s) => [...s.querySelectorAll('.chassis-bank')].map((b) => b.querySelectorAll('[data-pid]').length))), [[12, 12], [16, 16, 16], [2], []], '24 → 12+12, 48 → 16+16+16, supervisor 2');
+        assert.equal(await p.locator('.chassis-slot .chassis-ports.dense').count(), 0, 'fino a 48 porte i numeri si leggono');
+        assert.equal(await p.locator('.chassis-slot[data-slot="2"] .port-num').evaluateAll((els) => els.filter((e) => getComputedStyle(e).display !== 'none').length), 48, 'anche sulle 48 porte (affiancati)');
+        for (const s of [1, 2, 3]) assert.equal(await dentroSlot(s), true, 'verticale, slot ' + s + ': le porte stanno dentro la scheda');
+        const [v1, v2, v3, v13] = [await box('sw1-1'), await box('sw1-2'), await box('sw1-3'), await box('sw1-13')];
+        assert.ok(Math.abs(v1.y - v2.y) < 1 && v2.x > v1.x + 4, 'la coppia 1|2 sta sulla stessa riga: dispari a sinistra');
+        assert.ok(Math.abs(v1.x - v3.x) < 1 && v3.y > v1.y + 4, 'la 3 sotto la 1: si scende a coppie');
+        assert.ok(v13.x > v2.x + 4 && Math.abs(v13.y - v1.y) < 1, 'il secondo banco comincia dalla 13, in alto come il primo');
+        const sv = await box('sw1-73'), gv = await p.locator('.chassis-slot[data-slot="3"] .chassis-vents').boundingBox();
+        assert.ok(sv.y + sv.height <= gv.y, 'verticale: le porte del supervisor stanno sopra la grata, non dentro');
+
+        // «APPLICA MODELLO»: un modello senza porte proprie (telaio a catalogo) cambia marca e modello, NON le porte degli slot
+        await sezione('sw1');
+        const dopo = await p.evaluate(async () => {
+          const input = document.querySelector('[data-change="apply-device-type"]');
+          if (!input) return { errore: 'input «Applica modello» assente' };
+          input.value = 'Cisco Nexus 9508'; input.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((resolve) => requestAnimationFrame(resolve));
+          const n = nodeById('sw1');
+          return { model: n.model, brand: n.brand, ports: n.ports, slots: n.chassis && n.chassis.slots.length };
+        });
+        assert.ok(!dopo.errore, dopo.errore || '');
+        assert.deepEqual([dopo.brand, dopo.model, dopo.ports, dopo.slots], ['Cisco', 'Nexus 9508', 74, 4], 'il modello cambia nome, le 74 porte dichiarate restano');
+
+        // dopo il modello il frontale disegna ancora tutto
+        await alRack();
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] [data-pid]').count(), 74, 'dopo il modello le porte sono ancora tutte disegnate');
+        assert.equal(await p.locator('.rack-device[data-id="sw1"] .chassis-slot').count(), 4);
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('modulo inserito: il campo compare solo dove c\'e\' un alloggiamento — su OGNI tipo di apparato, e coincide col frontale — si dichiara, parla col cavo, vale per telaio e combo', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 1250 } });
+      let id = null;
+      const errs = []; p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 200)));
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        // un apparato per OGNI tipo (tranne piani e stanze), 6 porte e un frontale con 2 alloggiamenti in coda; piu' quattro apparati per i flussi
+        id = await p.evaluate(async () => {
+          const tipi = Object.keys(TYPES).filter((k) => !(TYPES[k].isFloor && !TYPES[k].hasIP && !TYPES[k].isPassive));
+          const st = _buildDefaultState(); st.racks = []; st.nodes = []; st.links = [];
+          let rackNo = 0, used = 99;
+          const posto = (sz) => { if (used + sz > 42) { rackNo++; st.racks.push({ id: 'r' + rackNo, name: 'Rack ' + rackNo, sizeU: 42 }); used = 0; } const u = used + 1; used += sz; return { rackId: 'r' + rackNo, rackU: u, sizeU: sz }; };
+          const SFP = { separateSfp: true, sfpCount: 2 };
+          for (const k of tipi) { const n = { id: 't_' + k, type: k, name: k, ports: 6, frontPanel: Object.assign({}, SFP) }; if (TYPES[k].isRack) Object.assign(n, posto(TYPES[k].sizeU || 1)); st.nodes.push(n); }
+          st.nodes.push(Object.assign({ id: 'xA', type: 'switch', name: 'ZA', ports: 6, frontPanel: Object.assign({}, SFP) }, posto(1)));
+          st.nodes.push(Object.assign({ id: 'xB', type: 'switch', name: 'ZB', ports: 6, frontPanel: Object.assign({}, SFP) }, posto(1)));
+          st.nodes.push(Object.assign({ id: 'xC', type: 'switch', name: 'ZC', ports: 6, chassis: { axis: 'h', slots: [{ kind: 'card', label: '', ports: 4, media: 'rj45' }, { kind: 'card', label: '', ports: 2, media: 'sfp' }] } }, posto(2)));
+          st.nodes.push(Object.assign({ id: 'xD', type: 'switch', name: 'ZD', ports: 4, frontPanel: { sharedMediaSlots: [{ start: 3, count: 1, media: ['copper', 'fiber'] }] } }, posto(1)));
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Modulo inserito prova', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 15000 });
+        await p.waitForTimeout(800);
+        const idOf = await p.evaluate(() => Object.fromEntries(state.nodes.map((n) => [n.name, n.id])));   // i nodi si rinominano al caricamento: si cercano per nome
+        const campo = (pid) => p.evaluate((x) => { selType = 'port'; selId = x; window._propsExplicit = true; switchRightTab('props'); renderProps(); return !!document.querySelector('select[data-change="port-transceiver"]'); }, pid);
+        const porteCon = async (nid, quante) => { const o = []; for (let i = 1; i <= quante; i++) if (await campo(nid + '-' + i)) o.push(i); return o; };
+        const scegli = async (pid, v) => { await campo(pid); await p.selectOption('select[data-change="port-transceiver"]', v); await p.waitForTimeout(250); };
+        const porta = (pid) => p.evaluate((x) => JSON.parse(JSON.stringify(state.ports[x] || {})), pid);
+        const testo = (sel) => p.evaluate((s) => [...document.querySelectorAll(s)].map((e) => e.textContent.trim()).join(' | '), sel);
+
+        // 1) OGNI tipo di apparato: il campo sta sulle porte-alloggiamento e solo su quelle
+        const tipi = await p.evaluate(() => Object.keys(TYPES).filter((k) => !(TYPES[k].isFloor && !TYPES[k].hasIP && !TYPES[k].isPassive)));
+        assert.ok(tipi.length >= 35, 'si provano tutti i tipi: ' + tipi.length);
+        const campoSu = {};
+        for (const k of tipi) campoSu[k] = await porteCon(idOf[k], 6);
+        // quali porte il frontale disegna come alloggiamento (bordo argento), rack per rack
+        const fronte = {};
+        for (const rid of await p.evaluate(() => state.racks.map((r) => r.id))) {
+          await p.evaluate((r) => { state.currentRack = r; selType = null; selId = null; window._propsExplicit = false; switchRightTab('rack'); renderAll(); }, rid); await p.waitForTimeout(350);
+          Object.assign(fronte, await p.evaluate(() => { const o = {}; document.querySelectorAll('#rack-chassis .rack-device').forEach((d) => { o[d.dataset.id] = [...new Set([...d.querySelectorAll('.rack-port-unit.uplink [data-pid]')].map((e) => +e.dataset.pid.split('-').pop()))].sort((a, b) => a - b); }); return o; }));
+        }
+        const SENZA_MODULI = ['wallport', 'panelboard', 'patchpanel', 'fiberdrawer', 'blankpanel', 'cablemanager', 'ups', 'pdu', 'ats'];   // passivi: un foro per un modulo non c'e'
+        const CON_MODULI = ['switch', 'router', 'firewall', 'server', 'hypervisor', 'nas', 'kvm', 'pbx', 'consolesvr', 'wlanctrl', 'nvr', 'sdwan', 'vpncon', 'customrack', 'mediaconv'];
+        for (const k of CON_MODULI) { assert.ok(tipi.includes(k), 'tipo ' + k + ' in catalogo'); assert.deepEqual(campoSu[k], [5, 6], k + ': il campo sulle due porte SFP e su nessun\'altra'); assert.deepEqual(fronte[idOf[k]], [5, 6], k + ': il frontale disegna lo stesso alloggiamento'); }
+        for (const k of tipi) {
+          if (SENZA_MODULI.includes(k) || !CON_MODULI.includes(k)) assert.deepEqual(campoSu[k], [], k + ': nessun campo (passivo, o un endpoint)');
+          if (CON_MODULI.includes(k)) assert.deepEqual(campoSu[k], fronte[idOf[k]], k + ': il campo coincide con le porte che il frontale disegna come alloggiamento');
+        }
+
+        // 2) si dichiara, si ripulisce, rifiuta cio' che non e' del vocabolario
+        const A = idOf.ZA, B = idOf.ZB;
+        await scegli(A + '-5', 'fiber');
+        assert.equal((await porta(A + '-5')).transceiver, 'fiber');
+        assert.match(await p.evaluate((x) => (document.querySelector('.rack-device [data-pid="' + x + '"]') || {}).title || '', A + '-5'), /(modulo in fibra|fibre module)/, 'il modulo dichiarato esce anche sul LED');
+        assert.equal(await p.locator('select[data-change="port-transceiver"].ovr').count(), 1, 'un campo dichiarato e\' marcato come tale');
+        await scegli(A + '-5', '');
+        assert.equal('transceiver' in (await porta(A + '-5')), false, 'tornare a «non indicato» toglie il campo: mai un valore vuoto scritto');
+        await campo(A + '-5');
+        await p.evaluate(() => { const s = document.querySelector('select[data-change="port-transceiver"]'); const o = document.createElement('option'); o.value = 'sfp-inventato'; s.appendChild(o); s.value = 'sfp-inventato'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+        await p.waitForTimeout(250);
+        assert.equal('transceiver' in (await porta(A + '-5')), false, 'un valore fuori vocabolario non entra nei dati');
+
+        // 3) il cavo SUGGERISCE e CONFRONTA, non scrive
+        await p.evaluate(([a, b]) => { state.links.push({ id: 'LX', src: a + '-5', dst: b + '-5', medium: 'copper' }); renderAll(); }, [A, B]);
+        await campo(A + '-5');
+        assert.match(await testo('.prop-hint'), /(Dal cavo|From the cable): (rame|copper)/i, 'senza dichiarazione: «Dal cavo: rame»');
+        assert.equal('transceiver' in (await porta(A + '-5')), false, 'il suggerimento non scrive niente');
+        await scegli(A + '-5', 'fiber');
+        assert.equal(await p.locator('.prop-hint.warn').count() >= 1, true, 'fibra dichiarata su un cavo in rame: avviso');
+        await p.evaluate(() => { selType = 'link'; selId = 'LX'; window._propsExplicit = true; renderProps(); });
+        assert.match(await p.evaluate(() => document.body.innerText), /(Modulo e cavo non coincidono|Module and cable do not match)/, 'il pannello del cavo lo dice');
+        await scegli(A + '-5', 'copper');
+        await p.evaluate(() => { selType = 'link'; selId = 'LX'; window._propsExplicit = true; renderProps(); });
+        assert.doesNotMatch(await p.evaluate(() => document.body.innerText), /(Modulo e cavo non coincidono|Module and cable do not match)/, 'd\'accordo: nessun avviso');
+        await scegli(A + '-5', 'empty');
+        assert.equal(await p.locator('.prop-hint.warn').count() >= 1, true, 'un cavo su un alloggiamento dichiarato vuoto: avviso');
+        await p.evaluate(() => { selType = 'link'; selId = 'LX'; window._propsExplicit = true; renderProps(); });
+        assert.match(await p.evaluate(() => document.body.innerText), /(Cavo su un alloggiamento vuoto|Cable on an empty slot)/);
+        await p.evaluate(() => { state.links = state.links.filter((l) => l.id !== 'LX'); renderAll(); });
+        await campo(A + '-5');
+        assert.match(await testo('.prop-hint'), /(l'alloggiamento è libero|the slot is free)/, 'vuoto e senza cavo: l\'alloggiamento e\' libero');
+
+        // 4) un telaio modulare: solo la scheda SFP ha il campo; una porta combo ce l'ha
+        assert.deepEqual(await porteCon(idOf.ZC, 6), [5, 6], 'telaio: le 4 porte RJ-45 no, le 2 della scheda SFP si');
+        await scegli(idOf.ZC + '-6', 'dac');
+        await p.evaluate(() => { selType = null; selId = null; window._propsExplicit = false; switchRightTab('rack'); renderAll(); });
+        await p.waitForTimeout(300);
+        assert.match(await p.evaluate((x) => (document.querySelector('.rack-device [data-pid="' + x + '"]') || {}).title || '', idOf.ZC + '-6'), /DAC/, 'anche sul LED di una scheda del telaio');
+        assert.deepEqual(await porteCon(idOf.ZD, 4), [3], 'una porta combo (stesso foro, rame o fibra)');
+
+        // 5) il dato resta: nell'export portabile il campo e' un dato dichiarato (non una misura)
+        assert.equal((await porta(idOf.ZC + '-6')).transceiver, 'dac');
+        // (il visualizzatore: lo spegne il blocco generico del pannello, provato in test/e2e/viewer-panel.test.js sulla porta SFP)
+
+        assert.deepEqual(errs, [], 'nessun errore in pagina');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('interfacce di servizio (eth0/switch di un firmware Linux): il pannello le ELENCA fuori dalle porte, «Ignora» le spegne, «È una porta» le porta in coda alla lettura, e la scelta resta nel progetto', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+      let id = null;
+      const errs = []; p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 200)));
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);
+        id = await p.evaluate(async () => { const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Servizio prova', state: _buildDefaultState() }) }); return (await r.json()).id; });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 15000 });
+        await p.waitForTimeout(600);
+        const lan = (i) => ({ index: 2 + i, name: 'lan' + i, adminStatus: 1, operStatus: 2, speed: 0, mac: '' });
+        const SERV = [{ index: 2, name: 'eth0', adminStatus: 1, operStatus: 1, speed: 1000, mac: 'bc:cf:4f:d0:41:32' }, { index: 31, name: 'switch', adminStatus: 1, operStatus: 1, speed: 0, mac: 'bc:cf:4f:d0:41:32' }];
+        // la lettura che il «server» restituisce: 4 porte vere + le due di servizio (il lettore le manda a parte)
+        await p.route('**/api/poll', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, hostname: 'SW', interfaces: [1, 2, 3, 4].map(lan), serviceInterfaces: SERV, lags: [], subInterfaces: [] }) }));
+        await p.route('**/api/topology', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, hostname: 'SW', neighbors: [], arpTable: {}, fdbTable: {} }) }));
+        await p.evaluate((serv) => {
+          state = _buildDefaultState(); state = _migrateState(state);
+          state.nodes.length = 0; state.links.length = 0; state.ports = {}; state.racks = [{ id: 'rk1', name: 'R1', sizeU: 12 }]; state.currentRack = 'rk1';
+          state.nodes.push({ id: 'sw3', type: 'switch', name: 'SW3', rackId: 'rk1', rackU: 10, sizeU: 1, ports: 4, ip: '10.0.0.3', integration: { driver: 'snmp-v2c', host: '10.0.0.3', community: 'x' }, snmpStatus: 'ok',
+            serviceInterfaces: serv.map((s) => ({ name: s.name, mac: s.mac, up: true, role: 'service' })) });
+          for (let i = 1; i <= 4; i++) state.ports['sw3-' + i] = { ifName: 'lan' + i };
+          _invalidateIdx(); renderAll(); selType = 'node'; selId = 'sw3'; window._propsExplicit = true; switchRightTab('props'); renderProps();
+        }, SERV);
+        await p.waitForTimeout(400);
+        const stato = () => p.evaluate(() => { const n = state.nodes.find((x) => x.id === 'sw3');
+          return { ports: n.ports, ifs: Object.keys(state.ports).filter((k) => /^sw3-\d+$/.test(k)).sort((a, b) => +a.slice(4) - +b.slice(4)).map((k) => state.ports[k].ifName),
+            roles: n.ifaceRoles || null, servizio: (n.serviceInterfaces || []).map((s) => s.name + ':' + s.role) }; });
+        // ① il riquadro elenca le due, FUORI dalle porte (che sono 4)
+        const box = p.locator('.svcif-box');
+        await box.waitFor({ state: 'visible', timeout: 5000 });
+        const testo = await box.innerText();
+        assert.match(testo, /eth0/); assert.match(testo, /switch/);
+        assert.match(testo, /Interfacce di servizio \(2\)|Service interfaces \(2\)/, 'dice quante sono');
+        assert.deepEqual((await stato()).ifs, ['lan1', 'lan2', 'lan3', 'lan4'], 'non sono porte');
+        // le tre scelte sono quelle giuste, e di partenza «di servizio»
+        const opzioni = await box.locator('select').first().locator('option').allInnerTexts();
+        assert.match(opzioni.join('|'), /(Di servizio|Service)/, `le scelte (erano: ${opzioni.join(' | ')})`);
+        assert.match(opzioni.join('|'), /(È una porta|It is a port)/);
+        assert.match(opzioni.join('|'), /(Ignora|Ignore)/);
+        assert.equal(opzioni.length, 3, `solo le tre scelte, niente «Personalizzato…» (il menu di tutti i pannelli lo aggiunge a ogni select: qui una scelta libera non ha senso). Erano: ${opzioni.join(' | ')}`);
+        // ② «Ignora» eth0: la scelta resta nel progetto, la riga si spegne, le porte non cambiano
+        await box.locator('select[data-ifname="eth0"]').selectOption('ignore');
+        await p.waitForTimeout(300);
+        let s = await stato();
+        assert.deepEqual(s.roles, { eth0: 'ignore' });
+        assert.deepEqual(s.servizio, ['eth0:ignore', 'switch:service']);
+        assert.equal(s.ports, 4);
+        assert.match(await p.locator('.svcif-row').first().getAttribute('style'), /opacity/, 'la riga ignorata è smorzata');
+        // ③ «È una porta» su switch: si rilegge, e diventa la porta 5 — le altre non scalano — e non è più in elenco
+        await box.locator('select[data-ifname="switch"]').selectOption('port');
+        await p.waitForFunction(() => { const n = state.nodes.find((x) => x.id === 'sw3'); return n.ports === 5; }, null, { timeout: 8000 });
+        s = await stato();
+        assert.deepEqual(s.ifs, ['lan1', 'lan2', 'lan3', 'lan4', 'switch'], 'in coda: le porte vere restano dove stavano');
+        assert.deepEqual(s.roles, { eth0: 'ignore', switch: 'port' });
+        assert.deepEqual(s.servizio, ['eth0:ignore'], 'la promossa non e\' piu\' fra quelle di servizio');
+        // ④ Ctrl+Z toglie la scelta (annullabile)
+        assert.deepEqual(errs, [], 'nessun errore di pagina');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('la rotellina sopra un campo numerico CON IL FOCUS non ne cambia il valore (il «numero di porte» diventava 30 da solo e si bloccava a mano alla Verifica); le frecce della tastiera, che sono una scelta, funzionano', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+      let id = null;
+      const errs = []; p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 200)));
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);
+        id = await p.evaluate(async () => { const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Rotella prova', state: _buildDefaultState() }) }); return (await r.json()).id; });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 15000 });
+        await p.waitForTimeout(600);
+        await p.evaluate(() => {
+          state = _buildDefaultState(); state = _migrateState(state);
+          state.nodes.length = 0; state.links.length = 0; state.ports = {}; state.racks = [{ id: 'rk1', name: 'R1', sizeU: 12 }]; state.currentRack = 'rk1';
+          state.nodes.push({ id: 'swr', type: 'switch', name: 'SWR', rackId: 'rk1', rackU: 10, sizeU: 1, ports: 26 });
+          _invalidateIdx(); renderAll(); selType = 'node'; selId = 'swr'; window._propsExplicit = true; switchRightTab('props'); renderProps();
+        });
+        await p.waitForTimeout(400);
+        const campo = p.locator('input[data-nfield="ports"]').first();
+        await campo.scrollIntoViewIfNeeded();
+        const box = await campo.boundingBox();
+        const stato = () => p.evaluate(() => { const n = state.nodes.find((x) => x.id === 'swr'); return { campo: document.querySelector('input[data-nfield="ports"]').value, modello: n.ports, bloccato: !!n.portsManual }; });
+        // ① la rotellina sul campo SENZA focus scorre il pannello e basta
+        await p.mouse.move(box.x + 10, box.y + 8); await p.mouse.wheel(0, -300); await p.waitForTimeout(150);
+        assert.deepEqual(await stato(), { campo: '26', modello: 26, bloccato: false }, 'senza focus non cambia');
+        // ② col focus: quattro tacche NON cambiano il campo, e il clic su «Verifica» (che gli toglie il focus) non scrive niente nel modello
+        await campo.click(); await p.waitForTimeout(100);
+        for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, -100); await p.waitForTimeout(60); }
+        await p.evaluate(() => { const b = document.getElementById('btn-drift'); if (b) b.focus(); });
+        await p.waitForTimeout(250);
+        assert.deepEqual(await stato(), { campo: '26', modello: 26, bloccato: false }, 'col focus la rotellina non cambia il campo, e il modello non si blocca a mano');
+        // ③ le frecce della tastiera sono una scelta: cambiano il campo e, uscendo, il modello (e lo bloccano, come ogni valore scritto a mano)
+        await campo.click(); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(80);
+        await p.evaluate(() => { const b = document.getElementById('btn-drift'); if (b) b.focus(); });
+        await p.waitForTimeout(250);
+        assert.deepEqual(await stato(), { campo: '27', modello: 27, bloccato: true }, 'la freccia su resta una scelta valida');
+        assert.deepEqual(errs, [], 'nessun errore di pagina');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
+    await t.test('Salute interfacce conta le PORTE: le interfacce «di servizio» (anche ignorate) e le logiche non entrano (uno switch da 26 porte ne mostrava 30)', async () => {
+      // /api/poll e /api/poll-health si recitano (window.fetch): l'apparato manda 4 porte + eth0 + switch + switch.1. Il progetto sa che eth0/switch sono di
+      // servizio (una ignorata) e che switch.1 e' una porta LOGICA: la salute dice 4.
+      const r = await page.evaluate(async () => {
+        setLang('it');
+        state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+        state.nodes.length = 0; state.links.length = 0; state.ports = {};
+        state.nodes.push({ id: 'swq', type: 'switch', name: 'SWQ', x: 100, y: 100, ports: 4, ip: '10.8.8.20', integration: { driver: 'snmp-v2c', host: '10.8.8.20', community: 'x' },
+          serviceInterfaces: [{ name: 'eth0', mac: 'bc:cf:4f:d0:41:32', up: true, role: 'ignore' }, { name: 'switch', mac: 'bc:cf:4f:d0:41:32', up: true, role: 'service' }] });
+        for (let i = 1; i <= 4; i++) state.ports['swq-' + i] = { ifName: 'lan' + i };
+        state.ports['swq-logical-32'] = { ifName: 'switch.1', logical: true };
+        if (typeof _invalidateIdx === 'function') _invalidateIdx();
+        const nomi = ['lan1', 'lan2', 'lan3', 'lan4', 'eth0', 'switch', 'switch.1'];
+        const rows = nomi.map((n) => ({ ifName: n, oper: 1, admin: 1, inErrors: 0, outErrors: 0, inDiscards: 0, outDiscards: 0, fcs: 0, disc: 0 }));
+        const orig = window.fetch;
+        window.fetch = (url, opts) => {
+          const u = String(url);
+          if (u.includes('/api/poll-health')) return Promise.resolve({ json: () => Promise.resolve({ ok: true, at: Date.now(), upCs: 1000000, rows }) });
+          if (u.includes('/api/poll')) return Promise.resolve({ json: () => Promise.resolve({ ok: true, hostname: 'h', system: { sysDescr: 'x' }, interfaces: [] }) });
+          return orig(url, opts);
+        };
+        try { await pollAllSNMP({ silent: true, dataOnly: true }); } finally { window.fetch = orig; }
+        selType = 'node'; selId = 'swq'; window._propsExplicit = true; renderProps();
+        const d = document.querySelector('details[data-section="if-health"]');
+        return { testo: d ? d.textContent : 'NESSUNA SCHEDA' };
+      });
+      const m = /Prima lettura di (\d+) interfacce|First reading of (\d+) interfaces/.exec(r.testo);
+      assert.ok(m, 'la scheda dice quante interfacce ha letto: ' + r.testo.slice(0, 200));
+      assert.equal(Number(m[1] || m[2]), 4, 'solo le 4 porte: eth0, switch (di servizio) e switch.1 (logica) non contano');
+    });
+
+    await t.test('un apparato a UNA porta ha UN cavo: dopo uno spostamento e con una telecamera dietro uno switch non gestito il Sync ne lascia uno, la scheda sopra l\'apparato dice una porta sola, i progetti che il difetto l\'hanno si sistemano all\'apertura (e un telefono col PC dietro ne tiene due)', async () => {
+      const p = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+      let id = null;
+      const errs = []; p.on('pageerror', (e) => errs.push(String(e.message).slice(0, 200)));
+      try {
+        await p.goto(srv.baseURL, { waitUntil: 'load' });
+        await p.waitForFunction(() => { try { return typeof renderAll === 'function' && Array.isArray(state.nodes) && document.querySelectorAll('[data-pid]').length > 3; } catch (e) { return false; } }, null, { timeout: 20000 });
+        await p.waitForTimeout(1500);   // dopo il primo disegno: il progetto di avvio sostituirebbe quello aperto da noi
+        id = await p.evaluate(async () => { const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Un cavo prova', state: _buildDefaultState() }) }); return (await r.json()).id; });
+        await p.evaluate((i) => loadProject(i), id);
+        await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 15000 });
+        await p.waitForTimeout(600);
+        // la tabella FDB che lo switch «risponde»: lo Shield e' sulla lan14 (prima stava sulla lan13), le due telecamere sulla lan24 (con loro: 2 MAC), la stampante sulla lan6
+        await p.route('**/api/topology', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, hostname: 'sw3', neighbors: [], arpTable: {}, fdbTable: {
+          'AA:BB:CC:00:00:01': 'lan14', 'AA:BB:CC:00:00:11': 'lan24', 'AA:BB:CC:00:00:12': 'lan24', 'AA:BB:CC:00:00:21': 'lan6' } }) }));
+        const monta = () => p.evaluate(() => {
+          state = _buildDefaultState(); state = _migrateState(state);
+          state.nodes.length = 0; state.links.length = 0; state.ports = {}; state.racks = [{ id: 'rk1', name: 'R1', sizeU: 12 }]; state.currentRack = 'rk1';
+          const sw = (nid, name, u, extra) => Object.assign({ id: nid, type: 'switch', name, rackId: 'rk1', rackU: u, sizeU: 1, ports: 28 }, extra || {});
+          state.nodes.push(sw('sw3', 'SW3', 10, { ip: '10.0.0.3', integration: { driver: 'snmp-v2c', community: 'x' }, snmpStatus: 'ok' }), sw('sw9', 'SW9-NON-GESTITO', 8, { ports: 8 }));
+          const ep = (nid, type, name, mac, x) => ({ id: nid, type, name, mac, ip: '10.0.0.' + (50 + state.nodes.length), ports: 1, x, y: 200 });
+          state.nodes.push(ep('tv1', 'tv', 'SHIELD', 'AA:BB:CC:00:00:01', 150), ep('cam1', 'webcam', 'IPC-1', 'AA:BB:CC:00:00:11', 300), ep('cam2', 'webcam', 'IPC-2', 'AA:BB:CC:00:00:12', 450), ep('prn1', 'printer', 'PRN', 'AA:BB:CC:00:00:21', 600),
+            ep('voip1', 'voip', 'TEL', 'AA:BB:CC:00:00:31', 750));
+          for (let i = 1; i <= 28; i++) state.ports['sw3-' + i] = { ifName: 'lan' + (i - 1) };
+          // il cavo VECCHIO dello Shield (porta 14 = lan13), le telecamere gia' attaccate dalla persona allo switch non gestito, la stampante a mano su un'altra porta,
+          // un telefono (passante: due cavi per costruzione, anche dedotti)
+          state.links.push({ id: 'old', src: 'sw3-14', dst: 'tv1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 },
+            { id: 'seg1', src: 'cam1-1', dst: 'sw9-2', autoLinked: true, protocol: 'FDB-SEGMENT', confidence: 0.7 },
+            { id: 'seg2', src: 'cam2-1', dst: 'sw9-3', autoLinked: true, protocol: 'FDB-SEGMENT', confidence: 0.7 },
+            { id: 'man', src: 'sw3-9', dst: 'prn1-1' },
+            { id: 'v1', src: 'sw3-20', dst: 'voip1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 }, { id: 'v2', src: 'sw3-21', dst: 'voip1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 });
+          _invalidateIdx(); renderAll();
+        });
+        const cavi = () => p.evaluate(() => {
+          const nome = (pid) => { const n = state.nodes.find((x) => pid.startsWith(x.id + '-')); return n ? n.name + ':' + pid.slice(n.id.length + 1) : pid; };
+          return Object.fromEntries(['SHIELD', 'IPC-1', 'IPC-2', 'PRN', 'TEL'].map((nm) => { const id = (state.nodes.find((x) => x.name === nm) || {}).id; return [nm, state.links.filter((l) => l.src.startsWith(id + '-') || l.dst.startsWith(id + '-')).map((l) => nome(l.src.startsWith(id + '-') ? l.dst : l.src) + '[' + (l.autoLinked ? l.protocol : 'manuale') + ']').sort()]; }));
+        });
+        const ATTESO = { SHIELD: ['SW3:15[MAC]'], 'IPC-1': ['SW9-NON-GESTITO:2[FDB-SEGMENT]'], 'IPC-2': ['SW9-NON-GESTITO:3[FDB-SEGMENT]'], PRN: ['SW3:9[manuale]'], TEL: ['SW3:20[MAC]', 'SW3:21[MAC]'] };
+        await monta();
+        assert.deepEqual(await cavi(), Object.assign({}, ATTESO, { SHIELD: ['SW3:14[MAC]'] }));
+
+        // 1) IL SYNC VERO, con la FDB finta: lo Shield passa alla porta 15 (il vecchio cavo SPARISCE), le telecamere restano dietro lo switch non gestito
+        //    (nessun cavo MAC a monte), la stampante resta a mano, il telefono tiene i suoi due cavi.
+        const sync1 = await p.evaluate(async () => { const x = await _autoDiscoverLinks(); return { created: x.created, pruned: x.pruned, motivi: x.diag && x.diag.endpointReasons }; });
+        assert.deepEqual(await cavi(), ATTESO, 'un cavo per endpoint: ' + JSON.stringify(sync1));
+        assert.equal(sync1.created, 1, 'nasce solo il cavo nuovo dello Shield');
+        assert.equal(sync1.pruned, 1, 'e il vecchio si conta fra i tolti');
+        // un secondo giro non cambia niente (nessun cavo nasce per essere subito tolto)
+        const sync2 = await p.evaluate(async () => { const x = await _autoDiscoverLinks(); return { created: x.created, pruned: x.pruned }; });
+        assert.deepEqual([sync2.created, sync2.pruned], [0, 0], 'il Sync e\' stabile');
+        assert.deepEqual(await cavi(), ATTESO);
+
+        // 2) LA SCHEDA sopra l'apparato: «Collegato a» una porta sola
+        await p.evaluate(() => { switchRightTab('rack'); selType = null; selId = null; renderAll(); });
+        await p.hover('.floor-node[data-id="tv1"]'); await p.waitForTimeout(700);
+        const scheda = await p.evaluate(() => ({ on: !!document.querySelector('#floor-tip.ftip-on'), peers: [...document.querySelectorAll('#floor-tip .ftip-peers .ftip-v')].map((e) => e.textContent.trim()) }));
+        assert.equal(scheda.on, true, 'la scheda compare');
+        assert.equal(scheda.peers.length, 1, 'una porta sola: ' + JSON.stringify(scheda.peers));
+        assert.match(scheda.peers[0], /SW3/);
+        await p.mouse.move(5, 5); await p.waitForTimeout(200);
+
+        // 2a) TORNATO INDIETRO: lo Shield e' di nuovo sulla porta di prima (lan13 = porta 14). Vince la lettura di OGGI, anche se il suo cavo e' il piu' vecchio della lista
+        await p.route('**/api/topology', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, hostname: 'sw3', neighbors: [], arpTable: {}, fdbTable: { 'AA:BB:CC:00:00:01': 'lan13' } }) }));
+        await p.evaluate(() => { state.links = state.links.filter((l) => l.dst !== 'tv1-1'); state.links.push({ id: 'a', src: 'sw3-14', dst: 'tv1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 }, { id: 'b', src: 'sw3-15', dst: 'tv1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 }); _invalidateIdx(); });
+        await p.evaluate(async () => { await _autoDiscoverLinks(); });
+        assert.deepEqual((await cavi()).SHIELD, ['SW3:14[MAC]'], 'tornato indietro: resta il cavo della porta 14, riletto adesso');
+
+        // 2c) il motore lato server PROPONE un cavo MAC per la stampante (che ha un cavo scritto a mano) e per una telecamera (che sta dietro lo switch non gestito, scelta della persona):
+        //     non nasce — e non nasce nemmeno per essere tolto subito (niente cavi creati e potati nello stesso giro)
+        await p.route('**/api/topology', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, hostname: 'sw3', neighbors: [], arpTable: {}, fdbTable: {},
+          suggestedLinks: [{ src: 'sw3-6', dst: 'prn1-1', confidence: 0.85, protocol: 'MAC' }, { src: 'sw3-25', dst: 'cam1-1', confidence: 0.8, protocol: 'MAC' }] }) }));
+        const prima2c = await cavi();
+        const s2c = await p.evaluate(async () => { const x = await _autoDiscoverLinks(); return { created: x.created, pruned: x.pruned, motivi: x.diag && x.diag.endpointReasons }; });
+        assert.deepEqual(await cavi(), prima2c, 'la stampante e la telecamera non hanno un cavo in piu\'');
+        assert.deepEqual([s2c.created, s2c.pruned], [0, 0], 'nessun cavo creato e potato nello stesso giro: ' + JSON.stringify(s2c));
+        assert.equal(s2c.motivi['already-cabled'], 2, 'e si dice perche\' (due porte gia\' cablate)');
+
+        // 2b) DUE letture dello STESSO endpoint nello stesso giro (il motore lato server propone due porte, a due confidenze): due cavi nascono, ne resta UNO — quello piu' sicuro —
+        //     e il contatore dice la verita'
+        await p.route('**/api/topology', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, hostname: 'sw', neighbors: [], arpTable: {}, fdbTable: {},
+          suggestedLinks: [{ src: 'sw3-15', dst: 'tv1-1', confidence: 0.85, protocol: 'MAC' }, { src: 'sw4-3', dst: 'tv1-1', confidence: 0.8, protocol: 'MAC' }] }) }));
+        await p.evaluate(() => {
+          state.nodes.push({ id: 'sw4', type: 'switch', name: 'SW4', rackId: 'rk1', rackU: 6, sizeU: 1, ports: 28, ip: '10.0.0.4', integration: { driver: 'snmp-v2c', community: 'x' }, snmpStatus: 'ok' });
+          for (let i = 1; i <= 28; i++) state.ports['sw4-' + i] = { ifName: 'lan' + (i - 1) };
+          state.links = state.links.filter((l) => l.dst !== 'tv1-1' && l.src !== 'tv1-1'); _invalidateIdx(); renderAll();
+        });
+        const due = await p.evaluate(async () => { const x = await _autoDiscoverLinks(); return { created: x.created, shield: state.links.filter((l) => l.dst === 'tv1-1' || l.src === 'tv1-1').length, totale: state.links.length }; });
+        assert.equal(due.shield, 1, 'due switch, un cavo solo per lo Shield: ' + JSON.stringify(due));
+        assert.equal(due.created, 1, 'e il contatore non conta come creato cio\' che e\' stato subito tolto');
+        assert.equal(await p.evaluate(() => state.links.find((l) => l.dst === 'tv1-1' || l.src === 'tv1-1').src), 'sw3-15', 'resta quello piu\' sicuro (0.85)');
+        await p.evaluate(() => { state.nodes = state.nodes.filter((n) => n.id !== 'sw4'); for (let i = 1; i <= 28; i++) delete state.ports['sw4-' + i]; state.links = state.links.filter((l) => !l.src.startsWith('sw4-') && !l.dst.startsWith('sw4-')); state.links.push({ id: 'new', src: 'sw3-15', dst: 'tv1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 }); _invalidateIdx(); renderAll(); });
+
+        // 3) UN PROGETTO CHE IL DIFETTO L'HA GIA': all'apertura i cavi dedotti in piu' si tolgono, e si DICE quanti (il telefono col PC dietro non si tocca)
+        const doppioni = await p.evaluate(async () => {
+          const st = JSON.parse(JSON.stringify(state));
+          st.links.unshift({ id: 'old', src: 'sw3-14', dst: 'tv1-1', autoLinked: true, protocol: 'MAC', confidence: 0.85 });   // lo Shield: il cavo di prima, scritto PRIMA di quello di oggi
+          st.links.push({ id: 'mac1', src: 'cam1-1', dst: 'sw3-25', autoLinked: true, protocol: 'MAC', confidence: 0.8 },
+            { id: 'mac2', src: 'cam2-1', dst: 'sw3-25', autoLinked: true, protocol: 'MAC', confidence: 0.8 });   // le telecamere: la lettura grossolana, scritta DOPO
+          const r = await fetch('/api/projects', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Un cavo doppioni', state: st }) });
+          return (await r.json()).id;
+        });
+        await p.evaluate((i) => loadProject(i), doppioni);
+        await p.waitForFunction((i) => currentProjectId === i, doppioni, { timeout: 15000 });
+        await p.waitForTimeout(800);
+        assert.deepEqual(await cavi(), ATTESO, 'all\'apertura i tre cavi in piu\' sono spariti');
+        assert.match(await p.evaluate(() => document.body.innerText), /(Cavi dedotti doppi tolti: 3|Duplicate deduced cables removed: 3)/, 'e lo si dice');
+        assert.equal(await p.evaluate(() => !!window._isDirty), true, 'il progetto e\' da salvare: la sistemazione non resta solo a video');
+        await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, doppioni).catch(() => {});
+
+        assert.deepEqual(errs, [], 'nessun errore in pagina');
+      } finally {
+        if (id) await p.evaluate(async (i) => { await fetch('/api/projects/' + i, { method: 'DELETE' }); }, id).catch(() => {});
+        await p.close();
+      }
+    });
+
     await t.test('coppia di rack (davanti + dietro): un armadio nel selettore, interruttore Davanti|Dietro, rimandi fra gli strati, creazione, retro aggiunto e scollegato', async () => {
       const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
       const creati = [];
@@ -5261,6 +5938,29 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.deepEqual(s.apparati, ['srv1', 'sw1'], 'lo strato davanti mostra i SUOI apparati, per intero');
         assert.deepEqual(s.icone, ['r1'], 'un segnaposto solo');
         assert.deepEqual(s.menu, { aggiungi: false, scollega: true }, 'una coppia si scollega, non ha un retro da aggiungere');
+
+        // DOVE stanno i due interruttori: F | R (gli STRATI) nella TESTATA, al posto di dove stava la faccia; la FACCIA (Interfacce | Alimentazione) nello spazio BIANCO del rack,
+        // in alto a sinistra, subito sotto la testata e SOPRA il rack (in flusso: non lo copre)
+        const geo = await p.evaluate(() => {
+          const r = (e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
+          const lato = document.getElementById('rack-side-toggle'), faccia = document.getElementById('rack-face-toggle'), v = document.getElementById('rack-viewport'), h = document.querySelector('#rack-viewport .rack-header-floating'), c = document.getElementById('rack-chassis');
+          return { latoInTestata: h.contains(lato), facciaInTestata: h.contains(faccia), facciaNelViewport: v.contains(faccia), lato: r(lato), faccia: r(faccia), v: r(v), h: r(h), c: r(c),
+                   parole: [...faccia.querySelectorAll('button')].map((b) => b.getAttribute('aria-label')), icone: [...faccia.querySelectorAll('button i')].map((i) => i.className), testo: faccia.textContent.trim(),
+                   fondo: getComputedStyle(faccia).backgroundColor, sfocatura: getComputedStyle(faccia).backdropFilter };
+        });
+        assert.equal(geo.latoInTestata, true, 'F | R sta nella testata');
+        assert.equal(geo.facciaInTestata, false, 'la faccia non e\' piu\' nella testata');
+        assert.equal(geo.facciaNelViewport, true, 'ma nel viewport del rack');
+        assert.match(geo.parole.join('|'), /^(Interfacce\|Alimentazione|Interfaces\|Power)$/, 'si chiamano Interfacce | Alimentazione (Interfaces | Power in inglese) — nell\'etichetta, non nel testo');
+        assert.deepEqual(geo.icone, ['fas fa-ethernet', 'fas fa-bolt'], 'due ICONE: la porta di rete e il fulmine');
+        assert.equal(geo.testo, '', 'e nessuna parola scritta sul tasto');
+        const alfa = /\/\s*([0-9.]+)\)\s*$/.exec(geo.fondo) || /,\s*([0-9.]+)\)\s*$/.exec(geo.fondo);
+        assert.ok(alfa && +alfa[1] > 0.3 && +alfa[1] < 0.95, 'il fondo e\' un VELO, non un blocco: ' + geo.fondo);
+        assert.match(geo.sfocatura, /blur/, 'con una sfocatura leggera');
+        assert.ok(geo.faccia.x >= geo.v.x && geo.faccia.x - geo.v.x < 60, 'in alto a SINISTRA: ' + JSON.stringify(geo.faccia));
+        assert.ok(geo.faccia.y >= geo.h.y + geo.h.h - 1 && geo.faccia.y - (geo.h.y + geo.h.h) < 24, 'subito SOTTO la testata: ' + JSON.stringify([geo.faccia, geo.h]));
+        assert.ok(geo.faccia.y + geo.faccia.h <= geo.c.y + 1, 'SOPRA il rack, che parte sotto la barra senza esserne coperto: ' + JSON.stringify([geo.faccia, geo.c]));
+        assert.ok(geo.lato.x > geo.h.x && geo.lato.y >= geo.h.y && geo.lato.y + geo.lato.h <= geo.h.y + geo.h.h + 1, 'F | R dentro la testata: ' + JSON.stringify([geo.lato, geo.h]));
 
         // Davanti → Dietro: cambia lo strato (un rack vero), con i suoi apparati; il selettore resta sull'armadio
         await p.click('[data-act="rack-side"][data-side="rear"]'); await p.waitForTimeout(400);

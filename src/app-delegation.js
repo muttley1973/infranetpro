@@ -158,4 +158,12 @@ export function initDelegation(root) {
     for (const type of Object.keys(_reg)) {
         r.addEventListener(_domEvent[type], (ev) => _dispatch(type, ev.target, ev), !!_capturePhase[type]);
     }
+    // Una rotellina sopra un campo numerico CON IL FOCUS ne cambia il valore (Chrome, Edge): chi scorre il pannello col puntatore sul
+    // campo lo cambia senza accorgersene, e il «change» parte quando il campo perde il focus — per esempio con un clic su «Verifica»,
+    // che e' quando un «numero di porte» e' diventato 30 «da solo» (26 + 4 tacche) e si e' bloccato a mano. Il campo lo lascia PRIMA che
+    // il browser applichi la rotellina: il pannello scorre, il valore resta. Le frecce della tastiera restano: quelle sono una scelta.
+    r.addEventListener('wheel', (ev) => {
+        const a = (typeof document !== 'undefined' ? document : r).activeElement;
+        if (a && a.tagName === 'INPUT' && a.type === 'number' && ev.target === a) a.blur();
+    }, { capture: true, passive: true });
 }

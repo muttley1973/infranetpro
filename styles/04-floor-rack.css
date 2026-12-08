@@ -353,7 +353,7 @@
            di li' e non sa niente. ⚠️ Perche' questa regola arrivi davvero servono i
            `:not(.no-link)` in 10-modern.css, che colora le icone per tipo con selettori
            piu' specifici di questo. */
-        .port.no-link { color:var(--nolink-color); }
+        .port.no-link { color:var(--inactive-color); }
 
         /* Rack devices */
         .rack-device { grid-column:1/-1; width:100%; background:var(--rack-metal); border:1px solid #111; border-left:3px solid var(--inactive-color); border-bottom:2px solid #000; display:flex; align-items:center; justify-content:space-between; padding:2px 6px; color:#ddd; position:relative; cursor:move; box-sizing:border-box; overflow:hidden; }
@@ -781,10 +781,8 @@
            `rgba(210,153,34,…)`: quell'hex e' gia' scritto in tre posti sorvegliati da
            test/porta-senza-link-colore.test.js, e tre copie a mano dentro il CSS sarebbero
            la quarta, quinta e sesta — invisibili a quella guardia. */
-        .port-led.no-link { background:var(--nolink-color); box-shadow:0 0 5px var(--nolink-color); }
-        .port-led.sfp-slot.no-link { background:color-mix(in srgb, var(--nolink-color) 14%, transparent);
-            box-shadow:0 0 4px color-mix(in srgb, var(--nolink-color) 45%, transparent);
-            border-color:color-mix(in srgb, var(--nolink-color) 75%, transparent); }
+        .port-led.no-link { background:var(--inactive-color); box-shadow:none; }
+        .port-led.sfp-slot.no-link { background:transparent; box-shadow:inset 0 0 0 1px rgba(154,165,177,.1); border-color:rgba(154,165,177,.75); }
         /* Nero PIENO, senza anello e senza alone: identica in tutto a una porta non
            attiva, solo di un altro colore. Un contorno chiaro la faceva sembrare
            selezionata, cioe' un'altra cosa; e il bordo degli SFP/MGMT va spento
@@ -874,12 +872,25 @@
            (sagome di lib/power-connector.js) ognuno nel punto scelto, e i cavi fino alle prese del PDU. */
         .rack-face-toggle { display:inline-flex; flex:0 0 auto; border:1px solid var(--panel-border); border-radius:var(--radius-sm); overflow:hidden; }
         .rack-face-toggle[hidden], .rack-menu-item[hidden] { display:none; }
+        /* La FACCIA (Interfacce | Alimentazione) sta nello SPAZIO BIANCO del rack, in alto a sinistra, sotto la testata: una barra IN FLUSSO (il rack parte sotto
+           e non ne e' coperto). Su fondo bianco il comando ha il suo fondo e la sua ombra, come la testata che lo sovrasta. L'interruttore dei due strati
+           (F | R) sta invece nella testata. */
+        .rack-face-bar { position:relative; z-index:19; align-self:flex-start; margin:-4px 0 10px; }
+        /* Due ICONE (le interfacce · l'alimentazione); il nome sta nel suggerimento e nell'etichetta di accessibilita'. Il fondo e' VELATO: quando si sposta o
+           si ingrandisce il rack e gli passa sotto, si vede (un velo scuro e una sfocatura leggera, non un blocco opaco). */
+        .rack-face-bar .rack-face-toggle { background:color-mix(in srgb, var(--surface-2) 68%, transparent); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); box-shadow:0 2px 8px rgba(0,0,0,.22); }
+        .rack-face-bar .rack-face-btn { padding:4px 11px; line-height:1; }
+        .rack-face-bar .rack-face-btn i { font-size:var(--fs-md); }
+        /* Sul velo, l'icona spenta si legge (testo chiaro un po' smorzato) e quella accesa piena: la differenza non sta solo nel fondo. */
+        .rack-face-bar .rack-face-btn { color:color-mix(in srgb, var(--text-main) 72%, transparent); }
+        .rack-face-bar .rack-face-btn.active { color:var(--text-main); }
         .rack-face-btn { background:transparent; color:var(--text-muted); border:none; padding:3px 9px; font-size:var(--fs-md); font-weight:600; cursor:pointer; }
         .rack-face-btn + .rack-face-btn { border-left:1px solid var(--panel-border); }
         .rack-face-btn:hover { color:var(--text-main); }
         .rack-face-btn.active { background:color-mix(in srgb, var(--accent) 22%, transparent); color:var(--text-main); }
         .rack-face-btn:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
         .rear-inlet, .rear-item { position:absolute; transform:translate(-50%, -50%); z-index:3; line-height:0; cursor:grab; touch-action:none; }
+        .rear-anchor { position:absolute; width:2px; height:2px; margin:-1px 0 0 -1px; pointer-events:none; }   /* il punto dove il cavo si attacca dentro la cornice di un alimentatore a modulo */
         .rear-inlet .pc-svg, .rear-item .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }   /* mm × scala del rack: v. lib/power-connector.js */
         .rear-inlet:hover, .rear-item:hover { filter:brightness(1.3); }
         .rear-inlet.dragging, .rear-item.dragging { cursor:grabbing; z-index:60; filter:drop-shadow(0 0 4px var(--accent)); }
@@ -1035,7 +1046,7 @@
         .panel-skin-svg .skin-port, .panel-skin-svg .skin-port * { fill:var(--inactive-color) !important; }
         .panel-skin-svg .skin-port.active, .panel-skin-svg .skin-port.active * { fill:var(--active-color) !important; }
         .panel-skin-svg .skin-port.fault,  .panel-skin-svg .skin-port.fault *  { fill:var(--fault-color) !important; }
-        .panel-skin-svg .skin-port.no-link, .panel-skin-svg .skin-port.no-link * { fill:var(--nolink-color) !important; }
+        .panel-skin-svg .skin-port.no-link, .panel-skin-svg .skin-port.no-link * { fill:var(--inactive-color) !important; }
         .panel-skin-svg .skin-port.admin-down, .panel-skin-svg .skin-port.admin-down * { fill:var(--shut-color) !important; }
         .panel-skin-svg .skin-port:hover,  .panel-skin-svg .skin-port:hover *  { fill:var(--accent) !important; }
         /* Il segno dello spanning-tree (`_skinStpBar`): una LINEA, quindi si colora il tratto e non il
@@ -1089,9 +1100,7 @@
            «senza link» prende lo stesso trattamento dello slot SFP — traslucido, bordo
            tinto, alone — perche' due slot che dicono la stessa cosa non possono dirla
            in due modi; `admin-down` resta pieno e muto, che e' il suo. */
-        .port-led.mgmt-slot.no-link { background:color-mix(in srgb, var(--nolink-color) 14%, transparent);
-            border-color:color-mix(in srgb, var(--nolink-color) 75%, transparent);
-            box-shadow:0 0 4px color-mix(in srgb, var(--nolink-color) 45%, transparent); }
+        .port-led.mgmt-slot.no-link { background:transparent; border-color:rgba(0,212,255,.55); box-shadow:0 0 0 1px rgba(0,212,255,.08); }
         .port-led.mgmt-slot.admin-down { background:var(--shut-color); border-color:var(--shut-color); box-shadow:none; }
         /* Numero sotto cella MGMT: stessa tipografia del .port-num SFP (font-size
            4px) ma colorato ciano per identificare visivamente come MGMT. */
@@ -1116,3 +1125,48 @@
         .rack-ports.rack-ports-sfp-layout.sfp-right.has-mgmt-opposite .rack-ports-main,
         .rack-ports.rack-ports-sfp-layout.sfp-left.has-mgmt-opposite .rack-ports-main { transform:none; }
 
+
+        /* ── TELAIO MODULARE: gli slot dichiarati (lib/chassis.js, src/app-chassis-view.js) ──
+           Gli slot dividono il frontale in parti uguali: uno sopra l'altro (.chassis-h) o affiancati (.chassis-v). Ogni scheda è una cornice con le leve
+           ai lati e DENTRO le porte vere del frontale (le stesse unità di ogni switch). Il numero dello slot sta DENTRO la cornice, piccolo, in alto a sinistra:
+           fuori mangiava 14 px di larghezza a ogni scheda. */
+        .chassis-slots { flex:1 1 auto; align-self:stretch; display:flex; gap:4px; margin:3px 6px; min-width:0; pointer-events:auto; }
+        .chassis-slots.chassis-h { flex-direction:column; }
+        .chassis-slots.chassis-v { flex-direction:row; margin-left:6px; }
+        .chassis-slot { position:relative; flex:1 1 0; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(rgba(0,0,0,.2), rgba(0,0,0,.2)), var(--rack-metal); border:1px solid rgba(255,255,255,.28); border-radius:2px; }
+        /* Corpo in px come `.port-num` (4px): sta nelle coordinate del rack, che si scalano con lo zoom — un token in rem qui non vuol dire niente. */
+        .chassis-no { position:absolute; font-family:var(--font-mono); font-size:6px; font-weight:700; line-height:1; color:rgba(221,221,221,.8); pointer-events:none; user-select:none; }
+        .chassis-h .chassis-no { left:11px; top:2px; }          /* a destra della leva, in alto */
+        .chassis-v .chassis-no { left:6px; top:9px; }           /* sotto la leva in alto, a sinistra */
+        .chassis-slot::before, .chassis-slot::after { content:''; position:absolute; border:1px solid rgba(255,255,255,.3); border-radius:3px; background:rgba(0,0,0,.55); box-sizing:border-box; }
+        .chassis-h .chassis-slot::before, .chassis-h .chassis-slot::after { top:3px; bottom:3px; width:5px; }
+        .chassis-h .chassis-slot::before { left:3px; }
+        .chassis-h .chassis-slot::after { right:3px; }
+        .chassis-v .chassis-slot::before, .chassis-v .chassis-slot::after { left:3px; right:3px; height:5px; }
+        .chassis-v .chassis-slot::before { top:3px; }
+        .chassis-v .chassis-slot::after { bottom:3px; }
+        .chassis-blank { background:linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), var(--rack-metal); }
+        .chassis-blank::before, .chassis-blank::after { display:none; }
+        .chassis-screw { position:absolute; width:5px; height:5px; border-radius:50%; background:rgba(0,0,0,.6); }
+        .chassis-h .chassis-no + .chassis-screw { left:6px; top:calc(50% - 2.5px); }
+        .chassis-h .chassis-screw + .chassis-screw { right:6px; top:calc(50% - 2.5px); }
+        .chassis-v .chassis-no + .chassis-screw { top:6px; left:calc(50% - 2.5px); }
+        .chassis-v .chassis-screw + .chassis-screw { bottom:6px; left:calc(50% - 2.5px); }
+        .chassis-vents { position:absolute; pointer-events:none; }
+        .chassis-h .chassis-vents { left:38%; right:14px; top:22%; bottom:22%; background:repeating-linear-gradient(90deg, rgba(0,0,0,.6) 0 1.4px, transparent 1.4px 3.2px); }
+        .chassis-v .chassis-vents { left:22%; right:22%; top:38%; bottom:10px; background:repeating-linear-gradient(180deg, rgba(0,0,0,.6) 0 1.4px, transparent 1.4px 3.2px); }
+        .chassis-ports { --rack-port-cell:9px; position:relative; display:grid; gap:2px; align-content:center; justify-content:center; max-width:100%; max-height:100%; overflow:hidden; box-sizing:border-box; pointer-events:auto; }
+        /* Le colonne restano da 11px ma SI STRINGONO se la scheda ha tante porte: mai fuori dalla cornice. */
+        .chassis-ports .rack-port-unit { width:auto; min-width:0; max-width:none; }
+        .chassis-h .chassis-ports { grid-auto-flow:column; grid-template-rows:repeat(2, auto); grid-auto-columns:minmax(0, 11px); padding:0 14px; }
+        /* Affiancati: banchi a due colonne (coppie dispari|pari dall'alto), uno accanto all'altro. */
+        .chassis-v .chassis-ports { display:flex; flex-direction:row; align-items:flex-start; justify-content:center; gap:4px; padding:18px 0 10px; }
+        .chassis-bank { display:grid; grid-template-columns:repeat(2, minmax(0, 11px)); gap:2px; min-width:0; }
+        .chassis-ports.dense .chassis-bank { gap:1px; }
+        .chassis-ports.dense { gap:1px; }
+        /* Il supervisor ha le sue porte accanto alla leva (a sinistra, o in alto) e la grata d'aria nel resto: le porte non stanno MAI sopra la grata. */
+        .chassis-h .chassis-supervisor { justify-content:flex-start; }
+        .chassis-h .chassis-supervisor .chassis-ports { padding-left:20px; }
+        .chassis-v .chassis-supervisor { align-items:flex-start; }
+        .chassis-ports .port-led { width:5px; height:5px; }
+        .chassis-ports.dense .port-num { display:none; }

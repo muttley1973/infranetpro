@@ -18,6 +18,7 @@
 const { projectToInventory, projectToLinks } = require('../../lib/api-shape.js');
 const interSite = require('../../lib/inter-site.js');
 const { factValue } = require('../../lib/provenance.js');
+const { normalizeTransceiver } = require('../../lib/port-transceiver.js');
 
 // ── I tetti che tagliano una RELAZIONE ─────────────────────────────────────
 // Tagliare un ELENCO è onesto: chi legge sa di meno, e ogni cosa che sa è vera.
@@ -244,7 +245,8 @@ function _devicePorts(node, state, resolveNode, neighborIndex, nameById, pids) {
     // indirizzi, che leggono `state.ports[pid].ip`).
     const pIp = (p.ip == null ? '' : String(p.ip)).trim();
     const pIp6 = (p.ip6 == null ? '' : String(p.ip6)).trim();
-    const meaningful = neigh.length || name || (vlanRaw != null) || (status && status !== 'unknown') || trunk || p.lagGroup || pIp || pIp6;
+    const tx = normalizeTransceiver(p.transceiver);   // il modulo che la persona DICHIARA nell'alloggiamento (mai dedotto)
+    const meaningful = neigh.length || name || tx || (vlanRaw != null) || (status && status !== 'unknown') || trunk || p.lagGroup || pIp || pIp6;
     if (!meaningful) continue;
     interessanti++;
     if (entries.length >= MAX_PORTE_MOSTRATE) continue;   // si conta comunque: serve il totale
@@ -258,6 +260,7 @@ function _devicePorts(node, state, resolveNode, neighborIndex, nameById, pids) {
       vlan: (vlanRaw != null) ? (Number(vlanRaw) || vlanRaw) : undefined,
       trunk,
       lag: p.lagGroup || undefined,
+      module: tx || undefined,
       poe: (p.snmpPoe != null) ? p.snmpPoe : undefined,
       connectedTo: connectedTo.length ? connectedTo : undefined,
     }));

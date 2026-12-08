@@ -21,7 +21,7 @@ import { selectAndFocusNode } from './app-search-zoom-rack.js';
 import { clampInletPos } from '../lib/power-connector.js';
 import { clampItemPos } from '../lib/rear-items.js';
 import { isTextEditingTarget } from '../lib/undo-history.js';
-import { rackFace, parseInletKey, inletEl } from './app-rear-view.js';
+import { rackFace, parseInletKey, inletEl, cableAnchorEl } from './app-rear-view.js';
 
 const DRAG_THRESHOLD_PX = 4;       // sotto questa distanza un click non è un trascinamento
 let _drag = null;                  // { kind: 'inlet' | 'item', nodeId, index, el, x0, y0, moved, pos }
@@ -176,11 +176,11 @@ function _moveInlet(e){
     if(!(w > 0 && h > 0)) return;
     // Un ingresso resta nei limiti fissi di clampInletPos; console e ventole nell'INTERO disegno dentro il retro (la loro misura vera).
     const fx = (e.clientX - left) / w, fy = (e.clientY - top) / h;
+    // Un alimentatore a modulo (la cornice attorno all'ingresso) è largo come gli altri elementi: ha anche lui l'INTERO disegno dentro.
     let pos;
-    if(d.kind === 'item'){
-        const er = d.el.getBoundingClientRect();
-        pos = clampItemPos(fx, fy, er.width, er.height, w, h);
-    } else pos = clampInletPos(fx, fy);
+    const er = d.el.getBoundingClientRect();
+    if(d.kind === 'item' || d.el.classList.contains('module')) pos = clampItemPos(fx, fy, er.width, er.height, w, h);
+    else pos = clampInletPos(fx, fy);
     if(!pos) return;
     d.pos = pos;
     d.el.style.left = (pos.x * 100) + '%';
@@ -195,7 +195,7 @@ function _moveCable(e){
     if(!link || !vpEl || !tl) return;
     const from = inletEl(link.nodeId, link.index) || link.el;
     if(!from || !from.isConnected) return;
-    const vp = vpEl.getBoundingClientRect(), sr = from.getBoundingClientRect();
+    const vp = vpEl.getBoundingClientRect(), sr = cableAnchorEl(from).getBoundingClientRect();
     const x1 = sr.left - vp.left + sr.width / 2, y1 = sr.top - vp.top + sr.height / 2;
     tl.setAttribute('d', getRackCablePath(x1, y1, e.clientX - vp.left, e.clientY - vp.top));
     tl.setAttribute('stroke', 'var(--idle-color)');

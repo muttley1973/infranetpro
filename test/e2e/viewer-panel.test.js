@@ -32,7 +32,7 @@ const SEME = () => {
   state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
   state.nodes.length = 0; state.links.length = 0; state.ports = {};
   state.nodes.push(
-    { id: 'sw1', type: 'switch', x: 120, y: 120, name: 'SW-Core', ports: 8, ip: '10.0.0.2', brand: 'Cisco' },
+    { id: 'sw1', type: 'switch', x: 120, y: 120, name: 'SW-Core', ports: 8, ip: '10.0.0.2', brand: 'Cisco', frontPanel: { separateSfp: true, sfpCount: 2 } },
     { id: 'pcA', type: 'pc', x: 300, y: 160, name: 'PC-Anna', ip: '10.0.0.50', ports: 1, spec: { assignedUser: 'Mario Rossi' } },
     { id: 'srv1', type: 'server', x: 460, y: 160, name: 'HV-1', ip: '10.0.0.60', ports: 2,
       vms: [{ id: 'v1', name: 'App', state: 'running', nics: [{ id: 'nic1', mac: 'AA:BB:CC:00:00:55', ip: '10.0.0.55' }] }] },
@@ -113,6 +113,7 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
       ['un PC', "selType = 'node'; selId = 'pcA';"],
       ['un server con VM', "selType = 'node'; selId = 'srv1';"],
       ['una porta', "selType = 'port'; selId = 'sw1-1';"],
+      ['una porta con alloggiamento SFP (il campo «Modulo inserito»)', "selType = 'port'; selId = 'sw1-7';"],
       ['un cavo', "selType = 'link'; selId = 'l1';"],
       ['una VM', "selType = 'vm'; selId = 'srv1'; selVmId = 'v1';"],
     ];
@@ -157,6 +158,16 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
     await page.waitForTimeout(300);
     assert.strictEqual(await sporco(), false, '…e la GUARDIA ferma l\'evento: il documento resta pulito');
     assert.deepStrictEqual(await page.evaluate(() => JSON.stringify(state.ports['sw1-1'])), JSON.stringify({ ifName: 'Gi0/1' }), 'la porta non e\' cambiata');
+    // «Modulo inserito» sulla porta SFP: c'e', e' spento, e la GUARDIA ferma la scelta anche se lo si riaccende a forza
+    await scegli(page, "selType = 'port'; selId = 'sw1-7';");
+    const tx = '#props-panel select[data-change="port-transceiver"]';
+    assert.strictEqual(await page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.disabled; }, tx), true, 'il campo «Modulo inserito» c\'e\' ed e\' spento per un visualizzatore');
+    await pulito();
+    await page.evaluate((s) => { document.querySelector(s).disabled = false; }, tx);
+    await page.selectOption(tx, 'copper');
+    await page.waitForTimeout(300);
+    assert.strictEqual(await sporco(), false, '…e la GUARDIA ferma la scelta: il documento resta pulito');
+    assert.strictEqual(await page.evaluate(() => 'transceiver' in (state.ports['sw1-7'] || {})), false, 'nessun modulo scritto');
     // un bottone di scrittura riacceso a forza: «Elimina» dell'apparato
     await scegli(page, "selType = 'node'; selId = 'pcA';");
     page.on('dialog', (d) => d.accept().catch(() => {}));

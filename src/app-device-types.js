@@ -19,6 +19,7 @@ import { hasPowerOutlets } from '../lib/pdu-layout.js';   // «ha prese», non �
 import { powerGroups } from '../lib/power-groups.js';     // i gruppi dichiarati dall'utente non si toccano
 import { _ensureNodeSpec, typeName, _frontPanelState } from './app-types.js';   // i campi `spec` si scrivono in `spec`, come fa il pannello
 import { buildIndexes, resolveCatalogEntry, appliedRecord, changedSinceApplied } from '../lib/device-catalog.js';
+import { normalizeChassis } from '../lib/chassis.js';   // un telaio dichiarato tiene le sue porte quando si applica un modello
 import { modelListFor, modelInList } from '../lib/device-model-kind.js';   // quali modelli propone «Applica modello» per un tipo
 
 let _catalog = [];
@@ -139,8 +140,11 @@ function _applyTemplateOutlets(node, tmpl) {
 
 export function applyTemplateToNode(node, tmpl, rackTotalU) {
     if (!node || !tmpl) return false;
-    node.ports = tmpl.ports;
-    node.frontPanel = Object.assign({}, tmpl.frontPanel || {});
+    // Un apparato con un TELAIO dichiarato (lib/chassis.js) tiene le porte dei suoi slot: un modello ne cambia marca, modello e altezza, non le porte.
+    if (!normalizeChassis(node)) {
+      node.ports = tmpl.ports;
+      node.frontPanel = Object.assign({}, tmpl.frontPanel || {});
+    }
     if (tmpl.brand) node.brand = tmpl.brand;
     if (tmpl.model) node.model = tmpl.model;
     // ALTEZZA del device = node.sizeU. NON node.rackU (che e' la POSIZIONE nel rack:

@@ -241,12 +241,12 @@ test('⑫ la potatura di un endpoint cambia ciò che vede il SUCCESSIVO: l\'ordi
 // ── Più cavi sullo stesso endpoint: conta il PRIMO che tocca la porta ────────
 
 test('⑬ il cavo che decide è il PRIMO della lista che tocca la porta dell\'endpoint', async () => {
-  // auto poi manuale: il primo è auto, quindi il livello non si ferma al manuale — e il
-  // passaggio finale, dopo, tiene il manuale e toglie il resto.
+  // auto poi manuale: il primo è auto, quindi il livello propone lo stesso — ma sulla porta c'è già un cavo scritto da una persona e la regola «un
+  // endpoint, un cavo» (lib/endpoint-cable.js) NON lo fa nascere: lo conta (`already-cabled`). Il passaggio finale tiene il manuale e toglie il vecchio dedotto.
   const autoPoi = await esegui({ nodes: [SW1, A], ports: [P1, P2],
     links: [cavo('l1', 'sw1-2', 'pcA-1'), manuale('l2', 'sw1-3', 'pcA-1')], fdb: F(apprese('Gi1/1', [PA])) });
-  assert.deepEqual(autoPoi.reasons, {});
-  assert.equal(autoPoi.created, 1);
+  assert.deepEqual(autoPoi.reasons, { 'already-cabled': 1 });
+  assert.equal(autoPoi.created, 0, 'il cavo dedotto non nasce accanto a quello di una persona');
   assert.deepEqual(autoPoi.links, [MANUALE('pcA-1', 'sw1-3')]);
 
   // manuale poi auto: il primo è il manuale, e il livello conta «manual-link» e passa oltre.
@@ -279,14 +279,15 @@ test('⑭ con ARP il cavo resta MAC; se la porta dell\'endpoint ha il MAC docume
   assert.deepEqual(con.byProto, { 'MAC+ARP': 1 });
 });
 
-test('⑮ l\'endpoint si è spostato: il cavo nuovo nasce e quello vecchio RESTA (fatto di oggi)', async () => {
-  // Il livello 4 propone il cavo sulla porta dove il MAC è appreso adesso; non toglie quello
-  // sulla porta di prima, perché «la porta di prima» non è un motivo che il livello conosca.
-  // Fissato com'è: se un giorno si decide di togliere il vecchio, è una modifica voluta.
+test('⑮ l\'endpoint si è spostato: il cavo nuovo nasce e quello vecchio SPARISCE (un endpoint a una porta ha un cavo solo)', async () => {
+  // Il livello 4 propone il cavo sulla porta dove il MAC è appreso adesso. Fino al 08/12 il vecchio RESTAVA («la porta di prima» non era un motivo
+  // che il livello conoscesse) e la scheda sopra l'apparato diceva «Collegato a» due porte dello switch. Ora la regola di lib/endpoint-cable.js
+  // lascia UN cavo: quello riletto in questo giro. Cambio voluto, e questa prova lo fissa.
   const r = await esegui({ nodes: [SW1, A], ports: [P1, P2], links: [cavo('l1', 'sw1-2', 'pcA-1')],
     fdb: F(apprese('Gi1/1', [PA])) });
-  assert.deepEqual(r.links, [AUTO('pcA-1', 'sw1-1', 'MAC', 0.85), AUTO('pcA-1', 'sw1-2', 'MAC', 0.85)]);
+  assert.deepEqual(r.links, [AUTO('pcA-1', 'sw1-1', 'MAC', 0.85)]);
   assert.equal(r.created, 1);
+  assert.equal(r.pruned, 1, 'il vecchio cavo dedotto è stato tolto, e si conta fra i potati');
 });
 
 test('⑯ più endpoint nello stesso giro: ognuno col suo cavo, ognuno con la sua potatura', async () => {

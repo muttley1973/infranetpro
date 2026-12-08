@@ -128,6 +128,7 @@ function buildOpenApi() {
             deviceName: { type: 'string', nullable: true },
             port: { type: 'string', nullable: true, description: 'Numero o sigla della porta nel documento' },
             portName: { type: 'string', nullable: true, description: 'Descrizione, alias o ifName della porta; per una radio il suo nome' },
+            transceiver: { type: 'string', nullable: true, enum: ['empty', 'fiber', 'copper', 'dac'], description: 'Il modulo che la persona dichiara nell\'alloggiamento (SFP/QSFP/combo) di questo capo; null se non dichiarato. Mai dedotto dal cavo' },
           },
         },
         Link: {
