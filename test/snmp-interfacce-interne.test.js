@@ -136,3 +136,30 @@ test('eth0.10 sopra eth0 (la VLAN di un Linux qualunque, anche senza bridge) è 
   assert.deepEqual(logiche(v), ['eth9.10']);
   assert.ok(porte(v).includes('eth9') && !porte(v).includes('eth9.10'));
 });
+
+// ---- il MAC deve essere PER PORTA perche' condividerlo dica qualcosa (09/12/2026) ------------------------------------------------------------------
+// Sul banco, un ExtremeXOS: le porte 1 e 2 (del bridge) e la «Management Port» (fuori dal bridge) portano TUTTE lo stesso MAC, quello di sistema. La
+// porta di gestione ha un cavo vero — lo switch a monte la annuncia in LLDP come `mgmt` — e la regola la metteva fra le «di servizio». Dove due porte
+// del bridge hanno lo stesso MAC, averlo uguale non distingue niente. Misurato su 465 walk pubbliche: 9 tornano com'erano prima della regola (le porte
+// di gestione vere di Comware, Huawei, Eltex, Zyxel…), ne restano «di servizio» 2, e il GS1900 con OpenWrt (un MAC per porta) non cambia.
+test('MAC di sistema su TUTTE le porte del bridge (ExtremeXOS): la porta di gestione fuori banda resta una PORTA', () => {
+  const vbs = { [`${OID.sysObjectID}.0`]: '1.3.6.1.4.1.1916.2.365' };
+  const sys = mac(0x00);
+  const iface = (idx, name) => { vbs[`${OID.ifDescr}.${idx}`] = B(name); vbs[`${OID.ifType}.${idx}`] = 6; vbs[`${OID.ifPhysAddress}.${idx}`] = sys; vbs[`${OID.ifOperStatus}.${idx}`] = 1; };
+  iface(1001, 'EXOS-VM Port 1'); iface(1002, 'EXOS-VM Port 2'); iface(1003, 'Management Port');
+  vbs[`${OID.bridgePortIf}.1`] = 1001; vbs[`${OID.bridgePortIf}.2`] = 1002;
+  assert.deepEqual(porte(vbs), ['EXOS-VM Port 1', 'EXOS-VM Port 2', 'Management Port']);
+  assert.deepEqual(servizio(vbs), []);
+});
+
+test('…e basta che il MAC in comune sia di DUE porte del bridge: non e\' piu\' il MAC di una porta', () => {
+  // lan1 e lan2 con lo stesso MAC, lan3 e lan4 col loro: `oob` porta il MAC condiviso → non si sa di chi e' → porta
+  const vbs = lettura({ extra: [[40, 'oob', 6, mac(BASE)]] });
+  vbs[`${OID.ifPhysAddress}.4`] = mac(BASE);                       // lan2 = stesso MAC di lan1
+  assert.ok(porte(vbs).includes('oob'));
+  assert.deepEqual(servizio(vbs), []);
+});
+
+test('…mentre col MAC di UNA sola porta del bridge la regola resta quella (il GS1900 con OpenWrt non cambia)', () => {
+  assert.deepEqual(servizio(lettura({ extra: SISTEMA })), ['eth0', 'switch']);
+});

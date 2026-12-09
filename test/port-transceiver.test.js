@@ -138,7 +138,7 @@ test('l\'assistente legge il modulo dichiarato di una porta, e una porta con sol
 });
 
 test('la libreria del retro nasce ferma per un visualizzatore anche quando viene ricostruita (cambio di lingua)', () => {
-  assert.match(read('src', 'app-rear-library.js'), /lockNewLibraryItems\(\);   \/\/ ricostruita/, 'a fine costruzione le tessere nuove si bloccano');
+  assert.match(read('src', 'app-rear-library.js'), /lockNewLibraryItems\(\); {3}\/\/ ricostruita/, 'a fine costruzione le tessere nuove si bloccano');
   const lock = read('src', 'app-viewer-lock.js');
   assert.match(lock, /export function lockNewLibraryItems\(\)/);
   assert.match(lock, /if \(isViewer\(\)\) \{\s*\n\s*els\.forEach\(/, 'un visualizzatore: tessere ferme e spente');

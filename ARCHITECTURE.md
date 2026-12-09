@@ -530,6 +530,13 @@ lib/                   Shared browser + test modules (the heart of the app)
                     verdict also REMOVES what an earlier run wrote: the deduced cable on that port to that device, plus its other deduced
                     cable to a port now DOWN (its position before it moved); a cable without `autoLinked` and `FDB-SEGMENT` are the
                     person's and are never touched. Pure; the client reads the lib through bare globals (the bridge ratchet does not grow)
+  correlate.js     (also) **The remote port has a second chance, and a port MAC can be a device.** An LLDP port id of subtype «local» is
+                    whatever the agent chose — a Junos sends its ifIndex («509») — and the interface name is then in the port
+                    description: the driver carries `remotePortDesc` and `buildNeighborCandidates` tries it when the id resolves to no
+                    port, through `findPortByIfName(…, { strongOnly: true })` (no «number only» fallback: a number in free text is not
+                    a port number). And when the announced **port** MAC is the MAC of a documented node the neighbour is that node,
+                    not `device-unknown` (a home router announcing a second chassis for its guest network). `supersededNeighborLinks`
+                    (a neighbour-declared cable contradicted by a fresher one on the same port) is described with the HA second cable.
   port-descriptions.js  portDescriptionCensus → how many ports carry a description in the
                     «jack | text» format, where the text comes from (typed by a person: `desc`,
                     always wins; or read from the device: `alias`, i.e. ifAlias), and — when the
@@ -1735,8 +1742,24 @@ ARP for it. It needs the same proof as the failover row, the measurement must be
 and a serial you locked is never contested. A replaced device (a serial no partner has) still keeps its own
 readings, which is what you may decide to adopt. The inventory and the cluster stay written, since they are
 the proof. Not done: the ports' state and VLANs read from the other unit still land on this node's ports —
-the configuration is synchronised across the cluster, the operational state is not. A cable that is already
-wrong in a saved project is not removed by itself.
+the configuration is synchronised across the cluster, the operational state is not.
+
+**What was already written is corrected too (9 December 2026).** Stopping the write was not enough: the lab
+project still carried the hostname «FGT-A» on the node of FGT-B (and A's MAC addresses on B's ports), so the
+switch's announcement of «FGT-A» kept matching B's node and the second cable came back at every Sync, even
+after it was deleted by hand. `partnerResidue(node, explained, readHostname, readInterfaces)`
+(`lib/ha-failover.js`, pure) says what to correct once `answeredByHaPartner` is proven: a hostname that is
+not hand-written and equals the answering unit's name becomes the name the **cluster reading** gives to the
+documented unit (the member with its serial) — or empty when the cluster does not say, never an invented
+one — and `dropMacs` lists the MAC keys of the interfaces just read, which `applyPollResult` removes from
+every port of the node. The stale cable itself is removed by a general rule, not an HA one:
+`supersededNeighborLinks(links, fresh, portNodeId)` (`lib/correlate.js`, pure) drops an **auto** cable
+declared by a neighbour (LLDP/CDP, or `INFERRED` from an announcement) when, in this Sync, one of its ports
+received a neighbour-declared cable to a **different node** and the old one was not re-read by either end.
+A port has one cable. It never touches hand-drawn cables, wireless links or MAC-deduced endpoint cables
+(`lib/endpoint-cable.js` governs those), two fresh neighbours on one port do not contradict each other, and
+a cable that is merely not re-read stays — silence is not a contradiction. `_autoDiscoverLinks` calls it right
+after the candidates are applied, with the set of cables it wrote or re-read.
 
 ### A VLAN that was never declared
 
@@ -2599,6 +2622,22 @@ copy of the file *before*, and existing files are tightened at startup.
     cut; for the bridge only where the ambiguous shape exists (two non-child rows with one MAC). `applyPollResult`
     then, on a node that already has named ports, adds no new port, does not call `reconcilePortCount` and leaves
     `serviceInterfaces` as it was. The corpus (no marker) is unchanged: 455 identical, 13 as before.
+  - **The MAC must be per port for sharing it to mean anything (9 December 2026).** An ExtremeXOS on the lab puts
+    the system MAC on every port; its out-of-band management port — a real cable, announced over LLDP by the
+    switch upstream as `mgmt` — matched the signature and was hidden. `serviceIf` now counts only a MAC that
+    belongs to exactly **one** bridge port. Measured on 465 public recordings against the rule as first shipped:
+    9 change, none reordered, and the devices with service interfaces go from 11 to 2 — the management ports of
+    Comware, Huawei, Eltex and Zyxel are ports again; what remains is a BDCOM out-of-band port and a Cisco 10G
+    port that shares its MAC with its 1G twin. A GS1900 on OpenWrt (one MAC per port) is unchanged.
+  - **A name that repeats is not a name.** A Linux host with five virtio NICs answers the same `ifDescr` for
+    all five («Red Hat, Inc. Device 0001»); `ifName` holds `eth0`…`eth4`. `poll` reads `ifName` in its
+    separate pass also when `_ifDescrRepeated` (not only when `ifDescr` is missing), and `extractData` takes
+    `ifName` for a group of rows sharing one `ifDescr` only if every row of the group has one and they are all
+    different — otherwise `ifDescr` stays (no invented name; a Cisco keeps «GigabitEthernet0/1»). Independently,
+    `applyPollResult` never matches by a name that is on more than one interface of the reading or more than one
+    port of the document (`_ifNameAmbiguous`): there the position decides. Before, all five interfaces matched
+    the first port and the last one read won — MAC, state and address. 8 of 465 recordings have this shape
+    (Allied Telesis, Dell PowerConnect, Ericsson, Huawei SmartAX, Radlan…).
   - Already-imported nodes keep their positions: the Sync matches by interface name first, by position only
     after; nothing repairs an existing project.
 - **VLAN membership has a fallback chain.** `dot1qVlanCurrentTable` first; where it is
@@ -2676,6 +2715,27 @@ copy of the file *before*, and existing files are tightened at startup.
   che resta sul ponte (`win.*` — erano ~1800 letture; quante restano lo dice `MAX_WIN_REFS`) sono funzioni non ancora ritirate
   (`selected`/`checked`/`_build*`).
 - **Commit only when asked.** Keep secrets and user data out of the repo.
+- **SNMP walk — an agent that goes deaf under parallel requests is read one table at a time (2026-12-09).**
+  A Juniper vSRX (Junos 12.1X47) on the lab returned 0 interfaces in 25 s, or «unreachable», while a single
+  walk of `ifDescr` took 0.3 s. A table it does not implement (802.3ad) is not answered with *noSuchObject*:
+  it stays mute, and the agent — which serves one request at a time — answers nothing else while it is busy
+  on it, `sysName` included. Four walks at once plus the retries queued a dozen mute requests and kept it
+  deaf for tens of seconds. This is **not** the «mute family» of a healthy agent (a GS1900 is silent on the
+  MIBs it lacks but keeps answering the rest), and one test tells them apart: when a parallel group times out
+  **entirely**, `_runWalks` (option `liveness` + `state`) asks for `sysName` alone before retrying. It
+  answers → mute families, retries as always. It does not → `state.deaf`, no parallel retries, the wave
+  stops; the caller (`walkSession`, `walkNeighbors`) waits for the agent to come back
+  (`_awaitDeafAgent`, `SEQ_WAIT_TRIES` name requests) and, if it does, marks the session serial
+  (`session.__seqWalk`: concurrency 1, no walk-level retries — each retry on a mute table blocks it again),
+  restarts the time budget and re-reads what the wave lost. The address is remembered for six hours
+  (`_seqAgents`, checked by `_createSnmpSession`), so the next poll, neighbour walk and health read start
+  serial. If it never comes back the device really went down: the partial read stands, nothing is
+  remembered, and the session asks nothing more (`session.__gone`: every later pass returns at once instead of
+  paying its own round of timeouts). `sysName` now travels alone as the reachability test, with `sysObjectID` at the head of the
+  first parallel wave. No OID, PEN or vendor name decides — only time and order. The client's wait
+  (`snmpReadBudgetMs`, `lib/auto-monitor.js`) gains the wait-and-restart allowance (6× the timeout plus one
+  pass). Measured: 0 → 4 interfaces, 33 s the first time and 18 s afterwards. Known limit: on such an agent a
+  mute LLDP-MIB still eats the neighbour walk's 15 s budget before ARP is reached.
 - **SNMP walk — adaptive retry kills FDB truncation under crawl load (2026-07-04).** The crawl's
   `pollNeighbors` walks the forwarding table (FDB) alongside LLDP/CDP and ARP — many single-column
   GETBULK walks on the same agent (limited to `WALK_CONCURRENCY`, default 4). A small-business switch

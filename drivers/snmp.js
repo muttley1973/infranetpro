@@ -116,6 +116,54 @@ function _walkDeadline(timeoutMs, mult, floorMs) {
   return Date.now() + Math.max(floorMs, (timeoutMs || 3000) * mult);
 }
 
+// ---- Agenti che restano SORDI dopo le letture in parallelo ---------------------------------------------------------------
+// Misurato il 09/12/2026 su un firewall Juniper (Junos 12.1X47, vSRX): una tabella che l'agente non ha (802.3ad) non torna «non esiste» ma
+// resta MUTA, e finche' l'agente ci sta sopra non risponde a nient'altro — nemmeno a sysName. Con quattro walk insieme e i ritentativi le
+// richieste mute si accodano: l'agente restava sordo per decine di secondi e la lettura tornava con 0 interfacce in 25 s, o «host
+// irraggiungibile». Una walk alla volta, le stesse tabelle arrivano complete. Non e' una marca: e' un agente che serve una richiesta per volta.
+// Non si confonde con le famiglie «mute» di un agente sano (un GS1900 tace sulle MIB che non ha ma intanto risponde al resto), perche' la prova
+// e' un'altra: dopo un gruppo andato TUTTO in timeout si chiede sysName da solo. Risponde → sono famiglie mute, si continua come sempre.
+// Non risponde → l'agente e' occupato dalle nostre richieste: si aspetta che torni; se torna, da li' la sessione legge una walk alla volta
+// (senza ritentare: ogni ritentativo su una tabella muta lo riblocca), con un budget nuovo, e l'indirizzo si ricorda — i giri dopo (lettura,
+// vicini, salute) partono gia' in serie. Se non torna e' caduto davvero: resta il parziale. Solo tempo e ordine: nessun OID, PEN o nome decide.
+const SEQ_AGENT_TTL_MS = 6 * 60 * 60 * 1000;   // poi si riprova in parallelo: un aggiornamento del firmware puo' averlo curato
+const SEQ_WAIT_TRIES = 3;                      // quante volte si richiede sysName aspettando che l'agente torni (ognuna dura al piu' un timeout pieno)
+const _seqAgents = new Map();                  // "host:porta" → scadenza (epoch ms)
+function _isSeqAgent(key) {
+  const until = key ? _seqAgents.get(key) : 0;
+  if (!until) return false;
+  if (Date.now() >= until) { _seqAgents.delete(key); return false; }
+  return true;
+}
+function _markSeqAgent(session) {
+  if (!session) return;
+  session.__seqWalk = true;
+  if (session.__agentKey) _seqAgents.set(session.__agentKey, Date.now() + SEQ_AGENT_TTL_MS);
+}
+function _isTimeoutErr(err) {
+  return !!err && ((snmp.RequestTimedOutError && err instanceof snmp.RequestTimedOutError) || /timed out/i.test(String(err.message || '')));
+}
+// L'agente risponde ancora? sysName da solo, un passaggio, senza ritentativi.
+async function _agentAlive(session, sysNameBase, label) {
+  const f = new Set();
+  await _runWalks(session, [sysNameBase], {}, label, 1, { failed: f, retryBases: new Set() });
+  return !f.size;
+}
+// Dopo un gruppo tutto in timeout l'agente e' risultato sordo (`state.deaf`): si aspetta che torni. true = e' tornato (e da ora e' «in serie»).
+async function _awaitDeafAgent(session, sysNameBase, label) {
+  for (let k = 0; k < SEQ_WAIT_TRIES; k++) {
+    if (await _agentAlive(session, sysNameBase, label)) {
+      _markSeqAgent(session);
+      snmpWarn(`  [${label}] l'agente era sordo dopo le letture in parallelo ed e' tornato: si prosegue una walk alla volta`);
+      return true;
+    }
+  }
+  // Non e' tornato: e' caduto davvero. Da qui la sessione non chiede piu' niente (`_runWalks` esce subito): senza, ogni ondata e ogni passaggio
+  // successivo ripagava il suo giro di timeout — e la prova «sordo o caduto?» — su un apparato che non c'e' piu'.
+  session.__gone = true;
+  return false;
+}
+
 // Confronto OID per archi NUMERICI: `a` strettamente maggiore di `b`?
 function _oidGt(a, b) {
   const A = String(a).split('.'), B = String(b).split('.');
@@ -140,9 +188,18 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
   // SOLO il gruppo FDB (FDB_RETRY_BASES): e' l'unica famiglia il cui troncamento
   // rompe la macsuck. LLDP/CDP/ARP troncati danno al piu' meno vicini/host, non il
   // bug dei badge → falliscono subito, senza pagare 2-3 timeout ciascuno nel crawl.
+  // L'apparato e' caduto a meta' lettura (v. `_awaitDeafAgent`): niente altre richieste, cio' che resta e' «non letto».
+  if (session && session.__gone) { if (opts.failed) for (const b of bases) opts.failed.add(b); return bases.length; }
   const retryBases = opts.retryBases || null;
   const deadline = opts.deadline || 0;   // epoch ms assoluto (0 = nessun tetto)
   const failed = opts.failed || null;    // Set facoltativo: ci finiscono le basi interrotte, fallite o saltate
+  // Una sessione «in serie» (agente che resta sordo dopo il parallelo: v. `_isSeqAgent`) legge una walk alla volta, chiunque chiami, e non ritenta.
+  const seq = !!(session && session.__seqWalk);
+  const conc = seq ? 1 : Math.max(1, concurrency);
+  // liveness (fn async → bool) + state: se un gruppo in parallelo va TUTTO in timeout, prima di ritentare si chiede se l'agente risponde
+  // ancora. Se no, `state.deaf` si accende, il gruppo non ritenta e l'ondata si ferma li' (il resto va in `failed`): decide chi chiama.
+  const liveness = (conc > 1 && typeof opts.liveness === 'function') ? opts.liveness : null;
+  const state = opts.state || null;
   // Una singola passata di subtree su `base`. Ritorna { err, aborted, count };
   // accumula i varbind validi in `result` (idempotente: oid→value → una ri-prova
   // sovrascrive/completa i parziali della passata precedente senza duplicare).
@@ -166,13 +223,19 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
   });
   // Retry adattivo (vedi commento WALK_RETRIES): SOLO i timeout si ritentano, con
   // max-reps dimezzato + backoff; un abort deliberato (loop/runaway) no.
-  const walkOne = async base => {
+  const walkOne = async (base, grp) => {
     // Cap retry PER-BASE: fuori dal set retryBases (quando fornito) → 0 = fallisce
     // subito, nessun timeout ripetuto. Dentro il set (o retryBases=null) → WALK_RETRIES.
-    const maxRetries = (retryBases && !retryBases.has(base)) ? 0 : WALK_RETRIES;
+    const maxRetries = (seq || (retryBases && !retryBases.has(base))) ? 0 : WALK_RETRIES;
     let maxReps = WALK_MAX_REPS;
     for (let attempt = 0; ; attempt++) {
       const { err, aborted, count } = await walkPass(base, maxReps);
+      if (attempt === 0 && grp) grp.firstDone(!aborted && _isTimeoutErr(err));
+      // Tutto il gruppo e' andato in timeout e l'agente non risponde piu' nemmeno a sysName: ritentare in parallelo lo terrebbe sordo piu' a lungo.
+      if (attempt === 0 && grp && !aborted && err && !(await grp.mayRetry())) {
+        snmpWarn(`  [${label}] subtree ${base}: ${err.message} (agente sordo: niente ritentativi in parallelo)`);
+        errCount++; if (failed) failed.add(base); return;
+      }
       if (aborted) { snmpWarn(`  [${label}] subtree ${base}: walk interrotta (loop/runaway, ~${count} varbind)`); errCount++; if (failed) failed.add(base); return; }
       if (!err) return;                                    // completata
       if (attempt >= maxRetries) { snmpWarn(`  [${label}] subtree ${base}: ${err.message} (${attempt + 1} tentativi falliti)`); errCount++; if (failed) failed.add(base); return; }
@@ -185,7 +248,27 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
       await new Promise(r => setTimeout(r, 120 * (attempt + 1)));
     }
   };
-  const conc = Math.max(1, concurrency);
+  // Un gruppo di walk in parallelo: quando TUTTI i primi passaggi sono finiti si sa se il gruppo e' andato interamente in timeout, e solo
+  // allora (una volta per gruppo) si chiede all'agente se c'e' ancora. Con una base sola, in serie o senza `liveness` non cambia niente.
+  const runGroup = (group) => {
+    if (!liveness || group.length < 2) return Promise.all(group.map(b => walkOne(b, null)));
+    let pending = group.length, timeouts = 0, release, verdict = null;
+    const allFirst = new Promise(r => { release = r; });
+    const grp = {
+      firstDone: (timedOut) => { if (timedOut) timeouts++; if (--pending === 0) release(); },
+      mayRetry: async () => {
+        await allFirst;
+        if (!verdict) verdict = (async () => {
+          if (timeouts < group.length) return true;
+          if (await liveness()) return true;
+          if (state) state.deaf = true;
+          return false;
+        })();
+        return verdict;
+      },
+    };
+    return Promise.all(group.map(b => walkOne(b, grp)));
+  };
   // Deadline wall-clock (opzionale): un device che va in timeout su ogni subtree
   // non deve bruciare l'intero budget in sequenza. Il controllo e' TRA i gruppi di
   // subtree (overshoot al piu' di un'ondata gia' in volo); i dati parziali gia'
@@ -198,7 +281,14 @@ async function _runWalks(session, bases, result, label, concurrency = WALK_CONCU
       if (failed) for (const b of bases.slice(i)) failed.add(b);
       break;
     }
-    await Promise.all(bases.slice(i, i + conc).map(walkOne));
+    await runGroup(bases.slice(i, i + conc));
+    if (state && state.deaf) {
+      // l'agente e' sordo: il resto dell'ondata non si chiede cosi' (chi chiama aspetta che torni e rilegge in serie)
+      const rest = bases.slice(i + conc);
+      errCount += rest.length;
+      if (failed) for (const b of rest) failed.add(b);
+      break;
+    }
   }
   return errCount;
 }
@@ -1374,6 +1464,11 @@ function _entityPriorityScore(row) {
 // (ci finiscono SVI, tunnel, interfacce di servizio), quindi conta solo col NOME —
 // che qui non si enumera: lo riconosce `_ifNameMeta` (Po/Port-channel/LAG/Trk/
 // ae/bond/Eth-Trunk/BAGG/reth…), l'unico elenco del progetto.
+// Virtuale DAL NOME: il nome dell'interfaccia o, dove il nome e' stato preso da ifName perche' l'ifDescr si ripeteva, anche l'ifDescr di prima.
+function _virtualByName(f) {
+  return VIRTUAL_IF_RE.test(String((f && f.name) || '').toLowerCase()) || VIRTUAL_IF_RE.test(String((f && f.descr) || '').toLowerCase());
+}
+
 function _isAggregator(f) {
   const t = (f && f.type) || 0;
   if (t === 161) return true;
@@ -1451,19 +1546,33 @@ async function walkSession(session, opts = {}) {
   // Se non risponde, il device è giù → esci subito (evita di attendere il
   // timeout di tutte le altre walk, che con la concorrenza limitata si
   // sommerebbero in sequenza allungando enormemente l'attesa su host morti).
-  // Nella STESSA ondata di sysName viaggia sysObjectID: due richieste in parallelo non allungano il
-  // test di raggiungibilita' (un host morto le perde insieme), e dice a CHI appartiene l'apparato
-  // prima che si scelgano le famiglie da leggere (v. `_baseApplies`).
+  // sysObjectID (a CHI appartiene l'apparato: serve a scegliere le famiglie da leggere, v. `_baseApplies`) si legge subito dopo, in testa
+  // alla prima ondata in parallelo.
   // Le basi che NON sono state lette per intero (timeout, walk interrotta, saltate dal tetto di tempo): chi classifica le interfacce deve sapere
   // se la tabella che gli manca e' VUOTA (l'agente non la ha) o TAGLIATA (non si sa). Non e' un varbind: sta sul risultato, non enumerabile.
   const failed = new Set();
   Object.defineProperty(result, '__failedBases', { value: failed, enumerable: false });
-  await _runWalks(session, [OID.sysName, OID.sysObjectID], result, 'SNMP');
+  // sysName viaggia DA SOLO: e' il test di raggiungibilita', e non deve dipendere da cio' che gli viaggia accanto. Un host morto costa come prima.
+  await _runWalks(session, [OID.sysName], result, 'SNMP', 1);
   const hasSysName = Object.keys(result).some(oid => oid.startsWith(OID.sysName + '.'));
   if (!hasSysName) {
     throw new Error('Host irraggiungibile o SNMP non risponde (sysName non risponde)');
   }
-  const agentPen = _enterpriseOf(result);
+  // Un'ondata. Se l'agente resta sordo dopo un gruppo tutto in timeout (v. `_isSeqAgent`) si aspetta che torni; se torna, la sessione e' in
+  // serie, il budget riparte (quello speso finora era a vuoto) e cio' che l'ondata ha perso si rilegge una walk alla volta.
+  const _span = opts.deadline ? Math.max(0, opts.deadline - Date.now()) : 0;
+  let deadline = opts.deadline || 0;
+  const _third = () => (deadline ? Math.min(deadline, Date.now() + Math.ceil((deadline - Date.now()) / 3)) : 0);
+  const _alive = () => _agentAlive(session, OID.sysName, 'SNMP');
+  const _wave = async (bases, label, sub, extra) => {
+    const st = { deaf: false };
+    await _runWalks(session, bases, result, label, WALK_CONCURRENCY, { deadline: sub ? _third() : deadline, failed, liveness: _alive, state: st });
+    if (!st.deaf || !(await _awaitDeafAgent(session, OID.sysName, label))) return;
+    if (_span) deadline = Date.now() + _span;
+    const again = bases.concat(extra || []).filter(b => failed.has(b));
+    for (const b of again) failed.delete(b);
+    await _runWalks(session, again, result, label, 1, { deadline: sub ? _third() : deadline, failed });
+  };
   // L'IDENTITÀ (ENTITY-MIB) si legge PRIMA di tutto il resto, in un passaggio suo.
   // Prima stava in coda alla tabella OID, e la coda è esattamente ciò che il tetto
   // wall-clock sacrifica: misurato su uno switch Zyxel GS1900, dove le famiglie che
@@ -1473,10 +1582,8 @@ async function walkSession(session, opts = {}) {
   // mano non tornavano più a ogni Sync. La stessa tabella, letta da sola, costa pochi
   // ms. Un sotto-budget (un terzo di quello che resta) impedisce il caso opposto: un
   // agente muto proprio sull'ENTITY-MIB non deve affamare le interfacce.
-  const entityDeadline = opts.deadline
-    ? Math.min(opts.deadline, Date.now() + Math.ceil((opts.deadline - Date.now()) / 3))
-    : 0;
-  await _runWalks(session, ENTITY_BASES, result, 'SNMP-ENT', WALK_CONCURRENCY, { deadline: entityDeadline, failed });
+  await _wave([OID.sysObjectID].concat(ENTITY_BASES), 'SNMP-ENT', true);
+  const agentPen = _enterpriseOf(result);
   // L'APPARTENENZA ai LAG (ifStack + 802.3ad) si legge SUBITO DOPO, nello stesso modo e per la stessa
   // ragione: stava nel fondo dell'elenco comune, e il fondo e' cio' che il tetto di tempo sacrifica.
   // Misurato il 18/11/2026 su uno Zyxel GS1900 con un LAG STATICO (LAG1 = porte 3+6): le tre subtree
@@ -1484,10 +1591,7 @@ async function walkSession(session, opts = {}) {
   // parte a 19 s e il tetto di 25 s lo taglia: 0 varbind su 6 giri, le porte 3 e 6 senza LAG. Letto da
   // solo, risponde in un attimo. Sotto-budget di un terzo di quel che resta, come l'identita': un agente
   // muto sull'802.3ad non deve affamare le interfacce.
-  const lagDeadline = opts.deadline
-    ? Math.min(opts.deadline, Date.now() + Math.ceil((opts.deadline - Date.now()) / 3))
-    : 0;
-  await _runWalks(session, LAG_BASES, result, 'SNMP-LAG', WALK_CONCURRENCY, { deadline: lagDeadline, failed });
+  await _wave(LAG_BASES, 'SNMP-LAG', true, ENTITY_BASES);
   // Device raggiungibile: interroga il resto degli OID a concorrenza limitata,
   // così non si sommerge l'agente SNMP (root-cause del troncamento delle walk).
   // Deadline (opzionale): stesso guard-rail della walk vicini per un device che
@@ -1495,7 +1599,7 @@ async function walkSession(session, opts = {}) {
   // Le famiglie proprietarie di un ALTRO fornitore non si chiedono (v. `_baseApplies`): su un agente che
   // non le implementa e non risponde ne' «non esiste» ne' altro, ognuna costa quattro timeout.
   const rest = BASE_OIDS.filter(b => b !== OID.sysName && b !== OID.sysObjectID && !ENTITY_BASES.includes(b) && !LAG_BASES.includes(b) && _baseApplies(b, agentPen));
-  await _runWalks(session, rest, result, 'SNMP', WALK_CONCURRENCY, { deadline: opts.deadline, failed });
+  await _wave(rest, 'SNMP', false, LAG_BASES.concat(ENTITY_BASES));
   return result;
 }
 
@@ -1894,6 +1998,23 @@ function extractData(vbs, opts) {
   // `ifName`=«GigabitEthernet0/1»: cambiare preferenza riscriverebbe ogni nome); se non c'e' nessuno dei
   // due resta il ripiego `if<ifIndex>` piu' sotto.
   for (const f of Object.values(ifaces)) if (!f.name && f.ifname) f.name = f.ifname;
+  // …e `ifName` anche dove `ifDescr` c'e' ma e' lo STESSO su piu' interfacce: non e' un nome (un Linux con schede virtio da' «Red Hat, Inc.
+  // Device 0001» a tutte), e chi appaia le porte per nome le schiacciava su una sola — l'ultima letta vinceva, MAC e stato compresi. Solo se
+  // ifName c'e' per tutte quelle righe e le distingue davvero: se no resta ifDescr com'era (nessun nome inventato).
+  {
+    const perDescr = new Map();
+    for (const f of Object.values(ifaces)) {
+      const k = String(f.name || '').trim().toLowerCase();
+      if (k) { if (!perDescr.has(k)) perDescr.set(k, []); perDescr.get(k).push(f); }
+    }
+    for (const group of perDescr.values()) {
+      if (group.length < 2) continue;
+      const nomi = group.map(f => String(f.ifname || '').trim().toLowerCase());
+      // `descr` tiene l'ifDescr di prima: chi riconosce un'interfaccia virtuale DAL NOME (v. `_virtualByName`) deve continuare a vederlo — due
+      // «VirtualBox Host-Only Ethernet Adapter» di un PC, ribattezzati «ethernet_32777», rientravano fra le porte.
+      if (nomi.every(Boolean) && new Set(nomi).size === nomi.length) for (const f of group) { f.descr = f.name; f.name = f.ifname; }
+    }
+  }
 
   // ==========================================================================
   // L0 — ifStackTable (primario)
@@ -2130,7 +2251,7 @@ function extractData(vbs, opts) {
   let inventoryPorts = _entityPortIfIndexes(vbs);
   if (inventoryPorts) {
     const present = Object.entries(ifaces).filter(([, f]) => [6, 62, 117].includes(f.type || 6) && f.oper !== 6
-      && !VIRTUAL_IF_RE.test((f.name || '').toLowerCase()));
+      && !_virtualByName(f));
     if (present.filter(([i]) => inventoryPorts.has(Number(i))).length * 2 <= present.length) inventoryPorts = null;
   }
 
@@ -2177,8 +2298,13 @@ function extractData(vbs, opts) {
       childIf.set(i, parent);
     }
     if (bridgeIfIdx && bridgeIfIdx.size >= 2 && !_bridgeCut) {
-      const bridgeMacs = new Set();
-      for (const i of bridgeIfIdx) { const mm = macToStr(ifaces[i] && ifaces[i].macBuf); if (mm) bridgeMacs.add(mm); }
+      // «Ha il MAC di una porta del bridge» dice qualcosa solo dove i MAC sono PER PORTA. Dove due porte del bridge portano lo stesso MAC (il MAC di
+      // sistema messo su tutte: un ExtremeXOS, le porte spente di un Aruba CX) condividerlo non distingue niente — e la porta di gestione fuori banda
+      // di quell'ExtremeXOS, che ha un cavo vero e che lo switch a monte annuncia in LLDP, finiva fra le «di servizio» (09/12/2026, sul banco).
+      // Conta quindi solo il MAC che fra le porte del bridge appartiene a UNA porta sola.
+      const perMac = new Map();
+      for (const i of bridgeIfIdx) { const mm = macToStr(ifaces[i] && ifaces[i].macBuf); if (mm) perMac.set(mm, (perMac.get(mm) || 0) + 1); }
+      const bridgeMacs = new Set([...perMac].filter(([, c]) => c === 1).map(([mm]) => mm));
       for (const [k, f] of Object.entries(ifaces)) {
         const i = Number(k);
         if (!eth(f) || isBridgePort(i) || childIf.has(i)) continue;
@@ -2304,7 +2430,7 @@ function extractData(vbs, opts) {
        *    che non espongono ifPhysAddress (fallback)       ✅ includi
        * 4. Nessun MAC + nome virtuale    → sicuramente virtuale ❌ escludi
        */
-      const virtName = VIRTUAL_IF_RE.test((f.name || '').toLowerCase());
+      const virtName = _virtualByName(f);
 
       if (inventoryPorts && f.oper === 6 && !inventoryPorts.has(idx)) _classify.push({ idx, name: obj.name, type: t, mac: mac||'-', r: 'SKIP posto vuoto (non presente e fuori dall\'inventario)' });
       else if (childIf.has(idx)) {
@@ -2563,6 +2689,15 @@ function extractData(vbs, opts) {
  * @throws {Error} per driver non supportato
  */
 function _createSnmpSession(driver, host, port, timeout, cfg, retries = 1) {
+  const session = _openSnmpSession(driver, host, port, timeout, cfg, retries);
+  // A chi parla, e se quell'indirizzo e' gia' noto per restare sordo dopo le letture in parallelo (v. `_isSeqAgent`): allora parte in serie.
+  if (session) {
+    session.__agentKey = `${host}:${port}`;
+    if (_isSeqAgent(session.__agentKey)) session.__seqWalk = true;
+  }
+  return session;
+}
+function _openSnmpSession(driver, host, port, timeout, cfg, retries) {
   // 'auto' è un valore SOLO per probe() (prova v1/v2c/v3). Ovunque altro (poll,
   // crawl neighbour) non ha senso una sessione "auto" → fallback a v2c+community.
   if (driver === 'auto') driver = 'snmp-v2c';
@@ -2610,6 +2745,20 @@ function _ifDescrMissing(vbs) {
   return false;
 }
 
+// Lo stesso ifDescr su PIU' interfacce? Allora non e' un nome: un Linux con schede virtio risponde «Red Hat, Inc. Device 0001» per tutte e
+// cinque (09/12/2026, sul banco), e il nome che le distingue — eth0…eth4 — sta in ifName. Anche qui si legge ifName, in un passaggio a parte.
+function _ifDescrRepeated(vbs) {
+  const D = OID.ifDescr + '.', seen = new Set();
+  for (const k of Object.keys(vbs || {})) {
+    if (!k.startsWith(D)) continue;
+    const v = bufToStr(vbs[k]).trim().toLowerCase();
+    if (!v) continue;
+    if (seen.has(v)) return true;
+    seen.add(v);
+  }
+  return false;
+}
+
 async function poll(cfg) {
   const host    = (cfg.host || '').trim();
   const port    = parseInt(cfg.port)    || 161;
@@ -2627,8 +2776,8 @@ async function poll(cfg) {
     // viene cappato. I passaggi isolati sotto ricevono un budget FRESCO ciascuno
     // (le stampanti a concorrenza 1 sono lente per progetto, non vanno affamate).
     const vbs = await walkSession(session, { deadline: _walkDeadline(timeout, 5, 25000) });
-    // ifName: un passaggio a parte e SOLO dove ifDescr manca (FortiGate): costo zero per tutti gli altri.
-    if (_ifDescrMissing(vbs)) await _runWalks(session, [IFNAME_OID], vbs, 'SNMP-IFN', 1, { deadline: _walkDeadline(timeout, 2, 6000) });
+    // ifName: un passaggio a parte e SOLO dove ifDescr manca (FortiGate) o non distingue le interfacce (lo stesso testo su piu' righe): costo zero per tutti gli altri.
+    if (_ifDescrMissing(vbs) || _ifDescrRepeated(vbs)) await _runWalks(session, [IFNAME_OID], vbs, 'SNMP-IFN', 1, { deadline: _walkDeadline(timeout, 2, 6000) });
     // VLAN: la statica, poi quella IEEE, solo finche' nessuna ha detto chi sta in quale VLAN.
     for (const bases of [[QSTATIC_EGRESS_OID, QSTATIC_UNTAGGED_OID], [IEEE_VLAN_STATIC_OID]]) {
       if (_vlanMembershipSilent(vbs)) await _runWalks(session, bases, vbs, 'SNMP-VLAN', 1, { deadline: _walkDeadline(timeout, 2, 6000) });
@@ -2822,7 +2971,17 @@ async function walkNeighbors(session, opts = {}) {
   // Retry SOLO sul gruppo FDB: LLDP/CDP/ARP nel bundle non ritentano (vedi FDB_RETRY_BASES).
   // Deadline: un device che risponde a sysName ma va in timeout sulle tabelle
   // (visto su un firewall reale) non deve sequenzializzare il Sync su ~70s.
-  await _runWalks(session, rest, result, 'SNMP-NBR', WALK_CONCURRENCY, { retryBases: FDB_RETRY_BASES, deadline: opts.deadline });
+  // Stessa prova di walkSession (v. `_isSeqAgent`): se l'agente resta sordo dopo un gruppo tutto in timeout e poi torna, cio' che e' andato
+  // perso si rilegge una walk alla volta con un budget nuovo — se no un apparato vivo usciva dalla topologia senza vicini e senza un motivo.
+  const _span = opts.deadline ? Math.max(0, opts.deadline - Date.now()) : 0;
+  let deadline = opts.deadline || 0;
+  const st = { deaf: false }, failed = new Set();
+  await _runWalks(session, rest, result, 'SNMP-NBR', WALK_CONCURRENCY, { retryBases: FDB_RETRY_BASES, deadline, failed,
+    liveness: () => _agentAlive(session, N_OID.sysName, 'SNMP-NBR'), state: st });
+  if (st.deaf && await _awaitDeafAgent(session, N_OID.sysName, 'SNMP-NBR')) {
+    if (_span) deadline = Date.now() + _span;
+    await _runWalks(session, rest.filter(b => failed.has(b)), result, 'SNMP-NBR', 1, { deadline });
+  }
 
   // Prove di TIPO del vicino (modello, capabilities): DOPO la topologia, SOLO per i protocolli che
   // hanno davvero dei vicini (un agente senza CDP non paga due timeout per niente) e SOLO se il
@@ -2832,8 +2991,8 @@ async function walkNeighbors(session, opts = {}) {
     ...(has(N_OID.lldpRemChassisId) || has(N_OID.lldpRemSysName) ? EVIDENCE_LLDP : []),
     ...(has(N_OID.cdpDeviceId) ? EVIDENCE_CDP : []),
   ];
-  if (evidence.length && !(opts.deadline && Date.now() >= opts.deadline)) {
-    await _runWalks(session, evidence, result, 'SNMP-NBR', WALK_CONCURRENCY, { retryBases: new Set(), deadline: opts.deadline });
+  if (evidence.length && !(deadline && Date.now() >= deadline)) {
+    await _runWalks(session, evidence, result, 'SNMP-NBR', WALK_CONCURRENCY, { retryBases: new Set(), deadline });
   }
   return result;
 }
@@ -3006,6 +3165,9 @@ function extractNeighbors(vbs) {
       // MAC della PORTA remota, quando il vicino identifica la porta cosi' invece
       // che col nome: e' l'aggancio esatto alla porta giusta, non una deduzione.
       remotePortMac: entry.remotePortMac || '',
+      // La DESCRIZIONE della porta remota, quando e' altro dall'identificatore: il port-id puo' essere una stringa «locale» scelta dall'agente
+      // (un Junos ci mette l'ifIndex: «509») e il nome dell'interfaccia sta allora qui («ge-0/0/0.0»). Chi cerca la porta la prova per seconda.
+      remotePortDesc: (entry._pdesc && entry._pdesc !== entry.remotePort) ? entry._pdesc : '',
       remoteIP:     entry.remoteIP    || '',
       remoteMac:    entry.remoteMac   || '',
       // Prove di TIPO (lib/neighbor-type.js): modello e capabilities, come annunciate.
@@ -3884,8 +4046,8 @@ module.exports._internals = {
   extractHostResources, _isPathPrefix, OID, PRT_OID, HR_OID, _oidGt, _basePen, _baseApplies, _enterpriseOf,
   _v3RemoteEngineDiscovered, _runWalks, FDB_RETRY_BASES, _walkDeadline,
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,
-  walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing, _vlanMembershipSilent, _needsPortAlias, _entityPortIfIndexes,
+  walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing, _ifDescrRepeated, _vlanMembershipSilent, _needsPortAlias, _entityPortIfIndexes,
   walkNeighbors, NEIGHBOR_OIDS, EVIDENCE_LLDP, EVIDENCE_CDP,
-  _findIfIndex, _readPortSample, _subtreeMap,
+  _findIfIndex, _readPortSample, _subtreeMap, _seqAgents, _isSeqAgent, _markSeqAgent, _agentAlive, SEQ_AGENT_TTL_MS, SEQ_WAIT_TRIES,
   extractHealthIf, _readHealth, _readSensors, extractEntitySensors, extractVendorTable, extractVendorScalars,
 };

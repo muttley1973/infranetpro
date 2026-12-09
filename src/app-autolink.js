@@ -21,7 +21,7 @@ import { materializeTopologyNodes } from './app-topology-rebuild.js';   // mater
 import { pickBestIp6, canonicalizeIpv6 } from '../lib/ipv6.js';   // ND discovery: scelta ip6 rappresentativo (bundlato ESM, come app.js — NON un globale su window)
 import { collectWirelessClients, resolveClientAssoc } from '../lib/wifi-assoc.js';   // Layer 4c: associazioni wireless da FDB (L2) + vicini ARP/ND su radio (L3)
 import { radioPid, setRadioCount, apSsidList } from '../lib/radio.js';   // Layer 4c: pid/gestione radio + BSS serviti (import ESM → niente crescita del ponte win.*)
-import { pairSig } from '../lib/correlate.js';   // Layer 4c: firma-coppia canonica (stesso formato di _pairSig usato per rejectedAutoLinks)
+import { pairSig, supersededNeighborLinks } from '../lib/correlate.js';   // Layer 4c: firma-coppia canonica (stesso formato di _pairSig usato per rejectedAutoLinks)
 import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione MAC (stessa del resto del motore)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
@@ -1691,6 +1691,20 @@ async function _autoDiscoverLinks(nodeIds){
         for(const p of cand.protocols) protocols.add(p);
         freshLinks.add(_pushed); createdLinks.add(_pushed);
         created++;
+    }
+
+    // Un cavo dichiarato da un vicino in un giro PRIMA, smentito in questo: sulla stessa porta il vicino ne dichiara ora uno verso un ALTRO apparato
+    // e il vecchio non l'ha riletto nessuno (lib/correlate.js, `supersededNeighborLinks`). Una porta, un cavo: resta quello di adesso.
+    {
+        const _sup = supersededNeighborLinks(store.state.links, freshLinks, _portNodeId);
+        if(_sup.removed.length){
+            store.state.links = _sup.links;
+            for(const rl of _sup.removed){
+                delete existingByPair[_pairSig(rl.src, rl.dst)];
+                prunedEndpointLinks++;
+                console.log(`[AutoLink] cavo smentito da un vicino piu' recente sulla stessa porta: tolto ${rl.src} <-> ${rl.dst} (${rl.protocol})`);
+            }
+        }
     }
 
     // Un endpoint a una porta e' passato da una porta all'altra (il cavo vecchio, dedotto, e' ormai falso), o due letture diverse lo hanno

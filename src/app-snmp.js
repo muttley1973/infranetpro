@@ -22,7 +22,8 @@ import { reconcilePortCount } from '../lib/ports-reconcile.js';   // P5: contegg
 import { persistAuditEntries } from './app-history.js';   // la riga del giro va subito su disco (non aspetta il Salva)
 import { describeSnmpSync } from '../lib/snmp-sync-audit.js';   // la riga di Storia dopo un Sync: cosa e' stato LETTO e cosa no (lib pura)
 import { markFromRead, fillFromRead, writeFromRead, confirmFromRead } from '../lib/field-provenance.js';   // la regola: chi scrive per conto di una lettura ne registra la provenienza
-import { answeredByHaPartner } from '../lib/ha-failover.js'; // la lettura fatta a un indirizzo di cluster e' di un'ALTRA unita'? Allora il suo nome e il suo IPv6 non sono di questo nodo
+import { macKey } from '../lib/mac-class.js';   // la chiave MAC del progetto: una definizione sola
+import { answeredByHaPartner, partnerResidue } from '../lib/ha-failover.js'; // la lettura fatta a un indirizzo di cluster e' di un'ALTRA unita'? Allora il suo nome e il suo IPv6 non sono di questo nodo
 import { reconcileInventory, fillIdentityFromRead } from '../lib/identity-reconcile.js'; // identità hardware misurata: riconferma o «ultimo noto», e la copia nei campi vuoti con la sua provenienza (lib pura)
 import { adoptedDescription } from '../lib/port-descriptions.js';   // l'ifAlias letto diventa la Descrizione della porta (adozione AUTOMATICA, mai sopra a una persona)
 import { forgetPortMeasure } from '../lib/port-state.js';   // scadenza delle misure di porta (lib pura): una lettura che questo giro non c'è stata non vale più
@@ -798,6 +799,10 @@ export function applyPollResult(nodeId, data, opts={}){
         { inventory: data.inventory, cluster: data.cluster });
     // Hostname: aggiorna solo se l'utente non ha impostato un valore manuale.
     if(!_otherUnit && data.hostname && data.hostname.trim() && !n.hostnameManual) n.hostname=data.hostname.trim();
+    // …e cio' che dell'altra unita' era GIA' scritto su questo nodo si corregge (lib/ha-failover.js, `partnerResidue`): il nome qui, i MAC delle
+    // porte piu' sotto, dopo che la lettura e' stata applicata.
+    const _residue = _otherUnit ? partnerResidue(n, _otherUnit, data.hostname, data.interfaces) : null;
+    if(_residue && _residue.hostname !== undefined) n.hostname = _residue.hostname;
     // IPv6 PROPRIO del device (ipAddressTable) → node.ip6, come l'hostname (manual-first):
     //  • lucchetto APERTO → auto-allinea alla realtà (e nessun avviso);
     //  • lucchetto CHIUSO (ip6Manual) e realtà DIVERSA → non tocca, ma segna n.ip6Real
@@ -828,10 +833,20 @@ export function applyPollResult(nodeId, data, opts={}){
     const _normIf = s => String(s || '').trim().toLowerCase();
     const _ifPidMap = {};
     const _manualPids = new Set();
+    // Un nome appaia UNA porta solo se e' di una porta sola. Se lo stesso nome sta su piu' interfacce della lettura, o su piu' porte del documento,
+    // non identifica niente: appaiare per nome le schiacciava tutte sulla prima porta (un Linux con cinque schede dallo stesso ifDescr: la porta 1
+    // si prendeva MAC, stato e indirizzo dell'ultima letta, le altre restavano ferme alla lettura di prima). Li' si torna alla posizione.
+    const _ifNameAmbiguous = new Set();
+    {
+        const seen = new Set();
+        for(const iface of (data.interfaces || [])){ const k = _normIf(iface && iface.name); if(!k) continue; if(seen.has(k)) _ifNameAmbiguous.add(k); seen.add(k); }
+    }
     for(const pid of Object.keys(store.state.ports)){
         if(getPortNodeId(pid) !== nodeId) continue;
+        if(store.state.ports[pid].logical) continue;          // le logiche hanno la loro mappa per nome, piu' sotto
         const k = _normIf(store.state.ports[pid].ifName);
-        if(k && !_ifPidMap[k]) _ifPidMap[k] = pid;
+        if(!k) continue;
+        if(_ifPidMap[k]) _ifNameAmbiguous.add(k); else _ifPidMap[k] = pid;
     }
     for(const l of (store.state.links || [])){
         if(!l || l.autoLinked) continue;
@@ -841,7 +856,7 @@ export function applyPollResult(nodeId, data, opts={}){
     const _pidByIdx = [], _skipByIdx = [], _portConflicts = [];
     (data.interfaces || []).forEach((iface, idx) => {
         const k = _normIf(iface.name);
-        const byIf = k && _ifPidMap[k];
+        const byIf = k && !_ifNameAmbiguous.has(k) && _ifPidMap[k];
         const pid = byIf || `${nodeId}-${idx+1}`;
         _pidByIdx[idx] = pid;
         // Salta SOLO una porta posizionale cablata a mano e senza ifName pregresso.
@@ -889,6 +904,16 @@ export function applyPollResult(nodeId, data, opts={}){
         if(iface.snmpPoe != null) store.state.ports[pid].snmpPoe = iface.snmpPoe;
         // NON toccare: desc, statusOvr, speedOvr, vlanOvr, hidden (override manuali)
     });
+    // La lettura e' di un'ALTRA unita' del cluster: i MAC delle sue schede non sono di questo nodo (v. `partnerResidue`). Si tolgono da TUTTE le
+    // sue porte — quelle appena scritte e quelle rimaste dai giri prima.
+    if(_residue && _residue.dropMacs.size){
+        for(const pid of Object.keys(store.state.ports)){
+            if(getPortNodeId(pid) !== nodeId) continue;
+            const pp = store.state.ports[pid];
+            const mk = macKey(pp && pp.mac);
+            if(mk && _residue.dropMacs.has(mk)) delete pp.mac;
+        }
+    }
     // ── Sottointerfacce dot1Q → porte LOGICHE ────────────────────────────────
     // Una `Gi1.99` non si cabla: non occupa uno slot fisico, non entra nel conteggio
     // porte (che conta `data.interfaces`) e resta fuori dalla risoluzione dei cavi —

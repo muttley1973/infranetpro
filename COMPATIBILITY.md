@@ -70,6 +70,11 @@ Legend: ✅ verified on real hardware · 🧪 covered by a replay fixture ·
 - **MikroTik RouterOS CHR** (2026-07-21, live) — IF-MIB, LLDP (local port `ether2` → SW-CORE).
 - **Zyxel GS1900-24 running OpenWrt 24.10** (2026-12-08, live) — net-snmp on Linux. IF-MIB lists 30 rows for 26 ports: `lo`, the CPU's
   `eth0`, the bridge `switch` and the management VLAN `switch.1` next to `lan1…lan26`, all ethernet and all with the base MAC (see the quirk below).
+- **Juniper vSRX (firefly-perimeter), Junos 12.1X47** (2026-12-09, live) — IF-MIB (4 `ge-0/0/x` ports), read one table at a time (see the quirk
+  below); its LLDP port id is a number, the interface name is in the port description.
+- **ExtremeXOS 33.1 (EXOS-VM)** (2026-12-09, live) — two ports and the out-of-band `Management Port`, all carrying the system MAC; the
+  management port is a port (cabled, and announced by the switch upstream as `mgmt`).
+- **Ubuntu / net-snmp with virtio NICs** (2026-12-09, live) — five interfaces with one `ifDescr`; names from `ifName` (`eth0`…`eth4`).
 - **Net-SNMP / Linux** — system group (public BSD snapshot).
 - Simulated profiles (Cisco/Juniper/Fortinet/Aruba/APC) via `tools/snmp-sim/network-sim.js`.
 
@@ -94,6 +99,18 @@ Legend: ✅ verified on real hardware · 🧪 covered by a replay fixture ·
   468 captured walks, 13 change, none reordered), so the reader splits **proven** from **ambiguous**: `parent.N` with the parent present and the same MAC is a
   logical sub-interface; a non-bridge-port that carries a bridge port's MAC is a *service interface*, kept out of the numbering and listed for the person to
   decide (service / port / ignore). A bridge table that comes back *cut* (timeout, time budget) decides nothing: the read is flagged incomplete.
+  The MAC must be **per port** for this to mean anything: where two bridge ports share one MAC (an ExtremeXOS puts the system MAC on all of them) the
+  rule does not apply, and the management port stays a port — on 465 public recordings that leaves 2 devices with service interfaces instead of 11.
+- **An agent that serves one request at a time goes deaf on a table it does not have.** Junos 12.1X47 does not answer *noSuchObject* for 802.3ad: the
+  request stays mute and nothing else is answered meanwhile, `sysName` included. Four parallel walks plus retries kept it deaf for tens of seconds
+  (0 interfaces in 25 s, or «unreachable»). The reader tells this from a healthy agent's mute families by asking for the name alone after a group
+  that timed out entirely, then waits for the agent and reads one table at a time, without retries; the address is remembered for six hours.
+  Known limit: with a mute LLDP-MIB the neighbour walk's 15 s end before its ARP table is reached.
+- **The same `ifDescr` on every port.** Linux with virtio NICs («Red Hat, Inc. Device 0001»), Allied Telesis websmart, Dell PowerConnect 28xx,
+  Radlan («Ethernet Interface»), Huawei SmartAX, Ericsson («LAN»): the name that tells the ports apart is in `ifName`, read in a separate pass only
+  when a description repeats. Matching ports by a repeated name collapsed them onto the first one.
+- **LLDP port id that is not a name.** Junos sends its ifIndex as a «local» port id (`509`); the interface name (`ge-0/0/0.0`) is in the port
+  description, tried second and by strong match only.
 - **Consumer/ISP all-in-one boxes cannot report wireless associations**, and locked-down
   SNMP is only half the reason. Even where the agent answers, these boxes keep the Wi-Fi
   and the LAN sockets in one bridge (`br0`), so a client that associated over the air and

@@ -80,3 +80,71 @@ test('un nodo qualunque, senza HA ne\' cluster, non e\' toccato', () => {
   assert.equal(answeredByHaPartner(sw, [sw]), null);
   assert.equal(answeredByHaPartner(null, []), null);
 });
+
+// ── cio' che dell'ALTRA unita' era gia' scritto sul nodo (09/12/2026) ──────────────────────────────────────────────
+// La cura sopra impedisce di SCRIVERE il nome dell'altra unita'. Ma il progetto del banco lo aveva gia' (hostname «FGT-A» sul nodo FGT-B, e i MAC
+// delle schede di A sulle porte di B): un vicino che annuncia «FGT-A» si agganciava ancora al nodo di B, e il secondo cavo sulla stessa porta
+// rinasceva a ogni Sync anche dopo averlo tolto a mano. `partnerResidue` dice cosa correggere; `applyPollResult` lo applica.
+const { partnerResidue } = require('../lib/ha-failover.js');
+const ESITO = { source: 'cluster', group: 'LAB-HA', docName: 'FGT-B', realName: 'FGT-A' };
+
+test('residuo: l\'hostname del nodo e\' quello dell\'unita\' che risponde → si scrive il nome che il CLUSTER da\' all\'unita\' documentata', () => {
+  assert.equal(partnerResidue({ hostname: 'FGT-A' }, ESITO, 'FGT-A', []).hostname, 'FGT-B');
+  assert.equal(partnerResidue({ hostname: 'fgt-a ' }, ESITO, 'FGT-A', []).hostname, 'FGT-B', 'maiuscole e spazi non contano');
+});
+
+test('residuo: se il cluster non dice come si chiama l\'unita\' documentata l\'hostname si SVUOTA (mai un nome inventato)', () => {
+  assert.equal(partnerResidue({ hostname: 'FGT-A' }, { source: 'cluster', realName: 'FGT-A' }, 'FGT-A', []).hostname, '');
+  // prova dal documento (coppia dichiarata): `docName` e' l'etichetta del nodo, non un hostname misurato
+  assert.equal(partnerResidue({ hostname: 'FGT-A' }, { source: 'declared', docName: 'Firewall B', realName: 'FGT-A' }, 'FGT-A', []).hostname, '');
+});
+
+test('residuo: un hostname scritto a mano, o che non e\' quello dell\'altra unita\', non si tocca', () => {
+  assert.equal(partnerResidue({ hostname: 'FGT-A', hostnameManual: true }, ESITO, 'FGT-A', []).hostname, undefined);
+  assert.equal(partnerResidue({ hostname: 'FGT-B' }, ESITO, 'FGT-A', []).hostname, undefined);
+  assert.equal(partnerResidue({ hostname: '' }, ESITO, 'FGT-A', []).hostname, undefined);
+});
+
+test('residuo: i MAC delle schede lette sono dell\'altra unita\' (in qualunque grafia), e i MAC nulli non contano', () => {
+  const r = partnerResidue({}, ESITO, 'FGT-A', [{ mac: '50:B6:61:00:35:00' }, { mac: '50-b6-61-00-35-01' }, { mac: '00:00:00:00:00:00' }, { mac: '' }, {}]);
+  assert.deepEqual([...r.dropMacs].sort(), ['50:b6:61:00:35:00', '50:b6:61:00:35:01']);
+});
+
+test('residuo: senza esito (la lettura e\' del nodo) non c\'e\' niente da correggere', () => {
+  const r = partnerResidue({ hostname: 'FGT-A' }, null, 'FGT-A', [{ mac: '50:b6:61:00:35:00' }]);
+  assert.equal(r.hostname, undefined);
+  assert.equal(r.dropMacs.size, 0);
+});
+
+// ── …e chi applica la lettura lo fa davvero (stub DOM: il codice che gira nell'app) ───────────────────────────────
+const _path = require('path');
+const { loadApp, run } = require('../tools/smoke-dom-stub.js');
+test('applyPollResult: risponde l\'altra unita\' → hostname corretto col nome del cluster e i MAC dell\'altra unita\' tolti dalle porte', () => {
+  const ctx = loadApp(_path.join(__dirname, '..')).ctx;
+  const out = JSON.parse(run(ctx, `state = _buildDefaultState(); state.nodes.length=0; state.links.length=0; state.racks.length=0;
+    state.ports = { 'fw3-1': { ifName: 'port1', mac: '50:b6:61:00:35:00' }, 'fw3-2': { ifName: 'port2', mac: '50:b6:61:00:35:01' } };
+    state.nodes.push({ id:'fw3', type:'firewall', name:'FGT-B', hostname:'FGT-A', serialNumber:'SER-B', ports:4, integration:{ driver:'snmp-v2c', host:'10.0.0.50' } });
+    state.nodes.push({ id:'fw4', type:'firewall', name:'FGT-A', hostname:'FGT-A', mac:'50:b6:61:00:35:00', ports:4 });
+    if(typeof _invalidateIdx==='function') _invalidateIdx();
+    applyPollResult('fw3', { ok:true, hostname:'FGT-A',
+      inventory:{ serialNumber:'SER-A', model:'FGT-VM' },
+      cluster:{ group:'LAB-HA', mode:'active-passive', members:[{serial:'SER-A',name:'FGT-A'},{serial:'SER-B',name:'FGT-B'}] },
+      interfaces:[ { index:1, name:'port1', mac:'50:b6:61:00:35:00', operStatus:1, adminStatus:1 }, { index:2, name:'port2', mac:'50:b6:61:00:35:01', operStatus:1, adminStatus:1 } ] },
+      {noHistory:true, noRender:true});
+    JSON.stringify({ hostname: state.nodes[0].hostname, mac1: state.ports['fw3-1'].mac || null, mac2: state.ports['fw3-2'].mac || null, nomeA: state.nodes[1].hostname, macA: state.nodes[1].mac })`));
+  assert.equal(out.hostname, 'FGT-B', 'il nodo di FGT-B non porta piu\' il nome di FGT-A');
+  assert.equal(out.mac1, null); assert.equal(out.mac2, null);
+  assert.equal(out.nomeA, 'FGT-A'); assert.equal(out.macA, '50:b6:61:00:35:00', 'il nodo dell\'altra unita\' non si tocca');
+});
+
+test('applyPollResult: quando risponde il nodo stesso i suoi MAC e il suo nome si scrivono come sempre', () => {
+  const ctx = loadApp(_path.join(__dirname, '..')).ctx;
+  const out = JSON.parse(run(ctx, `state = _buildDefaultState(); state.nodes.length=0; state.links.length=0; state.racks.length=0; state.ports = {};
+    state.nodes.push({ id:'fw3', type:'firewall', name:'FGT-B', serialNumber:'SER-B', ports:4, integration:{ driver:'snmp-v2c', host:'10.0.0.50' } });
+    if(typeof _invalidateIdx==='function') _invalidateIdx();
+    applyPollResult('fw3', { ok:true, hostname:'FGT-B', inventory:{ serialNumber:'SER-B', model:'FGT-VM' },
+      interfaces:[ { index:1, name:'port1', mac:'50:04:5e:00:36:00', operStatus:1, adminStatus:1 } ] }, {noHistory:true, noRender:true});
+    JSON.stringify({ hostname: state.nodes[0].hostname, mac1: state.ports['fw3-1'].mac || null })`));
+  assert.equal(out.hostname, 'FGT-B');
+  assert.equal(String(out.mac1).toLowerCase(), '50:04:5e:00:36:00');
+});

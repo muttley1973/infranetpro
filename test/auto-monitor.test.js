@@ -232,10 +232,18 @@ test('scheduler: config non attiva → start() non arma nulla', async () => {
 // corpo della richiesta: timeout + flag dei passaggi in più (stampante, HOST-RESOURCES).
 const { snmpReadBudgetMs } = require('../lib/auto-monitor.js');
 
-test('snmpReadBudgetMs: default (timeout 3 s, un passaggio) = 70 s — sopra il caso peggiore misurato sul lab (42 s)', () => {
-  assert.equal(snmpReadBudgetMs({}), 70000);
-  assert.equal(snmpReadBudgetMs(undefined), 70000);
+test('snmpReadBudgetMs: default (timeout 3 s, un passaggio) = 113 s — sopra il caso peggiore misurato sul lab (42 s)', () => {
+  // 40 s del passaggio base (25 + un'ondata) + 43 s per l'agente che resta sordo e torna (18 s di attesa + un budget nuovo) + 30 s di margine
+  assert.equal(snmpReadBudgetMs({}), 113000);
+  assert.equal(snmpReadBudgetMs(undefined), 113000);
   assert.ok(snmpReadBudgetMs({}) > 42000);
+});
+
+test('snmpReadBudgetMs: copre la lettura che ricomincia in serie (agente sordo che torna): misurata 33 s sul lab, caso peggiore calcolato', () => {
+  // caso peggiore del passaggio base a timeout 3 s: ondate in parallelo fino al tetto (25 s + un'ondata da 6 s), attesa del ritorno
+  // (3 richieste × 2 tentativi × 3 s = 18 s), poi il budget nuovo in serie (25 s + una walk da 6 s) = 80 s
+  assert.ok(snmpReadBudgetMs({ timeout: 3 }) > 80000);
+  assert.ok(snmpReadBudgetMs({ timeout: 3 }) > 33000);
 });
 
 test('snmpReadBudgetMs: ogni passaggio in più (stampante, HOST-RESOURCES) ha il suo budget fresco, come nel driver', () => {
@@ -254,7 +262,7 @@ test('snmpReadBudgetMs: chi alza il timeout per un apparato lento ma vivo non vi
     const driverPass = Math.max(25, 5 * t) * 1000;
     assert.ok(snmpReadBudgetMs({ timeout: t }) > driverPass + 5 * t * 1000, `timeout ${t}`);
   }
-  assert.equal(snmpReadBudgetMs({ timeout: 10 }), (50 + 50 + 30) * 1000);
+  assert.equal(snmpReadBudgetMs({ timeout: 10 }), (50 + 50 + 60 + 50 + 30) * 1000);
 });
 
 test('snmpReadBudgetMs: valori sporchi → ripiego come il driver (parseInt || 3), mai zero né infinito', () => {

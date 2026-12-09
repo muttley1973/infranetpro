@@ -1096,3 +1096,108 @@ test('buildFdbCandidates: un endpoint appreso accanto a uno switch documentato s
   const solo = buildFdbCandidates('sw3', { [PC_MAC]: 'lan8', '02:00:00:00:00:09': 'lan5' }, {}, nodes, idx, pmac);
   assert.deepEqual(solo.cset.values().map((c) => c.protocol), ['MAC'], 'senza un apparato di rete accanto è il cavo di sempre');
 });
+
+// ── supersededNeighborLinks — il cavo dichiarato ieri, smentito oggi sulla stessa porta (09/12/2026) ─────────────────────────────
+// Sul banco: la porta 1/1/7 dello switch con DUE cavi, uno verso ciascun firewall di una coppia HA. Quello verso il firewall B era stato scritto
+// da un giro vecchio (LLDP 0.97) e nessuno lo toglieva: «il cavo auto vecchio». Una porta fisica ha un cavo: se in questo giro il vicino ne dichiara
+// uno verso un ALTRO apparato e il vecchio non l'ha riletto nessuno, il vecchio va via.
+const { supersededNeighborLinks } = require('../lib/correlate.js');
+const _nodoDi = (pid) => String(pid).split('-')[0];
+const _cavo = (src, dst, protocol, extra) => Object.assign({ src, dst, autoLinked: true, protocol }, extra || {});
+
+test('supersededNeighborLinks: stessa porta, altro apparato dichiarato in QUESTO giro → il cavo vecchio e\' tolto (anche se era LLDP e il nuovo e\' dedotto)', () => {
+  const buono = _cavo('fwB-1', 'sw-8', 'LLDP'), nuovo = _cavo('fwA-1', 'sw-7', 'INFERRED'), vecchio = _cavo('fwB-1', 'sw-7', 'LLDP');
+  const r = supersededNeighborLinks([buono, nuovo, vecchio], new Set([buono, nuovo]), _nodoDi);
+  assert.deepEqual(r.removed, [vecchio]);
+  assert.deepEqual(r.links, [buono, nuovo]);
+});
+
+test('supersededNeighborLinks: un cavo non riletto ma NON smentito resta (il silenzio non e\' una smentita)', () => {
+  const a = _cavo('sw-1', 'x-1', 'LLDP'), b = _cavo('sw-2', 'y-1', 'CDP');
+  const r = supersededNeighborLinks([a, b], new Set([a]), _nodoDi);
+  assert.equal(r.removed.length, 0);
+});
+
+test('supersededNeighborLinks: due vicini freschi sulla stessa porta (telefono col PC dietro, switch non gestito) non si smentiscono', () => {
+  const tel = _cavo('sw-5', 'tel-1', 'LLDP'), pc = _cavo('sw-5', 'pc-1', 'LLDP');
+  assert.equal(supersededNeighborLinks([tel, pc], new Set([tel, pc]), _nodoDi).removed.length, 0);
+});
+
+test('supersededNeighborLinks: non tocca i cavi scritti a mano, i wireless e quelli dedotti dalla tabella MAC', () => {
+  const nuovo = _cavo('sw-7', 'fwA-1', 'LLDP');
+  const mano = { src: 'sw-7', dst: 'pp-1' };                                   // scritto da una persona
+  const wifi = _cavo('sw-7', 'ap-radio', 'LLDP', { wireless: true });
+  const mac = _cavo('sw-7', 'cam-1', 'MAC');                                   // lo governa lib/endpoint-cable.js
+  const r = supersededNeighborLinks([nuovo, mano, wifi, mac], new Set([nuovo]), _nodoDi);
+  assert.equal(r.removed.length, 0);
+});
+
+test('supersededNeighborLinks: stesso apparato su un\'altra SUA porta non e\' una smentita (due cavi verso lo stesso vicino: un LAG)', () => {
+  const m1 = _cavo('sw-1', 'core-1', 'LLDP'), m2 = _cavo('sw-1', 'core-2', 'LLDP');
+  // m2 non riletto: sulla porta sw-1 il vicino fresco e' sempre «core» → non smentisce
+  assert.equal(supersededNeighborLinks([m1, m2], new Set([m1]), _nodoDi).removed.length, 0);
+});
+
+test('supersededNeighborLinks: la smentita vale da tutti e due i capi, e senza cavi freschi non toglie niente', () => {
+  const vecchio = _cavo('a-1', 'b-1', 'CDP+MAC'), nuovo = _cavo('c-1', 'b-1', 'CDP');
+  assert.deepEqual(supersededNeighborLinks([vecchio, nuovo], new Set([nuovo]), _nodoDi).removed, [vecchio]);
+  assert.equal(supersededNeighborLinks([vecchio, nuovo], new Set(), _nodoDi).removed.length, 0);
+  assert.equal(supersededNeighborLinks(null, null, _nodoDi).links.length, 0);
+});
+
+// ── la porta remota: la descrizione LLDP come seconda possibilita', e il MAC di porta che e' il MAC dell'apparato (09/12/2026) ──
+const { buildNeighborCandidates: _bnc, buildPortIndex: _bpi, buildMacIndex: _bmi, buildPortMacIndex: _bpmi, findPortByIfName: _fpi } = require('../lib/correlate.js');
+const _ctx = () => {
+  const nodes = [{ id: 'sw', name: 'SW', ports: 8 }, { id: 'fw', name: 'FW-JUNIPER', ports: 4 }, { id: 'rt', name: 'HUB', mac: 'D4:1A:D1:82:11:20', ports: 8 }];
+  const ports = { 'sw-7': { ifName: 'GigabitEthernet1/2' }, 'sw-23': { ifName: 'lan23' }, 'fw-1': { ifName: 'ge-0/0/0' }, 'fw-2': { ifName: 'ge-0/0/1' }, 'fw-3': { ifName: 'ge-0/0/2' } };
+  return { nodes, pi: _bpi(ports, {}), mi: _bmi(nodes, ports), pm: _bpmi(ports) };
+};
+const _cand = (nb, un) => { const c = _ctx(); return _bnc('sw', nb, c.nodes, c.pi, c.mi, c.pm, { unresolved: un || [] }).values().map(x => `${x.src}<->${x.dst} ${x.protocol}`); };
+
+test('porta remota: port-id «locale» che non e\' un nome (Junos: «509») + descrizione «ge-0/0/1.0» → la porta ESATTA, letta dal protocollo', () => {
+  assert.deepEqual(_cand([{ localPort: 'GigabitEthernet1/2', remoteDevice: 'FW-JUNIPER', remotePort: '509', remotePortDesc: 'ge-0/0/1.0', protocol: 'LLDP' }]), ['sw-7<->fw-2 LLDP']);
+});
+
+test('porta remota: senza descrizione resta com\'era (porta dedotta, «INFERRED»)', () => {
+  assert.deepEqual(_cand([{ localPort: 'GigabitEthernet1/2', remoteDevice: 'FW-JUNIPER', remotePort: '509', protocol: 'LLDP' }]), ['sw-7<->fw-1 INFERRED']);
+});
+
+test('porta remota: una descrizione a testo libero con un numero dentro NON sceglie la porta con quel numero', () => {
+  // un apparato con le porte eth1, eth2: «verso la sala 2» ha un 2 dentro, e il ripiego «solo il numero» lo porterebbe su eth2
+  const nodes = [{ id: 'sw', name: 'SW', ports: 8 }, { id: 'ap', name: 'AP-1', ports: 2 }];
+  const ports = { 'sw-7': { ifName: 'GigabitEthernet1/2' }, 'ap-1': { ifName: 'eth1' }, 'ap-2': { ifName: 'eth2' } };
+  const pi = _bpi(ports, {});
+  const r = _bnc('sw', [{ localPort: 'GigabitEthernet1/2', remoteDevice: 'AP-1', remotePort: '509', remotePortDesc: 'verso la sala 2', protocol: 'LLDP' }],
+    nodes, pi, _bmi(nodes, ports), _bpmi(ports), {}).values().map(x => `${x.src}<->${x.dst} ${x.protocol}`);
+  assert.deepEqual(r, ['sw-7<->ap-1 INFERRED'], 'la porta resta DEDOTTA (la prima libera), non «letta» sulla eth2');
+  assert.equal(_fpi('ap', 'verso la sala 2', pi), 'ap-2', 'il ripiego «solo il numero» esiste ancora per gli identificatori…');
+  assert.equal(_fpi('ap', 'verso la sala 2', pi, { strongOnly: true }), null, '…ma non per il testo libero');
+});
+
+test('porta remota: se l\'identificatore da\' gia\' la porta, la descrizione non la cambia', () => {
+  assert.deepEqual(_cand([{ localPort: 'GigabitEthernet1/2', remoteDevice: 'FW-JUNIPER', remotePort: 'ge-0/0/2', remotePortDesc: 'ge-0/0/0', protocol: 'LLDP' }]), ['sw-7<->fw-3 LLDP']);
+});
+
+test('vicino che annuncia un chassis sconosciuto ma il MAC di PORTA di un apparato documentato → e\' quell\'apparato, non «sconosciuto»', () => {
+  const un = [];
+  const r = _cand([{ localPort: 'lan23', remoteDevice: 'd6:1a:d1:82:11:22', remoteMac: 'd6:1a:d1:82:11:22', remotePortMac: 'd4:1a:d1:82:11:20', protocol: 'LLDP' }], un);
+  assert.deepEqual(r, ['sw-23<->rt-1 INFERRED']);
+  assert.equal(un.filter(u => u.reason === 'device-unknown').length, 0);
+});
+
+test('lo stesso apparato annunciato DUE volte sulla stessa porta (due chassis, stesso MAC di porta): un cavo solo, non due porte dedotte', () => {
+  // il router di casa: il suo chassis e quello della rete ospiti, dalla stessa porta. Prima il secondo era «sconosciuto»; riconosciuto, non deve
+  // prendersi la «prima porta libera» successiva (lan23 usciva con due cavi verso lo stesso router: rt-1 e rt-2).
+  const r = _cand([
+    { localPort: 'lan23', remoteDevice: 'd4:1a:d1:82:11:20', remoteMac: 'd4:1a:d1:82:11:20', remotePortMac: 'd4:1a:d1:82:11:20', protocol: 'LLDP' },
+    { localPort: 'lan23', remoteDevice: 'd6:1a:d1:82:11:22', remoteMac: 'd6:1a:d1:82:11:22', remotePortMac: 'd4:1a:d1:82:11:20', protocol: 'LLDP' }]);
+  assert.deepEqual(r, ['sw-23<->rt-1 INFERRED']);
+});
+
+test('…mentre due apparati DIVERSI, o lo stesso su due porte locali diverse (un LAG), tengono ognuno la sua porta dedotta', () => {
+  const nodes = [{ id: 'sw', name: 'SW', ports: 8 }, { id: 'core', name: 'CORE', ports: 8 }];
+  const ports = { 'sw-1': { ifName: 'lan1' }, 'sw-2': { ifName: 'lan2' } };
+  const r = _bnc('sw', [{ localPort: 'lan1', remoteDevice: 'CORE', remotePort: '', protocol: 'LLDP' }, { localPort: 'lan2', remoteDevice: 'CORE', remotePort: '', protocol: 'LLDP' }],
+    nodes, _bpi(ports, {}), _bmi(nodes, ports), _bpmi(ports), {}).values().map(x => `${x.src}<->${x.dst}`);
+  assert.deepEqual(r, ['sw-1<->core-1', 'sw-2<->core-2']);
+});
