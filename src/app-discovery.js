@@ -11,7 +11,7 @@ import { TYPES, typeName, typeShort } from './app-types.js';   // ritiro ponte f
 import { nodeLabelParts } from '../lib/node-label.js';   // etichetta leggibile quando il nome sarebbe l'IP (che ha già la sua colonna)
 import { focusNode, switchRack } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { _isLeafEndpoint, _autoLinkEndpoint, _recordDiscoveryObservation, _persistObservations } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
-import { _discIndexNode, _discVendorFromMac, _discRememberVendor, _discIdentitySource, _discFindExistingDevice, _discBuildExistingIndexes, _discTouchNodeIdentity, _discMacIsNextHop, _loadDeepScanPref, _saveDeepScanPref, _discSanitizeDeviceClass, _discRememberClassHint, _discHasStrongIdentity, _discCanAutoRetype, _discInvalidateExistingIndexes, _discMarkIpMacConflict, _discConfidenceScore } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { _discIndexNode, _discVendorFromMac, _discRememberVendor, _discIdentitySource, _discIdentityServices, _discFindExistingDevice, _discBuildExistingIndexes, _discTouchNodeIdentity, _discMacIsNextHop, _loadDeepScanPref, _saveDeepScanPref, _discSanitizeDeviceClass, _discRememberClassHint, _discHasStrongIdentity, _discCanAutoRetype, _discInvalidateExistingIndexes, _discMarkIpMacConflict, _discConfidenceScore } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _findFreeU } from './app-topology-crawl.js';   // ritiro ponte: funzioni getter/label/props/disc (ex win.*)
 import { registerChangeActions, registerClickActions, registerInputActions } from './app-delegation.js';   // ASSE B: checkbox "seleziona tutti" Scopri via data-change; bottone "Nuova ricerca" via data-act; il campo delle reti via data-input
 import { splitScanTargets, hasScanTarget, toggleScanTarget } from '../lib/scan-ranges.js';   // la lista di intervalli: la STESSA lettura che il server usa per il piano
@@ -1680,6 +1680,8 @@ async function importDiscovered(){
                 _discTouchNodeIdentity(foundExisting, d, match.matchedBy, existingIdx);
                 foundExisting.vendorHint = d.vendorHint || _discVendorFromMac(d.mac) || foundExisting.vendorHint || '';
                 foundExisting.identitySource = _discIdentitySource(d);
+                const _svc = _discIdentityServices(d);   // dice quello che si è visto ORA: se non c'è niente, la voce se ne va
+                if(_svc.length) foundExisting.identityServices = _svc; else delete foundExisting.identityServices;
                 foundExisting.identityConfidence = d.identityConfidence || d.confidence?.level || foundExisting.identityConfidence || 'low';
                 if(incomingReplacement){
                     foundExisting.possibleReplacement = true;
@@ -1791,6 +1793,7 @@ async function importDiscovered(){
                     brand: d.vendor || '',   // solo il vendor MISURATO: mai il default di catalogo del tipo
                     vendorHint: d.vendorHint || _discVendorFromMac(d.mac) || '',
                     identitySource: _discIdentitySource(d),
+                    identityServices: _discIdentityServices(d),
                     identityConfidence: d.identityConfidence || d.confidence?.level || 'low',
                     possibleReplacement: !!d.possibleReplacement,
                     netbiosName: d.netbiosName || '',
@@ -1811,6 +1814,7 @@ async function importDiscovered(){
                     brand: d.vendor || '',   // solo il vendor MISURATO: mai il default di catalogo del tipo
                     vendorHint: d.vendorHint || _discVendorFromMac(d.mac) || '',
                     identitySource: _discIdentitySource(d),
+                    identityServices: _discIdentityServices(d),
                     identityConfidence: d.identityConfidence || d.confidence?.level || 'low',
                     possibleReplacement: !!d.possibleReplacement,
                     netbiosName: d.netbiosName || '',

@@ -446,6 +446,17 @@ export function _discIdentitySource(row){
     return 'observed';
 }
 
+/** I servizi di rete che la scansione ha trovato, come li scrive il riquadro dell'identità: «http 80». */
+export function _discIdentityServices(row){
+    const out = [];
+    for(const s of (Array.isArray(row?.services) ? row.services : [])){
+        const text = `${String(s?.service || '').trim()} ${String(s?.port || '').trim()}`.trim().slice(0, 24);
+        if(text && !out.includes(text)) out.push(text);
+        if(out.length === 6) break;
+    }
+    return out;
+}
+
 export function _discIdentityLabel(src){
     const map = {
         snmp:'SNMP confermato',

@@ -35,6 +35,7 @@ import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/por
 import { rackFace, rearInletsHtml, rearItemsHtml } from './app-rear-view.js';
 import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
 import { normalizeChassis } from '../lib/chassis.js';
+import { shelfFaceHtml, buildShelfFrames, isShelfHidden } from './app-shelf.js';
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro ha UN segnaposto sulla planimetria   // il retro del rack: gli ingressi di alimentazione dove stanno davvero
 
 // «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
@@ -413,7 +414,7 @@ function _buildFloorNodeEl(n, def, absentCls){
     // lib nessun tile viene nascosto, meglio di nasconderne di sbagliati.
     const _isEp = win.isTopoEndpointType;
     const _epCls = (typeof _isEp === 'function' && _isEp(def)) ? ' topo-endpoint' : '';
-    let _cls = `floor-node ${store.selId===n.id?'selected':''}${_selectedPortOnNode?' port-selected':''}${_nodeDim?' vlan-dim':''}${_epCls}${absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}`;
+    let _cls = `floor-node ${store.selId===n.id?'selected':''}${_selectedPortOnNode?' port-selected':''}${_nodeDim?' vlan-dim':''}${_epCls}${absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}${isShelfHidden(n) ? ' shelf-hidden' : ''}`;
     // ⭐ IL COLORE DELLA PRESENZA PRENDE UNA PAROLA. Alone rosso, grigio
     // desaturato e anello grigio erano l'unico posto dell'app in cui uno stato si
     // diceva SOLO col colore — e il commento qui sotto, scritto per l'anello SNMP,
@@ -600,7 +601,7 @@ function _renderAllNow(){
             let _clsDev=`rack-device type-${n.type} ${store.selId===n.id?'selected':''}${_lldpDisc?' lldp-discovered':''}${_snmpStateCls}${_absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}`;
             const sU=n.sizeU!==undefined?n.sizeU:def.sizeU;
             const rackBg = _rackDeviceBg(n.color);
-            const _cssDev=`grid-row:${rs-n.rackU-sU+2}/span ${sU}`+(rackBg?`;background:${rackBg}`:'');
+            const _cssDev=`grid-row:${rs-n.rackU-sU+2}/span ${sU}`+(rackBg?(n.type==='shelf'?`;border-bottom-color:${rackBg}`:`;background:${rackBg}`):'');   // sul ripiano il colore e' quello della linea
             const pc=n.ports!==undefined?n.ports:def.ports;
             let pts='';
             // La griglia di prese al posto del frontale. Vale per la barra sempre, e
@@ -828,6 +829,8 @@ function _renderAllNow(){
             if(n.type==='cablemanager'){
                 const cmFingers='<div class="cm-fingers"><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span></div>';
                 _htmlDev=`<div class="cm-face"></div>${cmFingers}`;
+            } else if(n.type==='shelf'){
+                _htmlDev=shelfFaceHtml(n);
             } else {
                 // Con la skin la targhetta nera (nome/ID) viene OMESSA per liberare
                 // tutto il campo all'artwork; il nome resta nell'hover del device
@@ -851,6 +854,7 @@ function _renderAllNow(){
         if(frontOf(store.state.racks, rack.id) !== rack.id) return;   // il dietro di una coppia non ha un segnaposto suo
         _buildRackIconEl(rack, fI);
     });
+    buildShelfFrames(fS);
 
     // F6: la resa Proprieta' e' costosa SOLO nel ramo planimetria (nessuna selezione):
     // _renderFloorProps calcola l'occupazione di ogni rete dichiarata con
@@ -991,6 +995,7 @@ function _renderFloorNow(){
         if(frontOf(store.state.racks, rack.id) !== rack.id) return;   // il dietro di una coppia non ha un segnaposto suo
         _buildRackIconEl(rack, fI);
     });
+    buildShelfFrames(fS);
     // Topology overlay deve girare DOPO layout (usa offsetWidth/Height)
     requestAnimationFrame(renderTopoOverlay);
     // Modalita' instradamento: ridipingi i target anche dopo un render

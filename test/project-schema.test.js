@@ -130,6 +130,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Console, USB e ventole del retro di un apparato (08/12, lib/rear-items.js): una lista che esiste solo dopo che qualcuno la
     // scrive nella scheda «Retro». `document`, come `powerInlets` che le sta accanto. Campo vero, non finto.
     'rearItems',
+    'identityServices',
+    'shelfId',
     // Gli slot di un telaio modulare (lib/chassis.js): schede con porte, supervisor, lastre; lo dichiara la persona. `document`. Campo vero, non finto.
     'chassis',
     // I gruppi di prese di un UPS/PDU (lib/power-groups.js): una lista che esiste solo dopo che qualcuno li crea nel pannello.

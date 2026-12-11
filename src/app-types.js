@@ -40,8 +40,10 @@ export const TYPES = {
     // Cassetto ottico: pannello di terminazione in FIBRA, estraibile, da 19" a 1U. Ogni porta e' un
     // adattatore (un LC duplex porta due fibre), quindi 24 porte = 48 fibre. Passivo e senza marca di default.
     fiberdrawer: { isRack:true,  isPassive:true,  passThrough:'port', name:'Cassetto ottico',    icon:'fa-inbox',         sizeU:1, ports:24, brand:'', patchLike:true },
-    blankpanel:  { isRack:true,  isPassive:true,  name:'Pannello vuoto',     icon:'fa-minus',         sizeU:1, ports:0,  brand:''          },
+    blankpanel:  { isRack:true,  isPassive:true,  name:'Pannello vuoto',     icon:'fa-table-cells-large', sizeU:1, ports:0,  brand:''          },
     cablemanager:{ isRack:true,  isPassive:true,  name:'Passacavo',          icon:'fa-grip-lines',    sizeU:1, ports:0,  brand:''          },
+    // Ripiano: passivo; sopra ci stanno apparati che restano nodi della planimetria (lib/shelf.js).
+    shelf:       { isRack:true,  isPassive:true,  name:'Ripiano',            icon:'fa-minus',         sizeU:1, ports:0,  brand:''          },
     // ── Rack attivi ───────────────────────────────────────────────────────────
     // ⚠️ Su questi l'indirizzo IP e' IMPLICITO e il flag `hasIP` NON c'e': marca
     // solo i tipi NON attivi che possono comunque avere un IP (UPS/PDU/ATS/media
@@ -121,6 +123,7 @@ const NODE_ID_PREFIX = {
     fiberdrawer: 'fd',
     blankpanel: 'bp',
     cablemanager: 'cm',
+    shelf: 'shf',
     switch: 'sw',
     router: 'rt',
     firewall: 'fw',
@@ -144,6 +147,7 @@ const NODE_ID_PREFIX = {
 const FIXED_RACK_LABELS = {
     blankpanel: 'Pannello vuoto',
     cablemanager: 'Passacavo',
+    shelf: 'Ripiano',
 };
 
 export function _fixedRackLabel(type){

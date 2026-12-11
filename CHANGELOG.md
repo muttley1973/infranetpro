@@ -4,6 +4,7 @@
 
 ### Added
 
+- **A shelf for the rack.** A passive **Shelf** element: put on it whatever lives in the cabinet but is drawn on the floor plan. It is drawn as a plain line: the units it takes stay empty above it. The devices stay the same devices — addresses, ports and cables are untouched. The shelf shows a tile for each in the rack; on the floor plan a frame holds the rack and its devices, grows with where you place them, moves with the rack and folds into it. Add a device from the shelf panel by dragging its floor tile onto the shelf (in the rack or in its panel) or onto the rack icon, or by dragging an element from the library onto the shelf. Tiles carry the floor-plan icon colour; one click selects the device, a double click opens its properties.
 - NetBox import: device power ports become the device's power inlets, and power cables from a PDU or UPS outlet to a device connect them on the rear of the rack.
 - **Wireless clients from the access point or controller.** SNMP has no standard client table, so one reader now takes the published tables of the vendors (Cisco wireless controllers, Aruba Instant, MikroTik, Ubiquiti airOS; one line of data per vendor) and draws the radio link, on the access point the controller names. A table is asked only of a device that declares that vendor.
 - **Outlet types on PDUs and UPS units.** Each outlet can be given its type (IEC C13, C19, combined C13/C19, Schuko, Italian, French, Swiss, British, NEMA), one at a time or «from outlet N to M», in the Power section of the properties; the rack draws its shape. A type imported from NetBox is drawn too. An outlet with no type stays as before: nothing is guessed.
@@ -28,6 +29,10 @@
 - **Every VLAN a NetBox import declares has its card** and colour, even when no port uses it yet, so its name and group can be seen; the starter VLANs of a new project are no longer mixed into an import that declares its own.
 
 - **A NetBox import brings console ports in.** Outside PDUs they were counted and left out; now they land on the rear of the device, with their name and connector (USB ones as USB), where the Rear view draws them. Left out and still reported: those of an ATS, patch panel or fibre drawer, and any past the sixteenth rear element. NetBox declares no position, so none is invented.
+
+- **A NetBox import recognises fibre panels.** Every panel came in as a copper patch panel, with no connector. When all its front ports have a fibre connector it is now a fibre drawer, with the connector written (SC, ST, FC; LC as one connector per port). MPO (NetBox does not say 12 or 24 fibres) and mixed panels become a drawer with the connector left for you to choose; a panel with any copper port stays a patch panel.
+
+- **Clickable badges in «Detected identity».** The box now shows what the device has — SNMP (green, red or grey by its last reading), the number of LAG groups, the number of trunk ports — and a click goes there: the integration section, the LAG section, or the first trunk port. It also lists the network services the last scan found on the device (for example «http 80»); devices already in a project get them at their next scan.
 
 ### Fixed
 

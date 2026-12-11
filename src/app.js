@@ -1807,7 +1807,7 @@ function updateN(k,v){
     const fixedRackLabel=_fixedRackLabel(n.type);
     if(n.type==='wallport'&&k==='ports') v=1;
     if(n.type==='blankpanel'&&k==='ports') v=0;
-    if(n.type==='cablemanager'&&k==='ports') v=0;
+    if((n.type==='cablemanager'||n.type==='shelf')&&k==='ports') v=0;
     if(n.type==='pdu'&&k==='pduOutletCount') v=normalizePduOutletCount(v);
     if(n.type==='pdu'&&k==='pduMgmtMode') v=normalizePduManagementMode(v);
     if(n.type==='pdu'&&k==='pduEthernetPorts') v=normalizePduPortCount(v, 2, 1);

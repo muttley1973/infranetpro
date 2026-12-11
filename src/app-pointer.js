@@ -19,6 +19,7 @@ import { renderAll, rackUPx, isRackPort, getRackCablePath, getCablePath, renderS
 import { TYPES, _ensureNodeSpec } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { absorbNodeAsVm } from './app-hypervisor.js';   // import di un tile come VM (drop sulla zona nel pannello host)
 import { focusNode, renderRackTabs, switchRack, toggleRackPanel, updateTransforms } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
+import { moveShelfGuests, dropOnShelf, updateShelfDrop, clearShelfDrop, placeOnShelf } from './app-shelf.js';
 import { closePop, _hideTopoTip } from './app-popup.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
 import { _isLeafEndpoint, _autoLinkEndpoint } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
 import { _routingPickPort } from './app-cabling-editor.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
@@ -142,6 +143,16 @@ function _openFloorNodeProps(id){
     store._propsExplicit = true;
     switchRightTab('props');
     renderProps();
+}
+
+let _tileDblId = null, _tileDblTime = 0;
+function _shelfTileDown(id){
+    const now = Date.now();
+    if(_tileDblId === id && now - _tileDblTime < 350){ _tileDblId = null; _tileDblTime = 0; _openFloorNodeProps(id); return; }
+    _tileDblId = id; _tileDblTime = now;
+    store.dragNode = null; store.selType = 'node'; store.selId = id;
+    store._propsExplicit = false;
+    renderScope('selection');
 }
 
 function _openPduOutletProps(selection){
@@ -273,7 +284,11 @@ function handleDrop(e,zone){
     const n={id:_nextNodeId(t),type:t,typeManual:true,name:d.name+' '+Math.floor(Math.random()*100),ports:d.ports};
     const spec=_ensureNodeSpec(n);
 
-    if(zone==='floor'&&d.isFloor){
+    // Una tessera della planimetria lasciata SUL RIPIANO nel rack: nasce in planimetria e ci sta sopra.
+    const _shelfEl = zone==='rack' && d.isFloor && !d.isStructural ? e.target.closest?.('.rack-device.type-shelf') : null;
+    const _shelf = _shelfEl ? nodeById(_shelfEl.dataset.id) : null;
+
+    if((zone==='floor'&&d.isFloor) || _shelf){
         const r=document.getElementById('floorplan').getBoundingClientRect();
         let rx=(e.clientX-r.left-store.state.floorView.x)/store.state.floorView.zoom;
         let ry=(e.clientY-r.top -store.state.floorView.y)/store.state.floorView.zoom;
@@ -301,7 +316,7 @@ function handleDrop(e,zone){
             spec.installStatus='planned';
         }
         n.x=_snapFloor(rx); n.y=_snapFloor(ry);
-        pushHistory(); store.state.nodes.push(n);
+        pushHistory(); if(_shelf) placeOnShelf(_shelf, n); store.state.nodes.push(n);
         // Endpoint trascinato: tenta l'auto-link (di norma vuoto → nessun link finché
         // non si compila il MAC; scatta poi da updateN). Innocuo se la cache è vuota.
         if(_isLeafEndpoint(t, n)) _autoLinkEndpoint(n.id);
@@ -322,6 +337,11 @@ function handleDrop(e,zone){
         }
         if(t==='cablemanager'){
             n.name='Passacavo';
+            n.brand='';
+            n.ports=0;
+        }
+        if(t==='shelf'){
+            n.name='Ripiano';
             n.brand='';
             n.ports=0;
         }
@@ -648,6 +668,9 @@ function handlePointerDown(e){
         } else if(rackEl){
             if(store.lagSelMode) return; // in selezione LAG: ignora click sul device body
             e.preventDefault();
+            // Tessera di un apparato sul ripiano: un clic lo seleziona, due aprono le sue proprietà.
+            const _tile=e.target.closest('.shelf-tile');
+            if(_tile){ _shelfTileDown(_tile.dataset.nid); return; }
             const _nid=rackEl.dataset.id;
             const _now=Date.now();
             // Rilevazione manuale doppio click (dblclick non arriva dopo preventDefault su pointerdown)
@@ -749,6 +772,7 @@ function handlePointerMove(e){
             const el=floorNodeEl(n.id);
             if(el){el.style.left=n.x+'px';el.style.top=n.y+'px';}
             _updateVmDropTarget(e, n, el);   // tile sopra un host? evidenzia il bersaglio di rilascio
+            if(updateShelfDrop(e.clientX, e.clientY, store.dragNode, el)) _vmShowGhost(e, n);   // sopra un ripiano: si accende, e il fantasma segue anche nel pannello
             renderCables();
             // In topologia le linee dell'overlay sono ancorate al DOM del node:
             // vanno ridisegnate durante il drag, altrimenti il cavo non segue.
@@ -768,7 +792,9 @@ function handlePointerMove(e){
         const fp=document.getElementById('floorplan').getBoundingClientRect();
         const rx=(e.clientX-fp.left-store.state.floorView.x)/store.state.floorView.zoom-store.dragOffset.x;
         const ry=(e.clientY-fp.top -store.state.floorView.y)/store.state.floorView.zoom-store.dragOffset.y;
+        const _ox=rack.x, _oy=rack.y;
         rack.x=_snapFloor(rx); rack.y=_snapFloor(ry);
+        moveShelfGuests(rack.id, rack.x-_ox, rack.y-_oy);
         const el=document.querySelector(`.floor-rack[data-rackid="${store.dragRack}"]`);
         if(el){el.style.left=rack.x+'px';el.style.top=rack.y+'px';}
         renderTopoOverlay();
@@ -972,8 +998,12 @@ function handlePointerUp(e){
             //  • altrove (pannello/sidebar/fuori)→ AREA SBAGLIATA: il device torna a casa.
             const _drop = _vmDropTargetAtPoint(e.clientX, e.clientY, store.dragNode);
             _clearVmDropTarget();
+            clearShelfDrop();
             const _isFloorDrag = !!(_dn && TYPES[_dn.type]?.isFloor);
-            if(_drop.host){
+            // Rilasciato su un ripiano (nel rack, nella sua scheda, o sull'icona dell'armadio): ci va sopra.
+            if(!_drop.host && _isFloorDrag && _floorDragOrigin && store._dragArmed && dropOnShelf(store.dragNode, e.clientX, e.clientY, _floorDragOrigin, floorNodeEl(store.dragNode))){
+                _dragSnap=null; store.dragNode=null;
+            } else if(_drop.host){
                 // Rilascio DENTRO la drop-zone → assorbi (reversibile: pushHistory in
                 // absorbNodeAsVm + toast con hint Ctrl+Z). NIENTE riposizionamento.
                 const _src=store.dragNode;

@@ -31,6 +31,8 @@ const _v3OptionsHtml = (list, current, def) => {
     const cur = (String(current == null ? '' : current).trim() || def).toLowerCase();
     return list.map((o) => `<option value="${escapeHTML(o.value)}"${o.value.toLowerCase() === cur ? ' selected' : ''}>${escapeHTML(o.label)}</option>`).join('');
 };
+import { hasSnmpTarget } from '../lib/snmp-target.js';   // il badge SNMP del riquadro identità
+import { shelfSectionHtml, shelfGuestHtml } from './app-shelf.js';
 import { _discIdentityLabel } from './app-discovery-classify.js';   // ritiro ponte: alias-block sciolto (ex win.*)
 import { _defaultStackName, setNodeStack, setNodeStackMemberId, removeNodeFromStack, acceptStackHint, dismissStackHint, setNodeHaPair, setNodeHaCluster, setNodeHaRole, setNodeHaMode, setNodeHaSync, removeNodeFromHa, _defaultHaGroupName } from './app-stack-ha.js';   // ritiro ponte: stacking/HA (ex win.*)
 import { getLagGroupsForNode, setLagMode, setLagVlan, renameLag, dissolveLag } from './app-ports.js';   // ritiro ponte: alias-block sciolto + LAG manuali (ex win.*)
@@ -206,7 +208,54 @@ function _adoptPorts(nid){
     markDirty(); renderAll(); renderProps();
 }
 
+// I badge del riquadro «Identità rilevata»: solo ciò che l'apparato HA, e il clic porta dove si legge.
+function _sectionBadgeHtml(section, color, tip, text){
+    return `<button type="button" class="id-badge" data-act="goto-section" data-goto="${escapeHTML(section)}" data-tip="${escapeHTML(tip)}" style="color:${escapeHTML(color)};background:${escapeHTML(color)}1f;border-color:${escapeHTML(color)}55">${escapeHTML(text)}</button>`;
+}
+
+function _trunkBadgeHtml(pid, port, count){
+    return `<button type="button" class="id-badge id-badge-trunk" data-act="goto-port" data-pid="${escapeHTML(pid)}" data-tip="${escapeHTML(t('pnl.node.badgeTrunk', { p: port }))}">Trunk ${Number(count)}</button>`;
+}
+
+function _identityBadgesHtml(n, d){
+    let html = '';
+    if(hasSnmpTarget(n)){
+        const color = n.snmpStatus === 'ok' ? '#39d353' : n.snmpStatus === 'err' ? '#f85149' : '#8b949e';
+        html += _sectionBadgeHtml('integration', color, t('pnl.node.badgeSnmp'), 'SNMP');
+    }
+    const lags = d.isRack && d.isActive ? Object.keys(getLagGroupsForNode(n.id)).length : 0;
+    if(lags) html += _sectionBadgeHtml('lag-groups', '#a371f7', t('pnl.node.badgeLag'), `LAG ${lags}`);
+    const trunks = [];
+    for(let i = 1; i <= (n.ports || 0); i++){ const pid = `${n.id}-${i}`; if(store.state.ports[pid]?.isTrunk) trunks.push(pid); }
+    if(trunks.length) html += _trunkBadgeHtml(trunks[0], trunks[0].slice(n.id.length + 1), trunks.length);
+    return html;
+}
+
+// Con quali servizi l'apparato si è fatto riconoscere nell'ultima scansione.
+function _serviceBadgesHtml(n){
+    let html = '';
+    for(const s of (Array.isArray(n.identityServices) ? n.identityServices : [])){
+        html += `<span class="id-badge id-badge-info" data-tip="${escapeHTML(t('pnl.node.badgeService'))}">${escapeHTML(String(s))}</span>`;
+    }
+    return html;
+}
+
+// La fisarmonica si apre (il suo 'toggle' ricorda la scelta) e si porta in vista.
+function _gotoSection(key){
+    const det = document.querySelector(`details[data-section="${key}"]`);
+    if(!det) return;
+    det.open = true;
+    det.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+function _gotoPort(pid){
+    store.selType = 'port'; store.selId = pid;
+    renderProps(); renderAll();
+}
+
 registerClickActions({
+    'goto-section':       (el) => _gotoSection(el.dataset.goto),
+    'goto-port':          (el) => _gotoPort(el.dataset.pid),
     'node-delete':        () => deleteNode(),
     'adopt-retype':       (el) => _adoptRetype(el.dataset.nid, el.dataset.type),
     'dismiss-retype':     (el) => _dismissRetype(el.dataset.nid),
@@ -394,13 +443,15 @@ export function _renderNodeProps(panel){
             const _typeShift = (Array.isArray(n.discoveryConflicts) ? n.discoveryConflicts : [])
                 .filter(c => c && c.type === 'identity-shift' && c.newType && c.newType !== n.type && TYPES[c.newType])
                 .slice(-1)[0] || null;
-            const _showIdentity = !!(_idSrc || _hintVendor || n.possibleReplacement || _pReconcile || _typeShift);
+            const _badgesHtml = _serviceBadgesHtml(n) + _identityBadgesHtml(n, d);   // prima con cosa si è fatto riconoscere, poi cosa ha
+            const _showIdentity = !!(_idSrc || _hintVendor || _badgesHtml || n.possibleReplacement || _pReconcile || _typeShift);
             const _idColor = _idConf === 'high' ? '#39d353' : _idConf === 'mid' ? '#d29922' : '#8b949e';
             const _identityBlock = _showIdentity ? `<div style="margin:8px 0 12px;padding:8px 10px;background:color-mix(in srgb, var(--accent) 7%, transparent);border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);border-radius:6px;display:flex;flex-direction:column;gap:5px;font-size:0.74rem">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     <span style="font-weight:600;color:var(--text-main)">${t('pnl.node.detectedIdentity')}</span>
                     ${_idSrc ? `<span style="padding:2px 6px;border-radius:999px;background:rgba(88,166,255,.12);color:#58a6ff;border:1px solid rgba(88,166,255,.25)">${escapeHTML(_idLabel)}</span>` : ''}
                     ${_idConf ? `<span style="padding:2px 6px;border-radius:999px;background:${_idColor}22;color:${_idColor};border:1px solid ${_idColor}55">${escapeHTML(_idConf)}</span>` : ''}
+                    ${_badgesHtml}
                     ${_hintVendor ? `<span style="color:var(--text-muted);opacity:.5">|</span><span style="color:var(--text-muted)">${t('pnl.node.vendorHintMacOui')} <strong style="color:var(--text-main)">${escapeHTML(_hintVendor)}</strong></span>` : ''}
                 </div>
                 ${n.possibleReplacement ? `<div style="color:#d29922"><i class="fas fa-triangle-exclamation" style="margin-right:4px"></i>${t('pnl.node.possibleReplacement')}</div>` : ''}
@@ -419,6 +470,9 @@ export function _renderNodeProps(panel){
             // Emesso QUI una volta sola, per QUALUNQUE tipo: prima lo stampava il
             // ramo rack a meta' pannello e, fra i floor, solo l'AP.
             h += _identityBlock;
+            // Ripiano: cosa ci sta sopra. Apparato su un ripiano: dove sta.
+            const _shelfBlockHtml = n.type === 'shelf' ? shelfSectionHtml(n) : shelfGuestHtml(n);
+            h += _shelfBlockHtml;
             // Sezioni del pannello accumulate in variabili separate per poter
             // controllare l'ordine finale (Device-specifico in alto, poi Rete &
             // Accesso, Layout porte, LAG, Integrazione). Usate solo per i RACK;
@@ -437,7 +491,7 @@ export function _renderNodeProps(panel){
             let _healthHtml        = '';   // Salute interfacce + Sensori ambientali: sul rack stanno SOPRA Stacking, non dentro Integrazione
             if(d.isRack){
                 const rs=getNodeRackSize(n);
-                const isRackFiller = (n.type==='blankpanel'||n.type==='cablemanager');
+                const isRackFiller = (n.type==='blankpanel'||n.type==='cablemanager'||n.type==='shelf');
                 const fixedName=_fixedRackLabel(n.type)||'';
 
                 // ---- Layout porte ----
@@ -1288,7 +1342,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             if(!d.isRack) h += _powerInletsHtml + _integrationHtml + _backupHtml;
             if(typeof _l3SviSectionHtml === 'function') h += _l3SviSectionHtml(n.id);
             // Skin pannello custom (prototipo): solo device rack (hanno un frontale).
-            if(d.isRack && typeof _panelSkinSectionHtml === 'function') h += _panelSkinSectionHtml(n);
+            if(d.isRack && n.type !== 'shelf' && typeof _panelSkinSectionHtml === 'function') h += _panelSkinSectionHtml(n);
             const _notesLen = (n.notes||'').trim().length;
             const _notesPreview = _notesLen
                 ? `<span class="props-collapsible-preview">${t('notes.chars',{n:_notesLen})}</span>`

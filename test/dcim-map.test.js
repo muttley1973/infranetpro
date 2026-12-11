@@ -2206,3 +2206,31 @@ test('primary_ip valido: nessuna riga ip.invalid', () => {
   const { report } = map.netboxToState(fixture());
   assert.equal(report.issues.some(i => i.code === 'ip.invalid'), false);
 });
+
+// ── Pannelli in fibra: li dicono i connettori delle porte frontali ───────────
+function pannello(types) {
+  const nb = fixture();
+  nb.deviceRoles = (nb.deviceRoles || []).concat([{ id: 77, slug: 'patch-panel', name: 'Patch Panel' }]);
+  nb.devices.push({ id: 700, name: 'PP-1', role: { id: 77, slug: 'patch-panel' }, device_type: { model: 'Panel', manufacturer: { name: 'X' } } });
+  nb.frontPorts = types.map((v, i) => ({ id: 7000 + i, device: { id: 700 }, name: String(i + 1), type: { value: v } }));
+  return map.netboxToState(nb).state.nodes.find(n => n.id === 'nb-dev-700');
+}
+
+test('pannello con sole porte in fibra: cassetto ottico col suo connettore', () => {
+  const sc = pannello(['sc', 'sc-apc', 'sc-upc']);
+  assert.equal(sc.type, 'fiberdrawer');
+  assert.deepEqual(sc.spec, { ppFiberConnector: 'sc' });
+  assert.deepEqual(pannello(['lc-upc', 'lc']).spec, { ppFiberConnector: 'lc-duplex', ppFiberPortUnit: 'single' });
+});
+
+test('MPO e connettori misti: cassetto ottico, ma nessun connettore inventato', () => {
+  for (const types of [['mpo', 'mpo'], ['lc', 'sc']]) {
+    const n = pannello(types);
+    assert.equal(n.type, 'fiberdrawer', types.join());
+    assert.equal(n.spec, undefined, types.join());
+  }
+});
+
+test('rame, misto rame e fibra, o senza porte: resta patch panel', () => {
+  for (const types of [['8p8c'], ['8p8c', 'sc'], []]) assert.equal(pannello(types).type, 'patchpanel', types.join());
+});

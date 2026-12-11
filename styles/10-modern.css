@@ -338,30 +338,46 @@ header {
 .equip-item[data-type="badgereader"] i, .equip-item[data-type="doorctrl"] i { color:#f0b429; background:rgba(240,180,41,.14); }
 /* grigio — passivi/strutturali */
 .equip-item[data-type="patchpanel"] i, .equip-item[data-type="fiberdrawer"] i,
-.equip-item[data-type="blankpanel"] i, .equip-item[data-type="cablemanager"] i,
+.equip-item[data-type="blankpanel"] i, .equip-item[data-type="cablemanager"] i, .equip-item[data-type="shelf"] i,
 .equip-item[data-type="room"] i { color:#8b949e; background:rgba(139,148,158,.14); }
 
 /* ---- PLANIMETRIA: stessa palette sull'icona del nodo (per classe fa-*) ---- */
 .floor-node i.icon.fa-ethernet:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-ethernet:not(.fault):not(.no-link),
 .floor-node i.icon.fa-desktop:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-desktop:not(.fault):not(.no-link),
 .floor-node i.icon.fa-tv:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-tv:not(.fault):not(.no-link),
 .floor-node i.icon.fa-mobile-screen-button:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-mobile-screen-button:not(.fault):not(.no-link),
 .floor-node i.icon.fa-wifi:not(.fault):not(.no-link),
-.floor-node i.icon.fa-cube:not(.fault):not(.no-link) { color:#00d4ff; }
+.shelf-tile i.icon.fa-wifi:not(.fault):not(.no-link),
+.floor-node i.icon.fa-cube:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-cube:not(.fault):not(.no-link) { color:#00d4ff; }
 
 .floor-node i.icon.fa-video:not(.fault):not(.no-link),
-.floor-node i.icon.fa-chalkboard:not(.fault):not(.no-link) { color:#a371f7; }
+.shelf-tile i.icon.fa-video:not(.fault):not(.no-link),
+.floor-node i.icon.fa-chalkboard:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-chalkboard:not(.fault):not(.no-link) { color:#a371f7; }
 
 .floor-node i.icon.fa-microchip:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-microchip:not(.fault):not(.no-link),
 .floor-node i.icon.fa-cubes:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-cubes:not(.fault):not(.no-link),
 .floor-node i.icon.fa-hard-drive:not(.fault):not(.no-link),
-.floor-node i.icon.fa-print:not(.fault):not(.no-link) { color:#3fb950; }
+.shelf-tile i.icon.fa-hard-drive:not(.fault):not(.no-link),
+.floor-node i.icon.fa-print:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-print:not(.fault):not(.no-link) { color:#3fb950; }
 
-.floor-node i.icon.fa-phone:not(.fault):not(.no-link) { color:#2dd4a7; }
+.floor-node i.icon.fa-phone:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-phone:not(.fault):not(.no-link) { color:#2dd4a7; }
 
 .floor-node i.icon.fa-id-card:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-id-card:not(.fault):not(.no-link),
 .floor-node i.icon.fa-door-open:not(.fault):not(.no-link),
-.floor-node i.icon.fa-bolt:not(.fault):not(.no-link) { color:#f0b429; }
+.shelf-tile i.icon.fa-door-open:not(.fault):not(.no-link),
+.floor-node i.icon.fa-bolt:not(.fault):not(.no-link),
+.shelf-tile i.icon.fa-bolt:not(.fault):not(.no-link) { color:#f0b429; }
 
 /* La selezione vince sul colore-tipo — in VERDE ACQUAMARINA (#2ee6c0),
    così stacca dal ciano usato dalle icone/accent. */
