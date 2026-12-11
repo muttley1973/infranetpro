@@ -22,7 +22,7 @@ import { repairUnsafeIds } from '../lib/id-safety.js';   // un id è un nome, no
 import { nodeIdMax, mergeNodeIdSeq, nextNodeIdFor } from '../lib/node-ids.js';   // un numero di id dato non si ridà più (state.idSeq): la Time Machine accoppia per id
 import { identityLockFlag } from '../lib/identity-reconcile.js';   // modello/matricola/firmware: scritti a mano, il loro lucchetto si chiude
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: chiamate prima bare-global
-import { rackFace, drawPowerCables, clearAwayList } from './app-rear-view.js';
+import { rackFace, drawPowerCables } from './app-rear-view.js';
 import { frontOf, applyLegacyImportedPairs } from '../lib/rack-pair.js';   // la coppia di rack davanti + dietro   // il retro del rack: ci sono solo i cavi di alimentazione
 import { renderProps } from './app-properties.js';   // idem
 import { showAlert, saveProject } from './app-core.js';   // saveProject: ASSE B, scorciatoia Ctrl+S (ex win.saveProject)
@@ -1528,7 +1528,6 @@ function _renderCablesNow(){
 
     // RETRO del rack: ci sono solo i cavi di alimentazione, derivati dalle prese dei PDU. Le porte di rete stanno sul fronte, quindi
     // nessun cavo di rete da disegnare qui (e il banner dei cavi fra rack non ha senso).
-    if(rackFace()!=='rear') clearAwayList();
     if(rackFace()==='rear'){
         drawPowerCables(rov, vp, getRackCablePath);
         if(banner) banner.classList.remove('show');

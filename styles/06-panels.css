@@ -563,6 +563,7 @@
         .pdu-outlet-row.pg-3 { box-shadow:inset 3px 0 0 var(--pg-3); } .pdu-outlet-row.pg-4 { box-shadow:inset 3px 0 0 var(--pg-4); }
         .pdu-outlet-row.pg-5 { box-shadow:inset 3px 0 0 var(--pg-5); } .pdu-outlet-row.pg-6 { box-shadow:inset 3px 0 0 var(--pg-6); }
         .pdu-outlet-row.pg-7 { box-shadow:inset 3px 0 0 var(--pg-7); } .pdu-outlet-row.pg-8 { box-shadow:inset 3px 0 0 var(--pg-8); }
+        .rear-row-focus { border-color:var(--accent); }
         .pdu-outlet-back { margin:0 0 10px; }
         .pdu-type-bulk-group { grid-column:1 / -1; }
         .pdu-type-bulk > :first-child { grid-column:1 / -1; }

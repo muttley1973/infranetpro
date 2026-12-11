@@ -12,7 +12,8 @@
 // ============================================================
 import { store } from './store.js';
 import { t } from './_bridge.js';
-import { nodeById, markDirty, pushHistory, _showToast, renderCables } from './app.js';
+import { nodeById, markDirty, pushHistory, _showToast, renderCables, switchRightTab } from './app.js';
+import { renderProps, setPropsSectionState } from './app-properties.js';
 import { renderAll, getRackCablePath } from './app-render-core.js';
 import { isReadOnly } from './app-viewer-lock.js';
 import { rackDeviceEl } from './app-util.js';
@@ -23,6 +24,8 @@ import { clampItemPos } from '../lib/rear-items.js';
 import { isTextEditingTarget } from '../lib/undo-history.js';
 import { rackFace, parseInletKey, inletEl, cableAnchorEl } from './app-rear-view.js';
 
+const DOUBLE_CLICK_MS = 450;
+let _lastClick = { key: '', at: 0 };  // il ridisegno dopo il primo clic cambia l'elemento: il doppio clic si riconosce qui
 const DRAG_THRESHOLD_PX = 4;       // sotto questa distanza un click non è un trascinamento
 let _drag = null;                  // { kind: 'inlet' | 'item', nodeId, index, el, x0, y0, moved, pos }
 
@@ -121,7 +124,7 @@ export function rearPointerDown(e){
         return true;
     }
     // Un rimando verso l'altro strato (freccia sul bordo o riga dell'elenco): un clic porta di la', sull'apparato dell'altro capo.
-    const onAway = e.target && e.target.closest ? e.target.closest('.power-xl, .xl-item') : null;
+    const onAway = e.target && e.target.closest ? e.target.closest('.power-xl') : null;
     if(e.button === 0 && onAway){
         e.preventDefault(); e.stopPropagation();
         const target = nodeById(onAway.dataset.xlNode);
@@ -237,6 +240,18 @@ function _finishCable(e){
     }
 }
 
+// Doppio clic su un elemento del retro: la scheda «Retro» dell'apparato, aperta sulla sua riga.
+function _openRearProps(d){
+    setPropsSectionState('power-inlets', true);
+    store._propsExplicit = true;
+    switchRightTab('props');
+    renderProps();
+    const row = document.querySelector(`#props-panel [data-rear-row="${d.kind}:${d.index}"]`);
+    if(!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('rear-row-focus');
+}
+
 /** @returns {boolean} true = il rilascio chiude un gesto del retro */
 export function rearPointerUp(e){
     if(_drag){
@@ -259,6 +274,10 @@ export function rearPointerUp(e){
             store.selType = 'node'; store.selId = d.nodeId;
             store._rearSel = { kind: d.kind, nodeId: d.nodeId, index: d.index }; store._rearCable = null;
             renderAll();
+            const key = `${d.kind}:${d.nodeId}:${d.index}`, now = Date.now();
+            const twice = _lastClick.key === key && now - _lastClick.at < DOUBLE_CLICK_MS;
+            _lastClick = twice ? { key: '', at: 0 } : { key, at: now };
+            if(twice) _openRearProps(d);
         }
         return true;
     }

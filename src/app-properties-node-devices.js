@@ -600,7 +600,7 @@ function _powerInletTypeOptionsHtml(current){
 }
 
 function _powerInletRowHtml(n, inlet, index){
-    return `<div class="pdu-connection-row">
+    return `<div class="pdu-connection-row" data-rear-row="inlet:${escapeHTML(String(index))}">
         <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas fa-plug"></i>${escapeHTML(t('pwi.inlet', { n: index + 1 }))}</span>${inlet.module ? `<span class="pdu-connection-source pwi-ext-badge">${escapeHTML(t('pwi.moduleBadge'))}</span>` : ''}${inlet.external ? `<span class="pdu-connection-source pwi-ext-badge">${escapeHTML(t('pwi.externalBadge'))}</span>` : ''}
             <button class="pwg-del" type="button" title="${escapeHTML(t('pwi.removeInlet'))}" aria-label="${escapeHTML(t('pwi.removeInlet'))}" data-act="power-inlet-del" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}"><i class="fas fa-trash"></i></button></div>
         <div class="pdu-connection-fields">
@@ -621,7 +621,7 @@ function _rearItemTypeOptionsHtml(kind, current){
 function _rearItemRowHtml(n, entry, nth){
     const item = entry.item, ix = String(entry.index);
     const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : (item.kind === 'module' ? 'fa-server' : 'fa-terminal'));
-    return `<div class="pdu-connection-row">
+    return `<div class="pdu-connection-row" data-rear-row="item:${ix}">
         <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas ${escapeHTML(icon)}"></i>${escapeHTML(t(item.kind === 'fan' ? 'rit.item.fan' : (item.kind === 'usb' ? 'rit.item.usb' : (item.kind === 'module' ? 'rit.item.module' : 'rit.item.console')), { n: nth }))}</span>
             <button class="pwg-del" type="button" title="${escapeHTML(t('rit.removeItem'))}" aria-label="${escapeHTML(t('rit.removeItem'))}" data-act="rear-item-del" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}"><i class="fas fa-trash"></i></button></div>
         <div class="pdu-connection-fields">

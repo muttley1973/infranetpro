@@ -171,7 +171,7 @@ test('la coppia e\' cablata: import, progetti riaperti, planimetria, selettore, 
   assert.match(zoom, /listed\(store\.state\.racks\)\.forEach/, 'il selettore elenca la coppia una volta');
   for (const a of ["'rack-side'", "'rack-add-pair'", "'rack-add-rear'", "'rack-unlink-rear'"]) assert.ok(zoom.includes(a + ':'), a + ' non e\' registrata');
   const html = leggi('netmapper.html');
-  for (const k of ['id="rack-side-toggle"', 'data-side="front"', 'data-side="rear"', 'id="btn-rack-add-rear"', 'id="btn-rack-unlink-rear"', 'data-act="rack-add-pair"', 'id="rack-xlayer"']) assert.ok(html.includes(k), 'manca ' + k);
+  for (const k of ['id="rack-side-toggle"', 'data-side="front"', 'data-side="rear"', 'id="btn-rack-add-rear"', 'id="btn-rack-unlink-rear"', 'data-act="rack-add-pair"']) assert.ok(html.includes(k), 'manca ' + k);
   // F | R (i due STRATI) sta nella TESTATA del rack; la faccia (Interfacce | Alimentazione) in una barra nello spazio bianco, subito sotto la testata, IN FLUSSO
   const iHead = html.indexOf('<div class="rack-header rack-header-floating">'), iSide = html.indexOf('id="rack-side-toggle"'), iFace = html.indexOf('id="rack-face-toggle"');
   const iBar = html.indexOf('<div class="rack-face-bar">'), iSvg = html.indexOf('<svg id="rack-cable-overlay">');
@@ -180,7 +180,7 @@ test('la coppia e\' cablata: import, progetti riaperti, planimetria, selettore, 
   assert.ok(iBar > fineHead && iFace > iBar && iFace < iSvg, 'la faccia sta in una barra DOPO la testata e prima del resto del viewport');
   assert.equal(html.slice(iHead, fineHead).includes('id="rack-face-toggle"'), false, 'e non piu\' nella testata');
   const css = leggi('styles/04-floor-rack.css');
-  assert.match(css, /\.rack-face-bar \{ position:relative; z-index:19; align-self:flex-start; margin:-4px 0 10px; \}/, 'la barra e\' in flusso (il rack parte sotto), a sinistra');
+  assert.match(css, /\.rack-face-bar \{ position:relative; z-index:19; align-self:flex-start; margin:-9px 0 15px -18px; \}/, 'la barra e\' in flusso (il rack parte sotto), a sinistra');
   assert.equal(css.includes('rack-side-float'), false, 'non resta niente del chip fluttuante');
   for (const k of ['rack.face.front', 'rack.face.rear', 'rack.face.frontTip', 'rack.face.rearTip']) assert.ok(I18N.it[k] && I18N.en[k], k + ' manca in una lingua');
   assert.deepEqual([I18N.it['rack.face.front'], I18N.it['rack.face.rear'], I18N.en['rack.face.front'], I18N.en['rack.face.rear']], ['Interfacce', 'Alimentazione', 'Interfaces', 'Power'], 'i due tasti della faccia si chiamano Interfacce | Alimentazione');
@@ -190,7 +190,7 @@ test('la coppia e\' cablata: import, progetti riaperti, planimetria, selettore, 
   assert.equal(/data-face="(front|rear)"[^>]*data-i18n=/.test(html), false, 'nessun data-i18n sui due tasti: riscriverebbe il testo e porterebbe via l\'icona');
   assert.match(css, /\.rack-face-bar \.rack-face-toggle \{ background:color-mix\(in srgb, var\(--surface-2\) \d+%, transparent\); -webkit-backdrop-filter:blur\(3px\); backdrop-filter:blur\(3px\);/, 'il fondo e\' un VELO (si vede il rack che passa sotto)');
   assert.match(leggi('src/app-pointer.js'), /rearPointerDown\(e\)/);
-  for (const k of ['rack.side.tipFront', 'rack.side.tipRear', 'rack.side.renamePrompt', 'rack.newPair', 'rack.newPairTip', 'rack.addRear', 'rack.addRearTip', 'rack.unlinkRear', 'rack.unlinkRearTip', 'msg.rack.confirmDeletePair', 'pwi.rear.away', 'pwi.rear.awayTitle']) {
+  for (const k of ['rack.side.tipFront', 'rack.side.tipRear', 'rack.side.renamePrompt', 'rack.newPair', 'rack.newPairTip', 'rack.addRear', 'rack.addRearTip', 'rack.unlinkRear', 'rack.unlinkRearTip', 'msg.rack.confirmDeletePair', 'pwi.rear.away']) {
     assert.ok(I18N.it[k] && I18N.en[k], k + ' manca in una lingua');
   }
 });

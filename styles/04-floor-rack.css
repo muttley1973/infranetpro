@@ -879,7 +879,7 @@
         /* La FACCIA (Interfacce | Alimentazione) sta nello SPAZIO BIANCO del rack, in alto a sinistra, sotto la testata: una barra IN FLUSSO (il rack parte sotto
            e non ne e' coperto). Su fondo bianco il comando ha il suo fondo e la sua ombra, come la testata che lo sovrasta. L'interruttore dei due strati
            (F | R) sta invece nella testata. */
-        .rack-face-bar { position:relative; z-index:19; align-self:flex-start; margin:-4px 0 10px; }
+        .rack-face-bar { position:relative; z-index:19; align-self:flex-start; margin:-9px 0 15px -18px; }
         /* Due ICONE (le interfacce · l'alimentazione); il nome sta nel suggerimento e nell'etichetta di accessibilita'. Il fondo e' VELATO: quando si sposta o
            si ingrandisce il rack e gli passa sotto, si vede (un velo scuro e una sfocatura leggera, non un blocco opaco). */
         .rack-face-bar .rack-face-toggle { background:color-mix(in srgb, var(--surface-2) 68%, transparent); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); box-shadow:0 2px 8px rgba(0,0,0,.22); }
@@ -931,11 +931,6 @@
         .power-xl circle { fill:var(--accent); stroke:#fff; stroke-width:1px; vector-effect:non-scaling-stroke; }
         .power-xl path { fill:none; stroke:#fff; stroke-width:1.6px; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
         #rack-view { position:relative; }
-        .rack-xlayer { position:absolute; left:10px; bottom:10px; z-index:35; max-width:62%; display:grid; gap:2px; padding:6px 9px; background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:var(--radius-md); font-size:var(--fs-md); box-shadow:0 6px 18px rgba(0,0,0,.4); }
-        .rack-xlayer[hidden] { display:none; }
-        .rack-xlayer-title { color:var(--text-muted); font-size:var(--fs-xs); font-weight:600; text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
-        .xl-item { display:flex; align-items:center; gap:6px; padding:2px 0; background:none; border:none; color:var(--accent); font:inherit; text-align:left; cursor:pointer; }
-        .xl-item:hover { text-decoration:underline; }
         .pdu-power-outlet.active:hover { box-shadow:0 0 9px var(--active-color); }
         .pdu-power-outlet.active { background:var(--active-color); border-color:var(--active-color); box-shadow:0 0 5px var(--active-color); }
         .pdu-power-outlet.fault { background:var(--fault-color); border-color:var(--fault-color); box-shadow:0 0 5px var(--fault-color); }

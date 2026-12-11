@@ -177,7 +177,7 @@ export function drawPowerCables(rov, vp, pathFn){
 
 // ── I rimandi: un cavo il cui altro capo sta in un ALTRO rack (l'altro strato dell'armadio, o un altro armadio) non si puo'
 // disegnare su questo foglio. Il capo che si vede si segna (contorno tratteggiato), un tratto lo porta fuori dal telaio con una
-// freccia, e un elenco in basso dice a chi va; un clic sulla freccia o sulla riga porta di la'.
+// freccia; il suggerimento della freccia dice a chi va, e un clic porta di la'.
 function _nodeById(id){ return store.state.nodes.find(n => n && String(n.id) === String(id)) || null; }
 function _rackName(id){ const r = store.state.racks.find(x => x && String(x.id) === String(id)); return r ? String(r.name || r.id) : ''; }
 function _outletLabel(holder, index){ const o = holder ? pduOutletSource(holder)[index] : null; return (o && String(o.label || o.name || '')) || ('P' + (index + 1)); }
@@ -197,7 +197,6 @@ function _drawAway(rov, vp, allRows){
     }
     const chassis = document.getElementById('rack-chassis');
     const edge = chassis ? chassis.getBoundingClientRect().right - vp.left + 12 : null;
-    const shown = [];
     for(const it of items){
         const C = _center(it.el, vp);
         if(!(C.w > 0) || edge == null) continue;
@@ -220,22 +219,5 @@ function _drawAway(rov, vp, allRows){
         gt.textContent = tip;
         g.appendChild(gt);
         rov.appendChild(g);
-        shown.push({ goto: it.goto, text: tip, dir: it.dir });
     }
-    _renderAwayList(shown);
-}
-
-function _renderAwayList(items){
-    const box = document.getElementById('rack-xlayer');
-    if(!box) return;
-    if(!items.length){ box.hidden = true; box.innerHTML = ''; return; }
-    box.hidden = false;
-    box.innerHTML = '<div class="rack-xlayer-title">' + escapeHTML(t('pwi.rear.awayTitle')) + '</div>'
-        + items.map(it => `<button type="button" class="xl-item" data-xl-node="${escapeHTML(it.goto)}"><i class="fas ${escapeHTML(it.dir === 'out' ? 'fa-arrow-right' : 'fa-arrow-left')}"></i> ${escapeHTML(it.text)}</button>`).join('');
-}
-
-/** Su un foglio senza cavi di alimentazione (il fronte) l'elenco dei rimandi non c'e'. */
-export function clearAwayList(){
-    const box = document.getElementById('rack-xlayer');
-    if(box){ box.hidden = true; box.innerHTML = ''; }
 }

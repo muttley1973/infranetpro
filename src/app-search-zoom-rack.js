@@ -741,6 +741,8 @@ export function setRackFace(face){
         b.classList.toggle('active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    // Cambiare faccia è guardare il rack: il ridisegno, con un apparato scelto, riaprirebbe «Proprietà» se la si era chiesta prima.
+    store._propsExplicit = false;
     renderAll();
 }
 export function switchRack(id){

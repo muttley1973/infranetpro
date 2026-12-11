@@ -5973,21 +5973,20 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
         assert.equal(await p.locator('.pdu-power-outlet.xlayer').count(), 1, 'la presa collegata all\'altro strato e\' segnata');
         assert.equal(await p.locator('.power-xl').count(), 1, 'con una freccia sul bordo');
-        assert.match(await p.locator('#rack-xlayer').innerText(), /SRV-01.*PSU 1/s, 'e l\'elenco dice a chi va');
-        assert.equal(await p.locator('#rack-xlayer').isVisible(), true);
+        assert.match(await p.locator('.power-xl title').textContent(), /SRV-01.*PSU 1/s, 'e il suggerimento dice a chi va');
         assert.equal(await p.locator('.power-cable:not(.xlayer)').count(), 0, 'nessun cavo intero: l\'altro capo non e\' su questo foglio');
-        // un clic sulla riga porta di la': sullo strato dell'apparato, selezionato
-        await p.click('.xl-item'); await p.waitForTimeout(400);
+        // un clic sulla freccia porta di la': sullo strato dell'apparato, selezionato
+        await p.click('.power-xl'); await p.waitForTimeout(400);
         s = await stato();
         assert.equal(s.corrente, 'r1', 'il clic porta allo strato davanti');
         assert.equal(await p.evaluate(() => selId), 'srv1', 'e seleziona l\'apparato');
         // dall'altro lato lo stesso cavo: l'ingresso del server e' segnato e rimanda al PDU
         await p.evaluate(() => switchRightTab('rack')); await p.waitForTimeout(300);
         assert.equal(await p.locator('.rear-inlet.xlayer').count(), 1, 'l\'ingresso collegato all\'altro strato e\' segnato');
-        assert.match(await p.locator('#rack-xlayer').innerText(), /PDU-A.*P1/s);
-        // sul fronte non c'e' l'elenco
+        assert.match(await p.locator('.power-xl title').textContent(), /PDU-A.*P1/s);
+        // sul fronte non ci sono rimandi
         await p.click('[data-act="rack-face"][data-face="front"]'); await p.waitForTimeout(300);
-        assert.equal(await p.locator('#rack-xlayer').isVisible(), false, 'l\'elenco dei rimandi e\' dei cavi di alimentazione: sul fronte non c\'e\'');
+        assert.equal(await p.locator('.power-xl').count(), 0, 'i rimandi sono dei cavi di alimentazione: sul fronte non ci sono');
 
         // l'altezza e' dell'armadio: cambiarla da uno strato la cambia in entrambi
         await p.click('[data-act="rack-menu-toggle"]');   // il campo sta nel menu del rack
