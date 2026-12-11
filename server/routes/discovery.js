@@ -192,6 +192,23 @@ router.post('/api/poll-health', auth.requireAdmin, async (req, res) => {
   }
 });
 
+// ---- Sveglia degli apparati muti, mentre si leggono le tabelle MAC -------------
+// Un ping solo, senza ritentativi ne' TCP: non misura niente, serve a far passare traffico perche' lo
+// switch abbia il MAC in tabella quando lo si legge. La presenza la decide /api/reachability.
+router.post('/api/wake', auth.requireAdmin, async (req, res) => {
+  try {
+    const { ips = [] } = req.body ?? {};
+    const { targets } = targetList(Array.isArray(ips) ? ips : [], { max: REACHABILITY_MAX_IPS });
+    const list = [...targets.keys()];
+    for (let i = 0; i < list.length; i += REACHABILITY_BATCH) {
+      await Promise.all(list.slice(i, i + REACHABILITY_BATCH).map(ip => _pingHostRetry(ip, 800, 1).catch(() => null)));
+    }
+    res.json({ ok: true, count: list.length });
+  } catch (err) {
+    res.json({ ok: false, error: err?.message || String(err) });
+  }
+});
+
 // ---- Raggiungibilità multi-segnale (audit presenza per "Verifica documentazione")
 // Data una lista di IP documentati, dice quali sono RAGGIUNGIBILI sulla rete
 // SENZA SNMP: ARP (già nella tabella locale) → ping ICMP → fallback TCP su

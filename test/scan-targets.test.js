@@ -311,3 +311,12 @@ test('POST /api/poll: un host che ha la forma di un IPv4 ma non lo è si dice, n
   assert.equal(r.json.ok, false);
   assert.match(String(r.json.error), /non valid|not valid|invalid/i, 'l\'errore: ' + r.json.error);
 });
+
+test('POST /api/wake: un ping solo per indirizzo, senza porte TCP; ciò che non si legge non parte', async () => {
+  const da = lanciati.length;
+  const r = await post('/api/wake', { ips: ['127.0.0.1', '127.000.000.001', '999.999.999.999'] });
+  assert.deepEqual(r.json, { ok: true, count: 1 });
+  const ping = nuoviComandi(da).filter((c) => c.cmd === 'ping');
+  assert.equal(ping.length, 1);
+  assert.equal(ping[0].args[ping[0].args.length - 1], '127.0.0.1');
+});

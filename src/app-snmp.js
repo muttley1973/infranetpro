@@ -29,7 +29,8 @@ import { adoptedDescription } from '../lib/port-descriptions.js';   // l'ifAlias
 import { forgetPortMeasure } from '../lib/port-state.js';   // scadenza delle misure di porta (lib pura): una lettura che questo giro non c'è stata non vale più
 import { _driftBuildDocSnapshot, _driftComputeFromDoc } from './app-drift.js';   // presenza→grigio: ricalcolo Drift dopo il Sync
 import { _ensureVlanColor, toggleAutomationMenu } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*) + ASSE B: chiude il popover Automazioni dopo il sync
-import { _autoLinkDiagText } from './app-autolink.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { _autoLinkDiagText, _isLeafEndpoint } from './app-autolink.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { quietEndpointIps } from '../lib/endpoint-attach.js';   // chi aspetta il cavo e va chiamato mentre si legge
 import { selectAndFocusNode } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*)
 import { _refreshTopoBtnState } from './app-topology-discover.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { registerClickActions } from './app-delegation.js';   // ASSE B: azione «Sincronizza ora» del popover Automazioni (owner di pollAllSNMP)
@@ -359,6 +360,22 @@ async function pollSNMP(nodeId){
     }
 }
 
+// Mentre si leggono gli apparati, chiama quelli senza cavo (a giro, ogni 2 s) perche' il loro MAC sia nella
+// tabella dello switch quando la si legge. Gira DI FIANCO alla lettura e nessuno lo aspetta: la scansione non
+// si allunga. Ritorna la funzione che lo ferma; il tetto di 3 minuti vale se nessuno la chiama.
+function _wakeQuietEndpoints(){
+    const ips = quietEndpointIps(store.state.nodes, store.state.links, n => _isLeafEndpoint(n.type, n));
+    if(!ips.length) return () => {};
+    const body = JSON.stringify({ ips }), end = Date.now() + 180000;
+    let on = true, timer = null;
+    const turn = async () => {
+        try{ await postJsonWithDeadline('/api/wake', body, 30000); }catch(_){ /* senza sveglia la lettura prosegue come sempre */ }
+        if(on && Date.now() < end) timer = setTimeout(turn, 2000);
+    };
+    turn();
+    return () => { on = false; clearTimeout(timer); };
+}
+
 // opts.dataOnly: poll dei SOLI dati SNMP (porte/VLAN/stato/toner/CPU/UPS) SENZA
 // auto-link topologia. Lo usa il polling automatico (proprietà floor): refresh
 // leggero in background, niente scoperta cavi (quella resta sul bottone Sync /
@@ -418,6 +435,7 @@ async function pollAllSNMP(opts){
     const saveBtn=document.getElementById('btn-save');
     if(saveBtn){ saveBtn.disabled=true; }
 
+    let stopWake = () => {};
     // try/finally: qualunque errore imprevisto nella raccolta o nell'auto-link NON
     // deve lasciare il Sync "appeso". Prima, un throw dopo store._snmpSyncing=true
     // lasciava il flag a true (ogni Sync successivo usciva subito) e il bottone
@@ -437,6 +455,7 @@ async function pollAllSNMP(opts){
 
     let ok=0, err=0;
     const total=targets.length;
+    if(!dataOnly) stopWake = _wakeQuietEndpoints();
 
     // Helper: interroga un singolo nodo SNMP e applica il risultato
     const _pollOne = async n => {
@@ -578,6 +597,7 @@ async function pollAllSNMP(opts){
         }, 4000);
     }
     } finally {
+        stopWake();
         // Ripristino stato SEMPRE eseguito (successo o errore): sblocca il flag di
         // sync, riabilita il salvataggio e riallinea il bottone Topologia.
         store._snmpSyncing=false;
