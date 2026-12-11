@@ -35,7 +35,7 @@ import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/por
 import { rackFace, rearInletsHtml, rearItemsHtml } from './app-rear-view.js';
 import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
 import { normalizeChassis } from '../lib/chassis.js';
-import { shelfFaceHtml, buildShelfFrames, isShelfHidden } from './app-shelf.js';
+import { shelfFaceHtml, buildShelfFrames, isShelfHidden, markShelfOverflow } from './app-shelf.js';
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro ha UN segnaposto sulla planimetria   // il retro del rack: gli ingressi di alimentazione dove stanno davvero
 
 // «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
@@ -848,6 +848,7 @@ function _renderAllNow(){
     _keyedSync(fS, vociFS);
     _keyedSync(fI, vociFI);
     _keyedSync(ch, vociCH);
+    markShelfOverflow(ch);
     // ---- Icone rack sulla planimetria ----------------------------------------
     store.state.racks.forEach(rack=>{
         if(rack.x===undefined||rack.y===undefined) return;

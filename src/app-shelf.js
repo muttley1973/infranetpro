@@ -146,6 +146,23 @@ export function shelfFaceHtml(n) {
     return `<div class="shelf-face">${tiles}</div>`;
 }
 
+/** Le tessere salgono nelle U del ripiano; quelle che non ci stanno più sono tagliate: lo dice un «+N» in alto a destra. Dopo il layout. */
+export function markShelfOverflow(root) {
+    for (const face of root.querySelectorAll('.shelf-face')) {
+        const host = face.parentElement;   // fuori dalla faccia: con `wrap-reverse` la faccia scorre verso l'alto e porterebbe con sé il segno
+        for (const old of host.querySelectorAll(':scope > .shelf-more')) old.remove();
+        const top = face.getBoundingClientRect().top;
+        let cut = 0;
+        for (const tile of face.querySelectorAll('.shelf-tile')) if (tile.getBoundingClientRect().top < top - 1) cut++;
+        if (!cut) continue;
+        const more = document.createElement('span');
+        more.className = 'shelf-more';
+        more.textContent = `+${cut}`;
+        more.dataset.tip = t('shelf.more');
+        host.appendChild(more);
+    }
+}
+
 // A cosa e' cablato l'apparato: «Switch · porta 6» (il primo cavo trovato sulle sue porte). '' se non ha cavi.
 function _cabledTo(n) {
     const mine = (pid) => String(pid).startsWith(`${n.id}-`);
