@@ -440,6 +440,7 @@ store._topoWifiIfsCache = {};
 // ovunque, Windows/Linux/SoftAP inclusi) — complementare alla FDB bridge che i PC non
 // espongono. Consumata dal Layer 4c dell'auto-link. Cache di sessione (ricostruita al Sync).
 store._topoWifiNbrCache = {};
+store._topoWifiStaCache = {};   // client dalle tabelle del produttore, per apparato interrogato
 // Cache neighbors LLDP/CDP per switch, popolata in _autoDiscoverLinks durante sync.
 // { switchNodeId: { ts, deviceHostname, deviceIP, neighbors[] } }
 // Usata da discoverTopology per evitare di rifare le chiamate /api/topology

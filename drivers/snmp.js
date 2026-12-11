@@ -2864,6 +2864,7 @@ async function deviceIps(cfg) {
 
 const N_OID = {
   sysName:        '1.3.6.1.2.1.1.5',
+  sysObjectId:    '1.3.6.1.2.1.1.2',   // chi e' il produttore: decide quali tabelle client chiedere
   ifDescr:        '1.3.6.1.2.1.2.2.1.2',
   ifType:         '1.3.6.1.2.1.2.2.1.3',  // IF-MIB: riconoscere le interfacce wireless (ieee80211=71)
   // lldpLocPortEntry — le porte che l'apparato annuncia DI SÉ, indicizzate per
@@ -2933,6 +2934,7 @@ const { bytesToIpv6, pickBestIp6 } = require('../lib/ipv6.js');
 // Predicato PURO "interfaccia wireless" (ieee80211/nome) — stessa fonte di verità
 // del fallback client, per emettere `wifiIfs` nella risposta topologia (vendor-neutral).
 const { wirelessIfNames, isWirelessInterface } = require('../lib/wifi-assoc.js');
+const { stationOids, readStations } = require('../lib/wifi-stations.js');   // tabelle client dei produttori: una lettura, righe di dati
 // IP che un vicino dichiara di sé: scartati 0.x, loopback, link-local, multicast (stessa regola per LLDP e CDP).
 const { usableNeighborIp } = require('../lib/neighbor-type.js');
 
@@ -2993,6 +2995,11 @@ async function walkNeighbors(session, opts = {}) {
   ];
   if (evidence.length && !(deadline && Date.now() >= deadline)) {
     await _runWalks(session, evidence, result, 'SNMP-NBR', WALK_CONCURRENCY, { retryBases: new Set(), deadline });
+  }
+  // Client wireless: solo le tabelle del produttore che l'apparato dichiara, nel budget che resta.
+  if (!(deadline && Date.now() >= deadline)) {
+    const sta = stationOids(String(result[`${N_OID.sysObjectId}.0`] || ''));
+    if (sta.length) await _runWalks(session, sta, result, 'SNMP-NBR', st.deaf ? 1 : WALK_CONCURRENCY, { retryBases: new Set(), deadline });
   }
   return result;
 }
@@ -3422,7 +3429,7 @@ function extractNeighbors(vbs) {
   }
   const wifiIfs = wirelessIfNames(ifTypeByName);
 
-  return { hostname, neighbors, fdbTable, fdbVlan, arpTable, ndTable, wifiIfs, wifiNeighborMacs: Array.from(wifiNbr) };
+  return { hostname, neighbors, fdbTable, fdbVlan, arpTable, ndTable, wifiIfs, wifiNeighborMacs: Array.from(wifiNbr), wifiStations: readStations(vbs) };
 }
 
 // ---- public API: neighbour discovery ----------------------------------------

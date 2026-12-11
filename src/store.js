@@ -60,7 +60,7 @@ export const store = proxy([
     '_dragDownPt', '_hoverRackId', '_propsTabHold', '_floorPortClick',
     '_physicalTraceActive', '_propsExplicit', '_rightTab', '_snmpSyncing', '_timeTravel',
     '_topoHideEndpoints', '_topoMedium', '_topoFdbVlanCache', '_discTypeMap',
-    '_focusedLagGroup', '_topoArpCache', '_topoNdCache', '_topoWifiIfsCache', '_topoWifiNbrCache',
+    '_focusedLagGroup', '_topoArpCache', '_topoNdCache', '_topoWifiIfsCache', '_topoWifiNbrCache', '_topoWifiStaCache',
     // ── coda-stato di INTERAZIONE, 3º giro (ritiro ponte 2026-07-11) ──────────
     // Storia undo/redo, flag dirty, rilevamento doppio-click manuale (rack/floor/
     // porta), drag/pan libreria, timer tooltip topo, link-appena-iniziato.
@@ -97,6 +97,7 @@ export function resetProjectRuntime() {
     store._topoNdCache = {};
     store._topoWifiIfsCache = {};
     store._topoWifiNbrCache = {};
+    store._topoWifiStaCache = {};
     store._discResults = [];
     store._discSelMap = {};
     store._discTypeMap = {};

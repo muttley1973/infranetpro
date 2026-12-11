@@ -564,8 +564,9 @@ export function _autoLinkEndpoint(nodeId){
 // @returns {{created:number, updated:number, pruned:number}}
 export function _autoLinkWirelessAssoc(){
     const CONF_WIFI_FDB = 0.85;   // MAC appreso su radio nella FDB bridge (L2, diretto)
+    const CONF_WIFI_STA = 0.90;   // l'AP o il controller elencano il client
     const CONF_WIFI_NBR = 0.80;   // vicino ARP/ND su radio (L3, un filo meno diretto)
-    const WIFI_PROTOS = new Set(['WIFI-FDB', 'WIFI-NBR']);
+    const WIFI_PROTOS = new Set(['WIFI-FDB', 'WIFI-NBR', 'WIFI-STA']);
     // ⚠️ `reasons` e `apsSeen`: il PERCHÉ, non solo l'esito. Prima questa funzione
     // rendeva tre zeri muti quando non trovava niente, e un utente vero (SOHO Zyxel,
     // SNMP muto) ha concluso «è rotto» e ha smesso di provare. Ogni `continue` qui
@@ -574,13 +575,29 @@ export function _autoLinkWirelessAssoc(){
     // controllo che non gira lascia il suo nome e il suo motivo»).
     const out = { created:0, updated:0, pruned:0, protocols:new Set(),
         apsSeen:0, clientsSeen:0,
-        reasons: { noSignal:0, noSsid:0, clientNotInDoc:0, notLeaf:0, rejected:0, manualLink:0 } };
+        reasons: { noSignal:0, noSsid:0, clientNotInDoc:0, notLeaf:0, rejected:0, manualLink:0, apNotInDoc:0 } };
     if(typeof radioPid !== 'function') return out;   // libreria radio non caricata → no-op
     const _radiosLen = nd => (nd && Array.isArray(nd.radios)) ? nd.radios.length : 0;
     const _rejectedW = Array.isArray(store.state.rejectedAutoLinks) ? store.state.rejectedAutoLinks : [];
     const macToNode = _nodeByMacMap();
     const wifiAffirmed = new Set();   // client-radio-pid (ri)confermati questo giro
     const wifiApsSeen  = new Set();    // AP con evidenza fresca → pruning consentito solo lì
+    // Le tabelle client dicono anche QUALE AP: con un controller non e' l'apparato interrogato. Ogni client va
+    // sull'AP del documento col MAC (ethernet o radio) o col nome annunciato; senza AP annunciato, su chi parla.
+    const staByAp = new Map();
+    for(const dev of store.state.nodes){
+        for(const s of (store._topoWifiStaCache && store._topoWifiStaCache[dev.id]) || []){
+            let ap = dev;
+            if(s.apMac || s.apIp){
+                ap = macToNode.get(_normMacKey(s.apEthMac)) || macToNode.get(_normMacKey(s.apMac))
+                    || (s.apName && store.state.nodes.find(x => x.name === s.apName || x.hostname === s.apName))
+                    || (s.apIp && store.state.nodes.find(x => x.ip === s.apIp));
+            }
+            if(!ap || _radiosLen(ap) < 1){ out.reasons.apNotInDoc++; continue; }
+            if(!staByAp.has(ap.id)) staByAp.set(ap.id, []);
+            staByAp.get(ap.id).push(s.mac);
+        }
+    }
     for(const dev of store.state.nodes){
         if(_radiosLen(dev) < 1) continue;                                    // non trasmette onda: NON è un AP, non è un motivo
         out.apsSeen++;                                                       // da qui in giù è un apparato che DOVREBBE avere client
@@ -593,7 +610,8 @@ export function _autoLinkWirelessAssoc(){
         // Chiude anche il loop di feedback: la radio-stazione che aggiungiamo al client NON ha
         // SSID → al Sync successivo il client non viene mai scambiato per un AP.
         const nbrMacs = apList.length ? wifiNbr : [];
-        const hasSignal = (wifiIfs.length && Object.keys(fdb).length) || nbrMacs.length;
+        const staMacs = staByAp.get(dev.id) || [];
+        const hasSignal = (wifiIfs.length && Object.keys(fdb).length) || nbrMacs.length || staMacs.length;
         if(!hasSignal){
             // Due motivi DIVERSI, e la differenza è azionabile: se c'erano vicini su
             // radio ma nessun SSID dichiarato, il path L3 è stato spento e basta
@@ -605,7 +623,11 @@ export function _autoLinkWirelessAssoc(){
         }
         wifiApsSeen.add(dev.id);
         const fdbVlan = (store._topoFdbVlanCache && store._topoFdbVlanCache[dev.id]) || {};
-        const clients = collectWirelessClients({ fdb, wifiIfs, wifiNeighborMacs: nbrMacs, fdbVlan });
+        const inTable = new Set(staMacs.map(m => _normMacKey(m)));
+        const clients = [
+            ...staMacs.map(m => ({ mac: m, vlan: null, source: 'station' })),
+            ...collectWirelessClients({ fdb, wifiIfs, wifiNeighborMacs: nbrMacs, fdbVlan }).filter(c => !inTable.has(_normMacKey(c.mac))),
+        ];
         for(const w of clients){
             out.clientsSeen++;
             const client = macToNode.get(_normMacKey(w.mac));
@@ -622,8 +644,8 @@ export function _autoLinkWirelessAssoc(){
             if(_rejectedW.includes(pairKey)){ out.reasons.rejected++; continue; }   // coppia rifiutata dall'utente
             const existing = store.state.links.find(l => _linkTouchesPort(l, clientPid));
             if(existing && !existing.autoLinked){ out.reasons.manualLink++; continue; }   // link manuale sul client → non toccare
-            const proto = (w.source === 'neighbor') ? 'WIFI-NBR' : 'WIFI-FDB';
-            const conf  = (w.source === 'neighbor') ? CONF_WIFI_NBR : CONF_WIFI_FDB;
+            const proto = (w.source === 'neighbor') ? 'WIFI-NBR' : (w.source === 'station') ? 'WIFI-STA' : 'WIFI-FDB';
+            const conf  = (w.source === 'neighbor') ? CONF_WIFI_NBR : (w.source === 'station') ? CONF_WIFI_STA : CONF_WIFI_FDB;
             wifiAffirmed.add(clientPid);
             out.protocols.add(proto);
             if(existing){
@@ -1166,6 +1188,7 @@ async function _autoDiscoverLinks(nodeIds){
         store._topoFdbVlanCache[n.id] = win.normalizeFdbVlan(data.fdbVlan || {}, win._normMacKey); // VLAN-per-MAC (Drift guest)
         store._topoWifiIfsCache[n.id] = Array.isArray(data.wifiIfs) ? data.wifiIfs.slice() : []; // ifName wireless (Layer 4c: assoc. da FDB su radio)
         store._topoWifiNbrCache[n.id] = Array.isArray(data.wifiNeighborMacs) ? data.wifiNeighborMacs.map(m => _normMacKey(m)).filter(Boolean) : []; // MAC-vicini su radio (Layer 4c L3)
+        store._topoWifiStaCache[n.id] = Array.isArray(data.wifiStations) ? data.wifiStations : []; // client dalle tabelle del produttore (anche per conto di altri AP)
         // Cache neighbors LLDP/CDP: il pulsante Topologia la riuserà senza rifare le chiamate
         store._topoNeighborsCache[n.id] = {
             ts: Date.now(),
