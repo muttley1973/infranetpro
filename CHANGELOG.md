@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [2.19.0] — 2026-12-11
+
+The rack gets a rear and a shelf, readings and cables are checked against a live network, and a device that rarely talks finally gets its cable.
+
 ### Added
 
 - **A shelf for the rack.** A passive **Shelf** element: put on it whatever lives in the cabinet but is drawn on the floor plan. It is drawn as a plain line: the units it takes stay empty above it. The devices stay the same devices — addresses, ports and cables are untouched. The shelf shows a tile for each in the rack; on the floor plan a frame holds the rack and its devices, grows with where you place them, moves with the rack and folds into it. Add a device from the shelf panel by dragging its floor tile onto the shelf (in the rack or in its panel) or onto the rack icon, or by dragging an element from the library onto the shelf. Tiles carry the floor-plan icon colour; one click selects the device, a double click opens its properties.

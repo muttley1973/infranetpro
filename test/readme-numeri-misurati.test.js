@@ -106,7 +106,11 @@ test('README: le pagine dei manuali dicono tutte lo stesso numero', () => {
   assert.ok(en.length >= 2, 'le citazioni del manuale EN sono ' + en.length + ': idem');
   assert.equal(new Set(it).size, 1, 'il manuale ITALIANO è citato con numeri diversi: ' + it.join(', '));
   assert.equal(new Set(en).size, 1, 'il manuale INGLESE è citato con numeri diversi: ' + en.join(', '));
-  assert.notEqual(it[0], en[0], 'i due manuali hanno un numero di pagine DIVERSO (67 e 70): se coincidono, probabilmente uno dei due non è stato rimisurato');
+  // ⚠️ Fino alla 2.18.1 qui c'era anche un `notEqual(it, en)` («se coincidono,
+  // uno dei due non è stato rimisurato»). Era un'euristica, non un fatto: alla
+  // 2.19.0 i due manuali hanno DAVVERO 87 pagine ciascuno (pdftotext, 87 e 87) e
+  // la prova arrossiva su un numero giusto. Il confronto col PDF resta nella
+  // checklist di rilascio.
 });
 
 test('README: il numero sta in UN posto solo', () => {

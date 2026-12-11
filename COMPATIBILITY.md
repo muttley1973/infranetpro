@@ -129,6 +129,14 @@ Legend: ✅ verified on real hardware · 🧪 covered by a replay fixture ·
   static LAG stays unlabelled instead of a false "passive". (The byte also confirmed the
   bit-order is LSB per IEEE 802.1AX: the MSB decode of `0xc4` is incoherent.)
 
+- **A switch can list a quiet device only for a moment.** Measured on the GS1900-24 running OpenWrt 24.10 (2026-12-11): the bridge remembers
+  300 s (`ageing_time` 30000 centiseconds), yet over SNMP a device that rarely talks (a UPS card) appears **after** traffic and disappears about
+  30 s after it stops — one ping from another host never made it appear, ten pings did (visible from ~11 s to ~37 s later), and a ping sent by
+  the switch itself kept it listed for over 7 minutes. `bridge fdb show` on the switch lists two kinds of entry, one marked `master` (the
+  software bridge) and one `self` (the chip). So the MAC table of such a switch is a reading taken at a moment, not a record: the Verify now calls
+  the devices that still have no cable **while** it reads the tables (`POST /api/wake`), and a cable, once drawn, stays when the device goes quiet.
+  The same switch's interface counters count only what its CPU sees, not the traffic the chip forwards.
+
 ## Growing the corpus
 
 **Capture your own device** (any host you can reach):

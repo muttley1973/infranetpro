@@ -508,6 +508,8 @@ lib/                   Shared browser + test modules (the heart of the app)
                     proposing, reassigning `state.links`) stay in the glue. The resolver is
                     passed as a function on purpose — see §9, pruning order. A `FDB-SEGMENT` cable (born from the person's «shared L2
                     segment» choice) counts as the person's own: the FDB does not overrule it  (pure)
+                    (also) `quietEndpointIps` — the addresses worth pinging WHILE the switches are read: leaf endpoints with a MAC and an
+                    address and no link on any of their ports (a radio link counts; a declared radio takes them out)
   endpoint-cable.js  A device with ONE port (camera, TV, printer, PC, AP…) has ONE cable. The Sync deduces an endpoint's cable from
                     the switches' MAC tables, and the pair-based dedup left two on the same port after a MOVE (the old, now false, cable
                     stayed) or with two readings of the same device («behind the unmanaged switch» — `FDB-SEGMENT` — and «its MAC is seen
@@ -754,6 +756,23 @@ lib/rack-pair.js       A cabinet with TWO LAYERS: the devices mounted at the fro
                        real racks, tied by ONE field on the rear rack (`rearOf` = the front rack's id; the other side is
                        derived). A tie that does not hold (front gone, a chain, two rears for one front) just means two
                        racks again. Pairs a NetBox import wrote before the tie existed (`nb-rack-N` / `nb-rack-N-rear`).
+lib/shelf.js           The rack SHELF: which floor-plan devices sit on it. A shelf is a passive rack element (`type: 'shelf'`, any height up to
+                       the rack's) and holds REFERENCES, not copies: the device stays the floor node with its own addresses, ports and
+                       cables, and says where it sits with ONE field, `node.shelfId`. A `shelfId` that leads to no shelf (deleted) reads as
+                       «on no shelf». `canSitOnShelf` is «anything that is not rack-mounted and not a structure (room, storey, shelf)»;
+                       `rackGuests` follows the rear layer of a cabinet to its front, `guestSpot` is where a device is put when it is
+                       added (right of the rack, three to a row), `frameRect` the box around the rack and its guests (pure).
+src/app-shelf.js       The shelf in the page: the face in the rack (a line — the units it takes stay empty above it — and one tile per device,
+                       with the floor icon's class so it takes the same colour), the panel section (a row per device: type, address, brand,
+                       MAC, the cable) and the «on shelf X» line in a guest's panel, and the FRAME on the floor plan. ⚠️ The frame is measured
+                       from the elements as DRAWN (`getBoundingClientRect` over the layer, divided by the scale you can see): floor tiles and
+                       rack icons are anchored at their centre by a CSS transform, so `x`/`y` are not the corner. It is rebuilt after the
+                       icons at every floor render (`buildShelfFrames`, both renderers), kept behind the items, and the rack's
+                       `shelfClosed` folds it (the guests get `.shelf-hidden`). Moving the rack moves its guests by the same delta
+                       (`moveShelfGuests`). A floor tile dropped on the shelf (rack view, its panel section, or the rack icon) goes through
+                       `dropOnShelf` — the drop target lights up while dragging, like the VM drop zone — and the tile's origin is restored
+                       first, so Undo puts it back where it was. A rack tile is not clickable by `data-act`: `app-pointer` reads one click
+                       (select) and two (open the properties) itself, because a pointerdown on a rack device is default-prevented.
 src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state — `_rackFace`, never saved — as opposed to the F | R switch of the two layers of a cabinet), each device's declared power inlets, console / USB
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
@@ -2319,7 +2338,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **5,969 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,170 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -3063,6 +3082,29 @@ copy of the file *before*, and existing files are tightened at startup.
   preserves the resolved vendor (`_discCrawlRow`, `src/app-discovery.js`). The two discovery
   items this section used to leave open — the ping-sweep **exit-code false positive** and the
   **off-segment ping-only** miss under sweep load — are both addressed (above).
+
+### A quiet device is called while the tables are read, not after
+
+A switch lists a MAC only while it remembers it, and some remember very little: a GS1900 running OpenWrt shows a device that talks
+rarely (a UPS card) for a few tens of seconds after traffic, and then not at all. The Verify used to read the MAC tables first and
+ping afterwards, so the one device the cable logic needed was the one that was gone — and a single ping does not make it appear
+(measured: one ping, never; ten pings, from about 11 s to 37 s later). `pollAllSNMP` now starts `_wakeQuietEndpoints` beside the
+reading (not in a `dataOnly` round): every 2 s, for at most 3 minutes, it posts the addresses of `quietEndpointIps` to
+`POST /api/wake` (`server/routes/discovery.js`: one ping per address, no retry, no TCP, same target reading and cap as
+`/api/reachability`, which still decides presence). Nothing awaits it, so a scan takes no longer (measured on one network: 110 s
+without, 101 s with); the loop is stopped in the `finally` of the reading. A cable, once drawn, stays when the device falls silent —
+only an uplink or trunk verdict prunes an endpoint cable.
+
+### The NetBox import: console ports, fibre panels, and what a scan saw
+
+Console ports of a device outside PDUs become `node.rearItems` (`_mapRearConsole`: `usb-*` is the USB family, anything outside the
+rear vocabulary is «other», no position — NetBox has none; ATS, patch panels and fibre drawers, and a seventeenth element, are
+reported as `ports.consoleSkipped`). A device whose front ports ALL have a fibre connector (`lc`, `sc`, `st`, `fc`, `mpo`, with or without
+`-pc/-upc/-apc`) becomes a `fiberdrawer` — unless a person chose its type — and carries `spec.ppFiberConnector` only when one connector
+is named (LC as `lc-duplex` with one connector per port; MPO and mixed panels are left for the person: NetBox does not say 12 or 24
+fibres). Alongside, a scan now stores the services it found on a node (`node.identityServices`, classified as a measurement), and the
+«Detected identity» box in the panel shows them next to badges for what the device has — SNMP, LAG, trunk — each a button that opens the
+integration section, the LAG section or the first trunk port.
 
 ### Undo: the snapshot is taken before the change
 

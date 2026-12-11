@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="6,145 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C145%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="6,170 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C170%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>84 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>87 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>86 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>87 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -99,12 +99,14 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - 🖥️ **Windows:** double-click `avvia.bat`. Details in [Installation](#installation) and [Configuration](#configuration).
 - **Your first five minutes:** *New project* → **Add device** → give it an IP → **Properties → Integration** → community → **Poll**. Then **Discover subnet** on your LAN, and press **Verify** to see your document compared against the live network, row by row.
 
-> 📰 **What's new (v2.18.1) — Switches, servers and power devices are read better, and Discover recognises far more of them.**
+> 📰 **What's new (v2.19.0) — The rack gets a rear and a shelf, and a quiet device finally gets its cable.**
 >
-> - Spanning-tree blocked ports on Cisco (every VLAN or instance), MikroTik and TP-Link; port counts without the slots a switch does not have; VLANs from the static tables too.
-> - Server and NAS memory without cache and buffers; Discover names printers, UPSs, servers and their management cards by what they publish.
+> - A cabinet with a front and a rear, drawn with its power inlets, console and USB ports, fans and modules; modular chassis with slots; what is inside an SFP cage; and a **shelf** for whatever lives in the cabinet but is drawn on the floor plan.
+> - Readings and cables checked against a live network: six defects found and fixed, and a Verify that calls the devices that rarely talk while it reads the switches.
+> - NetBox brings in power inlets and cables, console ports and fibre panels; Wi-Fi clients come from the access point or controller.
 >
 > Earlier:
+> - **v2.18.1** — switches, servers and power devices read better, and Discover recognises far more of them.
 > - **v2.18.0** — see how your network was with the Time Machine, get help on the panel you are in, and know which spanning-tree a switch runs.
 > - **v2.17.0** — device health read at every Sync, and Discover that scans several networks in one go.
 > - **v2.16.0** — click a switch port and read its traffic, errors and state live, in one panel order every properties panel shares.
@@ -121,7 +123,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 84 pages in Italian, 86 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 87 pages in Italian, 87 in English.</sub>
 </p>
 
 <p align="center">
@@ -193,6 +195,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - **Apply model** — pick a real model and its port count and front panel are set natively; the list follows the device's type (a switch is offered switches, a firewall firewalls, a UPS UPS), and *Show all models* lists everything. The catalogue ships ~5,600 models across 295 vendors, generated from public-domain device data.
 - Front panels with a dedicated MGMT block and a separate SFP block; per-device port layout.
 - **A rack with a front and a rear.** A cabinet can have two layers (front and rear), and a switch at the top-left of the rack flips between *Interfaces* and *Rear*. The rear draws what each device declares at its real size — power inlets (C14, C20, NEMA, DC terminals…), console and USB ports, fans — and a **Modules** tab in the library offers those elements plus hot-swap power supplies, fan trays, line cards, supervisors and blank plates, only what the device can really carry. The device card *Rear* says who powers each inlet.
+- **A shelf in the rack.** A passive element drawn as a plain line, with the units it takes left empty above it: put on it whatever lives in the cabinet but is drawn on the floor plan (a NAS, a mini PC, a modem). They stay the same devices — addresses, ports and cables are untouched; the rack shows a tile per device, and on the floor plan a frame holds the rack and its devices, follows it when it moves and folds into it. Add them from the shelf's panel or by dragging.
 - **Modular chassis with slots.** A network device from 2U up (or any with slots) can declare its slots; every port belongs to a slot, and applying a model never rewrites the ports of a device that already has a chassis.
 - **What is inside an SFP / QSFP cage.** Declare *fibre, copper, DAC or empty* for each cage; the cable you draw only suggests it. The Overview counts free SFP slots, not "fibre ports".
 - **See everything on the floor plan** — one button next to the zoom frames the whole plan; a NetBox import lays floors and rooms out to fit the screen.
@@ -236,6 +239,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - IPv6 treated like IPv4, with the same padlock and Neighbour Discovery presence.
 
 **🔄 DCIM / IPAM sync (NetBox)**
+- Console ports land on the rear of the device, and a panel whose ports are all fibre comes in as a fibre drawer with its connector; power inlets and power cables come in too.
 - Read-only import into a new project: sites, racks (front and rear), devices, interfaces, patch-panel cabling, PDU outlets, VMs, IPAM prefixes (with their scope) and VLANs (with their group), circuits and VPN services, and the wireless side — radios, SSIDs with their VLAN, security and cipher, each radio's width, power and role, and the wireless links between radios with their distance and status. A VM comes in with its notes (description and comments), its life cycle, its tagged VLANs on the host's trunk, both IPv4 and IPv6, and — read-only — its disks, cluster and each card's MTU, VRF, parent and bridge; what InfraNet has no place for (serial, tags, custom fields…) is counted in the preview.
 - A cable keeps what NetBox says about it: its category (Cat 3 to Cat 8, OS1/OS2, OM1 to OM5), the medium its type declares, its length in any of NetBox's six units, its label, its status, and its description and comments. A port keeps the speed NetBox declares (kbps converted to Mbps, never rounded into a number nobody wrote), which the Verify run compares with the one it measures; its duplex too, and a cable warns when its two ends declare full against half. Its MTU is kept as well, and a cable warns when the two ends declare different values. A cable takes its PoE class from the end that supplies power.
 - Every import is a list of decisions — what does not come across is declared, not dropped (a WLAN not in service, a VLAN number that two sites name differently, a planned wireless link, the IP NetBox holds for a passive panel, a cable type InfraNet has no medium for); a re-import compares without writing. One site is one project: importing the same sites again warns you first, and each imported project starts with a named snapshot of what arrived.
@@ -253,6 +257,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 **📶 Wireless**
 - Up to 8 radios per device, each with its own SSID, band, channel, security, cipher and VLAN; a radio only connects to a radio; the SSID VLANs make the wired uplink a trunk.
 - The cipher is NetBox's own vocabulary (Auto, AES, TKIP) and TKIP is flagged: a warning with WPA2, an error with WPA3, which requires AES. WEP is a security choice only to document a network that exists, and it is an error.
+- Wi-Fi clients are read from the access point or the controller, through the published tables of the vendors (Cisco wireless controllers, Aruba Instant, MikroTik, Ubiquiti airOS); a table is asked only of a device that declares that vendor.
 - A radio also declares its channel width, transmit power and RF role (access point or station); a radio link carries its distance, status, description and its own security. What the DCIM says of a WLAN (owner, group, scope, description) is shown read-only under the SSID.
 
 **🧵 Cabling**
@@ -276,7 +281,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~84-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~87-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -555,8 +560,8 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **757** of them.
-- `npm test` runs the full regression suite (currently **6,145 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
+- `npm run check` parses every JS source of the product — **760** of them.
+- `npm test` runs the full regression suite (currently **6,170 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.

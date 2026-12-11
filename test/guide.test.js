@@ -143,7 +143,7 @@ test('i comandi che la guida nomina esistono davvero con quel nome (una guida ch
   assert.ok(/TASTO DESTRO: crea collegamento/.test(leggi('src/app-pointer.js')), 'il cavo nasce col tasto destro');
   assert.ok(corpo('it', 'general', 2).includes('Tasto destro') && corpo('en', 'general', 2).includes('Right-click'));
   // Rack
-  nomina('rack', 'rack.new', 1); nomina('rack', 'rack.onFloor', 1); nomina('rack', 'report.spare', 4); nomina('rack', 'report.l3', 4);
+  nomina('rack', 'rack.new', 1); nomina('rack', 'rack.onFloor', 1); nomina('rack', 'report.spare', 3); nomina('rack', 'report.l3', 3);
   assert.ok(/e === 'r' \|\| e\.key === 'R'/.test(leggi('src/app.js')) || /e\.key === 'r'/.test(leggi('src/app.js')), 'il tasto R apre il Rack');
   // Dispositivo
   nomina('device', 'devtype.apply', 3); nomina('device', 'verify.label', 4);
