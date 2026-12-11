@@ -27,6 +27,8 @@
 - **The import preview says which VLANs lose a name:** when sites or groups name the same VLAN number differently, it lists each number with the name that comes in and the ones that do not.
 - **Every VLAN a NetBox import declares has its card** and colour, even when no port uses it yet, so its name and group can be seen; the starter VLANs of a new project are no longer mixed into an import that declares its own.
 
+- **A NetBox import brings console ports in.** Outside PDUs they were counted and left out; now they land on the rear of the device, with their name and connector (USB ones as USB), where the Rear view draws them. Left out and still reported: those of an ATS, patch panel or fibre drawer, and any past the sixteenth rear element. NetBox declares no position, so none is invented.
+
 ### Fixed
 
 - **A quiet device now gets its cable.** A switch lists a MAC address only for as long as it remembers it, and the Verify read the tables before it pinged anything, so a device that rarely talks (a UPS card, an IoT module) could stay uncabled forever. While the devices are being read, the ones still without a cable are now pinged alongside — wireless ones excluded — so their address is in the table when it is read. Nothing waits for it, so a scan takes no longer (measured on one network: 110 s without, 101 s with).

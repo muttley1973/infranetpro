@@ -897,15 +897,37 @@ test('decisione «solo apparati in servizio»: restano fuori loro e i loro cavi'
 });
 
 // ── Componenti che InfraNet non modella fuori dai PDU ────────────────────────
-test('porte console fuori dai PDU: dichiarate, non sparite', () => {
+test('porte console di un apparato: vanno sul retro, le USB come famiglia a parte', () => {
   const nb = fixture();
-  nb.consolePorts = [{ id: 900, device: { id: 100 }, name: 'console' }, { id: 901, device: { id: 100 }, name: 'aux' }];
-  const { report } = map.netboxToState(nb);
+  nb.consolePorts = [
+    { id: 900, device: { id: 100 }, name: 'console', type: { value: 'rj-45' } },
+    { id: 901, device: { id: 100 }, name: 'usb', type: { value: 'usb-mini-b' } },
+    { id: 902, device: { id: 100 }, name: 'aux', type: { value: 'db-25' } },
+    { id: 903, device: { id: 100 }, name: 'x-nome-molto-lungo-di-una-porta-console' },
+    { id: 904, device: { id: 100 }, name: 'usb-old', type: { value: 'usb-micro-ab' } },
+  ];
+  const { state, report } = map.netboxToState(nb);
+  assert.deepEqual(state.nodes.find(n => n.id === 'nb-dev-100').rearItems, [
+    { kind: 'console', type: 'other', label: 'aux' },
+    { kind: 'console', type: 'rj-45', label: 'console' },
+    { kind: 'usb', type: 'usb-mini-b', label: 'usb' },
+    { kind: 'usb', type: 'other', label: 'usb-old' },
+    { kind: 'console', type: '', label: 'x-nome-molto-lungo-di-un' },
+  ]);
+  assert.equal(report.counts.consolePorts, 5);
+  assert.equal(report.counts.consolePortsSkipped, 0);
+  assert.ok(!report.issues.some(i => i.code === 'ports.consoleSkipped'));
+});
+
+test('porte console oltre il tetto del retro: dichiarate, non sparite', () => {
+  const nb = fixture();
+  nb.consolePorts = Array.from({ length: 18 }, (_, i) => ({ id: 900 + i, device: { id: 100 }, name: 'c' + i, type: { value: 'rj-45' } }));
+  const { state, report } = map.netboxToState(nb);
+  assert.equal(state.nodes.find(n => n.id === 'nb-dev-100').rearItems.length, 16);
   const issue = report.issues.find(i => i.code === 'ports.consoleSkipped');
   assert.equal(issue.found, 2);
   assert.equal(issue.deviceName, 'SW-CORE-01');
   assert.equal(report.counts.consolePortsSkipped, 2);
-  assert.equal(report.counts.consolePorts, 0, 'il contatore dei PDU non si gonfia con quelle scartate');
 });
 
 test('alimentazione di un apparato: le porte diventano ingressi, le prese si dichiarano', () => {
