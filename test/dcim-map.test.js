@@ -908,15 +908,32 @@ test('porte console fuori dai PDU: dichiarate, non sparite', () => {
   assert.equal(report.counts.consolePorts, 0, 'il contatore dei PDU non si gonfia con quelle scartate');
 });
 
-test('alimentazione fuori dai PDU: ingressi e prese contati insieme e dichiarati', () => {
+test('alimentazione di un apparato: le porte diventano ingressi, le prese si dichiarano', () => {
   const nb = fixture();
-  nb.powerPorts = [{ id: 910, device: { id: 100 }, name: 'PSU-1' }, { id: 911, device: { id: 100 }, name: 'PSU-2' }];
+  nb.powerPorts = [{ id: 910, device: { id: 100 }, name: 'PSU-1', type: { value: 'iec-60320-c14' }, maximum_draw: 350 },
+    { id: 911, device: { id: 100 }, name: 'PSU-2', type: { value: 'saf-d-grid' } }];
   nb.powerOutlets = [{ id: 920, device: { id: 100 }, name: 'out-1' }];
-  const { report } = map.netboxToState(nb);
-  const issue = report.issues.find(i => i.code === 'ports.powerSkipped');
-  assert.equal(issue.found, 3);
-  assert.equal(report.counts.powerPortsSkipped, 3);
-  assert.equal(report.counts.powerPorts, 0);
+  const { state, report } = map.netboxToState(nb);
+  const node = state.nodes.find(n => n.id === 'nb-dev-100');
+  assert.deepEqual(node.powerInlets, [{ label: 'PSU-1', type: 'iec-60320-c14', maxW: 350 }, { label: 'PSU-2', type: 'other', maxW: null }]);
+  assert.equal(report.counts.powerPorts, 2);
+  assert.equal(report.issues.find(i => i.code === 'ports.powerSkipped').found, 1);
+  assert.equal(report.counts.powerPortsSkipped, 1);
+});
+
+test('cavo di corrente fra presa e ingresso: il collegamento finisce sulla presa, non fra i fuori perimetro', () => {
+  const nb = upsFixture();
+  const ups = nb.devices[0];
+  nb.devices.push(Object.assign({}, fixture().devices[0], { id: 99, name: 'SRV-01' }));
+  nb.powerPorts.push({ id: 990, device: { id: 99 }, name: 'PSU-1' });
+  nb.cables = [{ id: 5, a_terminations: [{ object_type: 'dcim.poweroutlet', object_id: 871 }],
+    b_terminations: [{ object_type: 'dcim.powerport', object_id: 990 }] }];
+  const { state, report } = map.netboxToState(nb);
+  const outlet = state.nodes.find(n => n.id === 'nb-dev-' + ups.id).powerOutlets[1];
+  assert.deepEqual(outlet.connectedTo, { id: 990, name: 'PSU-1', deviceId: 99, deviceName: 'SRV-01' });
+  assert.equal(report.counts.powerCables, 1);
+  assert.equal(state.links.length, 0);
+  assert.equal(report.issues.some(i => i.code === 'cable.outOfScope'), false);
 });
 
 // ── Campi NetBox senza una casa in InfraNet ──────────────────────────────────

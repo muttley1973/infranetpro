@@ -105,6 +105,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // che la normalizzazione li lascia sul link. Nessuno dei progetti del campione aveva un cavo
     // con questi campi compilati, quindi il censimento non poteva vederli — campi veri, non finti.
     'cableType', 'category', 'installedAt', 'installedBy',
+    // Etichetta, stato e mezzo del cavo: li scrivono il pannello e l'import DCIM, ma nessun progetto del campione li aveva.
+    'label', 'cableStatus', 'medium',
     // Il blocco SNMPv3 e il `timeout`: li scrive il pannello Integrazione
     // (`data-ikey`), ma nessuno dei 17 progetti del campione usa la v3. Campi che
     // il campione non poteva contenere, non campi finti. `hostManual` lo scrive il

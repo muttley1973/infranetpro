@@ -4,6 +4,7 @@
 
 ### Added
 
+- NetBox import: device power ports become the device's power inlets, and power cables from a PDU or UPS outlet to a device connect them on the rear of the rack.
 - **Wireless clients from the access point or controller.** SNMP has no standard client table, so one reader now takes the published tables of the vendors (Cisco wireless controllers, Aruba Instant, MikroTik, Ubiquiti airOS; one line of data per vendor) and draws the radio link, on the access point the controller names. A table is asked only of a device that declares that vendor.
 - **Outlet types on PDUs and UPS units.** Each outlet can be given its type (IEC C13, C19, combined C13/C19, Schuko, Italian, French, Swiss, British, NEMA), one at a time or «from outlet N to M», in the Power section of the properties; the rack draws its shape. A type imported from NetBox is drawn too. An outlet with no type stays as before: nothing is guessed.
 - **A catalogue model can be taken off.** A × next to «From the catalogue: …» removes the link to the model, and brand and model if they are still the ones it wrote. Ports, front panel, height and outlets stay.
