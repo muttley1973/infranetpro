@@ -174,7 +174,7 @@ test('golden render: PDU property panel separates network and auxiliary ports', 
 test('golden render: PDU property panel mostra lo stato delle prese power', () => {
   const cur = buildSnapshots();
   const html = cur['node:pdu'] || '';
-  assert.match(html, /Stato prese power/);
+  assert.match(html, /pdu-outlet-count fault/);   // il riepilogo sta dentro la sezione Alimentazione
   assert.match(html, /3 /);
   assert.match(html, /Fault/);
 });

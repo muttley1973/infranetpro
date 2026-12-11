@@ -443,7 +443,9 @@ const CAPS = {
     // frecce…» prova il caso peggiore: un ruolo con markup resta testo, nessun elemento, nessun codice eseguito.
     'src/app-properties-vm.js': 17,
     'src/app-properties.js': 15,
-    'src/app-render-core.js': 38,
+    // +1: `${powerOutletSvg(type)}`, la forma di una presa del PDU. E' una COSTANTE delle tavole di lib/power-outlet.js: il tipo sceglie il
+    // disegno e non entra nella stringa (fuori elenco = niente).
+    'src/app-render-core.js': 39,
     'src/app-shared-segment.js': 20,
     'src/app-snmp.js': 2,
     'src/app-spare.js': 8,

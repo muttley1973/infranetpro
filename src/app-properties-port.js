@@ -25,7 +25,9 @@ import { CABLE_NEUTRAL } from './app-link-color.js';   // il colore del cavo che
 import { fieldSource } from '../lib/field-provenance.js';   // descrizione e indirizzo copiati da una lettura: il segno li dice «Misurato»
 import { renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsSectionIsOpen, _ctyMark, _ctyLegendHtml } from './app-properties.js';   // ritiro ponte + ASSE B: dispatcher + builder header (ex win.*)
 import { _vlanLabel } from './app-popup.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*) — carica anche le azioni CONDIVISE port-field/port-speed
-import { _floorAccessVlanRow } from './app-properties-node-devices.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
+import { _floorAccessVlanRow, _outletTypeSelectHtml, _pduOutletGroupFieldHtml } from './app-properties-node-devices.js';
+import { outletType } from '../lib/power-outlet.js';
+import { powerGroups } from '../lib/power-groups.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { getPassivePortLagInfo, clearPortField, setPortField, removePortFromLag, togglePortVlanLock } from './app-ports.js';   // ritiro ponte + ASSE B: fn del dominio porta (ex win.*)
 import { registerClickActions, registerChangeActions, registerBlurActions } from './app-delegation.js';   // ASSE B: handler del pannello PORTA via event delegation (ex on* inline)
 import { _renderRadioProps } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
@@ -149,7 +151,10 @@ export function _renderPduOutletProps(panel){
             'fa-plug',
             `<span class="props-toggles">${_propsToggleButtonsHtml({ reset: true })}</span>`
         )}
+        <button type="button" class="pwg-add pdu-outlet-back" data-act="pdu-outlet-back" data-nid="${escapeHTML(node.id)}"><i class="fas fa-chevron-left"></i> ${escapeHTML(t('pduOutlet.back', { name: node.name || node.hostname || node.id }))}</button>
         <div class="prop-group"><label>${t('pduOutlet.identifier')}</label><input disabled value="${escapeHTML(label)}"></div>
+        <div class="prop-group"><label>${escapeHTML(t('pdu.outletType'))}</label>${_outletTypeSelectHtml(outletType(outlet), node.id, index)}</div>
+        ${_pduOutletGroupFieldHtml(node, index, outlet, powerGroups(node))}
         ${connectionHtml}
         ${technical ? `<div class="snmp-bar" style="margin:0 0 10px"><span class="sb">NetBox</span>${escapeHTML(technical)}</div>` : ''}
         <div class="prop-group"><label>${t('common.status')}</label>

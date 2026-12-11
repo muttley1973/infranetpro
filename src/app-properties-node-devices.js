@@ -17,18 +17,18 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { escapeHTML } from './app-util.js';
 import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml, _buildNetAccessHtml, _powerLiveHtml, renderProps } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
-import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount, outletStatusText, pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
+import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount,  pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
 import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, powerCables, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
 import { MAX_REAR_ITEMS, REAR_ITEM_TYPES, rearItemsIndexed, rearItemsSummary, clampItemPos } from '../lib/rear-items.js';
+import { OUTLET_TYPES, outletType, outletRange } from '../lib/power-outlet.js';   // il tipo di presa: dichiarato o importato
 import { clampInletPos } from '../lib/power-connector.js';   // console, USB e ventole del retro: dichiarati, mai dedotti
-import { MAX_POWER_GROUPS, powerGroups, powerGroupView, nextGroupId, normalizeGroupId, normalizeSwitching, normalizeBackup } from '../lib/power-groups.js';   // gruppi di prese: due assi soli, dichiarati
-import { nodeById, getNodeByPortId, getNodeDisplayName, markDirty, pushHistory, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
+import { resizeGroup, outletGroupIndex, MAX_POWER_GROUPS, powerGroups, powerGroupView, nextGroupId, normalizeGroupId, normalizeSwitching, normalizeBackup } from '../lib/power-groups.js';   // gruppi di prese: due assi soli, dichiarati
+import { _showToast, nodeById, getNodeByPortId, getNodeDisplayName, markDirty, pushHistory, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
 import { renderAll } from './app-render-core.js';
 import { selectAndFocusNode } from './app-search-zoom-rack.js';   // «Vai al PDU» dalla scheda Alimentazione: seleziona e inquadra
 import { _effPortVlan, setEndpointVlan } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup + (ASSE B) setEndpointVlan (ex onchange)
 import { _hvPanelHtml, _vmSectionHtml } from './app-hypervisor.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B (Blocco 5): event delegation degli onchange inline della catena device-spec
-import { pduConnectionDeviceSelect } from './app-pdu-connection.js';
 
 // ── ASSE B (Blocco 5): azioni delegate della catena device-spec ─────────────
 // Gli onchange inline di questo modulo diventano UN attributo data-change + una
@@ -123,6 +123,26 @@ function setPowerGroupField(nodeId, groupId, field, value){
     _pduConnectionRerender();
 }
 
+// Il numero di prese di un gruppo, scritto nella sua riga: quali, lo dice lib/power-groups (solo quelle libere).
+function setPowerGroupCount(nodeId, groupId, wanted){
+    const n = nodeById(nodeId);
+    if(!n) return;
+    const source = _pduOutletSource(n);
+    const count = normalizePduOutletCount(n.pduOutletCount ?? n.spec?.pduOutletCount ?? (source.length || 8));
+    const entries = Array.from({ length:count }, (_, i) => source[i] || {});
+    const { take, release } = resizeGroup(n, entries, groupId, wanted);
+    for(const [list, value] of [[take, normalizeGroupId(groupId)], [release, '']]){
+        for(const i of list){
+            const outlet = _ensurePduOutletEntry(n, i);
+            if(outlet) outlet.groupOvr = value;
+        }
+    }
+    const now = powerGroupView(n, entries.map((o, i) => (n.powerOutlets && n.powerOutlets[i]) || o)).groups.find(g => g.id === normalizeGroupId(groupId));
+    if(now && now.outlets.length < Math.floor(Number(wanted))) _showToast(t('pwg.noFree', { n: now.outlets.length }), 'warn');
+    if(take.length || release.length) markDirty();
+    _pduConnectionRerender();
+}
+
 // Assegnazione presa -> gruppo. Scrive in `groupOvr`, non in `group`: il primo
 // e' la tua parola, il secondo restera' al catalogo quando sapra' leggere «Group
 // 2 - Output 1» dal nome della presa. Cosi' il giorno che arriva non ti sovrascrive.
@@ -136,12 +156,17 @@ function setPduOutletGroup(nodeId, index, groupId){
 }
 
 registerClickActions({
+    'pdu-outlet-type-apply': (el) => applyPduOutletType(el),
+    'pdu-outlet-open': (el) => _selectInProps('pdu-outlet', el.dataset.selection),
+    'pdu-outlet-back': (el) => _selectInProps('node', el.dataset.nid),
     'power-group-add': (el) => addPowerGroup(el.dataset.nid),
     'power-group-del': (el) => removePowerGroup(el.dataset.nid, el.dataset.gid),
 });
 
 registerChangeActions({
+    'power-group-count': (el) => setPowerGroupCount(el.dataset.nid, el.dataset.gid, el.value),
     'power-group-field': (el) => setPowerGroupField(el.dataset.nid, el.dataset.gid, el.dataset.gfield, el.value),
+    'pdu-outlet-type': (el) => setPduOutletType(el.dataset.nid, +el.dataset.pindex, el.value),
     'pdu-outlet-group': (el) => setPduOutletGroup(el.dataset.nid, +el.dataset.pindex, el.value),
 });
 
@@ -154,24 +179,12 @@ function _pduOutletStatusLabel(status){
     })[status] || status;
 }
 
-function _pduOutletStateHtml(n){
-    const outlets = Array.isArray(n && n.powerOutlets) ? n.powerOutlets : [];
-    if(!outlets.length) return '';
+// Quante prese sono attive, in guasto, inattive: il riepilogo in fondo alla sezione Alimentazione.
+function _pduOutletSummaryHtml(entries){
     const counts = { active:0, fault:0, inactive:0 };
-    const colors = { active:'var(--active-color)', fault:'var(--fault-color)', inactive:'var(--inactive-color)' };
-    const chips = outlets.slice(0, MAX_PDU_OUTLETS).map((outlet, index) => {
-        const status = pduOutletStatusState(outlet);
-        counts[status] = (counts[status] || 0) + 1;
-        const label = String(outlet.label || outlet.name || `P${index + 1}`);
-        const raw = outlet.rawStatus || outletStatusText(outlet);
-        const title = [label, _pduOutletStatusLabel(status), raw && raw !== status ? raw : ''].filter(Boolean).join(' · ');
-        return `<span title="${escapeHTML(title)}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--panel-border);border-radius:4px;font-size:.8rem;color:var(--text-main);background:var(--bg-color)"><i class="fas fa-square" style="font-size:.65rem;color:${colors[status]||colors.inactive}"></i>${escapeHTML(label)}</span>`;
-    }).join('');
-    const summary = Object.entries(counts).filter(([, count]) => count > 0).map(([status, count]) => `<span style="color:${colors[status]}">${count} ${escapeHTML(_pduOutletStatusLabel(status))}</span>`).join(' · ');
-    return `<div class="prop-group"><label>${escapeHTML(t('pnl.dev.pduOutletsState'))}</label>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>
-        <div class="pdu-port-model-note" data-tip="${escapeHTML(t('pnl.dev.pduOutletsStateNoteTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${summary} · ${escapeHTML(t('pnl.dev.pduOutletsStateNote'))}</div>
-    </div>`;
+    for(const outlet of entries){ const status = pduOutletStatusState(outlet); counts[status] = (counts[status] || 0) + 1; }
+    const summary = Object.entries(counts).filter(([, count]) => count > 0).map(([status, count]) => `<span class="pdu-outlet-count ${escapeHTML(status)}">${escapeHTML(String(count))} ${escapeHTML(_pduOutletStatusLabel(status))}</span>`).join(' · ');
+    return `<div class="pdu-port-model-note" data-tip="${escapeHTML(t('pnl.dev.pduOutletsStateNoteTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${summary} · ${escapeHTML(t('pnl.dev.pduOutletsStateNote'))}</div>`;
 }
 
 function _pduOutletSource(n){ return pduOutletSource(n); }   // la definizione sta in lib/pdu-layout.js
@@ -223,6 +236,80 @@ function clearPduConnection(nodeId, index){
     _pduConnectionRerender();
 }
 
+// Il tipo di presa scritto a mano sta in `typeOvr` (quello importato resta in `type`). Vuoto = si torna all'importato.
+function _writeOutletType(node, index, value){
+    const outlet = _ensurePduOutletEntry(node, index);
+    if(!outlet) return false;
+    if(OUTLET_TYPES.includes(value)) outlet.typeOvr = value;
+    else delete outlet.typeOvr;
+    return true;
+}
+
+function setPduOutletType(nodeId, index, value){
+    if(!_writeOutletType(nodeById(nodeId), index, value)) return;
+    markDirty();
+    _pduConnectionRerender();
+}
+
+// «Dalla presa N alla M»: il bottone legge i tre campi accanto a sé.
+function applyPduOutletType(el){
+    const node = nodeById(el.dataset.nid);
+    const row = el.closest('.pdu-type-bulk');
+    if(!node || !row) return;
+    const pick = (name) => row.querySelector(`[data-bulk="${name}"]`)?.value;
+    const type = pick('type'), group = pick('group');
+    const setType = type !== undefined && type !== '__keep__';
+    const setGroup = group !== undefined && group !== '__keep__';
+    if(!setType && !setGroup) return;
+    let done = 0;
+    for(const i of outletRange(pick('from'), pick('to'), +el.dataset.count)){
+        const outlet = _ensurePduOutletEntry(node, i);
+        if(!outlet) continue;
+        if(setType) _writeOutletType(node, i, type);
+        if(setGroup) outlet.groupOvr = normalizeGroupId(group);
+        done++;
+    }
+    if(!done) return;
+    markDirty();
+    _pduConnectionRerender();
+}
+
+function _outletTypeOptionHtml(value, label, current){
+    return `<option value="${escapeHTML(value)}" ${selected(current, value)}>${escapeHTML(label)}</option>`;
+}
+
+// Il menu dei tipi, intero: per la riga di una presa (con nid e indice) o per il comando «dalla… alla…».
+export function _outletTypeSelectHtml(current, nid, index){
+    // Un tipo importato che non sappiamo disegnare resta visibile col suo nome: non si perde in silenzio.
+    const types = ["", ...OUTLET_TYPES, ...(current && !OUTLET_TYPES.includes(current) ? [current] : [])];
+    const options = types.map(type => _outletTypeOptionHtml(type, !type ? t("pdu.outletTypeNone") : (OUTLET_TYPES.includes(type) ? t("pdu.outlet." + type) : type), nid === undefined ? "__keep__" : current)).join("");
+    return nid === undefined
+        ? `<select data-bulk="type"><option value="__keep__">${escapeHTML(t("pdu.outletKeep"))}</option>${options}</select>`
+        : `<select data-change="pdu-outlet-type" data-nid="${escapeHTML(nid)}" data-pindex="${escapeHTML(String(index))}">${options}</select>`;
+}
+
+function _pduOutletGroupBulkHtml(groups){
+    if(!groups.length) return '';
+    return `<label class="pdu-connection-field pdu-type-bulk-group"><span>${escapeHTML(t('pwg.group'))}</span><select data-bulk="group"><option value="__keep__">${escapeHTML(t('pdu.outletKeep'))}</option>${_powerGroupOptionsHtml(groups, '__keep__')}</select></label>`;
+}
+
+function _pduOutletTypeBulkHtml(n, count){
+    return `<div class="pdu-type-bulk">
+        <label class="pdu-connection-field"><span>${escapeHTML(t('pdu.outletType'))}</span>${_outletTypeSelectHtml('')}</label>
+        ${_pduOutletGroupBulkHtml(powerGroups(n))}
+        <label class="pdu-connection-field"><span>${escapeHTML(t('pdu.outletFrom'))}</span><input type="number" min="1" max="${escapeHTML(String(count))}" value="1" data-bulk="from"></label>
+        <label class="pdu-connection-field"><span>${escapeHTML(t('pdu.outletTo'))}</span><input type="number" min="1" max="${escapeHTML(String(count))}" value="${escapeHTML(String(count))}" data-bulk="to"></label>
+        <button type="button" class="pwg-add" data-act="pdu-outlet-type-apply" data-nid="${escapeHTML(n.id)}" data-count="${escapeHTML(String(count))}">${escapeHTML(t('pdu.outletApply'))}</button>
+    </div>`;
+}
+
+// Dall'elenco alla scheda della presa, e ritorno: la stessa selezione che fa il clic sul rack.
+function _selectInProps(type, id){
+    store.selType = type;
+    store.selId = id;
+    _pduConnectionRerender();
+}
+
 function setPduOutletField(nodeId, index, field, value){
     if(field !== 'statusOvr') return;
     const node = nodeById(nodeId);
@@ -256,7 +343,7 @@ function _powerGroupOptionsHtml(groups, current){
 
 // Il campo «gruppo» nella riga di una presa. Vuoto finche' nessun gruppo esiste:
 // un menu con la sola voce «nessun gruppo» sarebbe una scelta senza conseguenza.
-function _pduOutletGroupFieldHtml(n, index, outlet, groups){
+export function _pduOutletGroupFieldHtml(n, index, outlet, groups){
     if(!groups.length) return '';
     const current = normalizeGroupId(outlet && outlet.groupOvr !== undefined ? outlet.groupOvr : (outlet && outlet.group));
     return `<label class="pdu-connection-field"><span>${escapeHTML(t('pwg.group'))}</span>`
@@ -278,7 +365,7 @@ function _powerGroupRowHtml(n, group, count){
             <option value="battery" ${selected(group.backup, 'battery')}>${escapeHTML(t('pwg.battery'))}</option>
             <option value="surge" ${selected(group.backup, 'surge')}>${escapeHTML(t('pwg.surge'))}</option>
         </select>
-        <span class="pwg-count">${escapeHTML(t('pwg.outletsN', { n: count }))}</span>
+        <label class="pwg-count"><input type="number" min="0" value="${escapeHTML(String(count))}" title="${escapeHTML(t('pwg.countTip'))}" data-change="power-group-count" data-nid="${escapeHTML(n.id)}" data-gid="${escapeHTML(group.id)}"> ${escapeHTML(t('pwg.outletsWord'))}</label>
         <button class="pwg-del" type="button" title="${escapeHTML(t('pwg.remove'))}" aria-label="${escapeHTML(t('pwg.remove'))}" data-act="power-group-del" data-nid="${escapeHTML(n.id)}" data-gid="${escapeHTML(group.id)}"><i class="fas fa-trash"></i></button>
     </div>`;
 }
@@ -639,31 +726,24 @@ function _pduPowerConnectionsHtml(n){
     const count = normalizePduOutletCount(configured);
     const entries = Array.from({ length:count }, (_, index) => source[index] || { name:`P${index + 1}` });
     const connected = entries.reduce((total, outlet) => total + (pduOutletConnection(outlet).connected ? 1 : 0), 0);
-    const _groupsForOutlets = powerGroups(n);   // il menu «gruppo» compare solo se un gruppo esiste
+    // Una riga per presa: numero, tipo, chi c'e' attaccato. Il resto sta nella scheda della presa, che il clic apre.
     const rows = entries.map((outlet, index) => {
         const connection = pduOutletConnection(outlet);
+        const type = outletType(outlet);
+        const typeLabel = OUTLET_TYPES.includes(type) ? t('pdu.outlet.' + type) : (type || '—');
+        const target = [connection.deviceName, connection.portName].filter(Boolean).join(' · ') || t('pdu.outletFree');
         const label = String(outlet.label || outlet.name || `P${index + 1}`);
-        const status = pduOutletStatusState(outlet);
-        const portClass = connection.manualPort ? 'ovr' : '';
-        const sourceClass = connection.manual ? 'manual' : (connection.imported ? 'netbox' : 'empty');
-        const sourceLabel = connection.manual ? t('pdu.manual') : (connection.imported ? t('pdu.netbox') : t('pdu.notSet'));
-        const reset = connection.manual
-            ? `<button class="pdu-connection-reset" type="button" data-act="pdu-connection-reset" data-nid="${escapeHTML(n.id)}" data-pindex="${index}" title="${escapeHTML(t('pdu.resetConnection'))}" aria-label="${escapeHTML(t('pdu.resetConnection'))}"><i class="fas fa-rotate-left"></i></button>`
-            : '';
-        return `<div class="pdu-connection-row">
-            <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas fa-plug"></i>${escapeHTML(label)}</span><span class="pdu-connection-status ${status}">${escapeHTML(_pduOutletStatusLabel(status))}</span><span class="pdu-connection-source ${sourceClass}">${escapeHTML(sourceLabel)}</span>${reset}</div>
-            <div class="pdu-connection-fields">
-                <label class="pdu-connection-field"><span>${escapeHTML(t('pdu.connectionDevice'))}</span>${pduConnectionDeviceSelect({ nodeId:n.id, index, connection })}</label>
-                <label class="pdu-connection-field"><span>${escapeHTML(t('pdu.connectionPort'))}</span><input class="${portClass}" value="${escapeHTML(connection.portName)}" placeholder="${escapeHTML(t('pdu.notSet'))}" data-change="pdu-connection-field" data-nid="${escapeHTML(n.id)}" data-pindex="${index}" data-pfield="portName"></label>
-                ${_pduOutletGroupFieldHtml(n, index, outlet, _groupsForOutlets)}
-            </div>
-        </div>`;
+        const key = outlet.id || outlet.name || index + 1;
+        const group = outletGroupIndex(n, outlet);   // il colore del gruppo, come sul rack e nel riquadro Gruppi
+        return `<button type="button" class="pdu-outlet-row ${escapeHTML(pduOutletStatusState(outlet))}${group ? escapeHTML(` pg-${group}`) : ''}" data-act="pdu-outlet-open" data-selection="${escapeHTML(`${n.id}::${key}`)}" title="${escapeHTML(`${label} · ${typeLabel} · ${target}`)}">
+            <i class="fas fa-square"></i><span class="pdu-outlet-row-num">${escapeHTML(label)}</span><span class="pdu-outlet-row-type">${escapeHTML(typeLabel)}</span><span class="pdu-outlet-row-target${connection.connected ? '' : ' free'}">${escapeHTML(target)}</span><i class="fas fa-chevron-right"></i></button>`;
     }).join('');
     return `<details class="props-collapsible props-secondary pdu-connections-section" ${_propsSectionIsOpen('pdu-power-connections')?'open':''} data-toggle="props-section" data-section="pdu-power-connections">
         <summary class="props-collapsible-head"><span><i class="fas fa-bolt"></i> ${escapeHTML(t('pdu.connectionsTitle'))}</span><span class="props-collapsible-preview">${escapeHTML(t('pdu.connectionsPreview',{connected,total:count}))}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
         <div class="props-collapsible-body"><div>
-            <div class="pdu-connection-hint" data-tip="${escapeHTML(t('pdu.connectionsHintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('pdu.connectionsHint'))}</div>
+            ${_pduOutletTypeBulkHtml(n, count)}
             <div class="pdu-connection-list">${rows}</div>
+            ${_pduOutletSummaryHtml(entries)}
         </div></div>
     </details>`;
 }
@@ -1689,7 +1769,6 @@ export function _nodeDeviceChainHtml(n, d){
                     <div class="prop-group"><label>${t('f.totalSockets')}</label>
                         <input type="number" min="0" max="${escapeHTML(String(MAX_PDU_OUTLETS))}" value="${escapeHTML(String(n.pduOutletCount||''))}" placeholder="0" data-change="update-n" data-nfield="pduOutletCount" data-ncoerce="intdef" data-ndef="0"></div>
                     <div class="pdu-port-model-note" data-tip="${escapeHTML(t('pnl.dev.upsOutletsNoteTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${t('pnl.dev.upsOutletsNote')}</div>
-                    ${_pduOutletStateHtml(n)}
                     ${rendersOutletGrid(n) ? _powerGroupsHtml(n) : ''}
                     ${rendersOutletGrid(n) ? _pduPowerConnectionsHtml(n) : ''}
                     ${typeof _powerLiveHtml==='function' ? _powerLiveHtml(n) : ''}
@@ -1751,7 +1830,6 @@ export function _nodeDeviceChainHtml(n, d){
                     </select></div>
                     <div class="prop-group"><label>${t('f.totalSockets')}</label>
                         <input type="number" min="1" max="${MAX_PDU_OUTLETS}" value="${n.pduOutletCount||8}" data-change="update-n" data-nfield="pduOutletCount" data-ncoerce="intdef" data-ndef="8"></div>
-                    ${_pduOutletStateHtml(n)}
                     ${_powerGroupsHtml(n)}
                     ${_pduPowerConnectionsHtml(n)}
                 </div></details>`;
