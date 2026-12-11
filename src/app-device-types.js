@@ -18,7 +18,7 @@ import { registerClickActions, registerChangeActions } from './app-delegation.js
 import { hasPowerOutlets } from '../lib/pdu-layout.js';   // «ha prese», non «è un PDU»: unica definizione
 import { powerGroups } from '../lib/power-groups.js';     // i gruppi dichiarati dall'utente non si toccano
 import { _ensureNodeSpec, typeName, _frontPanelState } from './app-types.js';   // i campi `spec` si scrivono in `spec`, come fa il pannello
-import { buildIndexes, resolveCatalogEntry, appliedRecord, changedSinceApplied } from '../lib/device-catalog.js';
+import { buildIndexes, resolveCatalogEntry, appliedRecord, changedSinceApplied, detachApplied } from '../lib/device-catalog.js';
 import { normalizeChassis } from '../lib/chassis.js';   // un telaio dichiarato tiene le sue porte quando si applica un modello
 import { modelListFor, modelInList } from '../lib/device-model-kind.js';   // quali modelli propone «Applica modello» per un tipo
 
@@ -194,7 +194,7 @@ function _appliedTraceHtml(node, currentTemplate, stale) {
     const drawn = (frontPanel, ports) => _frontPanelState({ type: node.type, frontPanel }, ports);
     const changed = record.ports !== undefined && changedSinceApplied(node, record, drawn);
     return `<div class="devtype-trace"><i class="fas fa-book"></i><span>${escapeHTML(t('devtype.fromCatalog', { model: record.name }))}${changed
-        ? ` · <span class="devtype-trace-changed" data-tip="${escapeHTML(t('devtype.changedSinceTip'))}">${escapeHTML(t('devtype.changedSince'))}</span>` : ''}</span></div>`;
+        ? ` · <span class="devtype-trace-changed" data-tip="${escapeHTML(t('devtype.changedSinceTip'))}">${escapeHTML(t('devtype.changedSince'))}</span>` : ''}</span><button type="button" class="devtype-detach" data-act="detach-device-type" data-name="${escapeHTML(record.name)}" title="${escapeHTML(t('devtype.detach'))}" aria-label="${escapeHTML(t('devtype.detach'))}"><i class="fas fa-xmark"></i></button></div>`;
 }
 
 export function _deviceTypeApplyHtml(node) {
@@ -222,9 +222,9 @@ export function _deviceTypeApplyHtml(node) {
         if (!_showAllModels) {
             const shown = _ensureModelList(list);
             listId = 'devtype-options-' + list;
-            scope = `<div class="devtype-scope" style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:4px">${escapeHTML(t('devtype.listOf', { kind: typeName(node.type), n: Number(shown) }))}</div>`;
+            scope = `<div class="devtype-scope" style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px">${escapeHTML(t('devtype.listOf', { kind: typeName(node.type), n: Number(shown) }))}</div>`;
         }
-        scope += `<label class="devtype-all" style="display:flex;align-items:center;gap:6px;font-size:var(--fs-2xs);color:var(--text-muted);margin-top:4px"><input type="checkbox" data-change="devtype-show-all"${_showAllModels ? ' checked' : ''}> ${escapeHTML(t('devtype.showAll', { n: Number(_catalog.length) }))}</label>`;
+        scope += `<label class="devtype-all" style="display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px"><input type="checkbox" data-change="devtype-show-all"${_showAllModels ? ' checked' : ''}> ${escapeHTML(t('devtype.showAll', { n: Number(_catalog.length) }))}</label>`;
     }
     return `${_recognizedModelBanner(node)}<div class="prop-group" style="margin-top:6px"><label>${t('devtype.apply')}</label>
       <input type="text" list="${escapeHTML(listId)}" placeholder="${escapeHTML(t('devtype.placeholder'))}" data-change="apply-device-type" data-tip="${escapeHTML(t('devtype.tip'))}">${_appliedTraceHtml(node, currentTemplate, stale)}${scope}
@@ -294,6 +294,15 @@ function applyCurrentDeviceType() {
         + (_orfani ? ' ' + _orfani : ''));
 }
 
+/** Toglie il modello del catalogo (la × accanto a «Dal catalogo»): il disegno resta, e si annulla. */
+function detachDeviceType(name) {
+    const n = nodeById(store.selId);
+    if (!n) return;
+    pushHistory();
+    detachApplied(n, name);
+    renderAll(); markDirty(); renderProps();
+}
+
 /** RICONOSCIMENTO modello a scansione (manual-first: PROPONE, non scrive nulla).
  *  Fonte-modello in PRIORITA' misurata: entPhysicalModelName (ENTITY-MIB) ->
  *  sysDescr -> mDNS/UPnP. Il resolver auto-filtra i banner OS/versione a «non
@@ -349,6 +358,7 @@ registerChangeActions({ 'apply-device-type': (el) => applyDeviceType(el.value) }
 registerChangeActions({ 'devtype-show-all': (el) => { _showAllModels = !!el.checked; renderProps(); } });
 registerClickActions({ 'apply-current-device-type': () => applyCurrentDeviceType() });
 registerClickActions({ 'adopt-recognized-model': () => adoptRecognizedModel() });
+registerClickActions({ 'detach-device-type': (el) => detachDeviceType(el.dataset.name) });
 
 if (typeof window !== 'undefined' && window.addEventListener) {
     window.addEventListener('infranet:catalog-updated', () => {
