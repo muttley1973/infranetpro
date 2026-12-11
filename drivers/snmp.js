@@ -3158,8 +3158,11 @@ function extractNeighbors(vbs) {
     const dev = entry.remoteDevice || entry.remoteMac || entry._chassisName;
     if (!dev) continue;
     const lpn = parseInt(entry.localPortNum);
+    // Il numero 0 non esiste (lldpPortNum va da 1): certi agenti lo scrivono comunque. Se l'apparato annuncia UNA sola porta
+    // LLDP il vicino e' arrivato da quella; con piu' porte non si sceglie.
+    const own = Object.values(locPortName).filter(Boolean);
     neighbors.push({
-      localPort:    locPortName[lpn] || ifName[lpn] || `port${lpn}`,
+      localPort:    locPortName[lpn] || ifName[lpn] || (lpn === 0 && own.length === 1 ? own[0] : `port${lpn}`),
       remoteDevice: dev,
       remotePort:   entry.remotePort  || '',
       // MAC della PORTA remota, quando il vicino identifica la porta cosi' invece
