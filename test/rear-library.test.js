@@ -127,7 +127,7 @@ test('la scheda attiva si ricorda e il CSS mostra solo un gruppo di tessere alla
   assert.match(src, /localStorage\.setItem\(TAB_KEY, rear \? 'rear' : 'devices'\)/);
   assert.match(src, /classList\.toggle\('lib-tab-rear', rear\)/);
   const css = leggi('styles/03-layout.css');
-  assert.match(css, /\.palette-group\.rear-lib, \.rear-lib-hint \{ display:none; \}/, 'di base il retro è nascosto');
+  assert.match(css, /\.palette-group\.rear-lib \{ display:none; \}/, 'di base il retro è nascosto');
   assert.match(css, /body\.lib-tab-rear \.palette-group:not\(\.rear-lib\) \{ display:none; \}/, 'sulla scheda Moduli i dispositivi spariscono');
   assert.match(css, /body\.lib-tab-rear \.palette-group\.rear-lib \{ display:block; \}/, '…e compaiono gli elementi del retro');
 });
@@ -151,7 +151,7 @@ test('selezione e Canc sul retro: un elemento selezionato si toglie con Canc o c
 });
 
 test('le parole nuove ci sono in italiano e in inglese e non sono uguali fra le lingue', () => {
-  for (const k of ['lib.tab.devices', 'lib.tab.rear', 'rit.lib.hint', 'rit.lib.needRear', 'rit.lib.owner', 'rit.lib.full']) {
+  for (const k of ['lib.tab.devices', 'lib.tab.rear', 'rit.lib.needRear', 'rit.lib.owner', 'rit.lib.full']) {
     assert.ok(I18N.it[k] && I18N.en[k], k);
     assert.notEqual(I18N.it[k], I18N.en[k], k + ': tradotta, non ricopiata');
   }
@@ -159,8 +159,6 @@ test('le parole nuove ci sono in italiano e in inglese e non sono uguali fra le 
   assert.deepEqual([I18N.it['lib.tab.rear'], I18N.en['lib.tab.rear']], ['Moduli', 'Modules']);
   assert.match(I18N.it['rit.lib.needRear'], new RegExp('«' + I18N.it['rack.face.rear'] + '»'), 'il messaggio «apri il retro» nomina il pulsante com\'e\' (IT)');
   assert.match(I18N.en['rit.lib.needRear'], new RegExp('«' + I18N.en['rack.face.rear'] + '»'), '…e in inglese');
-  assert.match(I18N.it['rit.lib.hint'], new RegExp('vista ' + I18N.it['rack.face.rear']), 'anche il suggerimento della scheda');
-  assert.match(I18N.en['rit.lib.hint'], new RegExp(I18N.en['rack.face.rear'] + ' view'));
   assert.match(I18N.it['rit.lib.owner'], /\{name\}/);
   assert.match(I18N.it['rit.lib.full'], /\{name\}.*\{max\}/);
   assert.match(I18N.en['rit.lib.full'], /\{name\}.*\{max\}/);

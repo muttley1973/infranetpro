@@ -1327,7 +1327,6 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                     <div class="prop-group"><label>${t('field.portCount')}</label>
                       <input type="number" min="1" max="8" value="${escapeHTML(_fpc)}" data-change="update-n" data-nfield="ports" data-ncoerce="int" data-ndef="${d.ports||1}" data-nmin="1" data-nmax="8" data-tip="${t('pnl.node.floorPortsTip')}">
                     </div>
-                    <p style="font-size:var(--fs-2xs);color:var(--text-muted);margin:6px 2px 0;line-height:1.4"><i class="fas fa-circle-info" style="margin-right:5px"></i>${t('pnl.node.floorPortsInfo')}</p>
                 </div></details>`;
             }
             // (Bottone "Tenta collegamento automatico" e' stato spostato dentro

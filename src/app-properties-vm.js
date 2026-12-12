@@ -297,8 +297,7 @@ function _snmpSectionHtml(vm, ref){
             : cfgField('community', 'Community', cfg.community, { ph: 'public', type: 'password' }))
         + `<button type="button" class="toolbar-btn primary" style="width:100%;justify-content:center;margin-top:6px" ${ref} data-act="vm-snmp-read">`
         + `<i class="fas fa-satellite-dish"></i> ${t('hv.vmSnmpRead')}</button>`
-        + err + measured
-        + `<div class="vm-hint"><i class="fas fa-circle-info"></i> ${t('hv.vmSnmpHint')}</div>`,
+        + err + measured,
         _preview([drvLbl, stHtml]), 'vm-integration');
 }
 
@@ -440,8 +439,7 @@ export function _renderVmProps(panel){
         // `vmNics` normalizza a un catalogo chiuso e lascia fuori la provenienza: la si rilegge dalla scheda vera, per id.
         shown.map((nic, i) => _nicCardHtml(nic, i, shown.length, ref, (Array.isArray(vm.nics) ? vm.nics : []).find(x => x && x.id === nic.id))).join('')
         + `<button type="button" class="toolbar-btn" style="width:100%;justify-content:center;margin-top:4px" `
-        + `${ref} data-act="vm-nic-add"><i class="fas fa-plus"></i> ${t('hv.vmNicAdd')}</button>`
-        + `<div class="vm-hint"><i class="fas fa-info-circle"></i> ${t('hv.vmNicsHint')}</div>`,
+        + `${ref} data-act="vm-nic-add"><i class="fas fa-plus"></i> ${t('hv.vmNicAdd')}</button>`,
         // Riassunto: con piu' schede si dice QUANTE sono e l'indirizzo della prima; con una sola, indirizzo e MAC.
         _preview((() => {
             const first = nics.find(n => n.ip || n.ip6 || n.mac) || {};

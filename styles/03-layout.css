@@ -116,11 +116,10 @@
         .lib-tab:hover { color:var(--text-main); }
         .lib-tab.active { color:var(--text-main); border-bottom-color:var(--accent); }
         .lib-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
-        .palette-group.rear-lib, .rear-lib-hint { display:none; }
+        .palette-group.rear-lib { display:none; }
         body.lib-tab-rear .palette-group:not(.rear-lib) { display:none; }
         body.lib-tab-rear .palette-group.rear-lib { display:block; }
         body.lib-tab-rear .palette-group.rear-lib.empty { display:none; }
-        body.lib-tab-rear .rear-lib-hint { display:block; margin:0 0 9px; padding:7px 9px; border-left:3px solid var(--accent); border-radius:var(--radius-xs); background:var(--surface-2); color:var(--text-muted); font-size:var(--fs-xs); line-height:1.35; }
         .rear-tile { gap:10px; }
         .rear-tile .rt-svg { flex:0 0 var(--rt-w, 36px); width:var(--rt-w, 36px); height:var(--rt-h, 32px); display:flex; align-items:center; justify-content:center; }
         .rear-tile .rt-svg .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }

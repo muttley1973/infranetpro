@@ -68,17 +68,11 @@ test('parità chiavi it/en: ogni chiave it ha la sua en', () => {
 const TETTI = {
   'port.ifaceIpHint':               [45],        // helper sotto il campo
   'floor.gwDeviceNone':             [45],
-  'pnl.node.pduPortsNote':          [45],
   'pnl.node.pduNoNetworkNote':      [45],
-  'pnl.dev.upsOutletsNote':         [45],
-  'pnl.dev.pduOutletsStateNote':    [32],        // preceduta dal riepilogo prese
   'pduOutlet.manualHint':           [45],
   'pduOutlet.noNetworkCable':       [45],
-  'pduOutlet.connectionHint':       [45],
   'pdu.connectionsHint':            [45],
-  'pwg.hint':                       [45],
   'pwg.empty':                      [45],
-  'radio.hint':                     [45],
   'radio.clientOnly':               [45],
   'pduOutlet.notFound':             [45, false], // una frase sola, già completa
   'radio.noAssoc':                  [45, false],

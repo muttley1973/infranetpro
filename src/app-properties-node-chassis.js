@@ -149,8 +149,7 @@ export function chassisSectionHtml(n){
     const nid = escapeHTML(n.id);
     let html = `<details class="props-collapsible props-secondary chs-section" ${escapeHTML(_propsSectionIsOpen('chassis') ? 'open' : '')} data-toggle="props-section" data-section="chassis">
         <summary class="props-collapsible-head"><span><i class="fas fa-layer-group"></i> ${escapeHTML(t('chs.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
-        <div class="props-collapsible-body"><div>
-            <div class="pdu-connection-hint"><i class="fas fa-circle-info"></i> ${escapeHTML(t('chs.hint'))}</div>`;
+        <div class="props-collapsible-body"><div>`;
     if(ch){
         html += `<label class="pdu-connection-field chs-axis"><span>${escapeHTML(t('chs.axis'))}</span><select data-change="chassis-axis" data-nid="${nid}">${_optionsHtml(['h', 'v'], ch.axis, 'chs.axis.')}</select></label>`;
         ch.slots.forEach((slot, i) => { html += _slotRowHtml(n, slot, i, ranges[i]); });

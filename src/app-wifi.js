@@ -515,8 +515,7 @@ export function _renderRadioProps(panel, pid){
                 : '';
             return _picker + _wifiInheritedRO(_srv);
         })()}
-        ${assocBlock}
-        <div class="radio-hint" data-tip="${esc(_t('radio.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${esc(_t('radio.hint'))}</div>`;
+        ${assocBlock}`;
 }
 
 // ── Pannello "associazione" wireless (il link/onda) ──────────────────

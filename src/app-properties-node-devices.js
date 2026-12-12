@@ -184,7 +184,8 @@ function _pduOutletSummaryHtml(entries){
     const counts = { active:0, fault:0, inactive:0 };
     for(const outlet of entries){ const status = pduOutletStatusState(outlet); counts[status] = (counts[status] || 0) + 1; }
     const summary = Object.entries(counts).filter(([, count]) => count > 0).map(([status, count]) => `<span class="pdu-outlet-count ${escapeHTML(status)}">${escapeHTML(String(count))} ${escapeHTML(_pduOutletStatusLabel(status))}</span>`).join(' · ');
-    return `<div class="pdu-port-model-note" data-tip="${escapeHTML(t('pnl.dev.pduOutletsStateNoteTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${summary} · ${escapeHTML(t('pnl.dev.pduOutletsStateNote'))}</div>`;
+    // Solo il CONTEGGIO (misura): la frase «stato operativo da NetBox» e' nella Guida, non qui.
+    return `<div class="pdu-port-model-note">${summary}</div>`;
 }
 
 function _pduOutletSource(n){ return pduOutletSource(n); }   // la definizione sta in lib/pdu-layout.js
@@ -383,8 +384,7 @@ function _powerGroupsHtml(n){
     const openAttr = _propsSectionIsOpen('power-groups') ? 'open' : '';
     let html = `<details class="props-collapsible props-secondary pwg-section" ${escapeHTML(openAttr)} data-toggle="props-section" data-section="power-groups">
         <summary class="props-collapsible-head"><span><i class="fas fa-layer-group"></i> ${escapeHTML(t('pwg.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
-        <div class="props-collapsible-body"><div>
-            <div class="pdu-connection-hint" data-tip="${escapeHTML(t('pwg.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('pwg.hint'))}</div>`;
+        <div class="props-collapsible-body"><div>`;
     if(!groups.length) html += `<div class="pwg-empty" data-tip="${escapeHTML(t('pwg.emptyTip'))}" data-tip-wrap>${escapeHTML(t('pwg.empty'))}</div>`;
     html += '<div class="pwg-list">';
     for(const g of groups) html += _powerGroupRowHtml(n, g, g.outlets.length);
@@ -679,8 +679,7 @@ function _powerInletsSectionHtml(n){
     let html = `<details class="props-collapsible props-secondary pwi-section" ${escapeHTML(_propsSectionIsOpen('power-inlets') ? 'open' : '')} data-toggle="props-section" data-section="power-inlets">
         <summary class="props-collapsible-head"><span><i class="fas fa-plug-circle-bolt"></i> ${escapeHTML(t('rit.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
         <div class="props-collapsible-body"><div>
-            <div class="pwi-by">${escapeHTML(t('pwi.title'))}</div>
-            <div class="pdu-connection-hint" data-tip="${escapeHTML(t('pwi.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('pwi.hint'))}</div>`;
+            <div class="pwi-by">${escapeHTML(t('pwi.title'))}</div>`;
     for(const p of poe){
         const from = nodeById(p.fromId);
         const port = String(p.fromPid).slice(String(p.fromId).length + 1);
@@ -712,7 +711,6 @@ function _powerInletsSectionHtml(n){
     inlets.forEach((inlet, index) => { html += _powerInletRowHtml(n, inlet, index); });
     const addDisabled = inlets.length >= MAX_POWER_INLETS ? 'disabled' : '';
     html += `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="power-inlet-add" data-nid="${escapeHTML(n.id)}"><i class="fas fa-plus"></i> ${escapeHTML(t('pwi.addInlet'))}</button>`;
-    html += `<div class="pdu-connection-hint" data-tip="${escapeHTML(t('rit.hintTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${escapeHTML(t('rit.hint'))}</div>`;
     html += _rearItemsBlockHtml(n, 'console', rearEntries.filter(r => r.item.kind === 'console'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'usb', rearEntries.filter(r => r.item.kind === 'usb'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'fan', rearEntries.filter(r => r.item.kind === 'fan'), rearEntries.length);
@@ -1768,7 +1766,6 @@ export function _nodeDeviceChainHtml(n, d){
                     <label class="prop-check"><input type="checkbox" ${checked(n.upsHotSwap)} data-change="update-n" data-nfield="upsHotSwap" data-ncoerce="bool" style="width:auto;margin-right:6px">${t('pnl.dev.hotSwapBatteries')}</label>
                     <div class="prop-group"><label>${t('f.totalSockets')}</label>
                         <input type="number" min="0" max="${escapeHTML(String(MAX_PDU_OUTLETS))}" value="${escapeHTML(String(n.pduOutletCount||''))}" placeholder="0" data-change="update-n" data-nfield="pduOutletCount" data-ncoerce="intdef" data-ndef="0"></div>
-                    <div class="pdu-port-model-note" data-tip="${escapeHTML(t('pnl.dev.upsOutletsNoteTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${t('pnl.dev.upsOutletsNote')}</div>
                     ${rendersOutletGrid(n) ? _powerGroupsHtml(n) : ''}
                     ${rendersOutletGrid(n) ? _pduPowerConnectionsHtml(n) : ''}
                     ${typeof _powerLiveHtml==='function' ? _powerLiveHtml(n) : ''}
@@ -1816,7 +1813,6 @@ export function _nodeDeviceChainHtml(n, d){
                     </div>
                     <div class="prop-group"><label>${t('f.pduExpansionPorts')}</label>
                         <input type="number" min="0" max="2" value="${_pduExpansionPorts}" data-change="update-n" data-nfield="pduExpansionPorts" data-ncoerce="intdef" data-ndef="0"></div>
-                    <div class="pdu-port-model-note" data-tip="${escapeHTML(t('pnl.node.pduPortsNoteTip'))}" data-tip-wrap><i class="fas fa-circle-info"></i> ${t('pnl.node.pduPortsNote')}</div>
                     <div class="prop-group"><label>${t('f.phases')}</label><select data-change="update-n" data-nfield="pduPhase" data-ncoerce="stropt">
                         <option value="" ${selected(n.pduPhase||'','')}>${t('o.notDeclared')}</option>
                         <option value="single" ${selected(n.pduPhase,'single')}>${t('o.single230')}</option>

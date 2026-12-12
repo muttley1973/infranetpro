@@ -640,7 +640,6 @@ export function _renderLinkProps(panel){
               <summary class="props-collapsible-head"><span><i class="fas fa-wifi"></i> ${t('cable.wirelessAssoc')}</span><span class="props-collapsible-preview">${t('radio.single')}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
               <div class="props-collapsible-body">
                 ${typeof _wifiAssocHtml==='function' ? _wifiAssocHtml(l) : ''}
-                <div class="link-wireless-note"><i class="fas fa-circle-info"></i> ${t('pnl.gen.wifiInheritNote')}</div>
               </div></details>`;
                 }
                 const _cableHasErr = _cableIssues.some(i => i.level === 'error');

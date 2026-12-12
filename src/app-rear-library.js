@@ -69,11 +69,6 @@ export function buildRearLibrary(){
     parent.insertBefore(tabs.firstChild, search || first);
     const groups = [...parent.querySelectorAll('.palette-group:not(.rear-lib)')];
     const ref = groups.length ? groups[groups.length - 1].nextSibling : null;
-    const hint = document.createElement('p');
-    hint.className = 'rear-lib rear-lib-hint';
-    hint.setAttribute('data-i18n', 'rit.lib.hint');
-    hint.textContent = t('rit.lib.hint');
-    parent.insertBefore(hint, ref);
     for(const g of REAR_LIBRARY_GROUPS){
         const sec = document.createElement('section');
         sec.className = 'palette-group rear-lib';
