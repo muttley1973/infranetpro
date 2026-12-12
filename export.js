@@ -883,33 +883,32 @@ function _fiberFrontFor(node, sizeU, box, hidden){
     return fiberFront(node, { portCount: fp.portCount, baseLayout: fp.baseLayout, sizeU, box, hidden });
 }
 
+// Tacca verticale sinistra del device = STATO SNMP (come la vista rack live:
+// .rack-device border-left, vedi app-render-core.js / manuale sez. 11). Prima
+// era colorata per TIPO di device → vecchia classificazione, rimossa.
+function _rackDevStripe(dev){
+    const on = (typeof _hasSnmpIntegration === 'function') && _hasSnmpIntegration(dev);
+    if(!on) return '#6e7681';                       // snmp-na  (SNMP non configurato)
+    if(dev.snmpStatus === 'ok')  return '#39d353';  // snmp-ok  (ultimo poll riuscito)
+    if(dev.snmpStatus === 'err') return '#f85149';  // snmp-err (ultimo poll fallito)
+    return '#d29922';                               // snmp-pending (configurato, non confermato)
+}
+
 function _buildRackSVG(rackId, opts){
     opts = opts || {};
     const rack = state.racks.find(r=>r.id===rackId);
     if(!rack) return null;
 
     const rackSize = getRackSize(rackId);
-    const U = opts.pdfMode ? 18 : 20;
     // A 42U rack is much taller than it is wide. Use a compact 19-inch-style
     // front proportion so PDF export does not look stretched horizontally.
-    const top = 46, left = 42, railW = 14, chassisW = 340;
-    const innerX = left + railW, innerW = chassisW - railW * 2;
-    const rackH = rackSize * U;
-    const W = left + chassisW + 24;
-    const H = top + rackH + 30;
+    // La cornice e le misure sono UNA sola definizione, condivisa col retro (lib/rack-rear-svg.js).
+    const geo = RackRearSvg.rackGeometry(rackSize, !!opts.pdfMode);
+    const { U, top, left, innerX, innerW } = geo;
     const devs = state.nodes
         .filter(n=>n.rackId===rackId && TYPES[n.type]?.isRack)
         .sort((a,b)=>(b.rackU||0)-(a.rackU||0));
-    // Tacca verticale sinistra del device = STATO SNMP (come la vista rack live:
-    // .rack-device border-left, vedi app-render-core.js / manuale sez. 11). Prima
-    // era colorata per TIPO di device → vecchia classificazione, rimossa.
-    const stripeColor = dev => {
-        const on = (typeof _hasSnmpIntegration === 'function') && _hasSnmpIntegration(dev);
-        if(!on) return '#6e7681';                       // snmp-na  (SNMP non configurato)
-        if(dev.snmpStatus === 'ok')  return '#39d353';  // snmp-ok  (ultimo poll riuscito)
-        if(dev.snmpStatus === 'err') return '#f85149';  // snmp-err (ultimo poll fallito)
-        return '#d29922';                               // snmp-pending (configurato, non confermato)
-    };
+    const stripeColor = _rackDevStripe;
     // Colori LED identici alla vista rack dell'app (variabili CSS :root)
     const statusColor = st => ({
         active:'#39d353', fault:'#f85149', inactive:'#6e7681',
@@ -1173,32 +1172,13 @@ function _buildRackSVG(rackId, opts){
         return sideSvg + out;
     };
 
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`
-        +`<defs>`
-        +`<linearGradient id="rack-metal" x1="0" y1="0" x2="0" y2="1">`
-        +`<stop offset="0" stop-color="#4a4a4a"/><stop offset="0.54" stop-color="#303030"/><stop offset="1" stop-color="#202020"/>`
-        +`</linearGradient>`
-        +`<linearGradient id="rack-label-bg" x1="0" y1="0" x2="0" y2="1">`
-        +`<stop offset="0" stop-color="#111827"/><stop offset="1" stop-color="#05070a"/>`
-        +`</linearGradient>`
-        +`</defs>`
-        +`<rect x="0" y="0" width="${W}" height="${H}" fill="#ffffff"/>`
-        +`<text x="${left}" y="24" font-family="Helvetica,Arial,sans-serif" font-size="15" font-weight="700" fill="#0f172a">${safe(rack.name||rack.id)}</text>`
-        +`<text x="${left}" y="38" font-family="Helvetica,Arial,sans-serif" font-size="8" fill="#64748b">${rackSize}U - ${devs.length} apparati</text>`
-        +`<rect x="${left}" y="${top}" width="${chassisW}" height="${rackH}" rx="4" fill="#969696" stroke="#333333" stroke-width="2"/>`
-        +`<rect x="${left}" y="${top}" width="${railW}" height="${rackH}" fill="#2a2a2a"/>`
-        +`<rect x="${left+chassisW-railW}" y="${top}" width="${railW}" height="${rackH}" fill="#2a2a2a"/>`;
-
-    // Numerazione coerente con la vista: se il rack ha uNumberFromTop il numero
-    // stampato e' invertito (1 in alto) ma la posizione fisica dei device resta.
-    const _fromTop = !!rack.uNumberFromTop;
-    for(let u=1; u<=rackSize; u++){
-        const y = top + (rackSize - u) * U;
-        s += `<line x1="${innerX}" y1="${y}" x2="${innerX+innerW}" y2="${y}" stroke="#d1d5db" stroke-width="0.45"/>`;
-        const uLabel = _fromTop ? (rackSize - u + 1) : u;
-        s += `<text x="${left-6}" y="${y+U*0.68}" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="6" fill="#64748b">${uLabel}</text>`;
-    }
-    s += `<line x1="${innerX}" y1="${top+rackH}" x2="${innerX+innerW}" y2="${top+rackH}" stroke="#d1d5db" stroke-width="0.45"/>`;
+    // Cornice, guide e numerazione delle U: la STESSA del retro (lib/rack-rear-svg.js). Con uNumberFromTop il numero stampato e' invertito
+    // (1 in alto) ma la posizione fisica dei device resta.
+    let s = RackRearSvg.rackFrameSvg({ geo, title: rack.name||rack.id, subtitle: `${rackSize}U - ${devs.length} apparati`, uNumberFromTop: !!rack.uNumberFromTop });
+    // Gli elementi dichiarati sul FRONTE (alimentatori, ventole, console… di certi telai), le prese dei PDU e i cavi di alimentazione degli
+    // ingressi che stanno davanti: come li mostra l'app con la faccia «Interfacce». Le stesse lib del retro.
+    const _faceLayer = RackRearSvg.createFaceLayer(state, rackId, 'front');
+    const _kPx = pixelsPerMm(U);
 
     devs.forEach(dev=>{
         const def = TYPES[dev.type] || {};
@@ -1252,20 +1232,51 @@ function _buildRackSVG(rackId, opts){
             if(showBrand){
                 s += `<text x="${innerX+14}" y="${y+h*0.58}" font-family="Helvetica,Arial,sans-serif" font-size="6" font-weight="700" fill="#d0d0d0">${brand}</text>`;
             }
-            s += drawPorts(dev, portX, y + 1, portW, h - 2);
+            // Un PDU (o un UPS con le prese scritte) mostra la sua barra di prese e la spina d'ingresso, come sullo schermo; gli altri le porte.
+            if(rendersOutletGrid(dev)) s += _faceLayer.addPdu(dev, { x: portX, y: y + 1.5, w: portW, h: h - 3 }, { U, k: _kPx, sizeU: sU });
+            else s += drawPorts(dev, portX, y + 1, portW, h - 2);
             s += `<rect x="${labelX}" y="${labelY}" width="${labelW}" height="${labelH}" rx="2" fill="url(#rack-label-bg)" stroke="#333333" stroke-width="0.7"/>`
                 +`<text x="${labelX+labelW/2}" y="${y+h*0.56}" text-anchor="middle" dominant-baseline="middle" font-family="Helvetica,Arial,sans-serif" font-size="7" font-weight="700" fill="#f8fafc">${label}</text>`;
+            // Gli elementi che la persona ha dichiarato SUL FRONTE (faccia «fronte»), in scala vera, sopra le porte.
+            if(!rendersOutletGrid(dev)) s += _faceLayer.addDevice(dev, { x: innerX, y, w: innerW, h }, { k: _kPx, sizeU: sU, band: RackRearSvg.rearChassisBand(dev, 'front') });
         }
         s += `</g>`;
     });
+
+    // I cavi di alimentazione degli ingressi dichiarati sul fronte (dall'ingresso alla presa del PDU), e la legenda dei colori.
+    const _cab = _faceLayer.cables({ minY: top + 2, maxY: top + geo.rackH - 2 });
+    if(_cab.count){
+        s += _cab.svg;
+        s += RackRearSvg.feedsLegendSvg(_cab.feeds, left, top + geo.rackH + 16, RackRearSvg.LABELS[_pdfLang()].cables);
+    }
 
     s += `</svg>`;
     return { rackId: rack.id, rackName: rack.name || rack.id, svg: s };
 }
 
+function _pdfLang(){ return (typeof getLang === 'function' && getLang() === 'en') ? 'en' : 'it'; }
+
+// Il RETRO di un rack come SVG (gli ingressi, le console/USB/ventole/moduli, le schede dei telai, le prese e la spina dei PDU, i cavi di alimentazione),
+// o `null` se il rack non ha niente da mostrare dietro: il PDF allora resta con la sola pagina del fronte.
+function _buildRackRearSvg(rackId){
+    if(!RackRearSvg.rackHasRear(state, rackId, TYPES)) return null;
+    const r = RackRearSvg.buildRackRearSvg({
+        state, rackId, rackSize: getRackSize(rackId), types: TYPES, lang: _pdfLang(), pdfMode: true,
+        stripe: _rackDevStripe,
+        hidden: pid => !!(state.ports[pid] || {}).hidden,
+    });
+    return r ? r.svg : null;
+}
+
 function _buildRackSvgs(){
     return (state.racks || [])
-        .map(r=>_buildRackSVG(r.id, { pdfMode:true }))
+        .map(r=>{
+            const front = _buildRackSVG(r.id, { pdfMode:true });
+            if(!front) return null;
+            const rear = _buildRackRearSvg(r.id);
+            if(rear) front.rearSvg = rear;   // la pagina del retro, solo se c'e' qualcosa da mostrare
+            return front;
+        })
         .filter(Boolean);
 }
 
@@ -1868,7 +1879,7 @@ window.exportDrawio = exportDrawio;
 // realistico senza un browser/PDF reale. Stessa convenzione di drivers/snmp.js
 // (`_internals`). NON usato dal codice di produzione — solo dai test.
 window._exportInternals = {
-    _buildFloorSVG, _buildRackSVG, _buildRackSvgs, _buildPdfReportData,
+    _buildFloorSVG, _buildRackSVG, _buildRackSvgs, _buildRackRearSvg, _pdfLang, _buildPdfReportData,
     _cableLabelRows, _nodeRoomName, _csvColumnsFor, _parseSvgSize, _genericGridFromUi,
     _ensureSvgXmlns, _svgDataUri, _exportProjectName, _exportFileStem,
 };

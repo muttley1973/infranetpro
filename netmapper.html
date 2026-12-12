@@ -1377,6 +1377,18 @@
 <script src="/lib/fiber-slot.js"></script>
 <script src="/lib/xml-escape.js"></script>
 <script src="/lib/drawio-export.js"></script>
+<!-- Il RETRO del rack nel PDF (e gli elementi dichiarati sul fronte): export.js lo costruisce con le STESSE lib dello schermo — ingressi, console/USB/ventole/moduli,
+     schede dei telai, prese e spina dei PDU, cavi di alimentazione — quindi si caricano PRIMA di export.js, nell'ordine delle dipendenze
+     (pdu-layout vuole snmp-target, già caricato in testa; power-inlets vuole pdu-layout e power-connector; rear-items vuole le tre sagome). -->
+<script src="/lib/power-connector.js"></script>
+<script src="/lib/rear-connector.js"></script>
+<script src="/lib/rear-modules.js"></script>
+<script src="/lib/rear-items.js"></script>
+<script src="/lib/pdu-layout.js"></script>
+<script src="/lib/power-inlets.js"></script>
+<script src="/lib/chassis.js"></script>
+<script src="/lib/power-outlet.js"></script>
+<script src="/lib/rack-rear-svg.js"></script>
 <script src="/export.js"></script>
 <!-- Bundle esbuild dei moduli glue migrati a ESM (vedi build.js / src/main.js).
      Caricato per ULTIMO: i globali legacy esistono già; i moduli convertiti li

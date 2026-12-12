@@ -343,7 +343,8 @@ const CAPS = {
     // +4 (16/11): la diagonale dello spanning-tree su una porta bloccata nel rack del dossier.
     // Sono NUMERI — le coordinate dei due vertici e lo spessore, via `.toFixed()`, dalla geometria
     // pura del LED; nessun testo le attraversa, come le altre coordinate di questo export.
-    'export.js': 153,
+    // −32 (12/12): la cornice del rack (intestazione, guide e numerazione delle U) è passata a lib/rack-rear-svg.js, condivisa col retro; i suoi residui sono lì sotto.
+    'export.js': 121,
     // +5 (16/11): la diagonale dello spanning-tree su una porta bloccata (`_stpDiag`). Sono
     // NUMERI — le quattro coordinate dei due vertici e lo spessore passano da `_n()`
     // (arrotondamento a 0.01) e vengono dalla geometria pura della porta; l'id e il parent
@@ -361,6 +362,12 @@ const CAPS = {
     // layout puro (lib/inter-site-geo.js, sotto test). I nomi delle sedi e i numeri
     // dei gradi sono TESTO, e passano da `_esc`: lo scanner lo prova, non sta nei 72.
     'lib/inter-site-svg.js': 72,
+    // Il retro del rack nel PDF (lib/rack-rear-svg.js), stessa natura e stessa ragione di lib/inter-site-svg.js qui sopra: i 103 residui sono NUMERI (le
+    // coordinate, le larghezze e i raggi passano da `_n()`, arrotondamento a 0.01, e vengono dalla geometria pura del rack e dalle tavole in millimetri
+    // dei connettori) e COSTANTI (i colori delle tavole `CLASS_PAINT`/`FEED_COLORS`/`OUTLET_COLOR`, la tacca dello stato SNMP che prima di entrare
+    // passa da un controllo «colore esadecimale»). Ogni TESTO che viene dal progetto (nome del rack, degli apparati, dei PDU) passa da `_esc`,
+    // cioè dall'escaper XML condiviso (lib/xml-escape.js): lo scanner lo prova, non sta nei 103. Un test (rack-rear-svg) prova che un nome ostile non esce.
+    'lib/rack-rear-svg.js': 103,
     // Il retro del rack (src/app-rear-view.js). I tre residui sono `${powerConnectorSvg(...)}` (gli ingressi, e il cavo d'ingresso di una PDU) e
     // `${rearConnectorSvg(...)}` (console, USB, ventole): COSTANTI dei loro moduli (tavole congelate), scelte per il tipo del
     // connettore; tutto cio' che viene dal progetto (id, nome, watt, tipo) passa da escapeHTML.
