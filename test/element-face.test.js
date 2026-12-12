@@ -25,8 +25,11 @@ test('il disegno sceglie per faccia, e i gesti non sono più solo del retro', ()
   const core = leggi('src/app-render-core.js');
   assert.match(core, /rearInletsHtml\(n,rackUPx\(\),_fb,'front'\)\+rearItemsHtml\(n,rackUPx\(\),sU,_fb,'front'\)/, 'sul fronte si disegnano gli elementi dichiarati lì');
   const ptr = leggi('src/app-rear-pointer.js');
-  assert.match(ptr, /niente cavo di alimentazione dal fronte/, 'dal fronte si sposta e si seleziona, ma il cavo parte dal retro');
-  assert.match(ptr, /rackFace\(\) !== 'rear' && !store\._rearSel/, 'Canc toglie anche un elemento del fronte selezionato');
+  assert.match(ptr, /power-cable-hit, \.power-xl/, 'dal fronte si sposta, si seleziona e si tira il cavo (tasto destro dall\'ingresso): anche i cavi disegnati lì si selezionano');
+  assert.doesNotMatch(ptr, /e\.button === 2\) return false/, 'il tasto destro dal fronte non è più scartato');
+  assert.match(ptr, /if\(e\.key !== 'Delete' \|\| \(!store\._rearCable && !store\._rearSel\)\) return;/, 'Canc toglie ciò che è selezionato sulla faccia che si guarda');
+  const app = leggi('src/app.js');
+  assert.match(app, /if\(!suppressRackOverlays\) drawPowerCables\(rov, vp, getRackCablePath\);/, 'sul fronte si disegnano i cavi degli ingressi dichiarati sul fronte');
   const lib = leggi('src/app-rear-library.js');
   assert.match(lib, /face: rackFace\(\) === 'rear' \? 'rear' : 'front'/, 'dalla libreria nasce sulla faccia che si guarda');
 });

@@ -1533,6 +1533,9 @@ function _renderCablesNow(){
         if(banner) banner.classList.remove('show');
         return;
     }
+    // FRONTE: i cavi di alimentazione degli ingressi dichiarati SUL FRONTE (alimentatori serviti da davanti) si vedono anche qui, sotto i cavi di rete;
+    // quelli degli ingressi del retro non hanno un capo su questa faccia e `drawPowerCables` li salta.
+    if(!suppressRackOverlays) drawPowerCables(rov, vp, getRackCablePath);
 
     // --- Cavi normali (stessa posizione logica) ---
     state.links.forEach(l=>{
