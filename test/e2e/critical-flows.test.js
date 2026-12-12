@@ -5042,7 +5042,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.match(prev, /(console): 1/); assert.match(prev, /(ventole|fans): 2/);
         // il tipo di una famiglia non vale per l'altra: un tipo fuori elenco diventa «non indicato»
         await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
-        const liste = await p.evaluate(() => [...document.querySelectorAll('select[data-change="rear-item-field"]')].map((s) => [...s.options].map((o) => o.value)));
+        const liste = await p.evaluate(() => [...document.querySelectorAll('select[data-change="rear-item-field"][data-ifield="type"]')].map((s) => [...s.options].map((o) => o.value)));
         assert.equal(liste.length, 3, 'un menu per voce');
         assert.ok(liste[0].includes('rj-45') && liste[0].includes('de-9') && !liste[0].includes('usb-c') && !liste[0].includes('fan-40'), 'la console offre i suoi connettori, non USB né ventole');
         for (const l of liste.slice(1)) assert.ok(l.includes('fan-40') && l.includes('fan-80') && !l.includes('rj-45'), 'una ventola offre le sue misure, non i connettori');
@@ -5179,10 +5179,11 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
         await p.waitForTimeout(500);
 
-        // SUL FRONTE non si posa niente: nessuna scrittura e una frase che dice come fare
+        // SUL FRONTE la tessera nasce sul fronte (la faccia e' dichiarata: «front»), e si toglie per ripartire dal retro
         await sul('rear:console:rj-45', 'srv1', 120, 25); await p.waitForTimeout(300);
-        assert.equal((await nodo('srv1')).rearItems, undefined, 'sul fronte non nasce niente');
-        assert.match(await toast(), /Alimentazione|Power/, 'e si dice di aprire il retro');
+        assert.deepEqual(((await nodo('srv1')).rearItems || []).map((i) => [i.kind, i.type, i.face]), [['console', 'rj-45', 'front']], 'sul fronte nasce, con la faccia «front»');
+        await p.evaluate(() => { const n = nodeById('srv1'); delete n.rearItems; if (typeof renderAll === 'function') renderAll(); });
+        await p.waitForTimeout(200);
 
         // SUL RETRO: la tessera nasce dove la si lascia, dichiarata, e resta selezionata
         await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
@@ -5372,7 +5373,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         items = (await nodo('srv1')).rearItems;
         assert.deepEqual([items[2].kind, items[2].type], ['module', ''], 'dalla scheda nasce un modulo non indicato');
         await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
-        const menu = await p.evaluate(() => [...document.querySelectorAll('select[data-change="rear-item-field"]')].map((s) => [...s.options].map((o) => o.value)));
+        const menu = await p.evaluate(() => [...document.querySelectorAll('select[data-change="rear-item-field"][data-ifield="type"]')].map((s) => [...s.options].map((o) => o.value)));
         const mm = menu[menu.length - 1], vent = menu.find((l) => l.includes('fan-40'));
         assert.ok(mm.includes('supervisor') && mm.includes('line-card') && mm.includes('blank-card') && !mm.includes('fan-40') && !mm.includes('psu-1u') && !mm.some((v) => /pcie/.test(v)), 'un modulo offre i suoi tipi (non le ventole, non l\'alimentatore: quello e\' un ingresso)');
         assert.ok(vent.includes('fan-tray-1u') && vent.includes('fan-tray-2u') && vent.includes('fan-80'), 'una ventola offre anche i vassoi');
