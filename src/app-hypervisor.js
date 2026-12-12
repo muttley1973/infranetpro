@@ -22,7 +22,7 @@ import { expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: selId/selType dopo l'assorbimento
 import { escapeHTML, normalizeMacAddress } from './app-util.js';
 import { postSnmpRead } from './app-snmp.js';   // POST di UNA lettura SNMP con scadenza lato client (mai `fetch` nudo su /api/poll)
-import { nodeById, markDirty, pushHistory, recordSnapshot, _invalidateIdx, getNodeDisplayName, _showToast, _removeNodeById } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { nodeById, markDirty, pushHistory, recordSnapshot, _invalidateIdx, getNodeDisplayName, _showToast, _removeNodeById, _nextNodeId } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { propagateVlans, _ensureVlanColor } from './app-vlan-autopoll.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps, _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -253,6 +253,44 @@ function removeVm(nodeId, vmId){
     markDirty(); renderProps(); if(typeof renderAll === 'function') renderAll();
 }
 
+
+// Il contrario dell'assorbimento: la VM torna in planimetria come tile sciolto (un PC, che l'utente puo' ricambiare di tipo).
+// Porta con se' l'identita' che il tile sapeva portare — nome, hostname, indirizzi e MAC della PRIMA scheda, le note —; le altre
+// schede e le risorse dichiarate (vCPU, RAM, disco) non hanno un posto nel tile e si dicono nel toast. Il cavo non c'e' piu':
+// all'assorbimento era stato tolto. Non elimina niente per sbaglio: e' un gesto, con annulla.
+export function releaseVmToFloor(hostId, vmId){
+    const host = nodeById(hostId); if(!host || !Array.isArray(host.vms)) return false;
+    const i = host.vms.findIndex(v => v && v.id === vmId); if(i < 0) return false;
+    const vm = host.vms[i];
+    const nics = vmNics(vm);
+    const first = nics[0] || {};
+    const name = String(vm.name || vm.hostname || '').trim();
+    pushHistory();
+    // Accanto all'host (o al suo armadio, se sta nel rack), sul primo posto libero verso il basso.
+    const rack = (host.x === undefined) ? (store.state.racks || []).find(r => r.id === host.rackId) : null;
+    const bx = Number.isFinite(host.x) ? host.x : (rack && Number.isFinite(rack.x) ? rack.x : 200);
+    const by = Number.isFinite(host.y) ? host.y : (rack && Number.isFinite(rack.y) ? rack.y : 200);
+    let x = bx + 120, y = by;
+    const taken = (px, py) => store.state.nodes.some(o => Number.isFinite(o.x) && Math.abs(o.x - px) < 80 && Math.abs(o.y - py) < 60);
+    for(let k = 0; k < 40 && taken(x, y); k++) y += 70;
+    const n = { id: _nextNodeId('pc'), type: 'pc', name: name || 'VM', x, y, ports: (TYPES.pc && TYPES.pc.ports) || 1 };
+    if(vm.hostname) n.hostname = String(vm.hostname);
+    if(first.ip)  n.ip  = String(first.ip);
+    if(first.ip6) n.ip6 = String(first.ip6);
+    if(first.mac) n.mac = String(first.mac);
+    if(vm.notes)  n.notes = String(vm.notes);
+    store.state.nodes.push(n);
+    host.vms.splice(i, 1);
+    _invalidateIdx();
+    propagateVlans();
+    if(store.selType === 'vm' && store.selVmId === vmId){ store.selVmId = null; store.selType = 'node'; }
+    _propsIntentOnHost(hostId);
+    markDirty(); renderAll(); renderProps();
+    const lost = (nics.length > 1 ? 1 : 0) + ((vm.vcpu || vm.ramGb || vm.diskGb) ? 1 : 0);
+    _showToast(t(lost ? 'hv.vmReleasedLost' : 'hv.vmReleased', { name: n.name }), lost ? 'warn' : 'ok');
+    return true;
+}
+
 // Riepilogo di UNA riga (HTML gia' scappato): riempie lo spazio accanto al nome
 // coi fatti che distinguono una VM dall'altra — ruolo, RISORSE, indirizzo.
 //
@@ -322,6 +360,7 @@ function _vmRowHtml(vm, nodeId){
         ${osIco}<span class="vm-row-name">${esc(displayName)}</span>
         <span class="vm-row-sum">${_vmSummaryHtml(vm, displayName)}</span>
         <button type="button" class="toolbar-btn vm-row-btn" ${ref} data-act="vm-open" data-tip="${esc(t('hv.vmEdit'))}" aria-label="${esc(t('hv.vmEdit'))}"><i class="fas fa-pen"></i></button>
+        <button type="button" class="toolbar-btn vm-row-btn" ${ref} data-act="vm-release" data-tip="${esc(t('hv.vmRelease'))}" aria-label="${esc(t('hv.vmRelease'))}"><i class="fas fa-arrow-right-from-bracket"></i></button>
         <button type="button" class="toolbar-btn vm-row-btn" ${ref} data-act="vm-remove" data-tip="${esc(t('common.delete'))}" aria-label="${esc(t('common.delete'))}" style="color:var(--fault-color)"><i class="fas fa-trash-alt"></i></button>
     </div>`;
 }
@@ -605,6 +644,7 @@ export function absorbNodeAsVm(srcId, hostId, before){
 registerClickActions({
     'vm-open':   (el) => openVmProps(el.dataset.vmHost, el.dataset.vmId),
     'vm-remove': (el) => removeVm(el.dataset.vmHost, el.dataset.vmId),
+    'vm-release': (el) => releaseVmToFloor(el.dataset.vmHost, el.dataset.vmId),
     'vm-back':   () => closeVmProps(),
     'vm-snmp-read':  (el) => pollVmSnmp(el.dataset.vmHost, el.dataset.vmId),
     'vm-snmp-apply': (el) => applyVmSnmpValues(el.dataset.vmHost, el.dataset.vmId),
@@ -644,6 +684,6 @@ registerChangeActions({
 });
 
 // ── Pubblicazione sul ponte ──────────────────────────────────────────
-expose({ addVm, updateVm, removeVm, _hvPanelHtml, _vmRowHtml, _nodeVms, absorbNodeAsVm,
+expose({ addVm, updateVm, removeVm, _hvPanelHtml, _vmRowHtml, _nodeVms, absorbNodeAsVm, releaseVmToFloor,
          openVmProps, closeVmProps, updateVmIntegration, pollVmSnmp, applyVmSnmpValues,
          updateVmNic, addVmNic, removeVmNic });

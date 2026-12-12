@@ -181,6 +181,7 @@ test('guardiano: nessun nuovo scrittore RAW di un campo marcato, salvo quelli di
   // scrittura di una PERSONA, elencata qui col suo motivo.
   const ECCEZIONI = {
     'app-device-types.js': 'l\'utente sceglie un modello dal catalogo: è una sua decisione (dichiarato)',
+    'app-hypervisor.js': 'l\'utente riporta una VM in planimetria: il tile porta l\'identita\' scritta sulla scheda della VM, nessuna lettura',
     'app-pointer.js': 'alla posa di un pannello vuoto/passacavo la marca si azzera: creazione, nessuna lettura',
     'app-shared-segment.js': 'l\'utente assegna un dispositivo/ruolo a un segmento condiviso: l\'etichetta della porta è scelta da lui',
     'app-vlan-autopoll.js': 'l\'editor del trunk: le VLAN le scrive una persona e la riga dopo toglie la provenienza (verificato qui sotto)',

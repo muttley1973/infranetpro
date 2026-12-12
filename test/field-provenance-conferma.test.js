@@ -171,6 +171,7 @@ test("guardiano: ogni creazione di un nodo in src/ marca i campi nati da una let
   const ECCEZIONI = {
     "app-csv-import.js": "i nodi vengono da un file che una persona ha compilato: dichiarati",
     "app-pointer.js": "la palette: l'utente trascina un apparato sul disegno",
+    "app-hypervisor.js": "l'utente riporta una VM in planimetria: il tile porta l'identita' dichiarata sulla scheda della VM, nessuna lettura",
     "app-shared-segment.js": "l'utente crea lo switch non gestito del segmento condiviso: nessun MAC letto",
   };
   const trovati = [];
