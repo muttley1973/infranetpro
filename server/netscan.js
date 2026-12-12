@@ -16,7 +16,7 @@ const {
   aggregateSweep, parseSsdpResponse, parseWsDiscovery,
   MDNS_ADDR, MDNS_PORT, SSDP_ADDR, SSDP_PORT, WSD_ADDR, WSD_PORT, MDNS_DEFAULT_QUERIES,
 } = require('../lib/discovery-mdns');
-const { parseTtl } = require('../lib/os-hint');   // TTL dell'echo-reply → hint OS (a costo zero)
+const { parseTtl, parseRtt } = require('../lib/os-hint');   // TTL dell'echo-reply → hint OS (a costo zero)
 const { _parseIpv4Int, _intToIpv4 } = require('../lib/cidr.js'); // la definizione di «ottetto», una sola
 const { scanTarget, targetError } = require('./scan-target');   // cosa e' un bersaglio, e in che forma parte
 
@@ -160,7 +160,8 @@ async function _pingHost(ip, timeoutMs = 800) {
   const alive = _pingResultIsAlive(plat, r);
   // Cattura il TTL dell'echo-reply (già nell'output) SOLO se vivo: un errore ICMP
   // intermedio riporta il TTL del router, non del target → fuorviante. { alive, ttl }.
-  return { alive, ttl: alive ? parseTtl(r.stdout) : null };
+  const rtt = alive ? parseRtt(r.stdout) : null;   // il tempo di risposta: serve al ping a mano del pannello
+  return { alive, ttl: alive ? parseTtl(r.stdout) : null, rttMs: rtt ? rtt.ms : null, rttLess: !!(rtt && rtt.less) };
 }
 
 // Ping con ritentativo SPAZIATO: un host puo' perdere il PRIMO ICMP (VPCS, stack lenti,
@@ -184,10 +185,12 @@ async function _pingHostRetry(ip, timeoutMs = 800, tries = 2, _ping = _pingHost,
     const r = await _ping(ip, timeoutMs).catch(() => false);
     // Normalizza: _pingHost torna { alive, ttl }; nei test un _ping iniettato può
     // tornare un booleano → entrambe le forme diventano { alive, ttl }.
-    const res = (r && typeof r === 'object') ? { alive: !!r.alive, ttl: r.ttl != null ? r.ttl : null } : { alive: !!r, ttl: null };
+    const res = (r && typeof r === 'object')
+      ? { alive: !!r.alive, ttl: r.ttl != null ? r.ttl : null, rttMs: r.rttMs != null ? r.rttMs : null, rttLess: !!r.rttLess }
+      : { alive: !!r, ttl: null, rttMs: null, rttLess: false };
     if (res.alive) return res;
   }
-  return { alive: false, ttl: null };
+  return { alive: false, ttl: null, rttMs: null, rttLess: false };
 }
 
 // Pacing "stealth" anti-IDS per la base sweep: ritardo tra i probe con JITTER. Un intervallo

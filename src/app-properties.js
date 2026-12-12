@@ -31,6 +31,8 @@ import { _renderVmProps } from './app-properties-vm.js';   // 5o scope: scheda m
 import { _deviceHasWifi, _isWifiCapable, toggleNodeLock } from './app.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*) + (ASSE B coda) lucchetto manual-first
 import { _radioIfacesHtml } from './app-wifi.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { registerToggleActions, registerClickActions } from './app-delegation.js';   // ASSE B: fisarmoniche + header via event delegation (ex ontoggle/onclick inline)
+import { pingButtonHtml, pingResultHtml } from './app-ping.js';
+import { nettoolButtonHtml, nettoolResultHtml } from './app-nettools.js';   // DNS accanto all'Hostname, «Chi risponde» accanto al MAC   // «Ping» a mano accanto all'IP
 
 // MAC da mostrare per un device: il MAC di device se c'e', altrimenti fallback
 // alla PORTA col suffisso numerico piu' basso (gli apparati SNMP — switch/router/
@@ -476,11 +478,11 @@ export function _buildNetAccessHtml(n, d, opts){
         : '';
     return `<details class="props-collapsible" ${_propsSectionIsOpen('network-access')?'open':''} data-toggle="props-section" data-section="network-access"><summary class="props-collapsible-head"><span><i class="fas fa-link"></i> ${t('sec.netAccess')}</span>${_previewHtml}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
         ${_stackHint}
-        ${includeHostname ? `<div class="prop-group"><label>Hostname</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.hostname||'')}" placeholder="${escapeHTML(d.brand||'')}" ${_ro} data-change="node-field-manual" data-field="hostname">${_ro?'':_lockBtn('hostname',!!n.hostnameManual)}</div></div>` : ''}
-        <div class="prop-group"><label>${t('net.ip')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip||'')}" placeholder="${escapeHTML(ipPlaceholder)}" ${_ro} data-change="node-field-manual" data-field="ip">${_ro?'':_lockBtn('ip',!!n.ipManual)}</div></div>
+        ${includeHostname ? `<div class="prop-group"><label>Hostname</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.hostname||'')}" placeholder="${escapeHTML(d.brand||'')}" ${_ro} data-change="node-field-manual" data-field="hostname">${_ro?'':_lockBtn('hostname',!!n.hostnameManual)}${_ro?'':nettoolButtonHtml(n,'dns')}</div>${_ro?'':nettoolResultHtml(n,'dns')}</div>` : ''}
+        <div class="prop-group"><label>${t('net.ip')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip||'')}" placeholder="${escapeHTML(ipPlaceholder)}" ${_ro} data-change="node-field-manual" data-field="ip">${_ro?'':_lockBtn('ip',!!n.ipManual)}${pingButtonHtml(n)}</div>${pingResultHtml(n)}</div>
         <div class="prop-group"><label>${t('net.ip6')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip6||'')}" placeholder="2001:db8::1" ${_ro} data-change="node-ip6">${_ro?'':_lockBtn('ip6',!!n.ip6Manual)}</div>${n.ip6Real?`<div style="font-size:0.78rem;color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('net.ip6.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('net.ip6.drift'))}: <span style="font-family:monospace">${escapeHTML(n.ip6Real)}</span></div>`:''}</div>
         ${_mgmtRow(n.mgmtUrl||'', n.ip||'', n.id)}
-        ${showMac ? `<div class="prop-group"><label>${escapeHTML(macLabel)}${_ctyMark(n.mac||'', n.mac||'', fieldSource(n, 'mac') === 'measured')}</label><input value="${escapeHTML(macVal)}"${macDerived?` title="${escapeHTML(t('mac.fromPort'))}"`:''} placeholder="${escapeHTML(macPlaceholder)}" ${_ro} data-change="node-field" data-field="mac"></div>` : ''}
+        ${showMac ? `<div class="prop-group"><label>${escapeHTML(macLabel)}${_ctyMark(n.mac||'', n.mac||'', fieldSource(n, 'mac') === 'measured')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(macVal)}"${macDerived?` title="${escapeHTML(t('mac.fromPort'))}"`:''} placeholder="${escapeHTML(macPlaceholder)}" ${_ro} data-change="node-field" data-field="mac">${_ro?'':nettoolButtonHtml(n,'who')}</div>${_ro?'':nettoolResultHtml(n,'who')}</div>` : ''}
         ${_autoLinkBtn}
         ${_wifiToggle}
     </div></details>${_wirelessAccordion}`;

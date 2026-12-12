@@ -255,10 +255,11 @@ router.post('/api/reachability', auth.requireAdmin, async (req, res) => {
         // prezzo di una risposta che vale adesso.
         // 2) ICMP ping con ritentativo (popola anche l'ARP, riletto a fine sweep per il MAC).
         // Ritenta: un device flaky che perde il 1° ICMP non deve risultare "assente".
-        { const _pr = await _pingHostRetry(ip, pingMs, 2); if (_pr.alive) return { ip, alive: true, via: 'ping' }; }
+        { const _pr = await _pingHostRetry(ip, pingMs, 2); if (_pr.alive) return { ip, alive: true, via: 'ping', ms: _pr.rttMs, msLess: !!_pr.rttLess }; }
         // 3) Fallback TCP: device che bloccano ICMP ma hanno web/mgmt aperto
         for (const def of TCP_PORTS) {
-          if (await _tcpProbe(ip, def, Math.min(pingMs, 800))) return { ip, alive: true, via: 'tcp:' + def.port };
+          const t0 = Date.now();   // senza ICMP il tempo e' quello di CONNESSIONE alla porta: si dice anche nell'etichetta («via tcp:443»)
+          if (await _tcpProbe(ip, def, Math.min(pingMs, 800))) return { ip, alive: true, via: 'tcp:' + def.port, ms: Date.now() - t0, msLess: false };
         }
         return { ip, alive: false, via: '' };
       } catch (_) {
@@ -272,7 +273,7 @@ router.post('/api/reachability', auth.requireAdmin, async (req, res) => {
     const CONC = REACHABILITY_BATCH;
     for (let i = 0; i < list.length; i += CONC) {
       const part = await Promise.all(list.slice(i, i + CONC).map(checkOne));
-      for (const r of part) results[r.ip] = { alive: r.alive, via: r.via, mac: '', absent: false };
+      for (const r of part) results[r.ip] = { alive: r.alive, via: r.via, mac: '', absent: false, ms: r.ms != null ? r.ms : null, msLess: !!r.msLess };
     }
     // Ri-leggo l'ARP DOPO la sweep: ping/TCP hanno popolato la cache, così ho il
     // MAC anche dei device appena raggiunti. Serve all'audit per riconoscere un

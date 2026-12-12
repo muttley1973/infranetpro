@@ -25,6 +25,8 @@ import './app-shared-segment.js';
 import './app-autolink.js';
 import './app-snmp.js';
 import './app-vlan-autopoll.js';
+import './app-nettools.js';   // Ping ×10, Traceroute, DNS e «Chi risponde» a mano su un dispositivo
+import './app-ping.js';   // «Ping» a mano su un dispositivo (pulsante accanto all'IP + voce del tasto destro)
 import './app-pointer.js';
 import './app-touch.js';   // pinch a due dita (mappa e rack): ascolta in cattura, prima di app-pointer
 import './app-render-core.js';

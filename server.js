@@ -201,6 +201,7 @@ const { _cleanHostname, _penFromObjectId, _vendorByObjectId, _decodeSysServices,
 
 // ---- Discovery: poll/discover/topology/crawl (server/routes/discovery.js) ---
 app.use(require('./server/routes/discovery'));
+app.use(require('./server/routes/nettools'));   // ping ×10, traceroute, DNS su un dispositivo (a mano)
 
 // ---- Export PDF (server/routes/export.js) -----------------------------------
 app.use(require('./server/routes/export'));

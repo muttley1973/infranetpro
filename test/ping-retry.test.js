@@ -75,11 +75,11 @@ test('_pingHostRetry: propaga il TTL dal ping vivo; booleano iniettato → ttl n
   // _ping che torna la forma nuova { alive, ttl }
   const withTtl = async () => ({ alive: true, ttl: 64 });
   const r1 = await _pingHostRetry('10.0.0.7', 200, 2, withTtl, 200, s.fn);
-  assert.deepEqual(r1, { alive: true, ttl: 64 }, 'ttl propagato dall\'echo-reply');
+  assert.deepEqual(r1, { alive: true, ttl: 64, rttMs: null, rttLess: false }, 'ttl propagato dall\'echo-reply (il tempo non c\'e\' se _ping non lo da\')');
   // _ping che torna un booleano (compat retro) → normalizzato a { alive, ttl:null }
   const boolAlive = async () => true;
   const r2 = await _pingHostRetry('10.0.0.8', 200, 2, boolAlive, 200, s.fn);
-  assert.deepEqual(r2, { alive: true, ttl: null });
+  assert.deepEqual(r2, { alive: true, ttl: null, rttMs: null, rttLess: false });
 });
 
 // ── _pingResultIsAlive: l'exit code di `ping` NON basta (task_977d2930) ──────────
