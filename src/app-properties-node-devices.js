@@ -644,12 +644,12 @@ function _rearItemsBlockHtml(n, kind, entries, total){
 function _powerSummaryLine(sum, conns, poeN){
     // Il PoE è un'alimentazione documentata (dal cavo): «non documentata» accanto alla riga PoE si contraddirebbe.
     if(!sum.connected && poeN) return { tone: 'info', text: t('pwi.sum.poeOnly') };
-    if(!sum.connected && !sum.declared) return { tone: 'muted', text: t('pwi.sum.unknown') };
+    if(!sum.connected && !sum.declared) return null;   // niente collegato e niente dichiarato: «Nessuna presa documentata» sopra lo dice già
     if(!sum.connected) return { tone: 'muted', text: t('pwi.sum.declaredOnly', { declared: sum.declared }) };
     if(sum.redundancy === 'samePdu') return { tone: 'warn', text: t('pwi.sum.samePdu', { n: sum.connected, pdu: conns[0].pduName }) };
     if(sum.redundancy === 'multiPdu') return { tone: 'ok', text: t('pwi.sum.multiPdu', { pdus: sum.pdus }) };
     if(sum.redundancy === 'partial') return { tone: 'info', text: t('pwi.sum.partial', { connected: sum.connected, declared: sum.declared }) };
-    return { tone: 'info', text: t('pwi.sum.single', { pdu: conns[0].pduName, outlet: conns[0].label }) };
+    return null;   // un solo collegamento e nessun ingresso che manca: la riga «Alimentato da» lo dice già, ripeterlo non aggiunge niente
 }
 
 function _powerInletsSectionHtml(n){
@@ -678,8 +678,7 @@ function _powerInletsSectionHtml(n){
     });
     let html = `<details class="props-collapsible props-secondary pwi-section" ${escapeHTML(_propsSectionIsOpen('power-inlets') ? 'open' : '')} data-toggle="props-section" data-section="power-inlets">
         <summary class="props-collapsible-head"><span><i class="fas fa-plug-circle-bolt"></i> ${escapeHTML(t('rit.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
-        <div class="props-collapsible-body"><div>
-            <div class="pwi-by">${escapeHTML(t('pwi.title'))}</div>`;
+        <div class="props-collapsible-body"><div>`;
     for(const p of poe){
         const from = nodeById(p.fromId);
         const port = String(p.fromPid).slice(String(p.fromId).length + 1);
@@ -693,7 +692,7 @@ function _powerInletsSectionHtml(n){
             <span class="pdu-connection-source ${c.manual ? 'manual' : 'netbox'}">${escapeHTML(c.manual ? t('pdu.manual') : t('pdu.netbox'))}</span>${c.manual ? `<button class="pdu-connection-reset" type="button" data-act="pdu-connection-reset" data-nid="${escapeHTML(c.pduId)}" data-pindex="${escapeHTML(String(c.outlet))}" title="${escapeHTML(t('pdu.resetConnection'))}" aria-label="${escapeHTML(t('pdu.resetConnection'))}"><i class="fas fa-rotate-left"></i></button>` : ''}</div>
             ${c.portName ? `<div class="pdu-connection-hint">${escapeHTML(t('pwi.inletNamed', { name: c.portName }))}</div>` : ''}</div>`;
     }
-    html += `<div class="pwi-sum pwi-sum-${escapeHTML(line.tone)}">${escapeHTML(line.text)}</div>`;
+    if(line) html += `<div class="pwi-sum pwi-sum-${escapeHTML(line.tone)}">${escapeHTML(line.text)}</div>`;
     if(choices.length){
         let opts = `<option value="">${escapeHTML(t('pwi.connect'))}</option>`;
         for(const g of choices){

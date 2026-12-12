@@ -4641,7 +4641,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await scegli('pdu1'); assert.equal(await sezione(), null, 'un PDU ha le sue prese, non gli ingressi');
         await scegli('pp1'); assert.equal(await sezione(), null, 'un passivo non si alimenta');
         await scegli('srv1');
-        assert.deepEqual((await sezione()).tono, ['pwi-sum-muted'], 'senza dichiarazioni, niente giudizio');
+        assert.deepEqual((await sezione()).tono, [], 'senza dichiarazioni, niente giudizio: nemmeno una riga che ripete «nessuna presa documentata»');
         const prima = await p.evaluate(() => nodeById('srv1').powerInlets);
         assert.equal(prima, undefined, 'aprire la scheda non scrive niente nel documento');
 
