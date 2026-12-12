@@ -891,19 +891,19 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     await page.click('#tab-rack');
     v = await apriGuida('rack');
     assert.strictEqual(v.titolo, 'Il rack'); assert.strictEqual(v.numeri, '123456');
-    assert.deepStrictEqual(v.punti, ['Crea e sposta i rack', 'Metti gli apparati', 'Leggi i LED', 'Porte libere e gateway', 'Il retro', 'Telai e moduli SFP']);
+    assert.deepStrictEqual(v.punti, ['Crea e sposta i rack', 'Metti gli apparati', 'LED, porte libere e gateway', 'Il retro', 'Telai e moduli SFP', 'Il ripiano']);
     assert.strictEqual(v.acceso, 'rack');
     await chiudiGuida('rack');
 
     // ── dalle PROPRIETA: dipende da cosa e selezionato — dispositivo, porta, cavo ──
     await seleziona('node', 'sw1');
-    v = await apriGuida('device'); assert.strictEqual(v.titolo, 'Il dispositivo'); assert.strictEqual(v.numeri, '12345'); assert.strictEqual(v.acceso, 'device');
+    v = await apriGuida('device'); assert.strictEqual(v.titolo, 'Il dispositivo'); assert.strictEqual(v.numeri, '123456'); assert.strictEqual(v.acceso, 'device');
     await chiudiGuida('props');                                                   // si torna alle Proprieta, da dove si veniva
     await seleziona('port', 'sw1-1');
-    v = await apriGuida('port'); assert.strictEqual(v.titolo, 'La porta'); assert.deepStrictEqual(v.punti, ['Tre stati, non di più', 'La tua dichiarazione resta tua', 'Nella descrizione, la presa', 'Lettura dal vivo']);
+    v = await apriGuida('port'); assert.strictEqual(v.titolo, 'La porta'); assert.deepStrictEqual(v.punti, ['Tre stati, non di più', 'La tua dichiarazione resta tua', 'Nella descrizione, la presa', 'Lettura dal vivo', 'Prese di corrente e altre porte', 'Più porte su un endpoint']);
     await chiudiGuida('props');
     await seleziona('link', 'l1');
-    v = await apriGuida('cable'); assert.strictEqual(v.titolo, 'Il cavo'); assert.strictEqual(v.numeri, '12345');
+    v = await apriGuida('cable'); assert.strictEqual(v.titolo, 'Il cavo'); assert.strictEqual(v.numeri, '123456');
     await chiudiGuida('props');
     // Proprieta senza selezione (il contesto del progetto): niente di piu preciso della guida generale
     await page.evaluate(() => { selType = null; selId = null; renderProps(); switchRightTab('props'); });
