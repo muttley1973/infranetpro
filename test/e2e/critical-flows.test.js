@@ -2946,9 +2946,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           scala: !!p.querySelector('.tolp-bar'),
         };
       });
-      const scrivi = (campo, valore) => page.evaluate(([campo, valore]) => {
+      // Il fuoco si chiede dopo un fotogramma e si riprova: su una macchina lenta (la CI) il pannello puo' essere ancora in transizione e il primo focus() non attacca.
+      const scrivi = (campo, valore) => page.evaluate(async ([campo, valore]) => {
         const inp = document.querySelector('[data-tolp] input[data-field="' + campo + '"]');
-        inp.focus(); inp.value = valore; inp.dispatchEvent(new Event('input', { bubbles: true }));
+        await new Promise((r) => requestAnimationFrame(() => r()));
+        for (let i = 0; i < 5 && document.activeElement !== inp; i++) { inp.focus(); if (document.activeElement !== inp) await new Promise((r) => setTimeout(r, 60)); }
+        inp.value = valore; inp.dispatchEvent(new Event('input', { bubbles: true }));
         return document.activeElement === inp;
       }, [campo, valore]);
       const clic = (sel) => page.evaluate((sel) => { document.querySelector(sel).click(); }, sel);
