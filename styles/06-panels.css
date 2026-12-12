@@ -744,6 +744,7 @@
 .nettool-card .ping-result { margin-top:3px; font-size:var(--fs-sm); }
 .nt-badge { flex:0 0 auto; font-size:var(--fs-2xs); font-weight:800; letter-spacing:.04em; padding:1px 8px; border-radius:9px; }
 .nt-badge:empty { display:none; }
+.nt-badge.nt-hopsb { background:color-mix(in srgb, var(--text-muted) 20%, transparent); color:var(--text-main); font-weight:700; }
 .nt-badge.ok { background:color-mix(in srgb, var(--active-color) 22%, transparent); color:var(--active-color); }
 .nt-badge.bad { background:color-mix(in srgb, var(--fault-color) 22%, transparent); color:var(--fault-color); }
 .nt-badge.warn { background:color-mix(in srgb, var(--idle-color) 22%, transparent); color:var(--idle-color); }

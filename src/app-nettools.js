@@ -167,6 +167,7 @@ function _openCard(title, nodeId){
     card.setAttribute('role', 'dialog');
     const head = _el('div', 'nt-head');
     head.appendChild(_el('span', 'nt-title', title));
+    head.appendChild(_el('span', 'nt-badge nt-hopsb'));   // il numero di salti (solo il traceroute), riempito a prova finita
     head.appendChild(_el('span', 'nt-badge'));   // l'esito in due lettere (OK / NO / %), riempito a prova finita
     const x = _el('button', 'nt-x'); x.type = 'button'; x.setAttribute('aria-label', t('common.close')); x.dataset.act = 'nettool-close';
     x.appendChild(_el('i', 'fas fa-xmark'));
@@ -183,7 +184,7 @@ function _openCard(title, nodeId){
 
 /** Il badge dell'esito, nell'intestazione della scheda: OK (verde), NO (rosso) o un avviso (giallo). Vuoto = nessun esito ancora. */
 function _setBadge(text, tone){
-    const b = _card && _card.querySelector('.nt-badge');
+    const b = _card && _card.querySelector('.nt-badge:not(.nt-hopsb)');
     if(!b) return;
     b.textContent = text || '';
     b.className = 'nt-badge' + (text && tone ? ' ' + tone : '');
@@ -253,7 +254,13 @@ function _renderTrace(body, j){
     body.appendChild(list);
     const last = [...j.hops].reverse().find((h) => h.ip);
     _setBadge(j.reached ? 'OK' : 'NO', j.reached ? 'ok' : 'bad');
-    if(!j.reached) _line(body, t('nt.traceNotReached', { hop: last ? last.n : 0 }), 'bad');
+    // I salti stanno in un badge accanto all'indirizzo: se arriva, quanti ne servono; se NON arriva, fin dove si e' arrivati. Il perche' e' nel suggerimento.
+    const hopsB = _card && _card.querySelector('.nt-hopsb');
+    if(hopsB){
+        const n = last ? last.n : 0;
+        hopsB.textContent = t('nt.hopsBadge', { n });
+        hopsB.title = j.reached ? t('nt.traceReachedTip', { n }) : t('nt.traceNotReached', { hop: n });
+    }
 }
 
 async function _runCard(n, tool){
