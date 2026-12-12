@@ -128,7 +128,7 @@ test('il retro e\' cablato: azione, disegno, gesti, cavo sulla presa, parole', (
   for (const f of ['rearPointerDown(e)', 'rearPointerMove(e)', 'rearPointerUp(e)']) assert.ok(pointer.includes(f), 'app-pointer.js non chiama ' + f);
   assert.match(pointer, /export function _cancelLink\(\)\{\s*cancelPowerLink\(\)/, 'Esc e ogni annullamento chiudono anche il cavo di alimentazione');
   assert.match(leggi('src/app.js'), /if\(rackFace\(\)==='rear'\)\{\s*drawPowerCables\(/, 'sul retro i cavi sono quelli di alimentazione');
-  assert.match(leggi('src/app-render-core.js'), /else if\(_rear\)\{[\s\S]{0,200}rearInletsHtml\(/, 'il disegno del rack ha il ramo del retro');
+  assert.match(leggi('src/app-render-core.js'), /else if\(_rear\)\{[\s\S]{0,900}rearInletsHtml\(/, 'il disegno del rack ha il ramo del retro');
   const ptr = leggi('src/app-rear-pointer.js');
   assert.ok(ptr.includes('isReadOnly()'), 'un visualizzatore non sposta e non collega');
   assert.match(ptr, /connectPowerInlet\(/, 'il cavo si scrive con la funzione che scrive SULLA PRESA');

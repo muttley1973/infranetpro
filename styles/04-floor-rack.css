@@ -1133,6 +1133,9 @@
            Gli slot dividono il frontale in parti uguali: uno sopra l'altro (.chassis-h) o affiancati (.chassis-v). Ogni scheda è una cornice con le leve
            ai lati e DENTRO le porte vere del frontale (le stesse unità di ogni switch). Il numero dello slot sta DENTRO la cornice, piccolo, in alto a sinistra:
            fuori mangiava 14 px di larghezza a ogni scheda. */
+        /* Il retro di un telaio: le stesse schede del frontale, in alto; in basso resta la fascia degli ingressi e delle ventole. Solo da vedere. */
+        .chassis-rear { flex:1 1 auto; align-self:flex-start; min-width:0; pointer-events:none; }
+        .chassis-rear .chassis-slots { height:100%; box-sizing:border-box; }
         .chassis-slots { flex:1 1 auto; align-self:stretch; display:flex; gap:4px; margin:3px 6px; min-width:0; pointer-events:auto; }
         .chassis-slots.chassis-h { flex-direction:column; }
         .chassis-slots.chassis-v { flex-direction:row; margin-left:6px; }

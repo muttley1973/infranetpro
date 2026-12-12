@@ -32,7 +32,7 @@ import { _hasSnmpIntegration, _renderV3PendingChip, _v3NeedsCreds, _snmpIsStale 
 import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { nodePresenceClass } from '../lib/presence.js';
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
-import { rackFace, rearInletsHtml, rearItemsHtml, pduInputHtml } from './app-rear-view.js';
+import { rackFace, rearInletsHtml, rearItemsHtml, pduInputHtml, rearChassisBand } from './app-rear-view.js';
 import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
 import { normalizeChassis } from '../lib/chassis.js';
 import { shelfFaceHtml, buildShelfFrames, isShelfHidden, markShelfOverflow } from './app-shelf.js';
@@ -130,6 +130,16 @@ function _pduPowerGridHtml(n, sizeU=1){
 
 // Una porta di un TELAIO MODULARE (lib/chassis.js): la stessa unità dei switch di sempre (LED col suo stato, numero sotto, stesso pid e quindi stessi cavi),
 // ma il numero stampato è quello DENTRO la scheda (come sulla scheda vera) e il suggerimento dice slot, porta e numero progressivo.
+// La stessa porta sul RETRO del telaio: stessa grafica del frontale (LED, numero, gabbia argento per SFP/QSFP) ma solo da vedere, senza stato né cavo
+// (le porte e i cavi stanno sul frontale: qui non si ripetono).
+function _chassisRearPortUnit(n, i, slotNo, portNo, media){
+    const pi = store.state.ports[`${n.id}-${i}`] || {};
+    if(pi.hidden) return '';
+    const tip = t('chs.portTip', { slot: slotNo, port: portNo, n: i });
+    const cage = media === 'sfp' || media === 'qsfp' ? ' uplink' : '';
+    return `<div class="rack-port-unit${cage}"><div class="port-led" title="${escapeHTML(tip)}"></div><span class="port-num">${escapeHTML(String(portNo))}</span></div>`;
+}
+
 function _chassisPortUnit(n, i, slotNo, portNo, media){
     const pid = `${n.id}-${i}`;
     const pi = store.state.ports[pid] || {};
@@ -612,7 +622,9 @@ function _renderAllNow(){
                 pts=_pduPowerGridHtml(n,sU)+_pduManagementHtml(n)+_pduAuxiliaryHtml(n)+pduInputHtml(n,rackUPx(),sU);
             } else if(_rear){
                 // Il RETRO: niente porte di rete (stanno sul fronte), solo ciò che la persona dichiara — ingressi di alimentazione, console/USB, ventole.
-                pts=rearInletsHtml(n,rackUPx())+rearItemsHtml(n,rackUPx(),sU);
+                const _band = rearChassisBand(n);
+                const _rearCards = _band ? '<div class="chassis-rear" style="height:' + Number(_band.cardsPct) + '%">' + chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisRearPortUnit(n, i, slotNo, portNo, media)) + '</div>' : '';
+                pts=_rearCards+rearInletsHtml(n,rackUPx(),_band)+rearItemsHtml(n,rackUPx(),sU,_band);
             } else if(normalizeChassis(n)){
                 // Un TELAIO MODULARE: il frontale sono i suoi slot (schede con porte, supervisor, lastre); le porte sono numerate di seguito.
                 pts=chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisPortUnit(n, i, slotNo, portNo, media));
