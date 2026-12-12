@@ -265,6 +265,8 @@ function openDiscovery(prefillCidr){
     _discShowSetupPhase();   // apre sempre in fase SETUP (form visibile, tabella nascosta)
     const deepOpt = document.getElementById('disc-deep-scan');
     if(deepOpt) deepOpt.checked = _loadDeepScanPref();
+    const pingOnlyOpt = document.getElementById('disc-ping-only');
+    if(pingOnlyOpt) pingOnlyOpt.checked = false;   // non si ricorda: una scansione senza SNMP e' una scelta di QUESTA volta
     const ibtn = document.getElementById('disc-import-btn');
     if(ibtn) ibtn.disabled = true;
     _discPopulateVlanList();   // campo VLAN: datalist delle VLAN note + reset campo/hint
@@ -585,8 +587,12 @@ async function runDiscovery(){
     const mdns = !!document.getElementById('disc-mdns')?.checked;
     // «Ignora ping»: sonda SNMP anche gli host muti all'ICMP (firewall/CoPP che filtrano
     // il ping ma rispondono a SNMP). Opt-in, default OFF = comportamento invariato.
-    const ignorePing = !!document.getElementById('disc-ignore-ping')?.checked;
-    const expandTopology = !!document.getElementById('disc-expand-topology')?.checked;
+    // «Solo ping»: lo sweep senza la fase SNMP (la piu' rumorosa per un IDS). Le due opzioni che DIPENDONO da SNMP — sondare i muti
+    // all'ICMP e seguire i vicini LLDP/CDP — non hanno senso senza: restano spente, e dal dialogo sono grigie.
+    const pingOnly = !!document.getElementById('disc-ping-only')?.checked;
+    _discLastPingOnly = pingOnly;
+    const ignorePing = !pingOnly && !!document.getElementById('disc-ignore-ping')?.checked;
+    const expandTopology = !pingOnly && !!document.getElementById('disc-expand-topology')?.checked;
     if(!subnet){ document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.enterRange','Inserisci un range di rete.')}</span>`; return; }
     // Il PIANO della lista, chiesto al server prima di mandare un solo pacchetto: quali reti si scansionano, quali sono sbagliate (e
     // perche': col motivo di sempre), quali sono doppioni o stanno dentro un'altra, e quanti indirizzi sono in tutto. Una definizione
@@ -629,7 +635,7 @@ async function runDiscovery(){
         const failed = [];
         let totalIps = 0;
         const rangeOf = new Map();   // indirizzo → indice della rete che lo ha trovato (per dare al crawl la community giusta)
-        const body0 = { driver, timeout, safeMode, stealth, deepScan, mdns, ignorePing,
+        const body0 = { driver, timeout, safeMode, stealth, deepScan, mdns, ignorePing, detectSnmp: !pingOnly,
             dhcpLeases: Array.isArray(store._dhcpLeases) ? store._dhcpLeases : [] };
         for(let i = 0; i < ranges.length; i++){
             if(!store._discRunning) break;   // dialogo chiuso: le altre reti non partono
@@ -1124,7 +1130,11 @@ function _discToolWarningsHtml(warnings){
     }).join('');
 }
 
+// «Solo ping» non ha chiesto niente a SNMP: «nessuno ha risposto» sarebbe un'accusa falsa alla community (si ricorda per la scansione in corso).
+let _discLastPingOnly = false;
+
 function _discSnmpZeroHint(rows){
+    if(_discLastPingOnly) return '';
     const list = Array.isArray(rows) ? rows : [];
     const vivi = list.filter(d => d.alive === true || d.pingReachable === true).length;
     if(!vivi) return '';                                       // ha gia' il suo messaggio
@@ -1923,7 +1933,21 @@ expose({
 // data-change. Le fn escono da expose(); ricevono l'elemento (che porta data-idx).
 // L'event delegation funziona anche sugli elementi creati dopo il load: il listener
 // vive sul document, non sul singolo <tr>.
+// «Solo ping» e le due opzioni che vivono di SNMP (sondare i muti all'ICMP, seguire i vicini LLDP/CDP) si escludono a vicenda, e la
+// casella che si spunta per ULTIMA vince: nessuna voce resta grigia e inutilizzabile, e quella che si accende spegne chi la contraddice.
+const _DISC_SNMP_OPTS = ['disc-ignore-ping','disc-expand-topology'];
+function _discPingOnlyChanged(){
+    if(!document.getElementById('disc-ping-only')?.checked) return;
+    for(const id of _DISC_SNMP_OPTS){ const el = document.getElementById(id); if(el) el.checked = false; }
+}
+function _discSnmpOptChanged(el){
+    if(!el?.checked) return;
+    const po = document.getElementById('disc-ping-only'); if(po) po.checked = false;
+}
+
 registerChangeActions({
+    'disc-ping-only': () => _discPingOnlyChanged(),
+    'disc-snmp-opt':  (el) => _discSnmpOptChanged(el),
     'disc-selall': (el) => discSelectAll(el.checked),
     'disc-row':    (el) => _discOnRowToggle(el),
     'disc-type':   (el) => _discOnTypeChange(el),

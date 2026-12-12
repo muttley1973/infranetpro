@@ -1035,12 +1035,16 @@
               <input id="disc-mdns" type="checkbox">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.mdns">Trova anche i dispositivi silenziosi</span><span class="disc-opt-desc" data-i18n="disc.mdnsDesc">telefoni, TV, stampanti ed elettrodomestici smart (solo stessa sottorete)</span></span>
             </label>
+            <label class="disc-opt-item disc-opt-pingonly">
+              <input id="disc-ping-only" type="checkbox" data-change="disc-ping-only">
+              <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.pingOnly">Solo ping, senza SNMP</span><span class="disc-opt-desc" data-i18n="disc.pingOnlyDesc">vede chi risponde e basta: la fase SNMP è la più rumorosa per un IDS</span></span>
+            </label>
             <label class="disc-opt-item disc-opt-ignoreping">
-              <input id="disc-ignore-ping" type="checkbox">
+              <input id="disc-ignore-ping" type="checkbox" data-change="disc-snmp-opt">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.ignorePing">Includi chi non risponde al ping</span><span class="disc-opt-desc" data-i18n="disc.ignorePingDesc">utile dietro firewall che bloccano il ping ma lasciano passare SNMP</span></span>
             </label>
             <label class="disc-opt-item">
-              <input id="disc-expand-topology" type="checkbox">
+              <input id="disc-expand-topology" type="checkbox" data-change="disc-snmp-opt">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.expand">Segui i collegamenti tra gli switch</span><span class="disc-opt-desc" data-i18n="disc.expandDesc">estende la ricerca oltre l'intervallo indicato, apparato per apparato</span></span>
             </label>
           </div>
