@@ -910,6 +910,10 @@
         .pc-neg { fill:#30363d; stroke:#8b949e; stroke-width:1px; vector-effect:non-scaling-stroke; }
         .pc-slot { fill:none; stroke:#0b0e12; stroke-width:1.5px; vector-effect:non-scaling-stroke; stroke-linecap:round; }
         .pc-unknown .pc-body { stroke-dasharray:2 2; }
+        .pc-body.pc-ind-blue { fill:#1f4f8f; stroke:#6ea8f0; }   /* IEC 60309 monofase 230 V: il blu della norma */
+        .pc-body.pc-ind-red { fill:#8f1f1f; stroke:#f07a7a; }   /* IEC 60309 trifase 400 V: il rosso della norma */
+        .pdu-input { flex:0 0 auto; display:flex; align-items:center; margin:0 7px 0 3px; line-height:0; }   /* il cavo d'ingresso di una PDU, a un capo della barra */
+        .pdu-input .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }
         .rear-inlet.external .pc-body { stroke:var(--accent); }
         /* Il cavo NON prende il mouse: parte dal centro del connettore e dalla presa, e ne coprirebbe il clic (spostare, tirare un cavo). */
         .power-cable { fill:none; stroke-width:2.6; stroke-linecap:round; opacity:.92; pointer-events:none; }

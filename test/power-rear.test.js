@@ -38,7 +38,7 @@ test('scala: ogni disegno e\' in MILLIMETRI, con la misura vera, e a pixel segue
   for (const ty of C.POWER_CONNECTOR_TYPES.concat([''])) {
     const { w, h } = mm(ty);
     assert.ok(C.powerConnectorSvg(ty).includes('viewBox="0 0 ' + w + ' ' + h + '"'), ty + ': il viewBox e\' la misura reale');
-    assert.ok(w >= 8 && w <= 40 && h >= 8 && h <= 40, ty + ': un connettore di rete elettrica sta fra 8 e 40 mm: ' + w + ' x ' + h);
+    assert.ok(w >= 8 && w <= 60 && h >= 8 && h <= 60, ty + ': un connettore di rete elettrica sta fra 8 e 60 mm (le IEC 60309 industriali arrivano a ~58): ' + w + ' x ' + h);
   }
   const near = (v, lo, hi, msg) => assert.ok(v >= lo && v <= hi, msg + ': ' + v);
   near(mm('iec-60320-c14').w, 27, 29.5, 'C14 largo'); near(mm('iec-60320-c14').h, 19, 20.5, 'C14 alto');

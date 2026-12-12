@@ -361,10 +361,10 @@ const CAPS = {
     // layout puro (lib/inter-site-geo.js, sotto test). I nomi delle sedi e i numeri
     // dei gradi sono TESTO, e passano da `_esc`: lo scanner lo prova, non sta nei 72.
     'lib/inter-site-svg.js': 72,
-    // Il retro del rack (src/app-rear-view.js). I due residui sono `${powerConnectorSvg(...)}` (gli ingressi) e
+    // Il retro del rack (src/app-rear-view.js). I tre residui sono `${powerConnectorSvg(...)}` (gli ingressi, e il cavo d'ingresso di una PDU) e
     // `${rearConnectorSvg(...)}` (console, USB, ventole): COSTANTI dei loro moduli (tavole congelate), scelte per il tipo del
     // connettore; tutto cio' che viene dal progetto (id, nome, watt, tipo) passa da escapeHTML.
-    'src/app-rear-view.js': 2,
+    'src/app-rear-view.js': 3,
     // Il frontale di un telaio modulare (src/app-chassis-view.js). L'unico residuo e' `${units}`: l'HTML delle porte, che questa foglia riceve
     // da CHI CHIAMA (`mkUnit` = `_chassisPortUnit` in app-render-core.js, dove id, numeri e suggerimenti passano da escapeHTML); i banchi che
     // ci avvolge sono costanti. Il resto (indici, tipo di slot, nome) passa da escapeHTML.

@@ -52,7 +52,7 @@ test('ogni tipo ha il suo disegno, e sono quelli che ci aspettiamo', () => {
 });
 
 test('il viewBox è la misura reale in millimetri e ogni forma sta dentro (anche con ogni ingresso nell\'alimentatore)', () => {
-  const casi = TYPES.map((t) => [t, undefined]).concat(PI.POWER_INLET_TYPES.map((i) => ['psu-1u', i]));
+  const casi = TYPES.map((t) => [t, undefined]).concat(PI.POWER_INLET_TYPES.map((i) => ['psu-1u', i]));   // anche un connettore troppo grande: il modulo lo disegna generico e resta intero
   for (const [t, inlet] of casi) {
     const svg = M.rearModuleSvg(t, inlet), mm = M.rearModuleMm(t), vb = viewBoxOf(svg);
     const nome = t + (inlet ? ' + ' + inlet : '');
@@ -87,7 +87,11 @@ test('il tipo non indicato o sconosciuto è la sagoma neutra tratteggiata', () =
 
 test('l\'alimentatore porta dentro il SUO ingresso: lo stesso disegno delle prese, nel posto giusto e senza coprire la maniglia', () => {
   const inner = (svg) => svg.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
-  for (const inlet of PI.POWER_INLET_TYPES) {
+  const sta = (i) => { const m = P.powerConnectorMm(i); return m.w <= 40 && m.h <= 36; };
+  for (const inlet of PI.POWER_INLET_TYPES.filter((i) => !sta(i))) {
+    assert.ok(M.rearModuleSvg('psu-1u', inlet).includes(inner(P.powerConnectorSvg('other'))), inlet + ': troppo grande per il modulo, si disegna la sagoma generica');
+  }
+  for (const inlet of PI.POWER_INLET_TYPES.filter(sta)) {
     const svg = M.rearModuleSvg('psu-1u', inlet);
     assert.ok(svg.includes(inner(P.powerConnectorSvg(inlet))), inlet + ': dentro c\'è il disegno dell\'ingresso, tale e quale');
     const [g] = groups(svg), im = P.powerConnectorMm(inlet);

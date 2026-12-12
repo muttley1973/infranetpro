@@ -32,7 +32,7 @@ import { _hasSnmpIntegration, _renderV3PendingChip, _v3NeedsCreds, _snmpIsStale 
 import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { nodePresenceClass } from '../lib/presence.js';
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
-import { rackFace, rearInletsHtml, rearItemsHtml } from './app-rear-view.js';
+import { rackFace, rearInletsHtml, rearItemsHtml, pduInputHtml } from './app-rear-view.js';
 import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
 import { normalizeChassis } from '../lib/chassis.js';
 import { shelfFaceHtml, buildShelfFrames, isShelfHidden, markShelfOverflow } from './app-shelf.js';
@@ -609,7 +609,7 @@ function _renderAllNow(){
             // un UPS documentato a mano prima di questa versione tiene il frontale
             // che aveva, invece di vederselo sostituire da otto prese inventate.
             if(rendersOutletGrid(n)){
-                pts=_pduPowerGridHtml(n,sU)+_pduManagementHtml(n)+_pduAuxiliaryHtml(n);
+                pts=_pduPowerGridHtml(n,sU)+_pduManagementHtml(n)+_pduAuxiliaryHtml(n)+pduInputHtml(n,rackUPx(),sU);
             } else if(_rear){
                 // Il RETRO: niente porte di rete (stanno sul fronte), solo ciò che la persona dichiara — ingressi di alimentazione, console/USB, ventole.
                 pts=rearInletsHtml(n,rackUPx())+rearItemsHtml(n,rackUPx(),sU);

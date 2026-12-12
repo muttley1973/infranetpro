@@ -408,10 +408,11 @@ function _powerInletsOwner(n){
 
 function addPowerInlet(nodeId){
     const n = nodeById(nodeId);
-    if(!n || !_powerInletsOwner(n)) return;
+    const isPdu = !!n && n.type === 'pdu';   // la PDU non ha la scheda Retro (ha una faccia sola) ma ha il suo cavo d'ingresso: uno
+    if(!n || !(_powerInletsOwner(n) || isPdu)) return;
     if(!Array.isArray(n.powerInlets)) n.powerInlets = [];
-    if(n.powerInlets.length >= MAX_POWER_INLETS) return;
-    n.powerInlets.push({ label: t('pwi.defaultName', { n: n.powerInlets.length + 1 }), type: '', maxW: null });
+    if(n.powerInlets.length >= (isPdu ? 1 : MAX_POWER_INLETS)) return;
+    n.powerInlets.push(isPdu ? { label: t('pwi.input.title'), type: '', maxW: null } : { label: t('pwi.defaultName', { n: n.powerInlets.length + 1 }), type: '', maxW: null });
     markDirty();
     renderProps();
 }
@@ -429,7 +430,7 @@ function removePowerInlet(nodeId, index){
 function setPowerInletField(nodeId, index, field, value){
     const n = nodeById(nodeId);
     const inlet = n && Array.isArray(n.powerInlets) ? n.powerInlets[index] : null;
-    if(!inlet || !['label', 'type', 'maxW', 'external', 'module'].includes(field)) return;
+    if(!inlet || !['label', 'type', 'maxW', 'maxA', 'external', 'module'].includes(field)) return;
     if(field === 'label') inlet.label = String(value == null ? '' : value).trim().slice(0, 24);
     else if(field === 'type') inlet.type = POWER_INLET_TYPES.includes(value) ? value : '';
     else if(field === 'external' || field === 'module'){
@@ -437,6 +438,10 @@ function setPowerInletField(nodeId, index, field, value){
         // modulo attorno all'ingresso (alimentatore a caldo): cambia solo il disegno sul retro, il cavo resta attaccato all'ingresso.
         if(value === true) inlet[field] = true;
         else delete inlet[field];
+    } else if(field === 'maxA'){
+        // La portata in ampere: «niente» è l'assenza del campo, non uno zero.
+        const a = Number.parseInt(value, 10);
+        if(Number.isFinite(a) && a > 0 && a <= 1000) inlet.maxA = a; else delete inlet.maxA;
     } else {
         const w = Number.parseInt(value, 10);
         inlet.maxW = Number.isFinite(w) && w > 0 && w <= 100000 ? w : null;
@@ -719,6 +724,29 @@ function _powerInletsSectionHtml(n){
     html += _rearItemsBlockHtml(n, 'module', rearEntries.filter(r => r.item.kind === 'module'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'other', rearEntries.filter(r => r.item.kind === 'other'), rearEntries.length);
     return html + `</div></div></details>`;
+}
+
+// L'INGRESSO di una PDU: il cavo che le porta la corrente (spina e portata, come sulla targa). Solo ciò che la persona dichiara.
+function _pduInputHtml(n){
+    if(!n || n.type !== 'pdu') return '';   // solo la PDU: un UPS ha un ingresso suo, ancora da documentare a parte
+    const inlet = normalizeInlets(n)[0];
+    const preview = inlet ? ([inlet.type ? t('pwi.type.' + inlet.type) : '', inlet.maxA ? inlet.maxA + ' A' : ''].filter(Boolean).join(' · ') || t('pwi.prev.none')) : t('pwi.prev.none');
+    const nid = escapeHTML(n.id);
+    let body;
+    if(!inlet){
+        body = `<div class="pwg-empty">${escapeHTML(t('pwi.input.none'))}</div><button class="pwg-add" type="button" data-act="power-inlet-add" data-nid="${nid}"><i class="fas fa-plus"></i> ${escapeHTML(t('pwi.input.add'))}</button>`;
+    } else {
+        body = `<div class="pdu-connection-row"><div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas fa-plug"></i>${escapeHTML(t('pwi.input.title'))}</span>
+            <button class="pwg-del" type="button" title="${escapeHTML(t('pwi.removeInlet'))}" aria-label="${escapeHTML(t('pwi.removeInlet'))}" data-act="power-inlet-del" data-nid="${nid}" data-iindex="0"><i class="fas fa-trash"></i></button></div>
+            <div class="pdu-connection-fields">
+                <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletType'))}</span><select data-change="power-inlet-field" data-nid="${nid}" data-iindex="0" data-ifield="type">${_powerInletTypeOptionsHtml(inlet.type)}</select></label>
+                <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletMaxA'))}</span><input type="number" min="1" max="1000" value="${escapeHTML(inlet.maxA == null ? '' : String(inlet.maxA))}" data-change="power-inlet-field" data-nid="${nid}" data-iindex="0" data-ifield="maxA"></label>
+            </div></div>`;
+    }
+    return `<details class="props-collapsible props-secondary pdu-input-section" ${_propsSectionIsOpen('pdu-input')?'open':''} data-toggle="props-section" data-section="pdu-input">
+        <summary class="props-collapsible-head"><span><i class="fas fa-plug"></i> ${escapeHTML(t('pwi.input.title'))}</span><span class="props-collapsible-preview">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
+        <div class="props-collapsible-body"><div>${body}</div></div>
+    </details>`;
 }
 
 function _pduPowerConnectionsHtml(n){
@@ -1770,7 +1798,7 @@ export function _nodeDeviceChainHtml(n, d){
                     <div class="prop-group"><label>${t('f.totalSockets')}</label>
                         <input type="number" min="0" max="${escapeHTML(String(MAX_PDU_OUTLETS))}" value="${escapeHTML(String(n.pduOutletCount||''))}" placeholder="0" data-change="update-n" data-nfield="pduOutletCount" data-ncoerce="intdef" data-ndef="0"></div>
                     ${rendersOutletGrid(n) ? _powerGroupsHtml(n) : ''}
-                    ${rendersOutletGrid(n) ? _pduPowerConnectionsHtml(n) : ''}
+                    ${rendersOutletGrid(n) ? _pduInputHtml(n) + _pduPowerConnectionsHtml(n) : ''}
                     ${typeof _powerLiveHtml==='function' ? _powerLiveHtml(n) : ''}
                 </div></details>`;
             }
@@ -1830,6 +1858,7 @@ export function _nodeDeviceChainHtml(n, d){
                     <div class="prop-group"><label>${t('f.totalSockets')}</label>
                         <input type="number" min="1" max="${MAX_PDU_OUTLETS}" value="${n.pduOutletCount||8}" data-change="update-n" data-nfield="pduOutletCount" data-ncoerce="intdef" data-ndef="8"></div>
                     ${_powerGroupsHtml(n)}
+                    ${_pduInputHtml(n)}
                     ${_pduPowerConnectionsHtml(n)}
                 </div></details>`;
             }

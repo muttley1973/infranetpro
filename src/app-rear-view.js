@@ -38,6 +38,22 @@ function _isRearSel(kind, nodeId, index){
     return !!s && s.kind === kind && String(s.nodeId) === String(nodeId) && s.index === index;
 }
 
+/** Il cavo d'ingresso di una PDU, disegnato a un capo della barra (la PDU ha una faccia sola, le prese: non ha un retro). Vuoto se non è dichiarato.
+ *  Stessa scala del rack; se il connettore è più alto della barra (una 60309 trifase in 1U) si riduce per starci, il disegno resta in proporzione. */
+export function pduInputHtml(n, ruPx, sizeU){
+    if(!n || n.type !== 'pdu') return '';
+    const inlet = normalizeInlets(n)[0];
+    if(!inlet) return '';
+    const mm = powerConnectorMm(inlet.type), k = pixelsPerMm(ruPx);
+    const room = Math.max(1, (Number(sizeU) > 0 ? Number(sizeU) : 1) * ruPx * 0.82);
+    const f = Math.min(1, room / (mm.h * k));
+    const px = { w: Math.round(mm.w * k * f * 10) / 10, h: Math.round(mm.h * k * f * 10) / 10 };
+    const typeName = inlet.type ? t('pwi.type.' + inlet.type) : t('pwi.typeNone');
+    const title = [t('pwi.input.title'), typeName, inlet.maxA ? inlet.maxA + ' A' : '', inlet.maxW ? inlet.maxW + ' W' : ''].filter(Boolean).join(' · ');
+    // Il disegno è una costante di lib/power-connector.js (tavola congelata): nessun dato del progetto ci entra.
+    return `<div class="pdu-input" style="--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${powerConnectorSvg(inlet.type)}</div>`;
+}
+
 /** Il nome mostrato di un ingresso: quello scritto, o «Ingresso N». */
 function _inletName(inlet, index){
     return inlet.label || t('pwi.inlet', { n: index + 1 });
