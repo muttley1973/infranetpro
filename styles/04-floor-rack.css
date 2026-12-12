@@ -818,7 +818,7 @@
             flex:1 1 auto;
             min-width:0;
             margin:0 4px;
-            padding:2px 4px;
+            padding:1px 4px;   /* a 1U ogni pixel d'altezza e' della presa */
             border:1px solid rgba(154,165,177,.28);
             border-radius:2px;
             background:rgba(0,0,0,.16);
