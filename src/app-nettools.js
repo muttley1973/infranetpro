@@ -167,6 +167,7 @@ function _openCard(title, nodeId){
     card.setAttribute('role', 'dialog');
     const head = _el('div', 'nt-head');
     head.appendChild(_el('span', 'nt-title', title));
+    head.appendChild(_el('span', 'nt-badge'));   // l'esito in due lettere (OK / NO / %), riempito a prova finita
     const x = _el('button', 'nt-x'); x.type = 'button'; x.setAttribute('aria-label', t('common.close')); x.dataset.act = 'nettool-close';
     x.appendChild(_el('i', 'fas fa-xmark'));
     head.appendChild(x);
@@ -180,21 +181,34 @@ function _openCard(title, nodeId){
     return body;
 }
 
+/** Il badge dell'esito, nell'intestazione della scheda: OK (verde), NO (rosso) o un avviso (giallo). Vuoto = nessun esito ancora. */
+function _setBadge(text, tone){
+    const b = _card && _card.querySelector('.nt-badge');
+    if(!b) return;
+    b.textContent = text || '';
+    b.className = 'nt-badge' + (text && tone ? ' ' + tone : '');
+}
+
 function _busy(body){ body.textContent = ''; body.appendChild(_el('div', 'ping-result busy', t('ping.checking'))); }
 function _line(body, text, tone){ body.appendChild(_el('div', 'ping-result' + (tone ? ' ' + tone : ''), text)); }
 
 function _renderPing10(body, j){
     body.textContent = '';
-    if(!j || !j.ok){ _line(body, (j && j.error) || t('nt.failed'), 'warn'); return; }
+    if(!j || !j.ok){ _setBadge('!', 'warn'); _line(body, (j && j.error) || t('nt.failed'), 'warn'); return; }
     const s = j.stats;
-    _line(body, t('nt.pingSummary', { sent: s.sent, received: s.received, loss: s.lossPct }), s.lossPct === 0 ? 'ok' : (s.lossPct >= 50 ? 'bad' : 'warn'));
-    // Se tutti i pacchetti tornati dicono «<1 ms», il numero 1 e' un tetto: si mostra come tetto, non come una misura di 1 ms con jitter 0.
+    _setBadge(s.lossPct === 0 ? 'OK' : (s.lossPct >= 100 ? 'NO' : `${s.lossPct}%`), s.lossPct === 0 ? 'ok' : (s.lossPct >= 100 ? 'bad' : 'warn'));
+    // UNA riga: ricevuti/inviati, perdita, tempi e jitter. Se tutti i pacchetti tornati dicono «<1 ms», il numero 1 e' un tetto:
+    // si dice «tutti sotto 1 ms» e non si da' un jitter di 0.
+    const parts = [t('nt.pingCount', { received: s.received, sent: s.sent, loss: s.lossPct })];
     const came = j.samples.filter((p) => p.ok && p.ms != null);
-    if(came.length && came.every((p) => p.less)) _line(body, t('nt.pingAllLess'), '');
+    if(came.length && came.every((p) => p.less)) parts.push(t('nt.pingAllLess'));
     else {
-        if(s.avg != null) _line(body, t('nt.pingTimes', { min: _num(s.min), avg: _num(s.avg), max: _num(s.max) }), '');
-        if(s.jitter != null) _line(body, t('nt.pingJitter', { jitter: _num(s.jitter) }), '');
+        if(s.avg != null) parts.push(`${_num(s.min)} / ${_num(s.avg)} / ${_num(s.max)} ms`);
+        if(s.jitter != null) parts.push(t('nt.pingJitter', { jitter: _num(s.jitter) }));
     }
+    const line = _el('div', 'ping-result', parts.join(' · '));
+    line.title = t('nt.pingTimes');
+    body.appendChild(line);
     const dots = _el('div', 'nt-dots');
     j.samples.forEach((p, i) => {
         const d = _el('span', 'nt-dot ' + (p.ok ? 'ok' : 'lost'));
@@ -214,6 +228,7 @@ function _nodeAtIp(ip){
 function _renderTrace(body, j){
     body.textContent = '';
     if(!j || !j.ok){
+        _setBadge('!', 'warn');
         _line(body, j && j.code === 'tool-missing' ? t('nt.traceMissing', { tool: j.tool }) : ((j && j.error) || t('nt.failed')), 'warn');
         return;
     }
@@ -237,7 +252,8 @@ function _renderTrace(body, j){
     }
     body.appendChild(list);
     const last = [...j.hops].reverse().find((h) => h.ip);
-    _line(body, j.reached ? t('nt.traceReached') : t('nt.traceNotReached', { hop: last ? last.n : 0 }), j.reached ? 'ok' : 'bad');
+    _setBadge(j.reached ? 'OK' : 'NO', j.reached ? 'ok' : 'bad');
+    if(!j.reached) _line(body, t('nt.traceNotReached', { hop: last ? last.n : 0 }), 'bad');
 }
 
 async function _runCard(n, tool){
@@ -251,7 +267,15 @@ async function _runCard(n, tool){
     try{
         if(tool === 'ping'){
             await pingNode(n.id);
-            if(_card === mine){ body.textContent = ''; const o = pingOutcome(n.id); _line(body, o.text, o.tone); _placeCard(mine, n.id); }
+            if(_card === mine){
+                body.textContent = '';
+                const o = pingOutcome(n.id);
+                // Il verdetto va nel badge; la riga porta il resto (tempo, come, ora): il primo pezzo era la parola «Risponde» / «Non risponde».
+                const rest = o.tone === 'ok' || o.tone === 'bad' ? o.text.split(' · ').slice(1).join(' · ') : o.text;
+                _setBadge(o.tone === 'ok' ? 'OK' : (o.tone === 'bad' ? 'NO' : '!'), o.tone === 'ok' ? 'ok' : (o.tone === 'bad' ? 'bad' : 'warn'));
+                if(rest) _line(body, rest, '');
+                _placeCard(mine, n.id);
+            }
         } else if(tool === 'ping10'){
             const j = await postJsonWithDeadline('/api/net/ping', JSON.stringify({ ip, count: 10 }), PING10_DEADLINE_MS);
             if(_card === mine){ _renderPing10(body, j); _placeCard(mine, n.id); }
@@ -260,7 +284,7 @@ async function _runCard(n, tool){
             if(_card === mine){ _renderTrace(body, j); _placeCard(mine, n.id); }
         }
     }catch(_){
-        if(_card === mine){ body.textContent = ''; _line(body, t('nt.failed'), 'warn'); _placeCard(mine, n.id); }
+        if(_card === mine){ body.textContent = ''; _setBadge('!', 'warn'); _line(body, t('nt.failed'), 'warn'); _placeCard(mine, n.id); }
     }
 }
 

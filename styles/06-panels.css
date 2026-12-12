@@ -737,17 +737,22 @@
 .net-result:empty { display:none; }
 .nettool-card { position:fixed; z-index:10040; width:min(420px, calc(100vw - 32px)); max-height:60vh; display:flex; flex-direction:column; border:1px solid var(--panel-border); border-radius:var(--radius-sm); background:var(--surface-2); box-shadow:0 10px 30px rgba(0,0,0,.45); }
 .nettool-card .nt-head { display:flex; align-items:center; gap:8px; padding:8px 10px; border-bottom:1px solid var(--panel-border); }
-.nettool-card .nt-title { flex:1; min-width:0; font-size:var(--fs-sm); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.nettool-card .nt-title { flex:1; min-width:0; font-size:var(--fs-md); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .nettool-card .nt-x { flex:0 0 auto; border:0; background:transparent; color:var(--text-muted); cursor:pointer; padding:2px 4px; }
 .nettool-card .nt-x:hover { color:var(--text-main); }
 .nettool-card .nt-body { padding:8px 10px; overflow:auto; }
-.nettool-card .ping-result { margin-top:3px; }
+.nettool-card .ping-result { margin-top:3px; font-size:var(--fs-sm); }
+.nt-badge { flex:0 0 auto; font-size:var(--fs-2xs); font-weight:800; letter-spacing:.04em; padding:1px 8px; border-radius:9px; }
+.nt-badge:empty { display:none; }
+.nt-badge.ok { background:color-mix(in srgb, var(--active-color) 22%, transparent); color:var(--active-color); }
+.nt-badge.bad { background:color-mix(in srgb, var(--fault-color) 22%, transparent); color:var(--fault-color); }
+.nt-badge.warn { background:color-mix(in srgb, var(--idle-color) 22%, transparent); color:var(--idle-color); }
 .nettool-card .ping-result:first-child { margin-top:0; }
 .nt-dots { display:flex; flex-wrap:wrap; gap:3px; margin-top:8px; }
 .nt-dot { width:10px; height:10px; border-radius:2px; background:var(--inactive-color); }
 .nt-dot.ok { background:var(--active-color); }
 .nt-dot.lost { background:var(--fault-color); }
-.nt-hops { display:flex; flex-direction:column; gap:2px; margin-bottom:6px; font-size:var(--fs-xs); }
+.nt-hops { display:flex; flex-direction:column; gap:3px; font-size:var(--fs-sm); }
 .nt-hop { display:grid; grid-template-columns:24px 1fr auto; gap:8px; align-items:baseline; }
 .nt-hop.mute { color:var(--text-muted); }
 .nt-hop .nt-n { color:var(--text-muted); text-align:right; }
