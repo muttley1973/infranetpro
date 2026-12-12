@@ -11876,6 +11876,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await orgPage.waitForSelector('body.view-multisite #ms-master tbody tr', { timeout: 5000 });
         await orgPage.waitForSelector('#org-geo-map .leaflet-pane', { state: 'attached', timeout: 15000 });
         await orgPage.waitForFunction(() => document.querySelectorAll('#org-geo-map .org-geo-pin').length === 3, null, { timeout: 10000 });
+        // La sotto-header si aggiorna dopo il cambio di vista: la si aspetta (sotto carico, nella suite lunga, arrivava un attimo dopo).
+        await orgPage.waitForFunction(() => /Multisito/.test(document.getElementById('modern-subbar').textContent), null, { timeout: 5000 });
         const acceso = await orgPage.evaluate(() => ({
           premuto: document.getElementById('btn-org').getAttribute('aria-pressed'),
           pavimento: getComputedStyle(document.getElementById('floor-canvas')).display,
