@@ -407,3 +407,43 @@ test('export: senza porte misurate il rack SVG non contiene il quasi-nero né un
   assert.equal(r.shut, false);
   assert.equal(r.nolink, false);
 });
+
+// ── Il RETRO del rack nel PDF ────────────────────────────────────────────────────────────────────
+// `_buildRackSvgs` ora dà { rackId, rackName, svg, rearSvg }: `rearSvg` c'è SOLO se il rack ha qualcosa da mostrare dietro (un ingresso dichiarato sul
+// retro, un telaio, un PDU o un cavo di alimentazione). Il disegno lo fa lib/rack-rear-svg.js; qui si prova che export.js lo chiama con lo stato vero.
+test('export: _buildRackSvgs porta `rearSvg` solo per il rack che ha qualcosa dietro; il fronte mostra le prese del PDU', () => {
+  const out = run(APP.ctx, `(() => {
+    try {
+      ${SETUP}
+      const solo = _exportInternals._buildRackSvgs()[0];
+      const ob = (d, p) => ({ connectionOvr: { deviceId: d, deviceName: d.toUpperCase(), portName: p } });
+      state.nodes.push(
+        { id:'srv', type:'server', name:'SRV-1', rackId:rid, rackU:9, sizeU:2, powerInlets:[{ label:'A', type:'iec-60320-c14' }, { label:'F', type:'nema-5-15p', face:'front' }], rearItems:[{ kind:'fan', type:'fan-40', face:'front' }] },
+        { id:'pdu', type:'pdu', name:'PDU-A', rackId:rid, rackU:12, sizeU:1, pduOutletCount:8, powerInlets:[{ type:'iec-60320-c20' }], powerOutlets:[ob('srv','A'), ob('srv','F')] });
+      if (typeof _invalidateIdx === 'function') _invalidateIdx();
+      const e = _exportInternals._buildRackSvgs()[0];
+      const paths = s => (s.match(/<path d="M[^"]* C[^"]*" fill="none" stroke="#f5a623"/g) || []).length;
+      return JSON.stringify({ ok:true,
+        soloKeys: Object.keys(solo).sort(), soloHasRear: 'rearSvg' in solo,
+        keys: Object.keys(e).sort(), titolo: /retro<\\/text>/.test(e.rearSvg),
+        cavoRetro: paths(e.rearSvg), cavoFronte: paths(e.svg),
+        classi: /class="pc-/.test(e.svg + e.rearSvg),
+        stessaMisura: e.svg.match(/viewBox="([^"]+)"/)[1] === e.rearSvg.match(/viewBox="([^"]+)"/)[1],
+        fronteConPrese: (e.svg.match(/>8<\\/text>/g) || []).length,
+        lang: _exportInternals._pdfLang(),
+      });
+    } catch(err){ return JSON.stringify({ ok:false, err:String(err&&err.stack||err) }); }
+  })()`);
+  const r = JSON.parse(out);
+  assert.ok(r.ok, 'lancia: ' + r.err);
+  assert.deepEqual(r.soloKeys, ['rackId', 'rackName', 'svg'], 'un rack di soli frontali (switch, patch, ups): nessun `rearSvg`, la forma di sempre');
+  assert.equal(r.soloHasRear, false);
+  assert.deepEqual(r.keys, ['rackId', 'rackName', 'rearSvg', 'svg']);
+  assert.ok(r.titolo, 'il titolo del retro dice «retro»');
+  assert.equal(r.cavoRetro, 1, 'dietro il cavo dell\'ingresso A');
+  assert.equal(r.cavoFronte, 1, 'davanti il cavo dell\'ingresso dichiarato sul fronte');
+  assert.equal(r.classi, false, 'nessuna classe del CSS nell\'SVG: il PDF non le applica');
+  assert.ok(r.stessaMisura, 'fronte e retro hanno le stesse dimensioni');
+  assert.ok(r.fronteConPrese >= 1, 'il fronte mostra le prese del PDU, come lo schermo');
+  assert.equal(r.lang, 'it');
+});
