@@ -556,12 +556,12 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
             jobs.push((async () => {
               try {
                 const sn = await drv.probe({
+                  ...v3,   // PRIMA: le credenziali v3 arrivano dal corpo, ma chi si sonda lo decide il server (un `host` nel corpo non lo sposta)
                   driver: driver || 'snmp-v2c',
                   host: row.ip,
                   community: community || 'public',
                   port: port || 161,
                   timeout: Math.max(1, Math.min(parseInt(timeout || 2, 10), 2)),
-                  ...v3,
                 });
                 if (sn?.reachable) {
                   row.snmpReachable = true;
@@ -586,12 +586,12 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
                   if (!stealth && drv?.deviceIps) {
                     try {
                       const di = await drv.deviceIps({
+                        ...v3,   // PRIMA, come sopra: l'indirizzo non e' del corpo
                         driver: sn.driverUsed || driver || 'snmp-v2c',
                         host: row.ip,
                         community: community || 'public',
                         port: port || 161,
                         timeout: Math.max(1, Math.min(parseInt(timeout || 2, 10), 2)),
-                        ...v3,
                       });
                       if (di && Array.isArray(di.ips) && di.ips.length > 1) row.ownIps = di.ips;
                     } catch (_) {}

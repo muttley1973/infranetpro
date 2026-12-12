@@ -49,9 +49,14 @@ test('setConfig riduce un endpoint API alla base dell\'istanza', () => {
 
 test("token undefined mantiene, '' cancella", () => {
   cfg.setConfig({ url: 'https://nb.local', token: 'KEEPME' });
-  cfg.setConfig({ url: 'https://nb2.local' });          // niente token nel patch
+  cfg.setConfig({ url: 'https://nb.local/api/' });      // niente token nel patch, STESSA istanza (l'URL e' solo scritto in un'altra forma)
   assert.equal(cfg.getConfigWithToken().token, 'KEEPME');
-  assert.equal(cfg.getConfigWithToken().url, 'https://nb2.local');
+  assert.equal(cfg.getConfigWithToken().url, 'https://nb.local');
+  // Un'ALTRA istanza senza un token nuovo non eredita quello vecchio: il segreto non cambia destinazione da solo
+  // (stessa regola della prova di connessione, `_sameOrigin`). Vedi test/giro-bug-2026-12-12.test.js.
+  cfg.setConfig({ url: 'https://nb2.local' });
+  assert.equal(cfg.getConfigWithToken().token, '');
+  cfg.setConfig({ url: 'https://nb.local', token: 'KEEPME' });
   cfg.setConfig({ token: '' });                          // cancella
   assert.equal(cfg.getConfig().tokenSet, false);
   assert.equal(cfg.getConfigWithToken().token, '');

@@ -64,7 +64,16 @@ function exportJSON() {
             _showToast(_t('impexp.jsonExportUnavailable', 'JSON export unavailable: the credential redaction did not load. Reload the page.'), 'warn');
         return;
     }
-    const payload = createPortableProjectExport(state, { projectId: typeof currentProjectId !== 'undefined' ? currentProjectId : '' });
+    let payload;
+    try {
+        payload = createPortableProjectExport(state, { projectId: typeof currentProjectId !== 'undefined' ? currentProjectId : '' });
+    } catch (e) {
+        // Uno stato che non si copia non esce come file vuoto: non si scarica niente, e lo si dice.
+        if (typeof _showToast === 'function')
+            _showToast(_t('impexp.jsonExportFailed', 'JSON export failed: the project state could not be copied. Nothing was downloaded.'), 'warn');
+        console.error('[export] ' + (e && e.message ? e.message : e));
+        return;
+    }
     const blob = new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);

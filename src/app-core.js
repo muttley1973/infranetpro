@@ -390,6 +390,11 @@ async function _initApp() {
         await loadProjectList();
     } catch(e) {
         console.warn('Server non disponibile:', e.message);
+        // ⚠️ Lo stato che la pagina ora mostra e' il DEMO, non il progetto: se `currentProjectId` restasse quello vero (messo
+        // sopra prima di `loadProject`), il primo salvataggio — senza `If-Match`, perche' non c'e' un ETag — sostituirebbe il
+        // progetto reale con il Demo, senza conferma e senza conflitto. Offline = niente progetto, niente salvataggio.
+        store.currentProjectId = null;
+        _projectEtag = null;
         _loadDefaultLocal();
         renderRackTabs(); updateTransforms(); renderAll();
     }

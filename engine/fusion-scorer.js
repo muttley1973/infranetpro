@@ -243,7 +243,10 @@ class FusionScorer {
       bump(ouiInfo.deviceType, points, 'oui-plugin-type',
         { source: 'oui', label: [ouiInfo.vendor, ouiInfo.family].filter(Boolean).join(' / '), priority: ouiPriority });
     }
-    if (osInfo?.family === 'windows' && /server/.test(String(osInfo.name || '').toLowerCase())) {
+    // Stessa guardia del ramo Unix qui sotto: se il fingerprint ha GIA' votato `server` per questo OS, il
+    // ramo non vota un'altra volta la stessa evidenza (55 + 55 = 110 falsava il confronto con gli altri tipi).
+    if (osInfo?.family === 'windows' && /server/.test(String(osInfo.name || '').toLowerCase())
+        && osFingerprint?.deviceType !== 'server') {
       bump('server', 55, 'os-windows-server', { source: 'os', label: 'Windows Server' });
     }
     // Un solo voto per una sola evidenza. `os-fingerprint` sopra e questo ramo

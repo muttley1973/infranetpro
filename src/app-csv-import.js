@@ -67,14 +67,33 @@ function previewCsv(){
     prevDiv.style.display = '';
 }
 
+// Una riga CSV in campi: la virgola dentro le virgolette non divide ("Sala, 2" e' UN nome), e due virgolette di fila
+// dentro un campo tra virgolette sono una virgoletta. Prima ogni riga si tagliava a ogni virgola: il nome «"Sala» e il resto
+// scivolavano di una colonna, il tipo restava vuoto e la riga entrava come switch, senza nessun errore.
+function _splitCsvLine(line){
+    const out = [];
+    let cur = '', inQ = false;
+    for(let i = 0; i < line.length; i++){
+        const c = line[i];
+        if(inQ){
+            if(c === '"'){ if(line[i + 1] === '"'){ cur += '"'; i++; } else inQ = false; }
+            else cur += c;
+        } else if(c === '"' && cur.trim() === ''){ inQ = true; cur = ''; }
+        else if(c === ','){ out.push(cur.trim()); cur = ''; }
+        else cur += c;
+    }
+    out.push(cur.trim());
+    return out;
+}
+
 function _parseCsvData(raw){
     const lines = raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
     if(lines.length < 2) return { rows:[], errors:[] };
-    const header = lines[0].split(',').map(h=>h.trim().toLowerCase());
+    const header = _splitCsvLine(lines[0]).map(h=>h.trim().toLowerCase());
     const rows = [];
     const errors = [];
     lines.slice(1).forEach((line, i)=>{
-        const vals = line.split(',').map(v=>v.trim());
+        const vals = _splitCsvLine(line);
         const r = {};
         header.forEach((h, j)=>{ r[h] = vals[j] || ''; });
         if(!r.name){

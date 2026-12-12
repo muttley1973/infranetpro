@@ -73,7 +73,10 @@ export function restoreSnapshot(sid, meta, onDone, opts){
     showConfirm(t('snap.restoreConfirm', { when }), async () => {
         try {
             if(opts && typeof opts.onConfirmed === 'function') await opts.onConfirmed();
-            await createSnapshot('', 'pre-restore');   // rete di sicurezza: com'era PRIMA
+            // Senza il punto di sicurezza il ripristino non parte: sovrascriverebbe il progetto vivo senza via di ritorno,
+            // e il toast direbbe solo «fatto». createSnapshot ritorna null se il server rifiuta o la rete cade.
+            const safety = await createSnapshot('', 'pre-restore');   // rete di sicurezza: com'era PRIMA
+            if(!safety){ if(_showToast) _showToast(t('snap.preRestoreFailed'), 'err'); if(typeof onDone === 'function') onDone(false); return; }
             const r = await fetch(`${_histBase()}/snapshots/${encodeURIComponent(sid)}`);
             const d = r.ok ? await r.json() : null;
             if(!d || !d.state){ if(_showToast) _showToast(t('snap.restoreFailed'), 'err'); if(typeof onDone === 'function') onDone(false); return; }

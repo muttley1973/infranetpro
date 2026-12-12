@@ -22,6 +22,9 @@ test('outletRange: 1-based, either order, clamped to the outlets that exist', ()
   assert.deepEqual(outletRange(4, 2, 8), [1, 2, 3]);
   assert.deepEqual(outletRange(7, 99, 8), [6, 7]);
   assert.deepEqual(outletRange('', '', 8), []);
+  // un estremo vuoto e' la presa dell'altro, non un intervallo che parte da 1 (applicava il tipo a 5 prese invece di una)
+  assert.deepEqual(outletRange(5, '', 8), [4]);
+  assert.deepEqual(outletRange('', 3, 8), [2]);
 });
 
 const { resizeGroup } = require('../lib/power-groups.js');

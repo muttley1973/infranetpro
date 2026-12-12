@@ -476,9 +476,15 @@ function listUsers(req, res) {
 }
 
 function createUser(req, res) {
-  const { username, password, role } = req.body ?? {};
+  const { password, role } = req.body ?? {};
+  // Lo username si taglia PRIMA di ogni confronto: « mario » e «mario» sono lo stesso account (il login legge il primo che trova, e il
+  // secondo, anche se admin, non si raggiunge piu').
+  const username = typeof req.body?.username === 'string' ? req.body.username.trim() : req.body?.username;
   if (!username || !password) {
     return res.status(400).json({ ok: false, error: 'Username e password obbligatori' });
+  }
+  if (typeof username !== 'string') {
+    return res.status(400).json({ ok: false, error: 'Username non valido' });
   }
   if (!['admin', 'viewer'].includes(role)) {
     return res.status(400).json({ ok: false, error: 'Ruolo non valido (admin|viewer)' });
@@ -492,7 +498,7 @@ function createUser(req, res) {
   const now  = new Date().toISOString().replace('T', ' ').substring(0, 19);
   const user = {
     id:           nextUserId(users),
-    username:     username.trim(),
+    username,
     passwordHash: bcrypt.hashSync(password, BCRYPT_COST),
     role,
     createdAt:    now,
@@ -515,12 +521,16 @@ function updateUser(req, res) {
     const pErr = _passwordError(password);
     if (pErr) return res.status(400).json({ ok: false, error: pErr });
   }
+  // Il ruolo, se c'e', e' uno dei due che esistono (come in createUser): prima qualsiasi valore finiva nel file
+  if (role != null && !['admin', 'viewer'].includes(role)) {
+    return res.status(400).json({ ok: false, error: 'Ruolo non valido (admin|viewer)' });
+  }
   // Impedisce di cambiare il proprio ruolo
   if (req.session.user.id === id && role && role !== users[idx].role) {
     return res.status(400).json({ ok: false, error: 'Non puoi cambiare il tuo ruolo' });
   }
   // Impedisce di eliminare l'ultimo admin
-  if (role === 'viewer' && users[idx].role === 'admin') {
+  if (role != null && role !== 'admin' && users[idx].role === 'admin') {
     const adminCount = users.filter(u => u.role === 'admin').length;
     if (adminCount <= 1) {
       return res.status(400).json({ ok: false, error: 'Deve esistere almeno un amministratore' });
@@ -617,4 +627,7 @@ module.exports = {
   _passwordError, MIN_PASSWORD_LEN,
   // il cancello dei confronti bcrypt: i test ne leggono lo stato (active/waiting) durante una raffica
   _bcryptGate,
+  // la route di modifica utente, per provarla senza montare il server
+  _updateUser: updateUser,
+  _createUser: createUser,
 };

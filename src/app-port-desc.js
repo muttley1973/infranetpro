@@ -59,9 +59,12 @@ function _onResizeStart(e) {
     if (!_colW) _colW = cells.map((c) => Math.round(c.getBoundingClientRect().width));
     const startX = e.clientX, startW = _colW[i];
     const move = (ev) => { _colW[i] = Math.max(48, Math.round(startW + ev.clientX - startX)); _applyCols(); };
-    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); };
+    // `pointercancel` (gesto di sistema, touch interrotto) chiude il trascinamento come un rilascio: senza, `move` restava
+    // agganciato e la colonna seguiva il puntatore, senza tasto premuto, fino al prossimo `pointerup`.
+    const up = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
 }
 
 // Il separatore dichiarato dal progetto; assente = il predefinito `|`.

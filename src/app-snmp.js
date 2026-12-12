@@ -580,9 +580,11 @@ async function pollAllSNMP(opts){
         // Finestra flash: finché il risultato è sul bottone, il chip freschezza resta
         // nascosto (il ripristino via _refreshTopoBtnState nel finally non deve
         // rimostrarlo in anticipo). L'etichetta originale ("Verifica") è in dataset._lbl.
-        _syncFlashUntil = Date.now() + 4000;
+        const _flashEnd = _syncFlashUntil = Date.now() + 4000;
         const _lbl = actBtn.dataset._lbl;
         setTimeout(()=>{
+            // Un giro successivo ha riarmato il flash (un valore piu' nuovo): questo timer e' di un risultato che non e' piu' sul bottone, e non spegne quello di adesso.
+            if(_syncFlashUntil !== _flashEnd) return;
             _syncFlashUntil = 0;
             // Se nel frattempo è partita una Verifica VISIBILE, il bottone è suo: la
             // ripristina lei (il suo salvataggio dataset._lbl è idempotente) — non

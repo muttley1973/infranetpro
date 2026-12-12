@@ -2234,3 +2234,25 @@ test('MPO e connettori misti: cassetto ottico, ma nessun connettore inventato', 
 test('rame, misto rame e fibra, o senza porte: resta patch panel', () => {
   for (const types of [['8p8c'], ['8p8c', 'sc'], []]) assert.equal(pannello(types).type, 'patchpanel', types.join());
 });
+
+// ── Un UPS non conta le sue interfacce due volte ─────────────────────────────
+// Il filtro delle porte FISICHE escludeva solo `type === 'pdu'`, mentre il ramo di gestione usa
+// `_hasOutlets` (pdu E ups): un UPS passava da tutti e due i giri, e ogni interfaccia finiva nel
+// report due volte (3 interfacce -> `counts.interfaces` 6). Le porte nello stato erano giuste
+// (la seconda scrittura rifaceva la prima), quindi si vedeva solo nel numero del report.
+test('UPS: 3 interfacce sono 3 nel report, come per un PDU, e le porte non cambiano', () => {
+  const fx = (slug) => ({
+    deviceTypes: [{ id: 80, manufacturer: { id: 1 }, model: 'X', slug: 'x', u_height: 2 }],
+    manufacturers: [{ id: 1, name: 'APC', slug: 'apc' }],
+    deviceRoles: [{ id: 81, name: slug, slug }],
+    racks: [{ id: 82, name: 'R', u_height: 42 }],
+    devices: [{ id: 83, name: 'D', device_type: { id: 80 }, role: { id: 81 }, rack: { id: 82 }, position: 1 }],
+    interfaces: [0, 1, 2].map((i) => ({ id: 840 + i, device: { id: 83 }, name: 'eth' + i, enabled: true })),
+    powerOutlets: [{ id: 870, device: { id: 83 }, name: 'o1', status: { value: 'enabled' } }],
+  });
+  const ups = map.netboxToState(fx('ups'));
+  const pdu = map.netboxToState(fx('pdu'));
+  assert.equal(ups.report.counts.interfaces, 3);
+  assert.equal(pdu.report.counts.interfaces, 3);
+  assert.deepEqual(Object.keys(ups.state.ports), ['nb-dev-83-1', 'nb-dev-83-2', 'nb-dev-83-3']);
+});

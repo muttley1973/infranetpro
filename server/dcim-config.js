@@ -42,6 +42,11 @@ function _normUrl(s) {
   return normalizeBaseUrl(s);
 }
 
+// L'origine (schema + host + porta) di un URL; per un URL che non si legge, la stringa stessa: due forme diverse = istanze diverse.
+function _originOf(u) {
+  try { return new URL(String(u)).origin; } catch (_) { return String(u || ''); }
+}
+
 // Normalizza un oggetto config arbitrario sui soli campi noti (allowlist) e tipi
 // attesi. Difende sia da un file su disco corrotto sia da un body PUT malevolo.
 function _normalize(raw) {
@@ -132,6 +137,10 @@ function setConfig(patch) {
     verifyTls: typeof p.verifyTls === 'boolean' ? p.verifyTls : cur.verifyTls,
     adapter: (typeof p.adapter === 'string' && ADAPTERS.includes(p.adapter)) ? p.adapter : cur.adapter,
   };
+  // ⚠️ Un token salvato vale per QUELL'istanza: cambiando l'indirizzo senza dare un token nuovo, il vecchio partirebbe
+  // verso un altro host (import, confronti, WAN lo leggono da qui). Come per la prova di connessione, il segreto non
+  // cambia destinazione per conto suo: se l'origine cambia e il PUT non porta un token, si butta.
+  if (p.token === undefined && cur.token && cur.url && _originOf(next.url) !== _originOf(cur.url)) next.token = '';
   const dir = path.dirname(CONFIG_FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   // Scrittura ATOMICA con permessi 0o600 dal principio; _hardenPerms come cintura+bretelle.

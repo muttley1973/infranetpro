@@ -292,9 +292,17 @@ function _onSkinRadioPointerDown(ev, nodeId, ridx, pid){
         badge.style.top  = (fy * 100).toFixed(2) + '%';
         badge.style.right = 'auto'; badge.style.bottom = 'auto';
     };
+    // Un gesto ANNULLATO (pointercancel) non e' un rilascio: la posizione provata non si salva, il badge torna dov'era.
+    const onCancel = function(){
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        if(moved) renderAll();
+    };
     const onUp = function(){
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
         if(moved && fx != null){
             r.bx = +fx.toFixed(4); r.by = +fy.toFixed(4);
             markDirty(); renderAll();
@@ -304,6 +312,7 @@ function _onSkinRadioPointerDown(ev, nodeId, ridx, pid){
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
 }
 
 // Superficie pubblica: boot (loadPanelSkinStore), render (_resolveNodeSkin,

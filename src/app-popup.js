@@ -865,7 +865,7 @@ export function _showTopoTip(ev,td){
     const tip=document.getElementById('topo-tip'); if(!tip) return;
     // startsWith: copre anche le label fuse GAP1 ('CDP+MAC' resta arancio)
     const pc=String(td.protocol||'').startsWith('CDP')?'#ff8c00':td.protocol==='Manual'?'#39d353':'#00aaff';
-    let h=`<div class="topotip-header"><span class="topotip-proto" style="background:${pc}">${td.protocol}</span>`;
+    let h=`<div class="topotip-header"><span class="topotip-proto" style="background:${pc}">${escapeHTML(td.protocol)}</span>`;
     if(td.confirmed) h+=`<span class="topotip-ok">&#10003; ${t('pnl.misc.inProject')}</span>`;
     h+=`</div>`;
     const _edges=td.edges.slice(0,4);

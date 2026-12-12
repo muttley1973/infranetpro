@@ -1474,7 +1474,7 @@ async function _runCrawlPhase(seeds, driver, community, timeout, scanCidr){
         if(ip) _lastIp = String(ip);
         if(!_prog) return;
         _prog.innerHTML = `<span class="tm-ok"><i class="fas fa-spinner fa-spin"></i> ` +
-            _dt('disc.expandingLive','Espansione LLDP/CDP… {ip} · {n} via LLDP/CDP · {m} localizzati su porta',{ip:_lastIp,n:_foundN,m:_locatedN}) + `</span>`;
+            _dt('disc.expandingLive','Espansione LLDP/CDP… {ip} · {n} via LLDP/CDP · {m} localizzati su porta',{ip:escapeHTML(_lastIp),n:_foundN,m:_locatedN}) + `</span>`;
     };
     let crawlAbort;
 
