@@ -64,7 +64,7 @@
     },
     "planimetria": {
       "num": 5,
-      "stamp": "4e09dcb374",
+      "stamp": "d70396a005",
       "it": {
         "title": "La planimetria (floor plan)",
         "desc": "Posa la scena fisica: importa la piantina, posiziona gli apparati, crea le stanze.",
@@ -78,7 +78,7 @@
     },
     "rack": {
       "num": 6,
-      "stamp": "2aba2fda93",
+      "stamp": "c58b59fd0a",
       "it": {
         "title": "Il rack",
         "desc": "Il fronte realistico dell'armadio 19″: unità, porte, capacità disponibile, gateway.",
