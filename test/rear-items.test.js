@@ -30,7 +30,7 @@ test('le voci si puliscono: famiglia ignota scartata, tipo fuori elenco = non in
   assert.deepEqual(r.map((i) => [i.kind, i.type]), [['console', 'rj-45'], ['fan', 'fan-40'], ['console', ''], ['fan', ''], ['usb', 'usb-c'], ['console', '']]);
   assert.equal(r[0].label, 'Console');
   assert.equal(r[4].label.length, 24);
-  assert.deepEqual(R.rearItemsSummary(r), { console: 3, usb: 1, fan: 2, module: 0, total: 6 }, 'console, USB e ventole si contano a parte');
+  assert.deepEqual(R.rearItemsSummary(r), { console: 3, usb: 1, fan: 2, module: 0, other: 0, total: 6 }, 'console, USB e ventole si contano a parte');
   assert.ok(R.normalizeRearItems({ rearItems: Array.from({ length: 40 }, () => ({ kind: 'fan', type: 'fan-40' })) }).length <= R.MAX_REAR_ITEMS);
 });
 
@@ -52,8 +52,8 @@ test('ogni voce porta il SUO posto nella lista scritta: una scartata non fa scor
 });
 
 test('il riepilogo conta per famiglia', () => {
-  assert.deepEqual(R.rearItemsSummary(R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-40' }, { kind: 'console', type: 'de-9' }, { kind: 'fan', type: '' }] })), { console: 1, usb: 0, fan: 2, module: 0, total: 3 });
-  assert.deepEqual(R.rearItemsSummary(null), { console: 0, usb: 0, fan: 0, module: 0, total: 0 });
+  assert.deepEqual(R.rearItemsSummary(R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-40' }, { kind: 'console', type: 'de-9' }, { kind: 'fan', type: '' }] })), { console: 1, usb: 0, fan: 2, module: 0, other: 0, total: 3 });
+  assert.deepEqual(R.rearItemsSummary(null), { console: 0, usb: 0, fan: 0, module: 0, other: 0, total: 0 });
 });
 
 test('la disposizione di partenza non sovrappone nulla (nemmeno la targhetta del nome): quattro ventole da 40 mm, una console e due alimentatori', () => {
@@ -135,7 +135,7 @@ test('il campo è del documento e ha un posto solo: schema, azioni della scheda,
 
 // ── I MODULI (lib/rear-modules.js): vassoi ventole dentro le ventole, la famiglia «module», l'alimentatore a modulo come ingresso ──
 test('i vassoi ventole sono ventole; schede, schede di linea e lastre sono «moduli»; l\'alimentatore a modulo NON è un elemento ma un ingresso', () => {
-  assert.deepEqual(R.REAR_ITEM_KINDS, ['console', 'usb', 'fan', 'module']);
+  assert.deepEqual(R.REAR_ITEM_KINDS, ['console', 'usb', 'fan', 'module', 'other']);
   assert.deepEqual(R.REAR_ITEM_TYPES.fan, ['fan-40', 'fan-60', 'fan-80', 'fan-tray-1u', 'fan-tray-2u', 'other']);
   assert.deepEqual(R.REAR_ITEM_TYPES.module, ['line-card', 'supervisor', 'blank-psu', 'blank-card', 'other']);
   const r = R.normalizeRearItems({ rearItems: [
@@ -145,7 +145,7 @@ test('i vassoi ventole sono ventole; schede, schede di linea e lastre sono «mod
     { kind: 'fan', type: 'line-card' },             // e un modulo non è una ventola
   ] });
   assert.deepEqual(r.map((i) => [i.kind, i.type]), [['fan', 'fan-tray-2u'], ['module', 'line-card'], ['module', ''], ['module', ''], ['fan', '']]);
-  assert.deepEqual(R.rearItemsSummary(r), { console: 0, usb: 0, fan: 2, module: 3, total: 5 });
+  assert.deepEqual(R.rearItemsSummary(r), { console: 0, usb: 0, fan: 2, module: 3, other: 0, total: 5 });
 });
 
 test('un modulo è largo e ha limiti di posizione larghi (l\'intero disegno lo tiene dentro `clampItemPos`); gli altri elementi restano come prima', () => {
@@ -181,4 +181,16 @@ test('un alimentatore a modulo occupa il suo posto da destra: la disposizione di
   const all = items.map((it, i) => box(it, pos[i])).concat(taken);
   for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) assert.ok(all[a][1] <= all[b][0] + 0.5 || all[b][1] <= all[a][0] + 0.5, 'si sovrappongono: ' + a + ' e ' + b);
   assert.ok(taken[0][1] <= W && taken[1][1] <= taken[0][0] + 0.5, 'due moduli a destra, uno accanto all\'altro, dentro il retro');
+});
+
+test('«altra porta»: la descrizione è libera (fino a 60 caratteri), il tipo è sempre «non indicato», e si conta a parte', () => {
+  const lunga = 'VGA + HDMI + audio ' + 'x'.repeat(80);
+  const r = R.normalizeRearItems({ rearItems: [{ kind: 'other', type: 'rj-45', label: lunga }, { kind: 'other', label: '  HDMI ' }, { kind: 'console', label: 'x'.repeat(40) }] });
+  assert.equal(r[0].kind, 'other');
+  assert.equal(r[0].type, '', 'un tipo fuori elenco è «non indicato»: la sagoma è quella neutra');
+  assert.equal(r[0].label.length, 60, 'la descrizione è più lunga di un nome (24)');
+  assert.equal(r[1].label, 'HDMI');
+  assert.equal(r[2].label.length, 24, 'le altre famiglie restano a 24');
+  assert.equal(R.rearItemsSummary(r).other, 2);
+  assert.ok(R.rearItemSvg(r[1]).length > 0, 'ha una sagoma da disegnare');
 });

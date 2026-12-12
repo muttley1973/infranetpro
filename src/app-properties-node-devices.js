@@ -446,16 +446,17 @@ function setPowerInletField(nodeId, index, field, value){
 }
 
 // La parola del nome di partenza di una voce («Console 2», «USB 1», «Ventola 3»), per famiglia.
-function _rearDefaultKey(kind){ return kind === 'fan' ? 'rit.defaultFan' : (kind === 'usb' ? 'rit.defaultUsb' : (kind === 'module' ? 'rit.defaultModule' : 'rit.defaultConsole')); }
+function _rearDefaultKey(kind){ return kind === 'fan' ? 'rit.defaultFan' : (kind === 'usb' ? 'rit.defaultUsb' : (kind === 'module' ? 'rit.defaultModule' : (kind === 'other' ? 'rit.defaultOther' : 'rit.defaultConsole'))); }
 
 // ── RETRO: console, USB e ventole dichiarati (lib/rear-items.js). Si scrive SOLO sul nodo; il disegno sul retro del rack legge da qui. ──
 function addRearItem(nodeId, kind){
     const n = nodeById(nodeId);
-    if(!n || !_powerInletsOwner(n) || !['console', 'usb', 'fan', 'module'].includes(kind)) return;
+    if(!n || !_powerInletsOwner(n) || !['console', 'usb', 'fan', 'module', 'other'].includes(kind)) return;
     if(!Array.isArray(n.rearItems)) n.rearItems = [];
     if(n.rearItems.length >= MAX_REAR_ITEMS) return;
     const nth = n.rearItems.filter(r => r && r.kind === kind).length + 1;
-    n.rearItems.push({ kind: kind, type: '', label: t(_rearDefaultKey(kind), { n: nth }) });
+    // «Altra porta»: nasce senza descrizione (la scrive la persona: «VGA», «HDMI»…); sul retro, vuota, si chiama «Altra porta N».
+    n.rearItems.push({ kind: kind, type: '', label: kind === 'other' ? '' : t(_rearDefaultKey(kind), { n: nth }) });
     markDirty();
     renderProps();
     renderAll();
@@ -476,7 +477,7 @@ function setRearItemField(nodeId, index, field, value){
     const n = nodeById(nodeId);
     const item = n && Array.isArray(n.rearItems) ? n.rearItems[index] : null;
     if(!item || !['label', 'type'].includes(field)) return;
-    if(field === 'label') item.label = String(value == null ? '' : value).trim().slice(0, 24);
+    if(field === 'label') item.label = String(value == null ? '' : value).trim().slice(0, item.kind === 'other' ? 60 : 24);
     else item.type = (REAR_ITEM_TYPES[item.kind] || []).includes(value) ? value : '';
     markDirty();
     renderProps();
@@ -620,24 +621,25 @@ function _rearItemTypeOptionsHtml(kind, current){
 
 function _rearItemRowHtml(n, entry, nth){
     const item = entry.item, ix = String(entry.index);
-    const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : (item.kind === 'module' ? 'fa-server' : 'fa-terminal'));
+    const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : (item.kind === 'module' ? 'fa-server' : (item.kind === 'other' ? 'fa-ellipsis' : 'fa-terminal')));
+    const isOther = item.kind === 'other';
     return `<div class="pdu-connection-row" data-rear-row="item:${ix}">
-        <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas ${escapeHTML(icon)}"></i>${escapeHTML(t(item.kind === 'fan' ? 'rit.item.fan' : (item.kind === 'usb' ? 'rit.item.usb' : (item.kind === 'module' ? 'rit.item.module' : 'rit.item.console')), { n: nth }))}</span>
+        <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas ${escapeHTML(icon)}"></i>${escapeHTML(t(item.kind === 'fan' ? 'rit.item.fan' : (item.kind === 'usb' ? 'rit.item.usb' : (item.kind === 'module' ? 'rit.item.module' : (isOther ? 'rit.item.other' : 'rit.item.console'))), { n: nth }))}</span>
             <button class="pwg-del" type="button" title="${escapeHTML(t('rit.removeItem'))}" aria-label="${escapeHTML(t('rit.removeItem'))}" data-act="rear-item-del" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}"><i class="fas fa-trash"></i></button></div>
         <div class="pdu-connection-fields">
-            <label class="pdu-connection-field"><span>${escapeHTML(t('rit.itemLabel'))}</span><input value="${escapeHTML(item.label)}" maxlength="24" data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="label"></label>
-            <label class="pdu-connection-field"><span>${escapeHTML(t(item.kind === 'fan' ? 'rit.fanSize' : 'rit.itemType'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="type">${_rearItemTypeOptionsHtml(item.kind, item.type)}</select></label>
+            <label class="pdu-connection-field"><span>${escapeHTML(t(isOther ? 'rit.otherLabel' : 'rit.itemLabel'))}</span><input value="${escapeHTML(item.label)}" maxlength="${isOther ? 60 : 24}"${isOther ? ` placeholder="${escapeHTML(t('rit.otherPh'))}"` : ''} data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="label"></label>
+            ${isOther ? '' : `<label class="pdu-connection-field"><span>${escapeHTML(t(item.kind === 'fan' ? 'rit.fanSize' : 'rit.itemType'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="type">${_rearItemTypeOptionsHtml(item.kind, item.type)}</select></label>`}
         </div>
     </div>`;
 }
 
 // Un blocco per famiglia (console e USB · ventole): titolo, le sue voci, il pulsante per aggiungerne.
 function _rearItemsBlockHtml(n, kind, entries, total){
-    let html = `<div class="pwi-by">${escapeHTML(t(kind === 'fan' ? 'rit.fanTitle' : (kind === 'usb' ? 'rit.usbTitle' : (kind === 'module' ? 'rit.moduleTitle' : 'rit.consoleTitle'))))}</div>`;
-    if(!entries.length) html += `<div class="pwg-empty">${escapeHTML(t(kind === 'fan' ? 'rit.noFans' : (kind === 'usb' ? 'rit.noUsb' : (kind === 'module' ? 'rit.noModules' : 'rit.noConsoles'))))}</div>`;
+    let html = `<div class="pwi-by">${escapeHTML(t(kind === 'fan' ? 'rit.fanTitle' : (kind === 'usb' ? 'rit.usbTitle' : (kind === 'module' ? 'rit.moduleTitle' : (kind === 'other' ? 'rit.otherTitle' : 'rit.consoleTitle')))))}</div>`;
+    if(!entries.length) html += `<div class="pwg-empty">${escapeHTML(t(kind === 'fan' ? 'rit.noFans' : (kind === 'usb' ? 'rit.noUsb' : (kind === 'module' ? 'rit.noModules' : (kind === 'other' ? 'rit.noOthers' : 'rit.noConsoles')))))}</div>`;
     entries.forEach((entry, i) => { html += _rearItemRowHtml(n, entry, i + 1); });
     const addDisabled = total >= MAX_REAR_ITEMS ? 'disabled' : '';
-    return html + `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="rear-item-add" data-nid="${escapeHTML(n.id)}" data-kind="${escapeHTML(kind)}"><i class="fas fa-plus"></i> ${escapeHTML(t(kind === 'fan' ? 'rit.addFan' : (kind === 'usb' ? 'rit.addUsb' : (kind === 'module' ? 'rit.addModule' : 'rit.addConsole'))))}</button>`;
+    return html + `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="rear-item-add" data-nid="${escapeHTML(n.id)}" data-kind="${escapeHTML(kind)}"><i class="fas fa-plus"></i> ${escapeHTML(t(kind === 'fan' ? 'rit.addFan' : (kind === 'usb' ? 'rit.addUsb' : (kind === 'module' ? 'rit.addModule' : (kind === 'other' ? 'rit.addOther' : 'rit.addConsole')))))}</button>`;
 }
 
 // La riga di giudizio: una frase sola, scelta dal derivato. Tono: «warn» solo per lo stesso PDU, il resto informa.
@@ -670,6 +672,7 @@ function _powerInletsSectionHtml(n){
     if(rearSum.usb) preview += ' · ' + t('rit.prev.usb', { n: rearSum.usb });
     if(rearSum.fan) preview += ' · ' + t('rit.prev.fan', { n: rearSum.fan });
     if(rearSum.module) preview += ' · ' + t('rit.prev.module', { n: rearSum.module });
+    if(rearSum.other) preview += ' · ' + t('rit.prev.other', { n: rearSum.other });
     const mine = new Set(conns.map(c => c.pduId + '::' + c.outlet));
     const choices = outletChoices(store.state, TYPES, (pduId, index) => {
         const holder = nodeById(pduId);
@@ -714,6 +717,7 @@ function _powerInletsSectionHtml(n){
     html += _rearItemsBlockHtml(n, 'usb', rearEntries.filter(r => r.item.kind === 'usb'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'fan', rearEntries.filter(r => r.item.kind === 'fan'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'module', rearEntries.filter(r => r.item.kind === 'module'), rearEntries.length);
+    html += _rearItemsBlockHtml(n, 'other', rearEntries.filter(r => r.item.kind === 'other'), rearEntries.length);
     return html + `</div></div></details>`;
 }
 
