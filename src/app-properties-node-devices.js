@@ -430,8 +430,12 @@ function removePowerInlet(nodeId, index){
 function setPowerInletField(nodeId, index, field, value){
     const n = nodeById(nodeId);
     const inlet = n && Array.isArray(n.powerInlets) ? n.powerInlets[index] : null;
-    if(!inlet || !['label', 'type', 'maxW', 'maxA', 'external', 'module'].includes(field)) return;
-    if(field === 'label') inlet.label = String(value == null ? '' : value).trim().slice(0, 24);
+    if(!inlet || !['label', 'type', 'maxW', 'maxA', 'external', 'module', 'face'].includes(field)) return;
+    if(field === 'face'){
+        // La faccia: «fronte» si scrive, «retro» è l'assenza del campo; cambiando faccia la posizione trascinata non vale più: riparte da quella di partenza.
+        if(value === 'front') inlet.face = 'front'; else delete inlet.face;
+        delete inlet.x; delete inlet.y;
+    } else if(field === 'label') inlet.label = String(value == null ? '' : value).trim().slice(0, 24);
     else if(field === 'type') inlet.type = POWER_INLET_TYPES.includes(value) ? value : '';
     else if(field === 'external' || field === 'module'){
         // «No» è l'assenza del campo, non un `false` scritto: il documento resta com'era per chi non lo usa. `module` = la cornice del
@@ -481,8 +485,11 @@ function removeRearItem(nodeId, index){
 function setRearItemField(nodeId, index, field, value){
     const n = nodeById(nodeId);
     const item = n && Array.isArray(n.rearItems) ? n.rearItems[index] : null;
-    if(!item || !['label', 'type'].includes(field)) return;
-    if(field === 'label') item.label = String(value == null ? '' : value).trim().slice(0, item.kind === 'other' ? 60 : 24);
+    if(!item || !['label', 'type', 'face'].includes(field)) return;
+    if(field === 'face'){
+        if(value === 'front') item.face = 'front'; else delete item.face;
+        delete item.x; delete item.y;
+    } else if(field === 'label') item.label = String(value == null ? '' : value).trim().slice(0, item.kind === 'other' ? 60 : 24);
     else item.type = (REAR_ITEM_TYPES[item.kind] || []).includes(value) ? value : '';
     markDirty();
     renderProps();
@@ -508,6 +515,7 @@ export function addRearElement(nodeId, kind, type, place){
         if(kind === 'psu') inlet.module = true;
         const pos = kind === 'psu' ? clampItemPos(p.fx, p.fy, p.wPx, p.hPx, p.boxW, p.boxH) : clampInletPos(p.fx, p.fy);
         if(pos){ inlet.x = pos.x; inlet.y = pos.y; }
+        if(p.face === 'front') inlet.face = 'front';
         n.powerInlets.push(inlet);
         markDirty(); renderProps(); renderAll();
         return { ok:true, kind:'inlet', index: n.powerInlets.length - 1 };
@@ -520,6 +528,7 @@ export function addRearElement(nodeId, kind, type, place){
     const item = { kind: kind, type: type, label: t(_rearDefaultKey(kind), { n: nth }) };
     const pos = clampItemPos(p.fx, p.fy, p.wPx, p.hPx, p.boxW, p.boxH);
     if(pos){ item.x = pos.x; item.y = pos.y; }
+    if(p.face === 'front') item.face = 'front';
     n.rearItems.push(item);
     markDirty(); renderProps(); renderAll();
     return { ok:true, kind:'item', index: n.rearItems.length - 1 };
@@ -600,6 +609,12 @@ function _powerGoto(nodeId){
     if(target) selectAndFocusNode(target);
 }
 
+// La faccia dell'elemento: Retro (di partenza, il campo non c'è) o Fronte (telai i cui alimentatori e ventole si servono dal frontale).
+function _faceFieldHtml(handler, nid, index, current){
+    const cur = current === 'front' ? 'front' : 'rear';
+    return `<label class="pdu-connection-field"><span>${escapeHTML(t('rit.face'))}</span><select data-change="${escapeHTML(handler)}" data-nid="${escapeHTML(nid)}" data-iindex="${escapeHTML(String(index))}" data-ifield="face"><option value="rear" ${selected(cur, 'rear')}>${escapeHTML(t('rit.face.rear'))}</option><option value="front" ${selected(cur, 'front')}>${escapeHTML(t('rit.face.front'))}</option></select></label>`;
+}
+
 function _powerInletTypeOptionsHtml(current){
     return `<option value="">${escapeHTML(t('pwi.typeNone'))}</option>`
         + POWER_INLET_TYPES.map(ty => `<option value="${escapeHTML(ty)}" ${selected(current, ty)}>${escapeHTML(t('pwi.type.' + ty))}</option>`).join('');
@@ -612,6 +627,7 @@ function _powerInletRowHtml(n, inlet, index){
         <div class="pdu-connection-fields">
             <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletLabel'))}</span><input value="${escapeHTML(inlet.label)}" maxlength="24" data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="label"></label>
             <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletType'))}</span><select data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="type">${_powerInletTypeOptionsHtml(inlet.type)}</select></label>
+            ${_faceFieldHtml('power-inlet-field', n.id, index, inlet.face)}
             <label class="pdu-connection-field"><span>${escapeHTML(t('pwi.inletMaxW'))}</span><input type="number" min="1" max="100000" value="${escapeHTML(inlet.maxW == null ? '' : String(inlet.maxW))}" data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="maxW"></label>
             <label class="pwi-ext" data-tip="${escapeHTML(t('pwi.inletExternalTip'))}" data-tip-wrap><input type="checkbox" ${inlet.external ? 'checked' : ''} data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="external"> ${escapeHTML(t('pwi.inletExternal'))}</label>
             <label class="pwi-ext" data-tip="${escapeHTML(t('pwi.inletModuleTip'))}" data-tip-wrap><input type="checkbox" ${inlet.module ? 'checked' : ''} data-change="power-inlet-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(index))}" data-ifield="module"> ${escapeHTML(t('pwi.inletModule'))}</label>
@@ -634,6 +650,7 @@ function _rearItemRowHtml(n, entry, nth){
         <div class="pdu-connection-fields">
             <label class="pdu-connection-field"><span>${escapeHTML(t(isOther ? 'rit.otherLabel' : 'rit.itemLabel'))}</span><input value="${escapeHTML(item.label)}" maxlength="${isOther ? 60 : 24}"${isOther ? ` placeholder="${escapeHTML(t('rit.otherPh'))}"` : ''} data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="label"></label>
             ${isOther ? '' : `<label class="pdu-connection-field"><span>${escapeHTML(t(item.kind === 'fan' ? 'rit.fanSize' : 'rit.itemType'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="type">${_rearItemTypeOptionsHtml(item.kind, item.type)}</select></label>`}
+            ${_faceFieldHtml('rear-item-field', n.id, ix, item.face)}
         </div>
     </div>`;
 }

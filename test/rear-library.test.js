@@ -93,8 +93,8 @@ test('il rilascio: solo sul RETRO, solo dove c\'è un apparato che lo ammette, c
   assert.match(drop, /parseRearToken\(token\)/, 'il gettone si controlla prima di tutto');
   assert.match(drop, /if\(!tk\) return false/, 'un gettone che non è del retro non lo prende');
   assert.match(drop, /isReadOnly\(\)/, 'in sola lettura (visualizzatore) non si scrive');
-  assert.ok(drop.indexOf("rackFace() !== 'rear'") > 0 && drop.indexOf("rackFace() !== 'rear'") < drop.indexOf('nodeById('), 'il fronte si rifiuta prima di cercare l\'apparato');
-  assert.match(drop, /rit\.lib\.needRear/, 'e se ne dice il motivo');
+  assert.match(drop, /face: rackFace\(\) === 'rear' \? 'rear' : 'front'/, 'nasce sulla faccia che si guarda: fronte o retro');
+  assert.doesNotMatch(drop, /needRear/, 'il fronte non si rifiuta più');
   assert.match(drop, /addRearElement\(node\.id, tk\.kind, tk\.type,/, 'si scrive con la stessa funzione della scheda Retro (stesso limite, stessa foto per l\'annulla)');
   assert.match(drop, /fx: \(e\.clientX - left\) \/ w, fy: \(e\.clientY - top\) \/ h/, 'la frazione si misura sul riquadro interno');
   assert.match(drop, /store\._rearSel = \{ kind: res\.kind, nodeId: node\.id, index: res\.index \}/, 'appena nato è selezionato');
@@ -151,14 +151,12 @@ test('selezione e Canc sul retro: un elemento selezionato si toglie con Canc o c
 });
 
 test('le parole nuove ci sono in italiano e in inglese e non sono uguali fra le lingue', () => {
-  for (const k of ['lib.tab.devices', 'lib.tab.rear', 'rit.lib.needRear', 'rit.lib.owner', 'rit.lib.full']) {
+  for (const k of ['lib.tab.devices', 'lib.tab.rear', 'rit.lib.owner', 'rit.lib.full', 'rit.face', 'rit.face.front', 'rit.face.rear']) {
     assert.ok(I18N.it[k] && I18N.en[k], k);
     assert.notEqual(I18N.it[k], I18N.en[k], k + ': tradotta, non ricopiata');
   }
   // i messaggi che mandano a un pulsante lo chiamano col nome che il pulsante ha DAVVERO (la faccia si chiama Interfacce | Alimentazione) e la scheda «Moduli»
   assert.deepEqual([I18N.it['lib.tab.rear'], I18N.en['lib.tab.rear']], ['Moduli', 'Modules']);
-  assert.match(I18N.it['rit.lib.needRear'], new RegExp('«' + I18N.it['rack.face.rear'] + '»'), 'il messaggio «apri il retro» nomina il pulsante com\'e\' (IT)');
-  assert.match(I18N.en['rit.lib.needRear'], new RegExp('«' + I18N.en['rack.face.rear'] + '»'), '…e in inglese');
   assert.match(I18N.it['rit.lib.owner'], /\{name\}/);
   assert.match(I18N.it['rit.lib.full'], /\{name\}.*\{max\}/);
   assert.match(I18N.en['rit.lib.full'], /\{name\}.*\{max\}/);

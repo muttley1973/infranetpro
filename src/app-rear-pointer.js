@@ -107,7 +107,7 @@ export function deleteRearCable(){
 // Canc sul cavo selezionato, prima di ogni altro gestore del tasto (quello di app.js toglie nodi e cavi di rete: sul retro
 // non devono sentirlo). In un campo di testo il tasto è del campo.
 document.addEventListener('keydown', (e) => {
-    if(e.key !== 'Delete' || (!store._rearCable && !store._rearSel) || rackFace() !== 'rear') return;
+    if(e.key !== 'Delete' || (!store._rearCable && !store._rearSel) || (rackFace() !== 'rear' && !store._rearSel)) return;   // un elemento selezionato sul fronte si toglie come sul retro
     if(isTextEditingTarget(document.activeElement) || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if(store._rearSel) deleteRearSelection(); else deleteRearCable();
@@ -115,7 +115,11 @@ document.addEventListener('keydown', (e) => {
 
 /** @returns {boolean} true = il gesto è stato preso qui, il resto del pointerdown non deve girare */
 export function rearPointerDown(e){
-    if(rackFace() !== 'rear') return false;
+    // Sul retro tutto come sempre. Sul fronte i soli gesti sono quelli sugli elementi dichiarati LÌ (si spostano, si selezionano): il resto del clic non è nostro.
+    if(rackFace() !== 'rear'){
+        const onFront = _itemFromEvent(e) || _inletFromEvent(e);
+        if(!onFront || e.button === 2) return false;   // niente cavo di alimentazione dal fronte
+    }
     // L'area di clic del cavo lo seleziona. Un click sinistro altrove deseleziona.
     const onCable = e.target && e.target.closest ? e.target.closest('.power-cable-hit') : null;
     if(e.button === 0 && onCable){

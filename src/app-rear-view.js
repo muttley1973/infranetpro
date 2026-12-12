@@ -61,10 +61,16 @@ const _CARD_MODULES = ['line-card', 'supervisor', 'blank-card'];
 const _isCardModule = (item) => !!item && item.kind === 'module' && _CARD_MODULES.includes(item.type);
 const _isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
-/** Per un apparato con gli slot dichiarati: la fascia del retro dove stanno le schede e quella in basso, dove vanno ingressi e ventole. Altrimenti null. */
-export function rearChassisBand(n){
+// La faccia di un elemento: «front» solo se dichiarata, altrimenti il retro.
+export const faceOf = (o) => (o && o.face === 'front' ? 'front' : 'rear');
+
+/** Per un apparato con gli slot dichiarati: la fascia dove stanno le schede e quella in basso, dove vanno ingressi e ventole di QUELLA faccia. Altrimenti null.
+ *  Sul fronte la fascia c'è solo se ci sono elementi dichiarati lì (altrimenti le schede riempiono tutto, come sempre). */
+export function rearChassisBand(n, face){
+    const f = face === 'front' ? 'front' : 'rear';
     if(!normalizeChassis(n)) return null;
-    const hasRest = normalizeInlets(n).length > 0 || rearItemsIndexed(n).some(r => !_isCardModule(r.item));
+    const hasRest = normalizeInlets(n).some(i => faceOf(i) === f) || rearItemsIndexed(n).some(r => !_isCardModule(r.item) && faceOf(r.item) === f);
+    if(f === 'front') return hasRest ? { cardsPct: 62, y: 0.81 } : null;
     return hasRest ? { cardsPct: 62, y: 0.81 } : { cardsPct: 100, y: 0.5 };
 }
 
@@ -74,9 +80,10 @@ function _inletName(inlet, index){
 }
 
 /** L'interno di un apparato visto da dietro: i suoi ingressi, ciascuno al suo posto. Vuoto se non ne ha dichiarati. */
-export function rearInletsHtml(n, ruPx, band){
-    return normalizeInlets(n).map((inlet, i) => {
-        const p = inletPos(inlet, i);
+export function rearInletsHtml(n, ruPx, band, face){
+    const f = face === 'front' ? 'front' : 'rear';
+    return normalizeInlets(n).map((inlet, i) => ({ inlet, i })).filter(o => faceOf(o.inlet) === f).map(({ inlet, i }, j) => {
+        const p = inletPos(inlet, j);
         if(band && !(_isNum(inlet.x) && _isNum(inlet.y))) p.y = band.y;   // telaio: di partenza stanno nella fascia in basso, sotto le schede
         const mod = inlet.module === true;
         const mm = rearInletMm(inlet), k = pixelsPerMm(ruPx);
@@ -103,10 +110,11 @@ function _itemName(item, nth){
  * in millimetri fra gli ingressi: lib/rear-items.js). Stessa scala degli ingressi. Vuoto se non ne ha dichiarati.
  * `data-pitem="id:i"`: `i` è il posto nell'elenco SCRITTO (`node.rearItems`), perché chi trascina scrive lì.
  */
-export function rearItemsHtml(n, ruPx, sizeU, band){
-    const list = rearItemsIndexed(n).filter(r => !(band && _isCardModule(r.item)));   // con gli slot dichiarati le schede non si ripetono qui
+export function rearItemsHtml(n, ruPx, sizeU, band, face){
+    const f = face === 'front' ? 'front' : 'rear';
+    const list = rearItemsIndexed(n).filter(r => faceOf(r.item) === f && !(band && _isCardModule(r.item)));   // con gli slot dichiarati le schede non si ripetono qui
     if(!list.length) return '';
-    const pos = rearItemPositions(list.map(r => r.item), normalizeInlets(n), sizeU);
+    const pos = rearItemPositions(list.map(r => r.item), normalizeInlets(n).filter(i => faceOf(i) === f), sizeU);
     if(band) list.forEach((r, i) => { if(!(_isNum(r.item.x) && _isNum(r.item.y))) pos[i] = { x: pos[i].x, y: band.y }; });
     const k = pixelsPerMm(ruPx);
     const nth = { console: 0, usb: 0, fan: 0, module: 0, other: 0 };

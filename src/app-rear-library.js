@@ -104,15 +104,14 @@ registerClickActions({
 });
 
 /**
- * Una tessera rilasciata sul rack. Nasce SOLO sul retro di un apparato (la vista Alimentazione): sul fronte non c'è un punto vero
- * dove metterla, e se ne dice il motivo. @returns {boolean} true = il rilascio è stato di una tessera del retro (anche se rifiutato)
+ * Una tessera rilasciata sul rack. Nasce sulla FACCIA che si guarda (fronte o retro di un apparato) e ci resta: la faccia si cambia dalla scheda «Retro».
+ * @returns {boolean} true = il rilascio è stato di una tessera del retro (anche se rifiutato)
  */
 export function rearLibraryDrop(e, token){
     const tk = parseRearToken(token);
     if(!tk) return false;
     store._paletteDragType = '';
     if(isReadOnly()) return true;
-    if(rackFace() !== 'rear'){ _showToast(t('rit.lib.needRear'), 'warn'); return true; }
     const over = document.elementFromPoint(e.clientX, e.clientY);
     const dev = over && over.closest ? over.closest('.rack-device') : null;
     const node = dev ? nodeById(dev.dataset.id) : null;
@@ -124,7 +123,7 @@ export function rearLibraryDrop(e, token){
     const w = dev.clientWidth * sx, h = dev.clientHeight * sy;
     if(!(w > 0 && h > 0)) return true;
     const g = REAR_LIBRARY_GROUPS.find(x => x.kind === tk.kind), mm = g.mm(tk.type), k = pixelsPerMm(rackUPx()) * sx;
-    const res = addRearElement(node.id, tk.kind, tk.type, { fx: (e.clientX - left) / w, fy: (e.clientY - top) / h, wPx: mm.w * k, hPx: mm.h * k, boxW: w, boxH: h });
+    const res = addRearElement(node.id, tk.kind, tk.type, { fx: (e.clientX - left) / w, fy: (e.clientY - top) / h, wPx: mm.w * k, hPx: mm.h * k, boxW: w, boxH: h, face: rackFace() === 'rear' ? 'rear' : 'front' });
     if(!res.ok){
         if(res.reason === 'owner') _showToast(t('rit.lib.owner', { name: res.name || node.name || node.id }), 'warn');
         else if(res.reason === 'full') _showToast(t('rit.lib.full', { name: res.name || node.name || node.id, max: res.max }), 'warn');

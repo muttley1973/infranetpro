@@ -622,12 +622,14 @@ function _renderAllNow(){
                 pts=_pduPowerGridHtml(n,sU)+_pduManagementHtml(n)+_pduAuxiliaryHtml(n)+pduInputHtml(n,rackUPx(),sU);
             } else if(_rear){
                 // Il RETRO: niente porte di rete (stanno sul fronte), solo ciò che la persona dichiara — ingressi di alimentazione, console/USB, ventole.
-                const _band = rearChassisBand(n);
+                const _band = rearChassisBand(n, 'rear');
                 const _rearCards = _band ? '<div class="chassis-rear" style="height:' + Number(_band.cardsPct) + '%">' + chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisRearPortUnit(n, i, slotNo, portNo, media)) + '</div>' : '';
-                pts=_rearCards+rearInletsHtml(n,rackUPx(),_band)+rearItemsHtml(n,rackUPx(),sU,_band);
+                pts=_rearCards+rearInletsHtml(n,rackUPx(),_band,'rear')+rearItemsHtml(n,rackUPx(),sU,_band,'rear');
             } else if(normalizeChassis(n)){
                 // Un TELAIO MODULARE: il frontale sono i suoi slot (schede con porte, supervisor, lastre); le porte sono numerate di seguito.
-                pts=chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisPortUnit(n, i, slotNo, portNo, media));
+                const _frontCards = chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisPortUnit(n, i, slotNo, portNo, media));
+                const _fBand = rearChassisBand(n, 'front');   // elementi dichiarati SUL FRONTE: le schede lasciano una fascia in basso
+                pts = _fBand ? '<div class="chassis-rear" style="height:' + Number(_fBand.cardsPct) + '%">' + _frontCards + '</div>' : _frontCards;
             } else if(pc>0 || _fiberSlotRows(n, pc)){   // (un cassetto composto di sole lastre ha 0 porte ma ha slot da disegnare)
                 const _fpState=_frontPanelState(n, pc);
                 const sharedMediaSlots=new Set(_frontPanelSharedSlots(n, pc));
@@ -833,6 +835,11 @@ function _renderAllNow(){
             // porte generato. Fallback TOTALE al generato se assente.
             let _hasSkin = false;
             if(!_rear && typeof _panelSkinRackHtml==='function'){ const _skin=_panelSkinRackHtml(n); if(_skin){ pts=_skin; _hasSkin=true; } }   // la skin è un frontale: sul retro non c'è
+            // Gli elementi che la persona ha dichiarato SUL FRONTE (alimentatori, ventole, console… di certi telai): si disegnano sopra il frontale, come sul retro.
+            if(!_rear && !_hasSkin && !rendersOutletGrid(n)){
+                const _fb = rearChassisBand(n, 'front');
+                pts += rearInletsHtml(n,rackUPx(),_fb,'front')+rearItemsHtml(n,rackUPx(),sU,_fb,'front');
+            }
             if(_rear) _clsDev += ' rear-face';
             // Con la skin: niente padding/bordo del device → l'artwork riempie tutto
             // il box (in scala 1U) e la cornice la disegna l'SVG stesso.

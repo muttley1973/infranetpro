@@ -19,7 +19,7 @@ test('con gli slot dichiarati le schede del retro non si ripetono come moduli, e
   const vista = leggi('src/app-rear-view.js');
   assert.match(vista, /export function rearChassisBand/);
   assert.match(vista, /_CARD_MODULES = \['line-card', 'supervisor', 'blank-card'\]/, 'le tre famiglie di schede');
-  assert.match(vista, /filter\(r => !\(band && _isCardModule\(r\.item\)\)\)/, 'le schede-modulo si saltano se ci sono gli slot');
+  assert.match(vista, /faceOf\(r\.item\) === f && !\(band && _isCardModule\(r\.item\)\)/, 'le schede-modulo si saltano se ci sono gli slot');
   assert.match(vista, /p\.y = band\.y/, 'gli ingressi di partenza scendono nella fascia');
   assert.match(vista, /pos\[i\] = \{ x: pos\[i\]\.x, y: band\.y \}/, 'e così le voci del retro');
 });
