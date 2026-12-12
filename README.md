@@ -167,6 +167,11 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <em>Dashboard — three standing questions in three columns, every number carrying its <b>provenance</b>. <sub>(Shown in Italian — the whole UI ships in both languages.)</sub></em>
 </p>
 
+<p align="center">
+  <img src="GitHub%20Images/Rack%20front%20and%20rear.png" alt="InfraNet Pro — the same rack seen from the front and from the rear: port LEDs and network cables on the front; hot-swap power supplies, fan trays, chassis cards drawn from the same slots, the input cord of each PDU and the power cables to its outlets on the rear" width="900"><br>
+  <em>The same rack, front and rear. The front carries the port LEDs and the network cables; the rear draws what you declared — power supplies, fans, console and USB ports, the chassis cards (from the same slots) and the input cord of each PDU — with the power cables to the PDU outlets, one colour per PDU. Each element has a <b>Face</b> (rear by default) for chassis that serve a fan or a power supply from the front.</em>
+</p>
+
 | Rack view | Rack detail |
 |:---:|:---:|
 | ![Rack view](GitHub%20Images/Rack.png) | ![Rack detail](GitHub%20Images/Dettaglio%20Rack.png) |
