@@ -2,8 +2,9 @@
 import { t } from './_bridge.js';
 import { store } from './store.js';
 import { escapeHTML, floorNodeEl, normalizePortStatus } from './app-util.js';
-import { nodeById, getNodeDisplayName, markDirty, pushHistory, _showToast, renderCables, getPortNodeId } from './app.js';   // cicli benigni: uso solo a runtime
+import { nodeById, getNodeDisplayName, markDirty, pushHistory, _showToast, renderCables, getPortNodeId, _removeNodeById, logAudit } from './app.js';   // cicli benigni: uso solo a runtime
 import { renderProps } from './app-properties.js';
+import { isReadOnly } from './app-viewer-lock.js';
 import { renderAll } from './app-render-core.js';
 import { TYPES, typeName } from './app-types.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
@@ -46,6 +47,17 @@ function removeFromShelf(nodeId) {
     if (!n || !n.shelfId) return;
     pushHistory();
     delete n.shelfId;
+    markDirty(); renderAll(); renderProps();
+}
+
+// Elimina l'apparato (non solo lo toglie dal ripiano): lo stesso gesto del tasto Canc, con annulla e voce nel registro.
+function deleteFromShelf(nodeId) {
+    const n = nodeById(nodeId);
+    if (!n || isReadOnly()) return;
+    pushHistory();
+    logAudit('device-remove', { target: _name(n) || n.id, summary: (TYPES[n.type] && TYPES[n.type].name) || n.type });
+    _removeNodeById(n.id);
+    if (store.selId === n.id) { store.selId = null; store.selType = null; }
     markDirty(); renderAll(); renderProps();
 }
 
@@ -179,7 +191,7 @@ function _rowHtml(n) {
     const first = [typeName(n.type), n.ip, [n.brand, n.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
     const cable = _cabledTo(n);
     const second = [n.mac, cable ? t('shelf.cabledTo', { port: cable }) : ''].filter(Boolean).join(' · ');
-    return `<div class="shelf-row"><button type="button" class="shelf-tile shelf-card" data-act="shelf-select" data-nid="${escapeHTML(n.id)}"><i class="fas ${escapeHTML(icon)} icon"></i><span class="shelf-card-text"><strong>${escapeHTML(_name(n))}</strong><small>${escapeHTML(first)}</small><small>${escapeHTML(second)}</small></span></button><button type="button" class="toolbar-btn" data-act="shelf-remove" data-nid="${escapeHTML(n.id)}" data-tip="${escapeHTML(t('shelf.remove'))}"><i class="fas fa-xmark"></i></button></div>`;
+    return `<div class="shelf-row"><button type="button" class="shelf-tile shelf-card" data-act="shelf-select" data-nid="${escapeHTML(n.id)}"><i class="fas ${escapeHTML(icon)} icon"></i><span class="shelf-card-text"><strong>${escapeHTML(_name(n))}</strong><small>${escapeHTML(first)}</small><small>${escapeHTML(second)}</small></span></button><button type="button" class="toolbar-btn" data-act="shelf-remove" data-nid="${escapeHTML(n.id)}" data-tip="${escapeHTML(t('shelf.removeTip'))}" aria-label="${escapeHTML(t('shelf.remove'))}"><i class="fas fa-arrow-right-from-bracket"></i></button><button type="button" class="toolbar-btn" data-act="shelf-delete" data-nid="${escapeHTML(n.id)}" data-tip="${escapeHTML(t('common.delete'))}" aria-label="${escapeHTML(t('common.delete'))}" style="color:var(--fault-color)"><i class="fas fa-trash-alt"></i></button></div>`;
 }
 
 function _optionHtml(n) {
@@ -207,6 +219,7 @@ export function shelfGuestHtml(n) {
 registerClickActions({
     'shelf-select': (el) => { store.selType = 'node'; store.selId = el.dataset.nid; renderAll(); renderProps(); },
     'shelf-remove': (el) => removeFromShelf(el.dataset.nid),
+    'shelf-delete': (el) => deleteFromShelf(el.dataset.nid),
     'shelf-toggle': (el) => {
         const rack = store.state.racks.find((r) => r.id === el.dataset.rack);
         if (!rack) return;
