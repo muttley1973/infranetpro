@@ -149,7 +149,6 @@ registerClickActions({
 /** Costruisce la fisarmonica "Rete & Accesso" (Hostname/IP/Mgmt/MAC)
  *  usata uniformemente da rack e floor.
  *  Opzioni:
- *    - includeHostname (bool, default true)
  *    - ipPlaceholder   (string, default '192.168...')
  *    - showMac         (bool, default true)
  *    - macLabel        (string, default 'MAC address')
@@ -408,7 +407,6 @@ export function _buildPatchPanelPreview(n){
 
 export function _buildNetAccessHtml(n, d, opts){
     opts = opts || {};
-    const includeHostname  = opts.includeHostname !== false;
     const ipPlaceholder    = opts.ipPlaceholder || '192.168...';
     const showMac          = opts.showMac !== false && (d.isActive || d.hasIP);
     const macLabel         = opts.macLabel || 'MAC address';
@@ -478,7 +476,7 @@ export function _buildNetAccessHtml(n, d, opts){
         : '';
     return `<details class="props-collapsible" ${_propsSectionIsOpen('network-access')?'open':''} data-toggle="props-section" data-section="network-access"><summary class="props-collapsible-head"><span><i class="fas fa-link"></i> ${t('sec.netAccess')}</span>${_previewHtml}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
         ${_stackHint}
-        ${includeHostname ? `<div class="prop-group"><label>Hostname</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.hostname||'')}" placeholder="${escapeHTML(d.brand||'')}" ${_ro} data-change="node-field-manual" data-field="hostname">${_ro?'':_lockBtn('hostname',!!n.hostnameManual)}${_ro?'':nettoolButtonHtml(n,'dns')}</div>${_ro?'':nettoolResultHtml(n,'dns')}</div>` : ''}
+        <div class="prop-group"><label>Hostname</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.hostname||'')}" placeholder="${escapeHTML(d.brand||'')}" ${_ro} data-change="node-field-manual" data-field="hostname">${_ro?'':_lockBtn('hostname',!!n.hostnameManual)}${_ro?'':nettoolButtonHtml(n,'dns')}</div>${_ro?'':nettoolResultHtml(n,'dns')}</div>
         <div class="prop-group"><label>${t('net.ip')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip||'')}" placeholder="${escapeHTML(ipPlaceholder)}" ${_ro} data-change="node-field-manual" data-field="ip">${_ro?'':_lockBtn('ip',!!n.ipManual)}${pingButtonHtml(n)}</div>${pingResultHtml(n)}</div>
         <div class="prop-group"><label>${t('net.ip6')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip6||'')}" placeholder="2001:db8::1" ${_ro} data-change="node-ip6">${_ro?'':_lockBtn('ip6',!!n.ip6Manual)}</div>${n.ip6Real?`<div style="font-size:0.78rem;color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('net.ip6.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('net.ip6.drift'))}: <span style="font-family:monospace">${escapeHTML(n.ip6Real)}</span></div>`:''}</div>
         ${_mgmtRow(n.mgmtUrl||'', n.ip||'', n.id)}

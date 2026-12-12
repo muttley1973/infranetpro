@@ -826,7 +826,7 @@ export function _nodeDeviceChainHtml(n, d){
     let _floorNet = '';
             if(n.type==='ap'){
                 h+=`<div class="prop-group"><label>${t('f.apId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="AP-01" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false, macLabel:'MAC / BSSID'}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {macLabel:'MAC / BSSID'}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-ap')?'open':''} data-toggle="props-section" data-section="device-ap"><summary class="props-collapsible-head"><span><i class="fas fa-wifi"></i> ${t('dev.ap')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <!-- Config Wi-Fi (SSID/banda/canale/standard/sicurezza/VLAN) unificata
                          con il router: vive nella fisarmonica WIRELESS (interfacce radio
@@ -866,7 +866,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='webcam'){
                 h+=`<div class="prop-group"><label>${t('f.cameraId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="CAM-01" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false, macLabel:'MAC'}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {macLabel:'MAC'}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-webcam')?'open':''} data-toggle="props-section" data-section="device-webcam"><summary class="props-collapsible-head"><span><i class="fas fa-video"></i> ${t('dev.webcam')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('f.mounting')}</label><select data-change="update-n" data-nfield="mountType" data-ncoerce="stropt">
                         <option value="" ${selected(n.mountType||'','')}>${t('o.notDeclared')}</option>
@@ -912,7 +912,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='printer'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="PRN-01" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-printer')?'open':''} data-toggle="props-section" data-section="device-printer"><summary class="props-collapsible-head"><span><i class="fas fa-print"></i> ${t('dev.printer')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><input value="${escapeHTML(n.brand||'')}" placeholder="HP, Canon, Epson, Ricoh…" data-change="update-n" data-nfield="brand"></div>
                     <div class="prop-group"><label>${t('field.model')}</label><input value="${escapeHTML(n.model||'')}" placeholder="LaserJet Pro M404dn…" data-change="update-n" data-nfield="model"></div>
@@ -936,7 +936,7 @@ export function _nodeDeviceChainHtml(n, d){
             if(n.type==='voip'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="TEL-01" data-change="floor-id"></div>
                     <div class="prop-group"><label>${t('f.extNumber')}</label><input value="${escapeHTML(n.extension||'')}" placeholder="201" data-change="update-n" data-nfield="extension"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-voip')?'open':''} data-toggle="props-section" data-section="device-voip"><summary class="props-collapsible-head"><span><i class="fas fa-phone"></i> ${t('dev.voip')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><select data-change="update-n" data-nfield="brand" data-ncoerce="stropt">
                         <option value=""            ${selected(n.brand||'','')}>${t('common.unspecifiedM')}</option>
@@ -977,7 +977,7 @@ export function _nodeDeviceChainHtml(n, d){
             if(n.type==='badgereader'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="BADGE-01" data-change="floor-id"></div>
                     <div class="prop-group"><label>${t('f.zonePort')}</label><input value="${escapeHTML(n.zone||'')}" placeholder="${t('pnl.dev.phZoneExample')}" data-change="update-n" data-nfield="zone"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-badgereader')?'open':''} data-toggle="props-section" data-section="device-badgereader"><summary class="props-collapsible-head"><span><i class="fas fa-id-card"></i> ${t('dev.badgereader')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><select data-change="update-n" data-nfield="brand" data-ncoerce="stropt">
                         <option value=""        ${selected(n.brand||'','')}>${t('common.unspecifiedM')}</option>
@@ -1018,7 +1018,7 @@ export function _nodeDeviceChainHtml(n, d){
             if(n.type==='pc'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="PC-MARIO, WS-01" data-change="floor-id"></div>
                     <div class="prop-group"><label>${t('f.assignedUser')}</label><input value="${escapeHTML(n.assignedUser||'')}" placeholder="Mario Rossi" data-change="update-n" data-nfield="assignedUser"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-pc')?'open':''} data-toggle="props-section" data-section="device-pc"><summary class="props-collapsible-head"><span><i class="fas fa-desktop"></i> ${t('dev.pc')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><select data-change="update-n" data-nfield="brand" data-ncoerce="stropt">
                         <option value=""        ${selected(n.brand||'','')}>${t('common.unspecifiedM')}</option>
@@ -1056,7 +1056,7 @@ export function _nodeDeviceChainHtml(n, d){
             if(n.type==='mobile'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="PHONE-MARIO, IPAD-01" data-change="floor-id"></div>
                     <div class="prop-group"><label>${t('f.assignedUser')}</label><input value="${escapeHTML(n.assignedUser||'')}" placeholder="Mario Rossi" data-change="update-n" data-nfield="assignedUser"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false, ipPlaceholder:'192.168... (se IP)'}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {ipPlaceholder:'192.168... (se IP)'}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-mobile')?'open':''} data-toggle="props-section" data-section="device-mobile"><summary class="props-collapsible-head"><span><i class="fas ${escapeHTML(d.icon)}"></i> ${t('dev.mobile')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('f.formFactor')}</label><select data-change="update-n" data-nfield="formFactor" data-ncoerce="stropt">
                         <option value="" ${selected(n.formFactor||'','')}>${t('o.notDeclared')}</option>
@@ -1108,7 +1108,7 @@ export function _nodeDeviceChainHtml(n, d){
             if(n.type==='nasdesktop'){
                 const protos = Array.isArray(n.nasProtocols) ? n.nasProtocols : [];
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="NAS-01, DS920+" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-nasdesktop')?'open':''} data-toggle="props-section" data-section="device-nasdesktop"><summary class="props-collapsible-head"><span><i class="fas fa-hard-drive"></i> ${t('dev.nasdesktop')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     ${_buildInventoryFieldsHtml(n, d)}
                     <div class="prop-group"><label>${t('f.swPlatform')}</label><select data-change="update-n" data-nfield="nasPlatform" data-ncoerce="stropt">
@@ -1142,7 +1142,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='iot'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="IOT-01, SENSOR-TEMP-A" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false, ipPlaceholder:'192.168... (se IP)'}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {ipPlaceholder:'192.168... (se IP)'}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-iot')?'open':''} data-toggle="props-section" data-section="device-iot"><summary class="props-collapsible-head"><span><i class="fas fa-microchip"></i> ${t('dev.iot')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('f.deviceType')}</label><select data-change="update-n" data-nfield="iotType" data-ncoerce="stropt">
                         <option value="" ${selected(n.iotType||'','')}>${t('o.notDeclared')}</option>
@@ -1177,7 +1177,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='projector'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="${t('pnl.dev.phProjName')}" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-projector')?'open':''} data-toggle="props-section" data-section="device-projector"><summary class="props-collapsible-head"><span><i class="fas fa-chalkboard"></i> ${t('dev.projector')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><select data-change="update-n" data-nfield="brand" data-ncoerce="stropt">
                         <option value=""         ${selected(n.brand||'','')}>${t('common.unspecifiedM')}</option>
@@ -1420,7 +1420,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='doorctrl'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="DOOR-ENTR-01, ACL-PIANO2" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-doorctrl')?'open':''} data-toggle="props-section" data-section="device-doorctrl"><summary class="props-collapsible-head"><span><i class="fas fa-door-open"></i> ${t('dev.doorctrl')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('f.platform')}</label><select data-change="update-n" data-nfield="doorPlatform" data-ncoerce="stropt">
                         <option value=""           ${selected(n.doorPlatform||'','')}>${t('common.unspecifiedM')}</option>
@@ -1476,7 +1476,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='tv'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="TV-SALA-A, DISPLAY-01" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-tv')?'open':''} data-toggle="props-section" data-section="device-tv"><summary class="props-collapsible-head"><span><i class="fas fa-tv"></i> ${t('dev.tv')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('f.usage')}</label><select data-change="update-n" data-nfield="tvUsage" data-ncoerce="stropt">
                         <option value="" ${selected(n.tvUsage||'','')}>${t('o.notDeclared')}</option>
@@ -1521,7 +1521,7 @@ export function _nodeDeviceChainHtml(n, d){
             if(n.type==='customfloor'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="Endpoint-01" data-change="floor-id"></div>
                     <div class="prop-group"><label>${t('f.category')}</label><input value="${escapeHTML(n.customCategory||'')}" placeholder="${t('pnl.dev.phCustomCatFloor')}" data-change="update-n" data-nfield="customCategory"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-customfloor')?'open':''} data-toggle="props-section" data-section="device-customfloor"><summary class="props-collapsible-head"><span><i class="fas fa-cube"></i> ${t('dev.customfloor')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><input value="${escapeHTML(n.brand||'')}" placeholder="NVIDIA, Google, Sony, custom..." data-change="update-n" data-nfield="brand"></div>
                     <div class="prop-group"><label>${t('field.model')}</label><input value="${escapeHTML(n.model||'')}" placeholder="Shield TV, Chromecast, appliance..." data-change="update-n" data-nfield="model"></div>
@@ -1677,7 +1677,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='homelab' && typeof _hvPanelHtml === 'function'){
                 h += `<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="homelab-01" data-change="floor-id"></div>
-                    ${(_floorNet = _buildNetAccessHtml(n, d, {includeHostname:false}), '')}
+                    ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     ${_hvPanelHtml(n, d)}`;
             }
             if(n.type==='nas'){
