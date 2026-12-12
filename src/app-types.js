@@ -43,6 +43,9 @@ export const TYPES = {
     blankpanel:  { isRack:true,  isPassive:true,  name:'Pannello vuoto',     icon:'fa-table-cells-large', sizeU:1, ports:0,  brand:''          },
     cablemanager:{ isRack:true,  isPassive:true,  name:'Passacavo',          icon:'fa-grip-lines',    sizeU:1, ports:0,  brand:''          },
     // Ripiano: passivo; sopra ci stanno apparati che restano nodi della planimetria (lib/shelf.js).
+    // Elemento passivo generico: tutto cio' che sta in un rack senza corrente ne' indirizzo e non ha un tipo suo (una griglia di ventilazione, uno splitter,
+    // un organizzatore, un pannello su misura). Nome, altezza in U e categoria li dichiara chi lo mette; porte 0 (si possono aggiungere dal pannello).
+    custompassive:{ isRack:true, isPassive:true,  name:'Elemento passivo generico', icon:'fa-box',      sizeU:1, ports:0,  brand:''          },
     shelf:       { isRack:true,  isPassive:true,  name:'Ripiano',            icon:'fa-minus',         sizeU:1, ports:0,  brand:''          },
     // ── Rack attivi ───────────────────────────────────────────────────────────
     // ⚠️ Su questi l'indirizzo IP e' IMPLICITO e il flag `hasIP` NON c'e': marca
@@ -123,6 +126,7 @@ const NODE_ID_PREFIX = {
     fiberdrawer: 'fd',
     blankpanel: 'bp',
     cablemanager: 'cm',
+    custompassive: 'pas',
     shelf: 'shf',
     switch: 'sw',
     router: 'rt',

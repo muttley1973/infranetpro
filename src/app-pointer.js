@@ -345,6 +345,14 @@ function handleDrop(e,zone){
             n.brand='';
             n.ports=0;
         }
+        if(t==='custompassive'){
+            // Il numero segue il PIU' ALTO gia' assegnato, non il conteggio: cancellandone uno il conteggio scende e il successivo rinasceva col nome di un altro.
+            const max=store.state.nodes.reduce((m,x)=>x.type==='custompassive' ? Math.max(m, parseInt(String(x.name||'').replace(/^PAS-/,''),10)||0) : m, 0);
+            n.name='PAS-'+String(max+1).padStart(2,'0');
+            n.brand='';
+            n.ports=0;
+            spec.customCategory='';
+        }
         if(t==='customrack'){
             const c=store.state.nodes.filter(x=>x.type==='customrack').length+1;
             n.name='DEV-'+c.toString().padStart(2,'0');

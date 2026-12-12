@@ -666,6 +666,7 @@ const _SVG_DEV = {
     blankpanel:{ ab:'BLK', fa:0xF009 }, // fa-table-cells-large
     cablemanager:{ ab:'CM', fa:0xF7A4 }, // fa-grip-lines
     shelf:{ ab:'SH', fa:0xF068 }, // fa-minus
+    custompassive:{ ab:'PAS', fa:0xF466 }, // fa-box
     ups:      { ab:'UPS', fa:0xF5DF }, // fa-car-battery
     kvm:        { ab:'KVM', fa:0xF11C }, // fa-keyboard
     pdu:        { ab:'PDU', fa:0xF1E6 }, // fa-plug

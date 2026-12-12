@@ -1532,8 +1532,8 @@ export function _nodeDeviceChainHtml(n, d){
                         <option value="both"     ${selected(n.connection,'both')}>${t('o.wiredWifi')}</option>
                     </select></div>                </div></details>`;
             }
-            if(n.type==='customrack'){
-                _devSpecHtml+=`<details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-customrack')?'open':''} data-toggle="props-section" data-section="device-customrack"><summary class="props-collapsible-head"><span><i class="fas fa-cube"></i> ${t('dev.customrack')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
+            if(n.type==='customrack' || n.type==='custompassive'){
+                _devSpecHtml+=`<details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-customrack')?'open':''} data-toggle="props-section" data-section="device-customrack"><summary class="props-collapsible-head"><span><i class="fas ${n.type==='custompassive'?'fa-box':'fa-cube'}"></i> ${t(n.type==='custompassive'?'dev.custompassive':'dev.customrack')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     ${_buildInventoryFieldsHtml(n, d)}
                     <div class="prop-group"><label>${t('f.category')}</label><input value="${escapeHTML(n.customCategory||'')}" placeholder="${t('pnl.dev.phCustomCatRack')}" data-change="update-n" data-nfield="customCategory"></div>
                     <div class="prop-group"><label>${t('field.brand')}</label><input value="${escapeHTML(n.brand||'')}" placeholder="${t('pnl.dev.phVendorMaker')}" data-change="update-n" data-nfield="brand"></div>

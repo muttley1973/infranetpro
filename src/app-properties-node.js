@@ -937,7 +937,8 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 }
 
                 // ---- Rete & Accesso ----
-                if(!isRackFiller){
+                // L'elemento passivo generico non ha ne' IP ne' MAC: niente sezione di rete (come per i tappi del rack).
+                if(!isRackFiller && n.type!=='custompassive'){
                     if(isPatchLike(n)){
                         // Pannello passivo (patch panel, cassetto ottico): solo hostname, niente IP/Mgmt/MAC
                         _networkAccessHtml = `<details class="props-collapsible" ${_propsSectionIsOpen('network-access')?'open':''} data-toggle="props-section" data-section="network-access"><summary class="props-collapsible-head"><span><i class="fas fa-link"></i> ${t('sec.netAccess')}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
