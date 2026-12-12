@@ -83,7 +83,7 @@ function _dnsLines(n, j){
     if(j.ptrCode === 'ptr-match') out.push({ text: t('nt.ptrMatch', { names }), tone: 'ok' });
     else if(j.ptrCode === 'ptr-differs') out.push({ text: t('nt.ptrDiffers', { names, host }), tone: 'bad' });
     else if(j.ptrCode === 'no-hostname') out.push({ text: t('nt.ptrNoHost', { names }), tone: '' });
-    else out.push({ text: t('nt.ptrNone', { ip }), tone: 'warn' });
+    else out.push({ text: t('nt.ptrNone', { ip }), tone: '' });
     if(j.fwdCode === 'fwd-match') out.push({ text: t('nt.fwdMatch', { host, ip }), tone: 'ok' });
     else if(j.fwdCode === 'fwd-differs') out.push({ text: t('nt.fwdDiffers', { host, addrs: j.fwd.slice(0, 4).join(', ') + (j.fwd.length > 4 ? ` (+${j.fwd.length - 4})` : ''), ip }), tone: 'bad' });
     else if(j.fwdCode === 'fwd-none') out.push({ text: t('nt.fwdNone', { host }), tone: 'bad' });

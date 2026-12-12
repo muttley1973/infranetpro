@@ -721,7 +721,7 @@
 .ping-btn { flex:0 0 auto; display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border:1px solid var(--panel-border); border-radius:var(--radius-sm); background:var(--surface-2); color:var(--text-main); font:inherit; font-size:var(--fs-xs); cursor:pointer; }
 .ping-btn:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
 .ping-btn:disabled { opacity:.5; cursor:default; }
-.ping-result { min-height:0; margin-top:4px; font-size:var(--fs-xs); color:var(--text-muted); }
+.ping-result { min-height:0; margin-top:4px; font-size:var(--fs-sm); color:var(--text-muted); }
 .ping-result:empty { display:none; }
 .ping-result.ok { color:var(--active-color); }
 .ping-result.bad { color:var(--fault-color); }
