@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="6,190 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C190%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="6,220 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C220%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -35,7 +35,7 @@
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>87 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>89 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -104,6 +104,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 > - A cabinet with a front and a rear, drawn with its power inlets, console and USB ports, fans and modules; modular chassis with slots; what is inside an SFP cage; and a **shelf** for whatever lives in the cabinet but is drawn on the floor plan.
 > - Readings and cables checked against a live network: six defects found and fixed, and a Verify that calls the devices that rarely talk while it reads the switches.
 > - NetBox brings in power inlets and cables, console ports and fibre panels; Wi-Fi clients come from the access point or controller.
+> - **Network tools by hand on a device:** right-click for Ping, **Ping ×10** (loss, jitter) and **Traceroute**, all in one card beside the device; **DNS** next to the hostname and **Who answers** next to the MAC (duplicate IP, replaced device). Discover gets a **ping-only** scan, and the rack a **generic passive element**.
 >
 > Earlier:
 > - **v2.18.1** — switches, servers and power devices read better, and Discover recognises far more of them.
@@ -123,7 +124,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 87 pages in Italian, 87 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 87 pages in Italian, 89 in English.</sub>
 </p>
 
 <p align="center">
@@ -560,8 +561,8 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **760** of them.
-- `npm test` runs the full regression suite (currently **6,190 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
+- `npm run check` parses every JS source of the product — **774** of them.
+- `npm test` runs the full regression suite (currently **6,220 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.

@@ -5238,6 +5238,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal(await p.locator('.rear-item.selected').count(), 0, 'Esc deseleziona');
         assert.equal(JSON.stringify((await nodo('srv1')).rearItems), prima, 'senza scrivere');
         // riselezionata: nessun pulsante rosso sul disegno, si toglie solo con Canc (o col cestino della scheda)
+        // ⚠️ Due clic sullo STESSO elemento entro 450 ms sono un doppio clic (apre la scheda e porta in primo piano Proprieta', nascondendo il rack):
+        // qui il secondo e' un clic NUOVO, non la meta' di un doppio, quindi si aspetta di piu' della finestra.
+        await p.waitForTimeout(600);
         await p.mouse.click(usb.x + usb.width / 2, usb.y + usb.height / 2); await p.waitForTimeout(200);
         assert.equal(await p.locator('.rear-x').count(), 0, 'nessun pulsante rosso sul disegno');
         await p.keyboard.press('Delete'); await p.waitForTimeout(300);

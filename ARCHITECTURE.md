@@ -756,6 +756,20 @@ lib/rack-pair.js       A cabinet with TWO LAYERS: the devices mounted at the fro
                        real racks, tied by ONE field on the rear rack (`rearOf` = the front rack's id; the other side is
                        derived). A tie that does not hold (front gone, a chain, two rears for one front) just means two
                        racks again. Pairs a NetBox import wrote before the tie existed (`nb-rack-N` / `nb-rack-N-rear`).
+lib/net-tools.js       The pure parts of the by-hand network tools (no network, no process): `pingStats` (loss, min / avg / max, and the jitter between
+                       CONSECUTIVE replies — a lost packet in the middle is not jumped over), `parseTraceroute` (one hop per line from
+                       `tracert` or `traceroute` in any language: it reads the shape «number … address … times», not the words),
+                       `traceReached` (the last hop is the target, compared by KEY) and `dnsVerdict` (the name of an address against the
+                       declared hostname by SHORT name, and the hostname's addresses against the IP by key). A time the system did not
+                       give is `null`, never 0.
+server/routes/nettools.js  `/api/net/ping` (up to 20 sequential pings), `/api/net/trace` (spawns `tracert` / `traceroute`, 50 s cap, says
+                       `tool-missing` when the program is not there) and `/api/net/dns` (PTR and forward lookup, 4 s each, hostname validated).
+                       Admin only, ONE target at a time, targets through `scan-target.js`; they write nothing.
+src/app-ping.js        The single Ping: the button next to the IP, its result line, and the right-click menu on a device body (rack and floor
+                       plan; not on ports, not on the rear, not in text fields). The last outcome is kept in memory by node id — a
+                       measurement of that moment, never saved in the project.
+src/app-nettools.js    The other tools: the result CARD (Ping, Ping ×10, Traceroute — one card for all, placed beside the tested tile and
+                       re-placed when the content changes size) and the lines under the Hostname (DNS) and MAC (Who answers) fields.
 lib/shelf.js           The rack SHELF: which floor-plan devices sit on it. A shelf is a passive rack element (`type: 'shelf'`, any height up to
                        the rack's) and holds REFERENCES, not copies: the device stays the floor node with its own addresses, ports and
                        cables, and says where it sits with ONE field, `node.shelfId`. A `shelfId` that leads to no shelf (deleted) reads as
@@ -2338,7 +2352,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,190 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,220 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -3105,6 +3119,16 @@ is named (LC as `lc-duplex` with one connector per port; MPO and mixed panels ar
 fibres). Alongside, a scan now stores the services it found on a node (`node.identityServices`, classified as a measurement), and the
 «Detected identity» box in the panel shows them next to badges for what the device has — SNMP, LAG, trunk — each a button that opens the
 integration section, the LAG section or the first trunk port.
+
+### The by-hand network tools: measurements of a moment, one target, admin only
+
+`/api/reachability` now returns `ms` for each address, read from the reply line of `ping` (the line with the TTL: the summary lines are
+another thing) in any language, and `msLess` when the system only says «<1 ms», which is a ceiling. By TCP the time is the connection time
+and the label says so («via port 443»); by ARP alone there is none. A server older than the page does not send the field, so the page shows
+no time. The tools are one target at a time and on request, with short deadlines, because a traceroute sends probes in bursts and a ping ×10
+sends ten: they are hand tools, not monitoring (a decided no). The right-click menu is a capture-phase `contextmenu` listener that
+leaves ports, the rear view and text fields alone; and every global listener of these modules sits behind a guard, because the test DOM has
+no `addEventListener` on the document or the window.
 
 ### Undo: the snapshot is taken before the change
 

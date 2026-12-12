@@ -137,6 +137,14 @@ Legend: ✅ verified on real hardware · 🧪 covered by a replay fixture ·
   the devices that still have no cable **while** it reads the tables (`POST /api/wake`), and a cable, once drawn, stays when the device goes quiet.
   The same switch's interface counters count only what its CPU sees, not the traffic the chip forwards.
 
+- **The output of `ping` and `tracert` / `traceroute` is read by shape, not by words.** The by-hand tools read the response time from the reply
+  line of `ping` (the one with the TTL) — `time=0.35 ms` (Linux, macOS), `time<1ms` and `time=2ms` (Windows), `durata=2ms` (Windows in Italian);
+  `<1ms` is a ceiling and shown as such. The traceroute is read as «number … address … times» per hop: `tracert` (Windows) prints three probes per
+  hop, `traceroute -q 1` (Linux, macOS) one, and a hop that does not answer is `* * *` / «Request timed out» / «Richiesta scaduta» in any case.
+  Measured on Windows 10 (Italian, code page 850) and on the corpus of captured outputs in `test/net-tools.test.js`; a computer without
+  `traceroute` (a minimal container) is reported as «tool missing», not as an unreachable target. When ICMP is filtered, «Ping» falls back to the
+  ports 80, 443, 22, 23 and then to the ARP table, and says which one answered: the time then is the connection time, or there is none.
+
 ## Growing the corpus
 
 **Capture your own device** (any host you can reach):

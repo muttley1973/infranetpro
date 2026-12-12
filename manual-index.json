@@ -3,7 +3,7 @@
   "manual": "2.19.0",
   "pages": {
     "it": 87,
-    "en": 87
+    "en": 89
   },
   "chapters": {
     "installazione": {
@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "280aa56809",
+      "stamp": "3627defe50",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -50,7 +50,7 @@
     },
     "dispositivi": {
       "num": 4,
-      "stamp": "70e7225982",
+      "stamp": "80d6aa4c78",
       "it": {
         "title": "Tipi di dispositivi",
         "desc": "Oltre 30 tipi pronti, divisi tra apparati da rack ed endpoint da planimetria.",
@@ -73,7 +73,7 @@
       "en": {
         "title": "The floor plan",
         "desc": "Set the physical scene: import the building plan, position devices, create rooms.",
-        "page": 16
+        "page": 17
       }
     },
     "rack": {
@@ -87,7 +87,7 @@
       "en": {
         "title": "The rack",
         "desc": "The realistic 19″ cabinet front: units, ports, available capacity, gateway.",
-        "page": 20
+        "page": 21
       }
     },
     "cavi": {
@@ -101,7 +101,7 @@
       "en": {
         "title": "Cables, connections and wireless",
         "desc": "Clear connections at a glance, the cable editor, the complete physical path and Wi-Fi \"wave\" associations.",
-        "page": 24
+        "page": 25
       }
     },
     "vlan": {
@@ -115,7 +115,7 @@
       "en": {
         "title": "Networks, VLANs and colours",
         "desc": "One colour per VLAN: cables colour themselves automatically and the network is readable at a glance.",
-        "page": 30
+        "page": 31
       }
     },
     "stato-porte": {
@@ -129,12 +129,12 @@
       "en": {
         "title": "Port states and presence",
         "desc": "LEDs, the SNMP stripe and the dimming of devices that have disappeared from the network.",
-        "page": 34
+        "page": 35
       }
     },
     "snmp": {
       "num": 10,
-      "stamp": "8aa0b58739",
+      "stamp": "b491b9e103",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -143,7 +143,7 @@
       "en": {
         "title": "SNMP: discovery and synchronisation",
         "desc": "Letting the network speak for itself — with SNMP v1, v2c and v3, even without credentials on the first pass.",
-        "page": 38
+        "page": 39
       }
     },
     "topologia": {
@@ -157,7 +157,7 @@
       "en": {
         "title": "Automatic topology",
         "desc": "The L1/L2 cross-check: the app draws discovered neighbours and proposes cables to create.",
-        "page": 46
+        "page": 48
       }
     },
     "flusso": {
@@ -171,7 +171,7 @@
       "en": {
         "title": "The workflow",
         "desc": "Not a straight line, but a maintenance loop : discover, document, verify.",
-        "page": 48
+        "page": 50
       }
     },
     "assistente": {
@@ -185,7 +185,7 @@
       "en": {
         "title": "AI assistant (advisory)",
         "desc": "Query your documented network in plain language — your data stays yours.",
-        "page": 50
+        "page": 52
       }
     },
     "verifica": {
@@ -199,7 +199,7 @@
       "en": {
         "title": "Documentation check (Drift)",
         "desc": "Stop hoping the doc is right: the app tells you exactly where it is not.",
-        "page": 53
+        "page": 55
       }
     },
     "dashboard": {
@@ -213,7 +213,7 @@
       "en": {
         "title": "Dashboard (summary view)",
         "desc": "Three questions, one screen: what's missing, what no longer matches, how much room is left.",
-        "page": 57
+        "page": 59
       }
     },
     "api": {
@@ -227,7 +227,7 @@
       "en": {
         "title": "REST API and automation (Ansible)",
         "desc": "Let other tools read your documentation — read-only, with a token.",
-        "page": 63
+        "page": 65
       }
     },
     "storia": {
@@ -241,7 +241,7 @@
       "en": {
         "title": "Change history",
         "desc": "Who changed what, and when. An append-only log that survives Undo.",
-        "page": 65
+        "page": 67
       }
     },
     "time-machine": {
@@ -255,7 +255,7 @@
       "en": {
         "title": "Time Machine: how the network was",
         "desc": "Scroll through time and see the project as it was: a snapshot on every Save, the differences field by field, and a way back to now that loses nothing.",
-        "page": 67
+        "page": 69
       }
     },
     "export": {
@@ -269,12 +269,12 @@
       "en": {
         "title": "Export, labels and Dossier",
         "desc": "Getting documentation out of the app: SVG floor plan, cable labels, handover dossier.",
-        "page": 70
+        "page": 72
       }
     },
     "netbox": {
       "num": 20,
-      "stamp": "c3bb1b6c04",
+      "stamp": "712bf105fc",
       "it": {
         "title": "Importazione DCIM/IPAM (NetBox)",
         "desc": "Costruire un nuovo progetto InfraNet a partire da un NetBox già esistente, in sola lettura e senza sorprese.",
@@ -283,7 +283,7 @@
       "en": {
         "title": "DCIM / IPAM import (NetBox)",
         "desc": "Build a new InfraNet project from an existing NetBox — read-only, and with no surprises.",
-        "page": 74
+        "page": 76
       }
     },
     "catalogo": {
@@ -297,7 +297,7 @@
       "en": {
         "title": "Hardware catalog, PDU and combo ports",
         "desc": "Give every device its real ports — power outlets included — without inventing them.",
-        "page": 80
+        "page": 82
       }
     },
     "multisito": {
@@ -311,7 +311,7 @@
       "en": {
         "title": "Sites and links (multi-site)",
         "desc": "The floor above the project: the company's sites, their WAN lines and the links that hold them together.",
-        "page": 83
+        "page": 85
       }
     },
     "bilingue": {
@@ -325,7 +325,7 @@
       "en": {
         "title": "Bilingual IT / EN",
         "desc": "Interface in Italian or English, with networking terms always kept in their original form.",
-        "page": 87
+        "page": 89
       }
     }
   }
