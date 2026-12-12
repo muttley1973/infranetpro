@@ -48,7 +48,7 @@ const _BOT = 820;     // Y limite inferiore (A4 841.89)
 const _RL = {
   it: {
     'title.inventory': 'Inventario Cavi', 'title.asbuilt': 'Tracciato cablaggio (As-Built)',
-    'title.racks': 'Vista rack', 'title.ports': 'Assegnazione porte', 'title.vlans': 'Sommario VLAN',
+    'title.racks': 'Vista rack', 'title.racksRear': 'Vista rack \u2014 retro', 'title.ports': 'Assegnazione porte', 'title.vlans': 'Sommario VLAN',
     'title.topology': 'Topologia LLDP/CDP', 'title.assets': 'Registro asset',
     'title.changelog': 'Storia modifiche', 'title.spare': 'Porte libere', 'title.floorplan': 'Planimetria',
     'title.vms': 'Macchine virtuali',
@@ -183,7 +183,7 @@ const _RL = {
   },
   en: {
     'title.inventory': 'Cable inventory', 'title.asbuilt': 'Cabling route (As-Built)',
-    'title.racks': 'Rack view', 'title.ports': 'Port assignment', 'title.vlans': 'VLAN summary',
+    'title.racks': 'Rack view', 'title.racksRear': 'Rack view \u2014 rear', 'title.ports': 'Port assignment', 'title.vlans': 'VLAN summary',
     'title.topology': 'LLDP/CDP topology', 'title.assets': 'Asset register',
     'title.changelog': 'Change history', 'title.spare': 'Free ports', 'title.floorplan': 'Floor plan',
     'title.vms': 'Virtual machines',
@@ -665,9 +665,10 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
       doc.font('Helvetica').fontSize(8).fillColor('#94a3b8')
          .text(_rt(L, 'empty.racks'), _RM, y);
     } else {
-      rackSvgs.forEach(rack => {
-        const rackName = String(rack.rackName || rack.rackId || 'Rack').substring(0, 80);
-        const vbM = rack.svg.match(/viewBox="([^"]+)"/);
+      // Una pagina per rack: il frontale; e, se il rack ha qualcosa da mostrare sul retro (`rearSvg`, una stringa non vuota come `svg`), anche
+      // la pagina del retro, con la stessa disposizione. Un rack senza `rearSvg` resta una pagina sola, com'era.
+      const drawRackPage = (svgText, title) => {
+        const vbM = svgText.match(/viewBox="([^"]+)"/);
         const vbP = vbM ? vbM[1].trim().split(/[\s,]+/).map(Number) : [0, 0, 560, 840];
         const sW = vbP[2] || 560;
         const sH = vbP[3] || 840;
@@ -678,9 +679,9 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
         const x = _RM + Math.max(0, (_RW - rW) / 2);
 
         doc.addPage({ size: [595, pageH], margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-        _rHdr(doc, `${T} - ${rackName}`, projName, date);
+        _rHdr(doc, title, projName, date);
         try {
-          SVGtoPDF(doc, rack.svg, x, 34, {
+          SVGtoPDF(doc, svgText, x, 34, {
             imageCallback: _svgImageCallback,
             width: rW, height: rH, assumePt: true,
             preserveAspectRatio: 'xMidYMid meet',
@@ -688,8 +689,14 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
             warningCallback: () => {},
           });
         } catch (e) {
-          console.error(`  [PDF] rack ${rackName}: ${e.message}`);
+          console.error(`  [PDF] ${title}: ${e.message}`);
         }
+      };
+      rackSvgs.forEach(rack => {
+        const rackName = String(rack.rackName || rack.rackId || 'Rack').substring(0, 80);
+        drawRackPage(rack.svg, `${T} - ${rackName}`);
+        if (typeof rack.rearSvg === 'string' && rack.rearSvg.trim())
+          drawRackPage(rack.rearSvg, `${_rt(L, 'title.racksRear')} - ${rackName}`);
       });
     }
   }
