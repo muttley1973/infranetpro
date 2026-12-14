@@ -494,7 +494,12 @@ function _coerceModelNumerics(s) {
     }
 }
 
-export function _migrateState(s) {
+// `opts.historic`: lo stato che si migra e' una FOTOGRAFIA da guardare (Time Machine), non il progetto in uso. La migrazione resta la stessa
+// (un id fuori forma si rinumera come nel progetto di adesso, e il confronto li accoppia), ma niente di cio' che tocca la pagina:
+// i lease DHCP vivi (`store._dhcpLeases`, letti da Verifica, IPAM, auto-poll VLAN e Scopri) restano quelli del progetto vivo, e l'avviso «aggregato
+// rimosso» non compare per un LAG che si e' gia' visto aprendo il progetto.
+export function _migrateState(s, opts) {
+    const historic = !!(opts && opts.historic);
     if(!s || typeof s !== 'object') s = _buildDefaultState();
     const incomingSchemaVersion = Number(s.schemaVersion);
     _sanitizeProjectConnectivity(s);
@@ -629,13 +634,13 @@ export function _migrateState(s) {
     // partono senza fonti. Il set unito alimenta store._dhcpLeases (cache derivata
     // letta dal motore Verifica e dall'auto-poll VLAN).
     if (!Array.isArray(s.dhcpSources)) s.dhcpSources = [];
-    store._dhcpLeases = _dhcpMergeSources(s.dhcpSources);
+    if(!historic) store._dhcpLeases = _dhcpMergeSources(s.dhcpSources);
     // NIENTE back-fill di r.sizeU: un rack importato o creato via API non ha
     // dichiarato la propria altezza, e scrivergli 42U dentro lo renderebbe
     // indistinguibile da uno dichiarato 42U (② no-invenzioni). Il ripiego 42U
     // vive nei LETTORI (getRackSize e i suoi gemelli), che lo hanno già.
     _normalizeProjectNodeIds(s);
-    _expandLagMemberLinks(s);
+    _expandLagMemberLinks(s, historic);
     _repairRackPlacements(s);
     if(typeof projectFormat.pruneProjectStateCaches === 'function') projectFormat.pruneProjectStateCaches(s);
     // Campi che nessuno legge piu': via all'apertura, il progetto se ne libera al
@@ -1126,7 +1131,7 @@ function _normalizeProjectNodeIds(s){
     }
 }
 
-function _expandLagMemberLinks(s){
+function _expandLagMemberLinks(s, quiet){
     if(!s || !Array.isArray(s.links)) return;
     // Igiene LAG su load (lib/lag-reconcile.js): (1) un cavo verso un device PASSIVO
     // o PASS-THROUGH (patch panel, presa, VoIP, media converter) non e' un LAG ->
@@ -1145,7 +1150,7 @@ function _expandLagMemberLinks(s){
     const _lagTypeOfPort = pid => (TYPES[_lagNodes[getPortNodeId(pid, _lagNodes)]?.type] || null);
     if(typeof stripLagOnPassive==='function'){
         const _stripped = stripLagOnPassive(s.links, _lagTypeOfPort);
-        if(_stripped > 0 && typeof _showToast === 'function')
+        if(_stripped > 0 && !quiet && typeof _showToast === 'function')
             setTimeout(() => _showToast(t('msg.lag.strippedPassive', { n: _stripped }), 'warn'), 800);
     }
     const seen = Object.create(null);

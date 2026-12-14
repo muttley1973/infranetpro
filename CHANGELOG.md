@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **«Back to now» in the Time Machine no longer leaves the snapshot's DHCP leases behind.** Looking at a past snapshot ran it through the same load migration as a project, which replaced the live lease cache (read by Verify, IPAM, the VLAN auto-poll and Discover) with the snapshot's, and could pop the «LAG removed» notice for a link you had already seen. A snapshot is now migrated as historic: same id renumbering, no effect on the page.
 - **Undo for the new rear and power actions.** Removing an inlet or a rear item, removing a power group, resizing a group, giving a type or a group to a range of outlets or to one outlet, and opening or closing the shelf now leave an undo point (they only marked the project as modified, so after loading Ctrl+Z did nothing and the removed element, with its position and cable, was lost; with older history it also undid changes that had never been recorded). The point is taken before the first write: taking a power cable off the rear no longer leaves the PDU with its outlets materialised after an undo, and connecting an inlet to an outlet that cannot be written no longer adds an empty step.
 - **`node.snmp` is blanked for a non-administrator**, like `node.integration` already was: the legacy container of old projects could carry a community string to a viewer.
 - A password or role change made while a login was in flight could still start a session with the old epoch; the epoch is now read before the password check and compared after it.
