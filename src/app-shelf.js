@@ -223,6 +223,7 @@ registerClickActions({
     'shelf-toggle': (el) => {
         const rack = store.state.racks.find((r) => r.id === el.dataset.rack);
         if (!rack) return;
+        pushHistory();
         rack.shelfClosed = !rack.shelfClosed;
         markDirty(); renderAll();
     },

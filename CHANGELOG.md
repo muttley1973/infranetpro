@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **Undo for the new rear and power actions.** Removing an inlet or a rear item, removing a power group, resizing a group, giving a type or a group to a range of outlets or to one outlet, and opening or closing the shelf now leave an undo point (they only marked the project as modified, so after loading Ctrl+Z did nothing and the removed element, with its position and cable, was lost; with older history it also undid changes that had never been recorded). The point is taken before the first write: taking a power cable off the rear no longer leaves the PDU with its outlets materialised after an undo, and connecting an inlet to an outlet that cannot be written no longer adds an empty step.
 - **`node.snmp` is blanked for a non-administrator**, like `node.integration` already was: the legacy container of old projects could carry a community string to a viewer.
 - A password or role change made while a login was in flight could still start a session with the old epoch; the epoch is now read before the password check and compared after it.
 - A project is deleted inside the same write lock as its saves, so a save in flight can no longer bring a deleted project back; and a backup pointer that is not a string is blanked instead of failing the save with a 500.

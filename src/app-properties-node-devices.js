@@ -92,9 +92,11 @@ function addPowerGroup(nodeId){
 
 function removePowerGroup(nodeId, groupId){
     const n = nodeById(nodeId);
-    const list = _ensurePowerGroupList(n);
-    if(!list) return;
+    if(!n || !hasPowerOutlets(n.type)) return;
     const id = normalizeGroupId(groupId);
+    if(!powerGroups(n).some(g => g && normalizeGroupId(g.id) === id)) return;   // niente da togliere: niente punto vuoto
+    pushHistory();   // PRIMA di tutto, anche di _ensurePowerGroupList: materializzare la lista e' gia' una modifica
+    const list = _ensurePowerGroupList(n);
     const i = list.findIndex(g => g && normalizeGroupId(g.id) === id);
     if(i < 0) return;
     list.splice(i, 1);
@@ -131,6 +133,7 @@ function setPowerGroupCount(nodeId, groupId, wanted){
     const count = normalizePduOutletCount(n.pduOutletCount ?? n.spec?.pduOutletCount ?? (source.length || 8));
     const entries = Array.from({ length:count }, (_, i) => source[i] || {});
     const { take, release } = resizeGroup(n, entries, groupId, wanted);
+    if(take.length || release.length) pushHistory();   // PRIMA della prima scrittura (_ensurePduOutletEntry crea powerOutlets)
     for(const [list, value] of [[take, normalizeGroupId(groupId)], [release, '']]){
         for(const i of list){
             const outlet = _ensurePduOutletEntry(n, i);
@@ -148,6 +151,8 @@ function setPowerGroupCount(nodeId, groupId, wanted){
 // 2 - Output 1» dal nome della presa. Cosi' il giorno che arriva non ti sovrascrive.
 function setPduOutletGroup(nodeId, index, groupId){
     const n = nodeById(nodeId);
+    if(!_canEnsurePduOutlet(n, index)) return;
+    pushHistory();
     const outlet = _ensurePduOutletEntry(n, index);
     if(!outlet) return;
     outlet.groupOvr = normalizeGroupId(groupId);
@@ -190,8 +195,13 @@ function _pduOutletSummaryHtml(entries){
 
 function _pduOutletSource(n){ return pduOutletSource(n); }   // la definizione sta in lib/pdu-layout.js
 
+// La presa `index` si puo' scrivere? Stessa guardia di _ensurePduOutletEntry, senza toccare niente: chi deve fotografare PRIMA di scrivere la chiede qui.
+function _canEnsurePduOutlet(n, index){
+    return !!n && hasPowerOutlets(n.type) && Number.isInteger(index) && index >= 0 && index < MAX_PDU_OUTLETS;
+}
+
 function _ensurePduOutletEntry(n, index){
-    if(!n || !hasPowerOutlets(n.type) || !Number.isInteger(index) || index < 0 || index >= MAX_PDU_OUTLETS) return null;
+    if(!_canEnsurePduOutlet(n, index)) return null;
     const source = _pduOutletSource(n);
     if(!Array.isArray(n.powerOutlets)) n.powerOutlets = source.map(outlet => ({ ...(outlet || {}) }));
     while(n.powerOutlets.length <= index) n.powerOutlets.push({ name:`P${n.powerOutlets.length + 1}` });
@@ -262,15 +272,15 @@ function applyPduOutletType(el){
     const setType = type !== undefined && type !== '__keep__';
     const setGroup = group !== undefined && group !== '__keep__';
     if(!setType && !setGroup) return;
-    let done = 0;
-    for(const i of outletRange(pick('from'), pick('to'), +el.dataset.count)){
+    const range = outletRange(pick('from'), pick('to'), +el.dataset.count).filter(i => _canEnsurePduOutlet(node, i));
+    if(!range.length) return;
+    pushHistory();   // PRIMA della prima scrittura: l'intervallo intero e' UN passo
+    for(const i of range){
         const outlet = _ensurePduOutletEntry(node, i);
         if(!outlet) continue;
         if(setType) _writeOutletType(node, i, type);
         if(setGroup) outlet.groupOvr = normalizeGroupId(group);
-        done++;
     }
-    if(!done) return;
     markDirty();
     _pduConnectionRerender();
 }
@@ -420,6 +430,7 @@ function addPowerInlet(nodeId){
 function removePowerInlet(nodeId, index){
     const n = nodeById(nodeId);
     if(!n || !Array.isArray(n.powerInlets) || !n.powerInlets[index]) return;
+    pushHistory();   // l'ingresso tolto porta con se' posizione e cavo: senza la foto prima, sono persi
     n.powerInlets.splice(index, 1);
     if(!n.powerInlets.length) delete n.powerInlets;
     store._rearSel = null;
@@ -474,6 +485,7 @@ function addRearItem(nodeId, kind){
 function removeRearItem(nodeId, index){
     const n = nodeById(nodeId);
     if(!n || !Array.isArray(n.rearItems) || !n.rearItems[index]) return;
+    pushHistory();
     n.rearItems.splice(index, 1);
     if(!n.rearItems.length) delete n.rearItems;
     store._rearSel = null;
@@ -571,6 +583,7 @@ export function connectPowerInlet(nodeId, inletIndex, pduId, outletIndex){
         if(sameInlet) return { ok:true, unchanged:true };
         return { ok:false, reason:'taken', who: here.deviceName || here.portName || '?' };
     }
+    if(!_canEnsurePduOutlet(holder, outletIndex)) return { ok:false, reason:'target' };   // niente passo vuoto nella storia
     pushHistory();
     for(const row of powerCables(store.state, dev.rackId)){
         if(row.nodeId !== dev.id || row.inletIndex !== inletIndex || !row.manual) continue;
@@ -595,9 +608,9 @@ export function removePowerCable(pduId, outletIndex){
     const c = pduOutletConnection(_pduOutletSource(holder)[outletIndex]);
     if(!c.connected) return { ok:false, reason:'none' };
     if(!c.manual) return { ok:false, reason:'imported' };
+    if(!_canEnsurePduOutlet(holder, outletIndex)) return { ok:false, reason:'target' };
+    pushHistory();   // PRIMA: _ensurePduOutletEntry puo' creare `powerOutlets`, ed e' gia' una modifica che l'annulla deve togliere
     const outlet = _ensurePduOutletEntry(holder, outletIndex);
-    if(!outlet) return { ok:false, reason:'target' };
-    pushHistory();
     delete outlet.connectionOvr;
     markDirty();
     _pduConnectionRerender();
