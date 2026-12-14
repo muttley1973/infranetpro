@@ -1135,6 +1135,21 @@ function _normalizeProjectNodeIds(s){
         s.lagGroups = remappedLagGroups;
     }
 
+    // 7) i riferimenti da un APPARATO a un altro apparato: sono id come i capi dei cavi, e quando l'id cambia devono seguirlo. Prima restavano
+    // sul vecchio: gli ospiti di un ripiano con un id non `shfN` uscivano dal ripiano, i cavi di alimentazione scritti sulle prese di un PDU
+    // (`connectionOvr.deviceId`) perdevano il capo e la coppia HA (`spec.haPeer`) puntava a un apparato che non c'era piu'.
+    const remapNodeRef = (v) => { const k = String(v); return Object.prototype.hasOwnProperty.call(idMap, k) ? idMap[k] : v; };
+    for (const n of s.nodes) {
+        if (!n || typeof n !== 'object') continue;
+        if (n.shelfId) n.shelfId = remapNodeRef(n.shelfId);
+        if (n.spec && typeof n.spec === 'object' && n.spec.haPeer) n.spec.haPeer = remapNodeRef(n.spec.haPeer);
+        if (Array.isArray(n.powerOutlets)) {
+            for (const o of n.powerOutlets) {
+                const c = o && typeof o === 'object' ? o.connectionOvr : null;
+                if (c && typeof c === 'object' && c.deviceId != null && c.deviceId !== '') c.deviceId = remapNodeRef(c.deviceId);
+            }
+        }
+    }
 }
 
 function _expandLagMemberLinks(s, quiet){
