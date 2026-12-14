@@ -10,6 +10,7 @@
 
 ### Changed
 
+- **The project format is version 3, and an app warns when it opens a newer one.** The shape had grown (rear, chassis, shelf, PDU outlets, the id counter) while the number stayed 2; all of it is additive, so there is no migration step: a version-2 file opens as before and is stamped 3 at its first save, and an app that only knows 2 still opens a 3 (it keeps the higher number). From now on, a project saved by a version higher than the app's own shows a warning when it is opened — a field the app does not know is neither drawn nor guarded, and a Save may not carry it. Scripts that read `schemaVersion` of a project or of a portable export and expect 2 must accept 3.
 - **A catalogue model of another kind is refused.** «Apply model» used to accept a model typed by hand even when the list had hidden it; it now says the model does not fit a device of that kind, and applies nothing. Show-all still lists the whole catalogue.
 - The *Read-only* lock and the Time Machine gate on the account's role, not on the word «viewer»: anything but an administrator is kept away from the history routes.
 

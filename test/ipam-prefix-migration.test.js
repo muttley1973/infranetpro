@@ -47,7 +47,8 @@ test('_migrateState: la subnet diventa un prefisso e il riepilogo non cambia', (
   })()`);
   const r = JSON.parse(out);
 
-  assert.strictEqual(r.version, 2, 'lo schema sale a 2');
+  // Dall'1 si sale alla versione CORRENTE (oggi 3: dal 2 al 3 la forma e' cresciuta senza un passo di migrazione), non a un numero fisso.
+  assert.strictEqual(r.version, require('../lib/project-format.js').PROJECT_STATE_SCHEMA_VERSION, 'lo schema sale alla versione corrente');
   assert.deepStrictEqual(r.prefixes, [
     { cidr: '192.168.20.0/24', vlan: 20, gateway: '192.168.20.1', dns: '1.1.1.1' },
   ]);

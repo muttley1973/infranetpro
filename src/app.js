@@ -646,8 +646,13 @@ export function _migrateState(s, opts) {
     // Campi che nessuno legge piu': via all'apertura, il progetto se ne libera al
     // primo salvataggio. Elenco chiuso e motivato in lib/project-format.js.
     if(typeof projectFormat.dropObsoleteFields === 'function') projectFormat.dropObsoleteFields(s);
-    s.schemaVersion = Number.isInteger(incomingSchemaVersion) && incomingSchemaVersion > PROJECT_STATE_SCHEMA_VERSION
-        ? incomingSchemaVersion : PROJECT_STATE_SCHEMA_VERSION;
+    // Un progetto salvato da un'app PIU' RECENTE (versione della forma piu' alta di quella che questa conosce): la versione si conserva, ma si dice,
+    // perche' un campo che questa non conosce non e' disegnato ne' tutelato, e un Salva potrebbe non portarlo con se'. Solo per il progetto in uso,
+    // non per una fotografia da guardare.
+    const newer = Number.isInteger(incomingSchemaVersion) && incomingSchemaVersion > PROJECT_STATE_SCHEMA_VERSION;
+    if(newer && !historic && typeof _showToast === 'function')
+        setTimeout(() => _showToast(t('msg.schema.newer', { n: incomingSchemaVersion, cur: PROJECT_STATE_SCHEMA_VERSION }), 'warn'), 800);
+    s.schemaVersion = newer ? incomingSchemaVersion : PROJECT_STATE_SCHEMA_VERSION;
     return s;
 }
 
@@ -1129,6 +1134,7 @@ function _normalizeProjectNodeIds(s){
         }
         s.lagGroups = remappedLagGroups;
     }
+
 }
 
 function _expandLagMemberLinks(s, quiet){

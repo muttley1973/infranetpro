@@ -1108,8 +1108,8 @@ serializes `state` to JSON via `PUT /api/<projectId>`.
 
 Load path: `loadProject(id)` fetches the stored `state` and runs it through
 `_migrateState()` (`src/app.js`) before it becomes the live model. `schemaVersion` is
-written in the envelope and in the state; unknown future versions are preserved rather
-than silently downgraded. Migration is idempotent and mostly additive (defaults for new fields, legacy VLAN/radio/link
+written in the envelope and in the state (**3** since 2.19.x: the rear, chassis, shelf, PDU-outlet and `idSeq` fields grew without a migration step, so a version-2 file opens as before and is stamped 3 on its first save); a version the app does not know — higher than its own — is preserved rather
+than silently downgraded, and the page says so with a warning when such a project is opened (a field this version does not know is neither drawn nor guarded, and a Save may not carry it). Migration is idempotent and mostly additive (defaults for new fields, legacy VLAN/radio/link
 repairs), with one structural step: `_normalizeProjectNodeIds` **canonicalizes
 device IDs** that don't already match the `<type-prefix><n>` scheme (an imported
 `core1` switch becomes `sw1`) and remaps every ID-embedding reference — link
