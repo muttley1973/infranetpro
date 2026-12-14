@@ -268,3 +268,39 @@ test('l\'export non muta lo stato vivo, nemmeno con la classifica accesa', () =>
   createPortableProjectExport(st, {});
   assert.equal(JSON.stringify(st), prima);
 });
+
+// ── Il contenitore di gestione (`integration`) nell'export: la configurazione resta, le LETTURE del poll no ──────────────────────
+// L'export applicava al contenitore solo la redazione delle credenziali: seriali e MAC dell'inventario, sysName / contatto / luogo, risorse
+// dell'host, stampante, STP, cluster uscivano nel file, mentre lo schema li dichiara `measure` («NON esce»).
+const LETTURE = {
+  inventory: { entities: [{ serial: 'SN-123', mac: 'AA:BB:CC:00:00:01' }] },
+  system: { sysName: 'core-1', sysContact: 'noc@example.test', sysLocation: 'sala 2' },
+  hostResources: { cpu: 12, volumes: [{ path: '/', pct: 40 }] },
+  printer: { supplies: [{ color: 'black', pct: 15 }] },
+  lastPoll: '2026-12-14 10:00:00', stp: { root: 'x' }, stpMode: { mode: 'RSTP' },
+  cluster: { members: 2 }, mac: 'AA:BB:CC:00:00:01',
+  lags: [{ id: 1 }], vlans: [10, 20], vlanNames: { 10: 'uffici' }, lastError: 'timeout',
+};
+const CONFIG = { driver: 'snmp-v2c', host: '192.0.2.1', port: 161, timeout: 3, v3user: 'ro', v3authProto: 'SHA', v3privProto: 'AES', v3secLevel: 'authPriv', v3context: 'ctx', hostManual: true };
+const SEGRETI = { community: 'public-secret', v3authPass: 'auth-secret', v3privPass: 'priv-secret' };
+const gestione = () => Object.assign({}, CONFIG, SEGRETI, JSON.parse(JSON.stringify(LETTURE)));
+
+test('export: nel contenitore di gestione la configurazione resta, i segreti escono vuoti e le letture del poll NON escono (node, node.snmp, vm.integration, vm.snmp)', () => {
+  const state = { racks: [], links: [], nodes: [{ id: 'sw1', integration: gestione(), snmp: gestione(), vms: [{ id: 'v1', integration: gestione(), snmp: gestione() }] }] };
+  const out = createPortableProjectExport(state, {}).state.nodes[0];
+  for (const bag of [out.integration, out.snmp, out.vms[0].integration, out.vms[0].snmp]) {
+    for (const k of Object.keys(CONFIG)) assert.deepEqual(bag[k], CONFIG[k], `la configurazione resta: ${k}`);
+    for (const k of Object.keys(SEGRETI)) assert.equal(bag[k], '', `segreto svuotato: ${k}`);
+    for (const k of Object.keys(LETTURE)) assert.equal(k in bag, false, `la lettura non esce: ${k}`);
+  }
+  const json = JSON.stringify(out);
+  for (const v of ['SN-123', 'noc@example.test', 'sala 2', 'core-1', 'public-secret', 'auth-secret', 'priv-secret']) assert.equal(json.includes(v), false, v);
+});
+
+test('export: un campo di gestione NON classificato si tiene (il default sta dalla parte dei dati) e lo stato vivo non cambia', () => {
+  const state = { racks: [], links: [], nodes: [{ id: 'n', integration: Object.assign(gestione(), { campoNuovo: 'dato di qualcuno' }) }] };
+  const prima = JSON.stringify(state);
+  const out = createPortableProjectExport(state, {}).state.nodes[0].integration;
+  assert.equal(out.campoNuovo, 'dato di qualcuno');
+  assert.equal(JSON.stringify(state), prima, 'l\'export non muta lo stato');
+});
