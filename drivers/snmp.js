@@ -3706,30 +3706,41 @@ async function pollPower(cfg, kind) {
 // lib/port-live.js, che e' pura e ha i suoi test. Standard-first: nessun OID di un fornitore.
 const PORT_LIVE = require('../lib/port-live.js');
 const _delay = ms => new Promise(r => setTimeout(r, ms));
+// Il tetto della lettura per porta (due campioni a distanza di `gapMs` fino a 8 s, piu' la ricerca del nome): oltre, e' un agente che non risponde.
+const PORT_POLL_BUDGET_MS = Math.max(15000, parseInt(process.env.SNMP_PORT_POLL_BUDGET_MS, 10) || 45000);
 
-// Camminata di UNA colonna: indice → valore. Si ferma da sola alla fine del sottoalbero.
-function _subtreeMap(session, base) {
+// Camminata di UNA colonna: indice → valore. Si ferma da sola alla fine del sottoalbero — o alle STESSE guardie di `_runWalks`: un agente che
+// ripete un OID o non lo fa avanzare (loop), che non finisce mai (runaway: WALK_MAX_VARBINDS) o che supera la scadenza non appende la richiesta
+// ne' riempie la memoria. In quei casi RIFIUTA (un elenco tagliato non e' un elenco: abbinare un nome a meta' tabella darebbe una porta sbagliata).
+function _subtreeMap(session, base, opts = {}) {
+  const deadline = opts.deadline || 0;   // epoch ms assoluto (0 = nessun tetto)
   return new Promise((resolve, reject) => {
     const m = {};
+    let last = '', count = 0, stop = '';
     session.subtree(base, 25, vbs => {
       for (const vb of vbs) {
+        if (last && !_oidGt(vb.oid, last)) { stop = 'OID non crescente'; break; }
+        last = vb.oid;
+        if (++count > WALK_MAX_VARBINDS) { stop = 'troppi valori'; break; }
         if (snmp.isVarbindError(vb)) continue;
         m[vb.oid.slice(base.length + 1)] = bufToStr(vb.value);
       }
-    }, err => (err ? reject(err) : resolve(m)));
+      if (!stop && deadline && Date.now() > deadline) stop = 'tempo scaduto';
+      return !!stop;   // truthy → net-snmp ferma la subtree e chiama doneCb
+    }, err => (stop ? reject(new Error('Lettura interrotta: ' + stop)) : err ? reject(err) : resolve(m)));
   });
 }
 
 // L'ifIndex della porta dal suo nome: prima ifName, poi ifDescr. Stessa normalizzazione con cui
 // `applyPollResult` abbina porta e interfaccia (spazi tagliati, maiuscole indifferenti). Un nome che
 // compare due volte e' AMBIGUO e non si indovina quale sia.
-async function _findIfIndex(session, ifName) {
+async function _findIfIndex(session, ifName, opts = {}) {
   const want = String(ifName || '').trim().toLowerCase();
   if (!want) return { ifIndex: 0, reason: 'no-name' };
   for (const [via, base] of [['ifName', IFNAME_OID], ['ifDescr', OID.ifDescr]]) {
     let names;
-    try { names = await _subtreeMap(session, base); }
-    catch (e) { if (via === 'ifName') continue; throw e; }   // ifName assente su agenti molto vecchi: si prova ifDescr
+    try { names = await _subtreeMap(session, base, opts); }
+    catch (e) { if (via === 'ifName' && !/^Lettura interrotta/.test(e && e.message)) continue; throw e; }   // ifName assente su agenti molto vecchi: si prova ifDescr
     // `_subtreeMap` ha gia' tagliato gli spazi (bufToStr): qui basta la minuscola.
     const hits = Object.keys(names).filter(idx => String(names[idx]).toLowerCase() === want);
     if (hits.length === 1) return { ifIndex: parseInt(hits[0], 10), name: names[hits[0]], via };
@@ -3770,14 +3781,25 @@ async function pollPort(cfg, opts = {}) {
   let session;
   try { session = _createSnmpSession(driver, host, port, timeout, cfg, 1); }
   catch (e) { throw new Error(e.message, { cause: e }); }
+  // Un TETTO complessivo: un agente che tace (o che gira a vuoto) non tiene la richiesta per sempre. Le walk lo leggono come scadenza, e
+  // la corsa qui sotto copre il caso in cui non rispondano affatto; la sessione si chiude comunque e le richieste in volo cadono da sole.
+  const budget = PORT_POLL_BUDGET_MS;
+  const deadline = Date.now() + budget;
+  let timer;
   try {
-    const found = await _findIfIndex(session, opts.ifName);
-    if (!found.ifIndex) return { found: false, reason: found.reason };
-    const s0 = await _readPortSample(session, found.ifIndex);
-    await _delay(gapMs);
-    const s1 = await _readPortSample(session, found.ifIndex);
-    return { found: true, ifIndex: found.ifIndex, ifName: found.name, via: found.via, gapMs, samples: [s0, s1] };
+    return await Promise.race([
+      (async () => {
+        const found = await _findIfIndex(session, opts.ifName, { deadline });
+        if (!found.ifIndex) return { found: false, reason: found.reason };
+        const s0 = await _readPortSample(session, found.ifIndex);
+        await _delay(gapMs);
+        const s1 = await _readPortSample(session, found.ifIndex);
+        return { found: true, ifIndex: found.ifIndex, ifName: found.name, via: found.via, gapMs, samples: [s0, s1] };
+      })(),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Lettura della porta: tempo massimo superato')), budget); }),
+    ]);
   } finally {
+    clearTimeout(timer);
     try { session.close(); } catch (_) { /* gia' chiusa */ }
   }
 }
@@ -4058,6 +4080,6 @@ module.exports._internals = {
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,
   walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing, _ifDescrRepeated, _vlanMembershipSilent, _needsPortAlias, _entityPortIfIndexes,
   walkNeighbors, NEIGHBOR_OIDS, EVIDENCE_LLDP, EVIDENCE_CDP,
-  _findIfIndex, _readPortSample, _subtreeMap, _seqAgents, _isSeqAgent, _markSeqAgent, _agentAlive, SEQ_AGENT_TTL_MS, SEQ_WAIT_TRIES,
+  PORT_POLL_BUDGET_MS, _findIfIndex, _readPortSample, _subtreeMap, _seqAgents, _isSeqAgent, _markSeqAgent, _agentAlive, SEQ_AGENT_TTL_MS, SEQ_WAIT_TRIES,
   extractHealthIf, _readHealth, _readSensors, extractEntitySensors, extractVendorTable, extractVendorScalars,
 };

@@ -146,6 +146,7 @@ router.post('/api/poll-power', auth.requireAdmin, async (req, res) => {
 // Come /api/poll-power: letto al momento, mai salvato. La porta si indica per NOME (`ifName`): l'ifIndex
 // lo trova il driver ogni volta. Solo admin come ogni rotta SNMP. L'esito «porta non trovata» non e' un
 // errore di rete: torna `ok:true, found:false` con la ragione, cosi' l'interfaccia puo' dirla.
+const POLL_PORT_ROUTE_MS = 60000;   // sopra il tetto del driver (45 s): lo scatto qui e' la rete sotto, non la regola
 router.post('/api/poll-port', auth.requireAdmin, async (req, res) => {
   const cfg0   = req.body ?? {};
   const driver = (cfg0.driver || '').toLowerCase();
@@ -159,7 +160,12 @@ router.post('/api/poll-port', auth.requireAdmin, async (req, res) => {
   if (!ifName || ifName.length > 128) return res.json({ ok: false, error: 'Nome interfaccia non valido' });
   const cfg = { ...cfg0, host: h.host };
   try {
-    const data = await drv.pollPort(cfg, { ifName, gapMs: cfg0.gapMs });
+    // Un tetto anche QUI: il driver ha il suo, ma la rotta non puo' dipendere da un driver che dimentica di averlo.
+    let timer;
+    const data = await Promise.race([
+      drv.pollPort(cfg, { ifName, gapMs: cfg0.gapMs }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Lettura della porta: tempo massimo superato')), POLL_PORT_ROUTE_MS); }),
+    ]).finally(() => clearTimeout(timer));
     res.json({ ok: true, ...data });
   } catch (err) {
     const msg = err?.message || String(err);
