@@ -467,6 +467,18 @@ function _outlets(node, nameById) {
 const _PROOF_ORDER = ['declared', 'derived-strong', 'derived-weak', 'declared-shut', 'declared-review', 'ghost'];
 const _pairKey = (a, b) => (a < b ? (a + '|' + b) : (b + '|' + a));
 
+// Testo LIBERO scritto da una persona (etichetta di un cavo, tipo di mezzo): esce corto, e se sembra una credenziale incollata non esce.
+// Il contesto va a un fornitore esterno: una etichetta da 500.000 caratteri era un megabyte, e in un campo libero qualcuno incolla di tutto
+// («password: ...», una community, un token). Una parola chiave seguita da `:` o `=` o da un valore e' abbastanza per tacere: l'AI perde
+// un'etichetta, non una credenziale.
+const _CRED_TEXT_RE = /(pass(word|wd)?|pwd|secret|token|community|api[-_ ]?key|credential)\s*[:=]|(pass(word|wd)?|pwd|secret|token|community)\s+\S{3,}|\badmin\s*\/\s*\S+/i;
+function _freeText(v, max) {
+  if (typeof v !== 'string') return undefined;
+  const t = v.trim().slice(0, max);
+  if (!t || _CRED_TEXT_RE.test(v.slice(0, 300))) return undefined;
+  return t;
+}
+
 function _cableFacts(links) {
   const byPair = new Map();
   const proof = {};
@@ -491,9 +503,9 @@ function _cableFacts(links) {
       const l = list[0];
       Object.assign(out, _compact({
         wireless: l.kind === 'wireless' ? true : null,
-        media: l.category || l.cableType || l.medium,
-        lengthM: l.lengthM,
-        label: l.label,
+        media: _freeText(l.category || l.cableType || l.medium, 32),
+        lengthM: Number.isFinite(l.lengthM) ? l.lengthM : null,
+        label: _freeText(l.label, 64),
       }));
     }
     extra.set(key, out);
