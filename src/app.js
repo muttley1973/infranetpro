@@ -642,6 +642,7 @@ export function _migrateState(s, opts) {
     _normalizeProjectNodeIds(s);
     _expandLagMemberLinks(s, historic);
     _repairRackPlacements(s);
+    _repairPowerInletList(s);
     if(typeof projectFormat.pruneProjectStateCaches === 'function') projectFormat.pruneProjectStateCaches(s);
     // Campi che nessuno legge piu': via all'apertura, il progetto se ne libera al
     // primo salvataggio. Elenco chiuso e motivato in lib/project-format.js.
@@ -1149,6 +1150,20 @@ function _normalizeProjectNodeIds(s){
                 if (c && typeof c === 'object' && c.deviceId != null && c.deviceId !== '') c.deviceId = remapNodeRef(c.deviceId);
             }
         }
+    }
+}
+
+// `node.powerInlets` e' un elenco indicizzato: la scheda, il disegno del retro e i cavi parlano dell'ingresso «numero i». `normalizeInlets` salta le
+// voci che non sono oggetti (un `null` lasciato da un file scritto a mano o da un altro programma) e quindi NUMERA solo le altre, mentre chi scrive
+// (campo, Canc, trascinamento, cavo) indicizza l'elenco grezzo: con `[null, {…}]` l'unico ingresso vero era l'«0» per chi legge e l'«1» per chi scrive, e
+// non si poteva ne' cambiare ne' togliere. All'apertura le voci che non sono oggetti si tolgono: da li' in poi i due indici coincidono per costruzione.
+function _repairPowerInletList(s){
+    if(!s || !Array.isArray(s.nodes)) return;
+    for(const n of s.nodes){
+        if(!n || !Array.isArray(n.powerInlets)) continue;
+        const clean = n.powerInlets.filter(r => r && typeof r === 'object' && !Array.isArray(r));
+        if(clean.length === n.powerInlets.length) continue;
+        if(clean.length) n.powerInlets = clean; else delete n.powerInlets;
     }
 }
 
