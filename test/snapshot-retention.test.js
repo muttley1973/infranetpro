@@ -93,3 +93,26 @@ test('il freno su Salva e\' per progetto: il conto di uno non ferma l\'altro', (
   assert.equal(b.wait(1, 1000 + R.SNAP_MIN_GAP_MS), 0, 'finita la finestra si ricomincia');
   assert.equal(b.wait(1, 1000 + R.SNAP_MIN_GAP_MS * 3), 0, 'e non va sotto zero');
 });
+
+test('le fotografie con un NOME hanno un tetto loro: con tante, le automatiche nuove restano (prima: ogni automatica era scartata appena creata)', () => {
+  const m = [];
+  for (let i = 0; i < R.SNAPSHOT_CAP; i++) m.push(Object.assign(snap('n' + i, 2 + i * 0.01), { label: 'Import NetBox ' + i }));
+  const fresca = snap('fresca', 0.01);
+  const r = R.snapThin(m.concat([fresca]), NOW);
+  assert.ok(r.keep.has('fresca'), 'l\'automatica di adesso si tiene');
+  const conNome = m.filter((x) => r.keep.has(x.id));
+  assert.equal(conNome.length, R.LABELED_CAP, 'con nome: non piu\' del loro tetto');
+  assert.ok(conNome.every((x) => Number(x.id.slice(1)) < R.LABELED_CAP), 'e sono le piu\' recenti (le date piu\' vicine a NOW)');
+  assert.ok(r.keep.size <= R.SNAPSHOT_CAP);
+});
+
+test('il tetto dei nomi lascia sempre posto al caso peggiore delle automatiche', () => {
+  assert.ok(R.LABELED_CAP > 0, 'ci sono posti per i nomi');
+  assert.ok(R.LABELED_CAP + R.snapWorstCase() <= R.SNAPSHOT_CAP);
+});
+
+test('sotto il tetto dei nomi niente cambia: restano tutte, anche le vecchie', () => {
+  const m = [Object.assign(snap('a', 400), { label: 'x' }), Object.assign(snap('b', 900), { label: 'y' })];
+  const r = R.snapThin(m, NOW);
+  assert.deepEqual(r.drop, []);
+});
