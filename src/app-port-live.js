@@ -42,7 +42,7 @@ function _entry(pid) {
     return e;
 }
 
-const _isViewer = () => !!(store._currentUser && store._currentUser.role === 'viewer');
+const _isViewer = () => !!(store._currentUser && store._currentUser.role !== 'admin');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
 const _num = (x) => Number(x).toLocaleString(getLang(), { maximumFractionDigits: x >= 100 ? 0 : (x >= 10 ? 1 : 2) });
 const _withUnit = (sc) => `${_num(sc.value)} ${sc.unit}`;
 const _dur = (sec) => { const s = scaleDuration(sec); return t('portLive.dur.' + s.unit, { n: s.unit === 's' ? String(s.value) : _num(s.value) }); };

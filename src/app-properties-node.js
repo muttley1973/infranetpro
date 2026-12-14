@@ -42,7 +42,7 @@ import { _panelSkinSectionHtml } from './app-panel-skin.js';   // ritiro ponte: 
 import { normalizeChassis } from '../lib/chassis.js';
 import { _serviceIfHtml } from './app-properties-service-if.js';   // «Interfacce di servizio»: le non-porte che il lettore non numera, e la scelta della persona
 import { chassisSectionHtml, chassisLayoutHtml } from './app-properties-node-chassis.js';   // «Slot del telaio»: schede con porte dichiarate (apparati modulari)
-import { _deviceTypeApplyHtml } from './app-device-types.js';   // "Applica modello" (catalogo device-type)
+import { _deviceTypeApplyHtml, appliedModelName } from './app-device-types.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';   // ASSE B (Blocco 4): event delegation degli handler inline del pannello NODE
 import { updateIntegration, pollSNMP } from './app-snmp.js';   // ritiro ponte: integrazione SNMP (ex win.*)
 import { ifHealthCardHtml, sensorsCardHtml } from './app-health.js';
@@ -376,7 +376,8 @@ export function _renderNodeProps(panel){
             `<span class="props-toggles">${_propsToggleButtonsHtml({ reset: true, expandTip: t('pnl.node.expandAll'), collapseTip: t('pnl.node.collapseAll'), resetTip: t('pnl.node.resetSections') })}<button class="props-toggle-btn danger" data-act="node-delete" data-tip="${_delTip}"><i class="fas fa-trash"></i></button></span>`,
             '', _osIco
         );
-        let h=`${_panelHeader}`;
+        let h = '';
+        let deviceSummary = '';
         if(d.isStructural){
             const _opacity  = n.opacity  !== undefined ? n.opacity  : 1;
             const _locked   = !!n.locked;
@@ -485,6 +486,7 @@ export function _renderNodeProps(panel){
             let _lagHtml           = '';
             let _inventoryHtml     = '';
             let _integrationHtml   = '';
+            let snmpPreview = '';
             let _backupHtml        = '';
             let _stackingHtml      = '';
             let _haHtml            = '';
@@ -1088,7 +1090,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 // come stampante/AP/webcam/NAS) → un solo pannello per tutti.
                 if(d.isActive || ((d.hasIP && !(n.type==='pdu' && pduManagementPortCount(n)===0)) || (n.integration && n.integration.driver))){
                 const intg=n.integration||{};
-                const drv=intg.driver||'';
+                const drv=String(intg.driver || '').trim().toLowerCase();
                 const showSnmp=drv==='snmp-v1'||drv==='snmp-v2c'||drv==='snmp-v3';
                 const isV3=drv==='snmp-v3';
                 // v3 rilevato dalla discovery ma ancora senza credenziali: stato
@@ -1238,9 +1240,14 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 // Avviso: device SNMPv3 rilevato dalla discovery senza credenziali.
                 const snmpV3CredWarn = v3NeedsCreds ? `<div style="display:flex;align-items:center;gap:6px;margin-top:10px;padding:6px 8px;background:rgba(210,153,34,.10);border:1px solid rgba(210,153,34,.35);border-radius:5px;font-size:var(--fs-2xs)"><i class="fas fa-key" style="color:#d29922;flex-shrink:0"></i><span style="color:#d29922;font-weight:600">${t('intg.v3NeedsCreds')}</span></div>` : '';
                 const _intgPreview = (() => {
-                    if(!showSnmp) return `<span class="props-collapsible-preview muted">${t('intg.noDriver')}</span>`;
+                    if(!showSnmp) {
+                        snmpPreview = t('devsummary.snmpUnset');
+                        return `<span class="props-collapsible-preview muted">${t('intg.noDriver')}</span>`;
+                    }
                     const _drvLbl = drv==='snmp-v1'?'SNMPv1':drv==='snmp-v2c'?'SNMPv2c':'SNMPv3';
                     const _st = n.snmpStatus;
+                    snmpPreview = _drvLbl + ' · ' + (v3NeedsCreds ? t('intg.v3todo')
+                        : _st === 'ok' ? t('devsummary.lastOk') : _st === 'err' ? t('devsummary.lastError') : t('devsummary.noRead'));
                     const _stHtml = v3NeedsCreds ? ` · <span style="color:#d29922"><i class="fas fa-key"></i> ${t('intg.v3todo')}</span>`
                                   : _st==='ok'  ? ` · <span style="color:#39d353">OK</span>`
                                   : _st==='err' ? ` · <span style="color:#f85149">${t('common.error')}</span>`
@@ -1281,6 +1288,14 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             // _devSpecHtml (accordion device-spec), cucito nellassemblaggio qui sotto.
             {
                 const _dc = _nodeDeviceChainHtml(n, d);
+                if (_dc.powerPreview || snmpPreview || n.catalogMatch) {
+                    const model = appliedModelName(n);
+                    const row = (label, value) => `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd>`;
+                    deviceSummary = '<dl class="device-summary">'
+                        + row(t('devsummary.model'), model || t('devsummary.noModel'))
+                        + (_dc.powerPreview ? row(t('pwi.title'), _dc.powerPreview) : '')
+                        + (snmpPreview ? row('SNMP', snmpPreview) : '') + '</dl>';
+                }
                 h += _dc.h;
                 _devSpecHtml += _dc.devSpec;
                 _powerInletsHtml = _dc.power || '';   // «Alimentazione»: per chi non ha prese sue, rack e floor
@@ -1355,7 +1370,11 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             </div></details>`;
             // (bottone Elimina ora nel menu kebab dell'header del pannello)
         }
-        panel.innerHTML=h;
+        // Il riepilogo sta IN FONDO: in cima spingeva sotto il bordo dello schermo la zona «VM» del pannello host (il trascinamento di un apparato sulla zona non arrivava).
+        panel.innerHTML = _panelHeader + h + deviceSummary;
+        if (store._currentUser?.role === 'technician') {
+            panel.querySelectorAll('.snmp-section input, .snmp-section select, [data-act="snmp-poll"]').forEach(el => { el.disabled = true; });
+        }
         _enableManualValueInProps(panel);
         _activatePropsTab(n.name||d.name);
 }

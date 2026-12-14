@@ -22,7 +22,14 @@ import { PANEL_READONLY_ACTS, VIEWER_OFF_ACTS, fieldLockKind } from '../lib/view
 
 /** L'account corrente è un visualizzatore? Letto dal ruolo che dice il server (/api/auth/me), mai dalla pagina. */
 export function isViewer() {
-    return !!(store._currentUser && store._currentUser.role === 'viewer');
+    const user = store._currentUser;
+    return user?.role === 'viewer' || (user?.role === 'technician' && !user.editProjects?.includes(store.currentProjectId));
+}
+
+/** L'account e' un amministratore (o l'app gira senza login)? Le rotte della storia (Time Machine, salute, vicini) rispondono 403 a chiunque altro: la pagina non le chiama. */
+export function isAdminAccount() {
+    const user = store._currentUser;
+    return !user || user.role === 'admin';
 }
 
 /** La pagina sta mostrando il PASSATO (una fotografia, v. src/app-time-travel.js)? Il flag lo tiene l'oggetto che custodisce lo stato vivo. */
@@ -157,7 +164,7 @@ function _notaPassato() {
     note.setAttribute(PAST_NOTE_ATTR, '');
     note.setAttribute('role', 'note');
     const ico = document.createElement('i'); ico.className = 'fas fa-lock'; ico.setAttribute('aria-hidden', 'true');
-    const txt = document.createElement('span'); txt.textContent = t('tm.panelNote');
+    const txt = document.createElement('span'); txt.textContent = t(isTimeTravel() ? 'tm.panelNote' : 'um.projectReadOnly');
     note.appendChild(ico); note.appendChild(txt);
     return note;
 }
@@ -202,10 +209,10 @@ export function lockNewLibraryItems() {
 }
 
 /** Si entra nel passato: i comandi che scrivono si spengono, la libreria non si afferra, il pannello diventa di sola lettura. */
-export function enterPastLock() {
+export function enterPastLock(projectReadOnly = false) {
     if (_passatoOn) return;
     _passatoOn = true;
-    document.body.classList.add('time-travel');
+    if (!projectReadOnly) document.body.classList.add('time-travel');
     VIEWER_OFF_ACTS.forEach((act) => document.querySelectorAll('[data-act="' + act + '"]').forEach((el) => { el.classList.add('past-off'); el.setAttribute('aria-disabled', 'true'); }));
     document.querySelectorAll('.equip-item').forEach((el) => {
         if (!_prima.has(el)) _prima.set(el, { drag: el.getAttribute('draggable') });
@@ -224,6 +231,7 @@ export function leavePastLock() {
     document.querySelectorAll('.past-off').forEach((el) => {
         el.classList.remove('past-off'); el.removeAttribute('aria-disabled');
         if (el.classList.contains('equip-item')) {
+            if (store._currentUser?.role === 'technician') el.classList.remove('viewer-off');
             const p = _prima.get(el);
             if (p && p.drag != null) el.setAttribute('draggable', p.drag); else el.removeAttribute('draggable');
             _prima.delete(el);

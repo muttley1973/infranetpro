@@ -139,7 +139,7 @@ function _applyTemplateOutlets(node, tmpl) {
 }
 
 export function applyTemplateToNode(node, tmpl, rackTotalU) {
-    if (!node || !tmpl) return false;
+    if (!node || !tmpl || !templateFits(node, tmpl)) return false;
     // Un apparato con un TELAIO dichiarato (lib/chassis.js) tiene le porte dei suoi slot: un modello ne cambia marca, modello e altezza, non le porte.
     if (!normalizeChassis(node)) {
       node.ports = tmpl.ports;
@@ -239,6 +239,26 @@ function _catalogTemplateForNode(node) {
         || null;
 }
 
+export function appliedModelName(node) {
+    const match = node.catalogMatch;
+    if (!match) return '';
+    if (match.applied?.name) return match.applied.name;
+    const entry = match.sourceSlug && _bySourceSlug[String(match.sourceSlug).toLowerCase()];
+    if (entry) return [entry.brand, entry.model].filter(Boolean).join(' ');
+    return match.sourceSlug || (node.model && [node.brand, node.model].filter(Boolean).join(' ')) || '';
+}
+
+function templateFits(node, tmpl) {
+    const list = modelListFor(node.type);
+    return !list || modelInList(tmpl, list);
+}
+
+function confirmCompatibleType(node, tmpl) {
+    if (templateFits(node, tmpl)) return true;
+    showAlert(t('devtype.incompatible', { model: tmpl.brand + ' ' + tmpl.model, kind: typeName(node.type) }));
+    return false;
+}
+
 function _markCatalogApplied(node, tmpl, strategy) {
     if (!node || !tmpl) return;
     node.catalogMatch = {
@@ -259,7 +279,7 @@ function _markCatalogApplied(node, tmpl, strategy) {
 function applyDeviceType(value) {
     const tmpl = _byKey[String(value || '').trim().toLowerCase()];
     const n = nodeById(store.selId);
-    if (!tmpl || !n) return;
+    if (!tmpl || !n || !confirmCompatibleType(n, tmpl)) return;
     // ⚠️ Un modello del catalogo RISCRIVE il conteggio porte, e può abbassarlo: i
     // cavi sulle porte tolte restano nel documento senza che nessuno li disegni.
     // Stessa classe del campo «Numero porte» (regola cardine ③: il fix è della
@@ -283,7 +303,7 @@ function applyDeviceType(value) {
 function applyCurrentDeviceType() {
     const n = nodeById(store.selId);
     const tmpl = _catalogTemplateForNode(n);
-    if (!tmpl || !n) return;
+    if (!tmpl || !n || !confirmCompatibleType(n, tmpl)) return;
     const _tetto = tettoPorteNumeriche(n);
     pushHistory();
     applyTemplateToNode(n, tmpl, getNodeRackSize(n));
@@ -341,7 +361,7 @@ function adoptRecognizedModel(){
     if(!n || !rec) return;
     const tmpl = (rec.sourceSlug && _bySourceSlug[String(rec.sourceSlug).toLowerCase()])
         || _byKey[((rec.brand || '') + ' ' + (rec.model || '')).trim().toLowerCase()];
-    if(!tmpl) return;
+    if(!tmpl || !confirmCompatibleType(n, tmpl)) return;
     const _tetto = tettoPorteNumeriche(n);
     pushHistory();
     applyTemplateToNode(n, tmpl, getNodeRackSize(n));

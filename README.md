@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="6,252 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C252%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="6,288 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C288%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -286,7 +286,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - A read-only REST API and a ready-made Ansible inventory.
 
 **🔒 Security & 🌍 Bilingual**
-- Session auth with admin and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
+- Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
 - Complete Italian and English interface, onboarding and a ~87-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
@@ -446,6 +446,7 @@ Plugin contract and a worked example: [ARCHITECTURE.md](ARCHITECTURE.md).
 ## Authentication & Roles
 
 - **admin** — full control: projects, polling, users. **viewer** — read-only, with SNMP secrets redacted.
+- **Technician** can read projects and edit rack, device, port and cable inventory in projects selected by an administrator. Open **Users and access → Manage access**, select **Technician**, tick the editable projects and save. Removing a check revokes write access on the server for open sessions too. Project creation, deletion, user management and SNMP configuration require an administrator.
 - **What a viewer sees.** The server refuses every write, and the page agrees with it: the properties panel and the automation menu open read-only (text stays selectable, so an IP or a MAC can be copied), the library and the commands that write — Undo, the projects, the rack menu, the imports, Discover — are switched off, Delete does nothing, and a drag that starts on a device scrolls the view instead of moving it. A small *Read-only* mark next to the breadcrumb says so in every view. Selecting, opening a device, panning, zooming and opening the rack keep working. The server stays the authority; the lock in the page keeps a viewer from editing, by mistake, a document that cannot be saved.
 - Users live in `users.json` (bcrypt, cost 12); login is rate-limited per address and account. Admins manage users in **Settings → Users**.
 
@@ -475,7 +476,7 @@ Details: [SECURITY.md](SECURITY.md) and [ARCHITECTURE.md](ARCHITECTURE.md) §8. 
 
 ## API Reference
 
-Every endpoint needs an authenticated session; writes need the **admin** role. The `/api/v1/openapi.json` spec holds the machine-readable schemas.
+Project writes require an administrator except for `PATCH /api/projects/:id/inventory`, which accepts an assigned technician's inventory and requires the current project ETag in `If-Match`. The `/api/v1/openapi.json` spec holds the machine-readable schemas for the external API.
 
 | Method | Path | Auth | Description |
 |---|---|---|---|
@@ -566,8 +567,8 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **780** of them.
-- `npm test` runs the full regression suite (currently **6,252 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
+- `npm run check` parses every JS source of the product — **786** of them.
+- `npm test` runs the full regression suite (currently **6,288 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.

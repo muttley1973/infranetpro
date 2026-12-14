@@ -11,6 +11,15 @@
         .role-badge.viewer { background:#8b949e22; color:var(--text-muted); border:1px solid #8b949e44; }
 
         /* Disabilita elementi UI per i viewer */
+        .um-user-row:has(.um-access[open]) { flex-wrap: wrap; }
+        .um-access[open] { flex-basis: 100%; }
+        .um-access summary { cursor: pointer; }
+        .um-access fieldset { margin: 8px 0; max-height: 14rem; overflow: auto; }
+        .um-access fieldset label { display: block; }
+        .technician-mode :is(.admin-only, #time-machine, #tm-div, #btn-discover, #btn-drift, #automation-menu-wrap,
+          [data-act="project-new"], [data-act="project-rename"], [data-act="project-delete"], [data-act="project-duplicate"]) { display:none !important; }
+        .technician-mode .tech-off { display:none !important; }
+        .technician-mode .snmp-section :is(input, select, button) { pointer-events:none; }
         body.viewer-mode .admin-only { opacity:.38; pointer-events:none; cursor:not-allowed; }
         body.viewer-mode [data-admin-only] { opacity:.38; pointer-events:none; }
 

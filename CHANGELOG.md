@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A Technician role.** Between the administrator and the viewer: a technician edits the **inventory** — racks, devices, ports and cables — of the projects an administrator has assigned, and nothing else. The grant is made in *Users and access → Manage access* (pick the role, tick the editable projects) and revoking it takes effect on the server immediately, for sessions already open. A technician saves through `PATCH /api/projects/:id/inventory`, which needs the project's current ETag in `If-Match` and accepts only the inventory keys; on a project that is not assigned the page is read-only, exactly as for a viewer. Management stays with the administrator: the SNMP configuration is never sent to a technician (secrets are blank, as for a viewer) and a save that changes it, adds it to a new device, removes a managed device or VM, or moves the address of a managed device is refused with 403. The measured fields of a port stay the server's. Commands that call administrator routes — projects, Discover, Verify, DHCP, NetBox, topology, users, tokens, the assistant, JSON import — are not offered, and the page no longer asks the history routes for what a technician cannot read.
+- **A Dashboard per user.** The gear next to the lenses chooses which cards the Summary shows and in what order (Completeness, Truth, Margin, plus Recoverability, Security and Live health); the choice is saved with the user, not in the project, and works for every role.
+- **A summary at the foot of a device's properties.** The applied catalogue model, the power inlets and connections, and the SNMP state, in three lines.
+
+### Changed
+
+- **A catalogue model of another kind is refused.** «Apply model» used to accept a model typed by hand even when the list had hidden it; it now says the model does not fit a device of that kind, and applies nothing. Show-all still lists the whole catalogue.
+- The *Read-only* lock and the Time Machine gate on the account's role, not on the word «viewer»: anything but an administrator is kept away from the history routes.
+
+### Fixed
+
+- **`node.snmp` is blanked for a non-administrator**, like `node.integration` already was: the legacy container of old projects could carry a community string to a viewer.
+- A password or role change made while a login was in flight could still start a session with the old epoch; the epoch is now read before the password check and compared after it.
+- A project is deleted inside the same write lock as its saves, so a save in flight can no longer bring a deleted project back; and a backup pointer that is not a string is blanked instead of failing the save with a 500.
+- Changing a user's role invalidates the sessions after the new role is on disk, not before: a failed write no longer logs the user out for nothing.
+
 ## [2.19.0] — 2026-12-11
 
 The rack gets a rear and a shelf, readings and cables are checked against a live network, and a device that rarely talks finally gets its cable.

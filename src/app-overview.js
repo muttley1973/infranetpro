@@ -19,7 +19,7 @@ import { t, expose, buildSpareReport, deriveProjectNetworks, computeDeviceCapabi
 import { store } from './store.js';
 import { TYPES, _frontPanelSfpGroups } from './app-types.js';
 import { _isLeafEndpoint } from './app-autolink.js';
-import { nodeById, getNodeByPortId, getNodeDisplayName, _linksForPort, switchRightTab } from './app.js';
+import { nodeById, getNodeByPortId, getNodeDisplayName, _linksForPort, switchRightTab, _showToast } from './app.js';
 import { focusNode } from './app-search-zoom-rack.js';
 import { _showPhysicalCablePath } from './app-popup.js';   // click su un cavo in lista → evidenzia il percorso sul floor
 import { openNetInNets, openVlanInFloor } from './app-properties-floor.js';   // subnet/gateway/VLAN in lista → pannello di dichiarazione
@@ -65,14 +65,125 @@ function _saveView(v) {
 // preferenza LOCALE (localStorage per macchina), MAI in `state`: cambiare lente
 // non deve sporcare il documento.
 const LENS_KEY = 'infranet.ov.lens';
-const _LENSES = ['summary', 'recovery', 'security', 'health'];
 // Le lenti a colonna singola (non le 3 colonne della Sintesi).
 const _SINGLE_LENSES = ['recovery', 'security', 'health'];
+const _DASHBOARD_SECTIONS = ['complete', 'truth', 'margin', 'recovery', 'security', 'health'];
+const _DEFAULT_DASHBOARD_SECTIONS = ['complete', 'truth', 'margin'];
+let _customizeOpen = false;
+let _pendingDashboardSections = null;
 function _savedLens() {
-    try { const v = localStorage.getItem(LENS_KEY); return _LENSES.indexOf(v) !== -1 ? v : 'summary'; } catch (_) { return 'summary'; }
+    try { const v = localStorage.getItem(LENS_KEY); return _availableLenses().includes(v) ? v : 'summary'; } catch (_) { return 'summary'; }
 }
 function _saveLens(v) {
-    try { localStorage.setItem(LENS_KEY, _LENSES.indexOf(v) !== -1 ? v : 'summary'); } catch (_) { /* storage negato: pazienza */ }
+    try { localStorage.setItem(LENS_KEY, _availableLenses().includes(v) ? v : 'summary'); } catch (_) { /* storage negato: pazienza */ }
+}
+
+function _dashboardSections() {
+    const saved = store._currentUser && store._currentUser.dashboardSections;
+    if (!Array.isArray(saved)) return [..._DEFAULT_DASHBOARD_SECTIONS];
+    const valid = saved.filter((key, i) => _DASHBOARD_SECTIONS.includes(key) && saved.indexOf(key) === i);
+    return valid.length ? valid : [..._DEFAULT_DASHBOARD_SECTIONS];
+}
+
+function _availableLenses() {
+    return ['summary', ..._dashboardSections().filter(key => _SINGLE_LENSES.includes(key))];
+}
+
+function _dashboardSettingsEl() {
+    const box = _el('section', 'ov-customize' + (_customizeOpen ? ' is-open' : ''));
+    box.hidden = !_customizeOpen;
+    const title = _el('h2', null, t('ov.customize.title'));
+    box.appendChild(title);
+    box.appendChild(_el('p', 'ov-customize-hint', t('ov.customize.hint')));
+    const list = _el('ol', 'ov-customize-list');
+    const sections = _pendingDashboardSections || _dashboardSections();
+    for (const [index, key] of sections.entries()) {
+        const row = _el('li', 'ov-customize-row');
+        const label = _el('label', 'ov-customize-label');
+        const check = document.createElement('input');
+        check.type = 'checkbox'; check.checked = true;
+        check.dataset.act = 'overview-section-toggle'; check.dataset.sec = key;
+        label.appendChild(check);
+        label.appendChild(_el('span', null, t('ov.sec.' + key)));
+        row.appendChild(label);
+        const move = _el('span', 'ov-customize-move');
+        for (const [delta, icon, keyName] of [[-1, '↑', 'up'], [1, '↓', 'down']]) {
+            const button = _el('button', 'ov-customize-arrow', icon);
+            button.type = 'button'; button.dataset.act = 'overview-section-move';
+            button.dataset.sec = key; button.dataset.delta = String(delta);
+            button.title = t('ov.customize.' + keyName);
+            button.setAttribute('aria-label', t('ov.customize.' + keyName, { section: t('ov.sec.' + key) }));
+            button.disabled = index + delta < 0 || index + delta >= sections.length;
+            move.appendChild(button);
+        }
+        row.appendChild(move); list.appendChild(row);
+    }
+    // Le sezioni non selezionate sono aggiungibili; ordine di catalogo stabile.
+    const inactive = _DASHBOARD_SECTIONS.filter(key => !sections.includes(key));
+    for (const key of inactive) {
+        const row = _el('li', 'ov-customize-row');
+        const label = _el('label', 'ov-customize-label');
+        const check = document.createElement('input');
+        check.type = 'checkbox'; check.checked = false;
+        check.dataset.act = 'overview-section-toggle'; check.dataset.sec = key;
+        label.appendChild(check); label.appendChild(_el('span', null, t('ov.sec.' + key)));
+        row.appendChild(label); list.appendChild(row);
+    }
+    box.appendChild(list);
+    const actions = _el('div', 'ov-customize-actions');
+    const save = _el('button', 'ov-customize-save', t('ov.customize.save'));
+    save.type = 'button'; save.dataset.act = 'overview-section-save';
+    const cancel = _el('button', 'ov-customize-cancel', t('ov.customize.cancel'));
+    cancel.type = 'button'; cancel.dataset.act = 'overview-section-cancel';
+    actions.append(save, cancel); box.appendChild(actions);
+    return box;
+}
+
+function _openDashboardSettings() {
+    _pendingDashboardSections = _dashboardSections();
+    _customizeOpen = !_customizeOpen;
+    renderOverview();
+}
+function _toggleDashboardSection(key) {
+    if (!_DASHBOARD_SECTIONS.includes(key)) return;
+    const sections = [...(_pendingDashboardSections || _dashboardSections())];
+    if (sections.includes(key)) {
+        if (sections.length <= 1) return;
+        _pendingDashboardSections = sections.filter(item => item !== key);
+    } else _pendingDashboardSections = [...sections, key];
+    renderOverview();
+}
+function _moveDashboardSection(key, delta) {
+    const sections = [...(_pendingDashboardSections || _dashboardSections())];
+    const from = sections.indexOf(key), to = from + Number(delta);
+    if (from < 0 || to < 0 || to >= sections.length) return;
+    [sections[from], sections[to]] = [sections[to], sections[from]];
+    _pendingDashboardSections = sections;
+    renderOverview();
+}
+async function _saveDashboardSections() {
+    const sections = _pendingDashboardSections || _dashboardSections();
+    const button = document.querySelector('#overview [data-act="overview-section-save"]');
+    if (button) button.disabled = true;
+    try {
+        const response = await fetch('/api/auth/preferences', {
+            method: 'PUT', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dashboardSections: sections }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Salvataggio non riuscito');
+        if (store._currentUser) store._currentUser.dashboardSections = data.dashboardSections;
+        let savedLens = '';
+        try { savedLens = localStorage.getItem(LENS_KEY) || ''; } catch (_) { /* storage negato */ }
+        if (!_availableLenses().includes(savedLens)) _saveLens('summary');
+        _pendingDashboardSections = null; _customizeOpen = false;
+        renderOverview();
+        _showToast(t('ov.customize.saved'), 'ok');
+    } catch (error) {
+        if (button) button.disabled = false;
+        _showToast(error.message || t('ov.customize.error'), 'warn');
+    }
 }
 
 // Delta «dall'ultima lettura»: la baseline vive in localStorage (per progetto),
@@ -1270,7 +1381,7 @@ function _perimeterEl(blindSpots) {
 // default così la schermata a 3 colonne — il paletto «una schermata» — non si affolla.
 function _lensSwitchEl(active) {
     const s = _el('div', 'ov-lens-switch');
-    for (const key of _LENSES) {
+    for (const key of _availableLenses()) {
         const b = _el('button', 'ov-lens-btn' + (key === active ? ' is-active' : ''), t('ov.lens.' + key));
         b.type = 'button';
         b.dataset.act = 'overview-lens';
@@ -1279,6 +1390,21 @@ function _lensSwitchEl(active) {
         s.appendChild(b);
     }
     return s;
+}
+
+function _overviewToolbarEl(active) {
+    const bar = _el('div', 'ov-toolbar');
+    bar.appendChild(_lensSwitchEl(active));
+    const settings = _el('button', 'ov-settings-btn');
+    settings.type = 'button'; settings.dataset.act = 'overview-customize';
+    settings.title = t('ov.customize.open');
+    settings.setAttribute('aria-label', t('ov.customize.open'));
+    settings.setAttribute('aria-expanded', _customizeOpen ? 'true' : 'false');
+    const icon = document.createElement('i');
+    icon.className = 'fas fa-gear'; icon.setAttribute('aria-hidden', 'true');
+    settings.appendChild(icon);
+    bar.appendChild(settings);
+    return bar;
 }
 
 // ④ RIPRISTINABILITÀ (DR-readiness) a tutta larghezza: verdetto grande «X di Y in
@@ -1468,7 +1594,8 @@ export function renderOverview() {
 
     // Selettore di LENTE: Sintesi (le 3 colonne) · Ripristinabilità · Sicurezza · Salute live.
     const lens = _savedLens();
-    root.appendChild(_lensSwitchEl(lens));
+    root.appendChild(_overviewToolbarEl(lens));
+    root.appendChild(_dashboardSettingsEl());
 
     if (_SINGLE_LENSES.indexOf(lens) !== -1) {
         const wrap = _el('div', 'ov-cols ov-cols-single');
@@ -1479,9 +1606,18 @@ export function renderOverview() {
         root.appendChild(wrap);
     } else {
         const cols = _el('div', 'ov-cols');
-        cols.appendChild(_sectionEl('complete', 1, o.complete, dl && dl.complete));
-        cols.appendChild(_sectionEl('truth', 2, o.truth, dl && dl.truth));
-        cols.appendChild(_sectionEl('margin', 3, o.margin, dl && dl.margin));
+        const builders = {
+            complete: () => _sectionEl('complete', 1, o.complete, dl && dl.complete),
+            truth: () => _sectionEl('truth', 2, o.truth, dl && dl.truth),
+            margin: () => _sectionEl('margin', 3, o.margin, dl && dl.margin),
+            recovery: () => _recoveryEl('recovery', o.recovery),
+            security: () => _securityEl('security', o.security),
+            health: () => _healthEl('health', o.health),
+        };
+        const sections = _dashboardSections();
+        cols.style.setProperty('--ov-column-count', String(Math.min(3, sections.length)));
+        cols.classList.toggle('ov-cols-custom', sections.length > 3);
+        for (const key of sections) cols.appendChild(builders[key]());
         root.appendChild(cols);
     }
 
@@ -1641,7 +1777,7 @@ export function toggleOverview() { setOverview(!document.body.classList.contains
 // Commuta la lente (Sintesi ⇄ le lenti opt-in): salva la preferenza locale e
 // ridisegna. Niente markDirty: cambiare lente non sporca il documento.
 function _setLens(v) {
-    _saveLens(v);   // _saveLens valida contro _LENSES (summary/recovery/security/health)
+    _saveLens(v);   // _saveLens valida contro le viste abilitate nel profilo
     renderOverview();
 }
 
@@ -1667,5 +1803,10 @@ registerClickActions({
     'overview-goto-vlan': (el) => _gotoVlan(el.dataset.vid),
     'overview-vlan-panel': () => _gotoVlanPanel(),
     'overview-lens': (el) => _setLens(el.dataset.lens),
+    'overview-customize': () => _openDashboardSettings(),
+    'overview-section-toggle': (el) => _toggleDashboardSection(el.dataset.sec),
+    'overview-section-move': (el) => _moveDashboardSection(el.dataset.sec, el.dataset.delta),
+    'overview-section-save': () => _saveDashboardSections(),
+    'overview-section-cancel': () => { _customizeOpen = false; _pendingDashboardSections = null; renderOverview(); },
     'overview-grp-tab': (el) => _switchGrpTab(el),
 });

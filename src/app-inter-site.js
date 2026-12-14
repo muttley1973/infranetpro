@@ -265,7 +265,7 @@ function _fitMap() {
   _st.mapView = { x: 0, y: 0, zoom: 1 };
   _applyMapView();
 }
-const _isAdmin = () => !(store._currentUser && store._currentUser.role === 'viewer');
+const _isAdmin = () => !store._currentUser || store._currentUser.role === 'admin';
 
 // ── Rete ──────────────────────────────────────────────────────────────────
 

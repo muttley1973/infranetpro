@@ -9,9 +9,11 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { escapeHTML } from './app-util.js';
 import { versionLabel } from '../lib/app-version.js';   // «v2.13.1» o '': la versione sotto il logo (pura, testata)
 import { installViewerLock } from './app-viewer-lock.js';   // l'app in sola lettura per un visualizzatore: pannello, menu, libreria
+import { enterPastLock, leavePastLock, isViewer } from './app-viewer-lock.js';
 import { closeFloorMenu, closeRackMenu } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { switchLang } from './app.js';   // ASSE B: menu utente via data-act (ex win.switchLang)
-import { registerClickActions } from './app-delegation.js';   // ASSE B: event delegation (data-act) — menu utente
+import { registerClickActions, registerChangeActions } from './app-delegation.js';
+import { TECHNICIAN_OFF_ACTS } from '../lib/viewer-lock.js';
 
 // Stato condiviso: letto BARE da file ancora-legacy (app-core.js apiFetch,
 // app.js _auditActor, export.js) → deve vivere su window, non module-local.
@@ -22,6 +24,23 @@ store._currentUser = store._currentUser || null; // { id, username, role }
 // il modale è aperto); _tokensLoaded = lazy-load una volta per apertura.
 let _lastToken = '';
 let _tokensLoaded = false;
+const roleLabel = role => t({ admin: 'um.roleAdmin', technician: 'um.roleTechnician', viewer: 'um.roleViewer' }[role]);
+
+function refreshTechnicianUI() {
+    if (store._currentUser?.role !== 'technician') return;
+    const locked = isViewer();
+    document.body.classList.toggle('viewer-mode', locked);
+    if (locked) enterPastLock(true); else leavePastLock();
+    const save = document.getElementById('btn-save');
+    if (save) save.disabled = locked;
+    // I comandi da amministratore non si offrono a chi puo' scrivere l'inventario ma non il resto (v. TECHNICIAN_OFF_ACTS).
+    TECHNICIAN_OFF_ACTS.forEach(act => document.querySelectorAll('[data-act="' + act + '"]').forEach(el => {
+        el.classList.toggle('tech-off', !locked);
+        if (locked) el.removeAttribute('aria-disabled'); else el.setAttribute('aria-disabled', 'true');
+    }));
+}
+document.addEventListener('inp:project-loaded', refreshTechnicianUI);
+document.addEventListener('inp:project-access-changed', refreshTechnicianUI);
 
 async function initAuth(){
     try {
@@ -63,7 +82,7 @@ function _applyRoleUI(){
     if(lbl) lbl.textContent = store._currentUser.username;
     const info = document.getElementById('user-info-row');
     if(info){
-        const badge = `<span class="role-badge ${store._currentUser.role}">${store._currentUser.role==='admin'?'Amministratore':'Visualizzatore'}</span>`;
+        const badge = `<span class="role-badge ${escapeHTML(store._currentUser.role)}">${escapeHTML(roleLabel(store._currentUser.role))}</span>`;
         info.innerHTML = `<b>${escapeHTML(store._currentUser.username)}</b> ${badge}`;
     }
     if(store._currentUser.role === 'viewer'){
@@ -80,6 +99,12 @@ function _applyRoleUI(){
         });
         document.querySelectorAll('[class*="viewer-ok"]').forEach(el=>el.style.display='');
         installViewerLock();   // l'app non si scrive: pannello bloccato con la scritta «Sola lettura», comandi di scrittura spenti, libreria ferma
+    }
+    if (store._currentUser.role === 'technician') {
+        document.body.classList.add('technician-mode');
+        document.querySelectorAll('.admin-only').forEach(el => { el.hidden = true; });
+        document.querySelectorAll('.viewer-ok').forEach(el => { el.style.display = ''; });
+        refreshTechnicianUI();
     }
 }
 
@@ -168,21 +193,27 @@ async function umLoadUsers(){
     const list = document.getElementById('um-user-list');
     list.innerHTML='<i class="fas fa-spinner fa-spin" style="color:var(--text-muted)"></i> Caricamento...';
     try {
-        const r = await fetch('/api/auth/users');
-        const users = await r.json();
+        const responses = await Promise.all(['/api/auth/users', '/api/projects'].map(path => fetch(path)));
+        if (responses.some(r => !r.ok)) throw new Error();
+        const [users, projects] = await Promise.all(responses.map(r => r.json()));
         if(!users.length){ list.innerHTML=`<div style="color:var(--text-muted);font-size:var(--fs-sm)">${t('pnl.sys.noUsers')}</div>`; return; }
         list.innerHTML = users.map(u=>`
             <div class="um-user-row">
                 <span class="um-user-name">${escapeHTML(u.username)}
                     ${u.id===store._currentUser?.id?`<span style="font-size:9px;color:var(--text-muted)"> ${t('pnl.sys.youMarker')}</span>`:''}
                 </span>
-                <span class="role-badge ${u.role}">${u.role==='admin'?'Admin':'Viewer'}</span>
+                <span class="role-badge ${escapeHTML(u.role)}">${escapeHTML(roleLabel(u.role))}</span>
                 <span class="um-user-date">${u.createdAt?.substring(0,10)||''}</span>
                 ${u.id!==store._currentUser?.id?`
-                <button class="um-btn ghost" style="padding:3px 8px;font-size:var(--fs-xs)"
-                    data-act="um-toggle-role" data-id="${u.id}" data-newrole="${u.role==='admin'?'viewer':'admin'}">
-                    <i class="fas fa-exchange-alt"></i> ${u.role==='admin'?'-> Viewer':'-> Admin'}
-                </button>
+                <details class="um-access"><summary>${escapeHTML(t('um.access'))}</summary>
+                  <label>${escapeHTML(t('um.role'))} <select data-um-role data-change="um-role-select">
+                    ${['viewer','technician','admin'].map(role => `<option value="${role}" ${role === u.role ? 'selected' : ''}>${escapeHTML(roleLabel(role))}</option>`).join('')}
+                  </select></label>
+                  <fieldset ${u.role === 'technician' ? '' : 'hidden'}><legend>${escapeHTML(t('um.writableProjects'))}</legend>
+                    ${projects.map(p => `<label><input type="checkbox" value="${Number(p.id)}" ${u.editProjects?.includes(p.id) ? 'checked' : ''}> ${escapeHTML(p.name)}</label>`).join('')}
+                  </fieldset>
+                  <button class="um-btn primary" data-act="um-toggle-role" data-id="${u.id}">${escapeHTML(t('save.label'))}</button>
+                </details>
                 <button class="um-btn danger" style="padding:3px 8px;font-size:var(--fs-xs)"
                     data-act="um-del-user" data-id="${u.id}">
                     <i class="fas fa-trash"></i>
@@ -211,15 +242,19 @@ async function umCreateUser(){
     } catch(_){ msg.textContent=t('pnl.sys.networkError'); msg.className='um-msg err'; }
 }
 
-async function umToggleRole(id, newRole, btn){
+async function umToggleRole(id, btn){
+    const form = btn.closest('.um-access');
+    const role = form.querySelector('[data-um-role]').value;
+    const body = { role };
+    if (role === 'technician') body.editProjects = [...form.querySelectorAll('input:checked')].map(el => Number(el.value));
     btn.disabled=true;
     try {
         const r=await fetch(`/api/auth/users/${id}`,{method:'PUT',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({role:newRole})});
+            body:JSON.stringify(body)});
         const d=await r.json();
         if(d.ok) umLoadUsers();
         else { alert(d.error); btn.disabled=false; }
-    } catch(_){ btn.disabled=false; }
+    } catch(_){ alert(t('pnl.sys.networkError')); btn.disabled=false; }
 }
 
 async function umDeleteUser(id, btn){
@@ -409,6 +444,9 @@ expose({
 // Le righe dinamiche passano l'id via data-id e l'elemento-bottone come `btn` (per
 // disabilitarlo). openUserManager/openChangePassword restano funzioni-modulo
 // (chiamate dalle voci del menu utente); umLoadUsers/tkLoadTokens sono interne.
+registerChangeActions({
+    'um-role-select': el => { el.closest('.um-access').querySelector('fieldset').hidden = el.value !== 'technician'; },
+});
 registerClickActions({
     'user-menu-toggle':  () => toggleUserMenu(),
     'user-manager-open': () => { openUserManager(); closeUserMenu(); },
@@ -428,7 +466,7 @@ registerClickActions({
     'um-close':      () => closeUserManager(),
     'um-switch-tab': (el) => umSwitchTab(el.dataset.tab),
     'um-create-user':() => umCreateUser(),
-    'um-toggle-role':(el) => umToggleRole(Number(el.dataset.id), el.dataset.newrole, el),
+    'um-toggle-role':(el) => umToggleRole(Number(el.dataset.id), el),
     'um-del-user':   (el) => umDeleteUser(Number(el.dataset.id), el),
     'tk-create':     () => tkCreateToken(),
     'tk-copy':       () => tkCopyToken(),

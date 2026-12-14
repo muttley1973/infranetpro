@@ -51,7 +51,7 @@ let _loading = null;             // GET in volo
 let _retryAt = 0;                // dopo un fallimento (es. non admin) non si richiede subito
 let _repaint = null;
 
-const _isViewer = () => !!(store._currentUser && store._currentUser.role === 'viewer');
+const _isViewer = () => !!(store._currentUser && store._currentUser.role !== 'admin');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
 const _eligible = (n) => !!n && HEALTH_IF_TYPES.includes(n.type) && hasSnmpTarget(n);
 
 export function setHealthRepaint(fn) { _repaint = typeof fn === 'function' ? fn : null; }

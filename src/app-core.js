@@ -131,11 +131,18 @@ async function loadProjectList() {
 }
 
 async function loadProject(id) {
-    const proj = await apiFetch(`${API}/${id}`, { onResponse: _onProjectGet });
+    let editable = false;
+    const proj = await apiFetch(`${API}/${id}`, { onResponse: res => {
+        _onProjectGet(res);
+        editable = res.headers.get('X-InfraNet-Inventory-Edit') === '1';
+    } });
     // Se la pagina mostrava il PASSATO, lo stato sta per essere sostituito: il passato si congeda (blocco, cartello, fantasmi) senza
     // rimettere lo stato vivo, che questo caricamento butta via. Il custode e' l'oggetto in `_timeTravel` (nessun import: niente cicli).
     if (store._timeTravel && typeof store._timeTravel.abandon === 'function') store._timeTravel.abandon();
     store.currentProjectId = proj.id;
+    if (store._currentUser?.role === 'technician') {
+        store._currentUser.editProjects = editable ? [proj.id] : [];
+    }
     store.state = _migrateState(proj.state);
     resetProjectRuntime();
     if(typeof _restoreTopoSession === 'function') _restoreTopoSession();
@@ -283,6 +290,9 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
     // La guardia sta qui, in fondo a tutto, e non nei chiamanti: Ctrl+S, l'autosave gia' armato e qualunque funzione di domani
     // passano da questa riga.
     if (store._timeTravel) return;
+    const technician = store._currentUser?.role === 'technician';
+    const pid = store.currentProjectId;
+    if (technician && !store._currentUser.editProjects?.includes(store.currentProjectId)) return;
     // ⭐ L'epoca si legge PRIMA di serializzare: da questa riga in poi ciò che
     // l'utente tocca non entra nel corpo che sta per partire, e quindi non è
     // coperto da questo salvataggio. La si ripresenta a `_clearDirty` alla
@@ -291,16 +301,19 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
     // il salvataggio spariva mentre l'interfaccia diceva «salvato».
     const epoca = dirtyEpoch();
     try {
-        await apiFetch(`${API}/${store.currentProjectId}`, {
-            method:'PUT',
+        const { racks, nodes, links, ports, idSeq, currentRack, lagGroups, lagModes } = store.state;
+        const inventory = { racks, nodes, links, ports, idSeq, currentRack, lagGroups, lagModes };
+        await apiFetch(`${API}/${pid}${technician ? '/inventory' : ''}`, {
+            method: technician ? 'PATCH' : 'PUT',
             headers: { 'Content-Type':'application/json', ..._ifMatch() },
-            body: JSON.stringify({state: store.state}),
-            onResponse: (res) => { _captureEtag(res); _avvisaPulizia(res); },
+            body: JSON.stringify(technician ? inventory : {state: store.state}),
+            onResponse: (res) => { if (store.currentProjectId === pid) { _captureEtag(res); _avvisaPulizia(res); } },
         });
+        if (store.currentProjectId !== pid) return;
         _clearDirty(epoca);
         // Snapshot completo su Salva MANUALE (non autosave, non ripristino), con throttle:
         // così una raffica di salvataggi non riempie lo storico (l'assottigliamento fa il resto).
-        if (!opts.quiet && !opts.noSnapshot) _maybeSnapshotOnSave();
+        if (!technician && !opts.quiet && !opts.noSnapshot) _maybeSnapshotOnSave();
         if (opts.quiet) return;   // autosave: persiste e basta, niente feedback visivo
         const icon  = document.getElementById('save-icon');
         const label = document.getElementById('save-label');
@@ -313,7 +326,14 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
     } catch(e) {
         // 409: sul server c'è una versione più recente della nostra. Non è un
         // errore di rete né un guasto — è un'altra persona che ha salvato.
-        if (e && e.status === 409) { _progettoSuperato(e, opts); return; }
+        if (store.currentProjectId !== pid) return;
+        if (technician && e.payload?.code === 'project-readonly') {
+            store._currentUser.editProjects = [];
+            document.dispatchEvent(new CustomEvent('inp:project-access-changed'));
+            showAlert(t('um.projectReadOnly'));
+            return;
+        }
+        if (!technician && e && e.status === 409) { _progettoSuperato(e, opts); return; }
         // Autosave silenzioso: non rubare lo schermo con un alert; _isDirty resta
         // true (non abbiamo raggiunto _clearDirty) → il prossimo edit riprova.
         if (opts.quiet) { console.warn('[autosave] salvataggio fallito:', e && e.message); return; }

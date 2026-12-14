@@ -110,13 +110,14 @@ async function _startOnce(opts, port) {
   const skinsDir = path.join(tmpDir, 'skins');
   fs.mkdirSync(projectsDir, { recursive: true });
   fs.mkdirSync(skinsDir, { recursive: true });
+  if (opts.users) fs.writeFileSync(path.join(tmpDir, 'users.json'), JSON.stringify(opts.users));
 
   const proc = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: {
       ...process.env,
       PORT: String(port),
-      INFRANET_DEV_NO_AUTH: '1',
+      INFRANET_DEV_NO_AUTH: opts.users ? '0' : '1',
       INFRANET_PROJECTS_DIR: projectsDir,
       INFRANET_SKINS_DIR: skinsDir,
       // Config Assistente AI su file temporaneo: l'E2E può fare PUT senza toccare

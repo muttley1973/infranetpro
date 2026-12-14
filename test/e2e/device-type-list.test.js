@@ -20,7 +20,7 @@ if (RUN) {
   ({ startServer } = require('./helpers/server.js'));
 }
 
-test('E2E «Applica modello»: l\'elenco segue il tipo, «Mostra tutti» li ridà tutti, un modello scritto a mano si applica comunque', { skip: SKIP }, async () => {
+test('E2E «Applica modello»: elenco per tipo, catalogo completo e rifiuto di un modello incompatibile', { skip: SKIP }, async () => {
   const srv = await startServer();
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
   try {
@@ -142,15 +142,18 @@ test('E2E «Applica modello»: l\'elenco segue il tipo, «Mostra tutti» li rid�
     e = await elenco();
     assert.ok(ha(e, SW) && !ha(e, FW), 'il catalogo con i ruoli rimette l\'elenco del tipo');
 
-    // — l'elenco e' un SUGGERIMENTO: un modello scritto a mano, anche di un altro tipo, si applica comunque
+    // Anche a catalogo completo, digitare il nome esatto non aggira la compatibilità.
     await apri('sw1');
+    await page.check('input[data-change="devtype-show-all"]');
+    const snapshot = () => page.evaluate(() => JSON.stringify([nodeById('sw1'), window._histIdx]));
+    const before = await snapshot();
     await page.evaluate((v) => {
       const inp = document.querySelector('input[data-change="apply-device-type"]');
       inp.value = v;
       inp.dispatchEvent(new Event('change', { bubbles: true }));
     }, FW);
-    await page.waitForFunction((m) => { const n = nodeById('sw1'); return n && n.model === m; }, FWE.model, { timeout: 5000 });
-    assert.strictEqual(await page.evaluate(() => nodeById('sw1').brand), FWE.brand, 'l\'elenco non e\' un divieto');
+    await page.waitForFunction((m) => document.querySelector('#modal-msg').textContent.includes(m), FW);
+    assert.equal(await snapshot(), before);
 
     assert.deepStrictEqual(errs, [], 'nessun errore in console');
     await ctx.close();
@@ -181,7 +184,8 @@ test('E2E «Applica modello»: resta scritto quale, si annulla col tasto vero, e
     await page.evaluate(() => {
       state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
       state.racks = [{ id: 'r1', name: 'Rack', sizeU: 12 }]; state.currentRack = 'r1';
-      state.nodes = [{ id: 'sw1', type: 'switch', name: 'sw1', ports: 8, rackId: 'r1', rackU: 1, sizeU: 1 }];
+      state.nodes = [{ id: 'sw1', type: 'switch', name: 'sw1', ports: 8, rackId: 'r1', rackU: 1, sizeU: 1,
+        integration: { driver: 'snmp-v2c' }, powerInlets: [{ label: 'PS1' }, { label: 'PS2', external: true }] }];
       state.links = []; state.ports = {};
       if (typeof _invalidateIdx === 'function') _invalidateIdx();
       document.body.classList.remove('view-overview');
@@ -209,6 +213,14 @@ test('E2E «Applica modello»: resta scritto quale, si annulla col tasto vero, e
     await page.getByRole('button', { name: 'OK', exact: true }).click();
     let t = await traccia();
     assert.ok(t && t.testo.includes(nomeSw), 'la riga dice quale modello');
+    const summary = page.locator('dl.device-summary');
+    assert.ok(await summary.isVisible());
+    const summaryText = await summary.innerText();
+    assert.ok(summaryText.includes(nomeSw));
+    assert.match(summaryText, /SNMPv2c/);
+    assert.match(summaryText, /(?:Ingressi|Inlets): 2/i);
+    assert.match(summaryText, /(?:Collegamenti|Connections): 0/i);
+    assert.match(summaryText, /(?:esterni|external): 1/i);
     assert.strictEqual(t.modificato, false);
     assert.strictEqual(await page.isDisabled('#btn-undo'), false, 'applicare si puo\' annullare');
 

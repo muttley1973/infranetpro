@@ -18,6 +18,7 @@ const { runProjectDeleteHooks } = require('../module-registry');
 const { stripRefCreds } = require('../../lib/backup-ref.js');
 const { addrFamily } = require('../../lib/cidr.js');
 const { repairUnsafeIds } = require('../../lib/id-safety.js');
+const { mergeInventory } = require('../technician-inventory');
 
 const router = express.Router();
 // Presenza salvata: la scrive il router storico dopo ogni Verifica, e la rilegge la
@@ -93,6 +94,7 @@ function _redactSnmpSecrets(project) {
   for (const n of nodes) {
     if (!n) continue;
     redactSecretBag(n.integration);
+    redactSecretBag(n.snmp);
     // Le VM usano lo stesso contenitore dei device (`vm.integration`, più il
     // legacy `vm.snmp` dei progetti vecchi): stessi segreti, stessa redazione.
     if (Array.isArray(n.vms)) {
@@ -121,6 +123,8 @@ function _sanitizeBackupRefs(state) {
   for (const n of nodes) {
     const ref = n && n.backup && n.backup.ref;
     if (!ref) continue;
+    // Un puntatore che non e' una stringa non e' un puntatore: si svuota, non si lascia sul disco (e `stripRefCreds` non saprebbe leggerlo).
+    if (typeof ref !== 'string') { n.backup.ref = ''; stripped++; continue; }
     const clean = stripRefCreds(ref);
     if (clean !== String(ref).trim()) { n.backup.ref = clean; stripped++; }
   }
@@ -262,8 +266,40 @@ router.get('/api/projects/:id', (req, res) => {
   try { mergeObservations(p.state, _history.readObservations(id)); } catch (_) { /* idem */ }
   try { mergeAudit(p.state, _history.readAudit(id)); } catch (_) { /* idem */ }
   if (req.session?.user?.role !== 'admin') _redactSnmpSecrets(p);   // SEC-M1
+  if (req.session?.user?.role === 'technician')
+    res.set('X-InfraNet-Inventory-Edit', auth.editableProjects(req.session.user).includes(id) ? '1' : '0');
   _tag(res, id);   // versione di ciò che il client sta per tenere in mano
   return res.json(p);
+});
+
+// Il tecnico può salvare esclusivamente l'inventario dei progetti assegnati.
+router.patch('/api/projects/:id/inventory', async (req, res, next) => {
+  const id = Number(req.params.id);
+  const user = req.session?.user;
+  try {
+    await withProject(id, async () => {
+      if (!auth.editableProjects(user).includes(id))
+        return res.status(403).json({ code: 'project-readonly', error: 'Modifica non autorizzata per questo progetto' });
+      const p = loadProject(id);
+      if (!p) return res.status(404).json({ error: 'Project not found' });
+      const tag = projectEtag(id);
+      if (!tag || req.get('If-Match') !== tag)
+        return res.status(409).json({ error: 'Il progetto è cambiato. Riaprilo prima di salvare.' });
+      const state = mergeInventory(p.state, req.body);
+      _repairUnsafeIds(state);
+      _sanitizeBackupRefs(state);
+      _sanitizeNodeAddrs(state);
+      stripDerivedVlan(state);
+      const now = timestamp();
+      await saveProject(id, p.name, state, p.created_at, now);
+      _auditOutOfDocument(id, { auditLog: [{ user: user.username, action: 'inventory-save', ts: new Date().toISOString(), target: p.name }] });
+      _tag(res, id);
+      res.json({ id, name: p.name, updated_at: now });
+    });
+  } catch (e) {
+    if (e.status) return res.status(e.status).json({ error: e.message });
+    next(e);
+  }
 });
 
 // Aggiorna - solo admin
@@ -338,17 +374,24 @@ router.put('/api/projects/:id', auth.requireAdmin, async (req, res) => {
 });
 
 // Elimina - solo admin
-router.delete('/api/projects/:id', auth.requireAdmin, (req, res) => {
+// Nello STESSO turno di ogni scrittura del progetto (withProject): senza, un Salva a meta' scrittura (asincrona, poi rename)
+// poteva ricreare `<id>.json` dopo l'unlink, e il progetto cancellato tornava come un fantasma.
+router.delete('/api/projects/:id', auth.requireAdmin, async (req, res, next) => {
   const id   = +req.params.id;
   const file = path.join(PROJECTS_DIR, `${id}.json`);
-  if (!fs.existsSync(file)) return res.status(404).json({ error: 'Project not found' });
-  fs.unlinkSync(file);
-  try { fs.unlinkSync(file + '.bak'); } catch (_) { /* best-effort */ }
-  removeBgAsset(id);                               // rimuovi l'asset bgImage (niente orfani)
-  try { removeProjectHistory(HISTORY_DIR, id); }
-  catch (e) { console.error(`[projects] impossibile rimuovere lo storico ${id}: ${e.message}`); }
-  runProjectDeleteHooks(id);                       // hook moduli: ogni modulo pulisce i propri sidecar
-  res.json({ ok: true, deleted_id: id });
+  try {
+    await withProject(id, async () => {
+      if (!fs.existsSync(file)) return res.status(404).json({ error: 'Project not found' });
+      auth.forgetProjectAccess(id);  // un futuro progetto con lo stesso numero parte senza deleghe
+      fs.unlinkSync(file);
+      try { fs.unlinkSync(file + '.bak'); } catch (_) { /* best-effort */ }
+      removeBgAsset(id);                               // rimuovi l'asset bgImage (niente orfani)
+      try { removeProjectHistory(HISTORY_DIR, id); }
+      catch (e) { console.error(`[projects] impossibile rimuovere lo storico ${id}: ${e.message}`); }
+      runProjectDeleteHooks(id);                       // hook moduli: ogni modulo pulisce i propri sidecar
+      res.json({ ok: true, deleted_id: id });
+    });
+  } catch (e) { next(e); }
 });
 
 // Copia - solo admin

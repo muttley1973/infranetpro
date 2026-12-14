@@ -3,6 +3,17 @@
    SNMP poll, fisarmoniche Proprietà, tabella porte, popup porta, segmento condiviso, LAG
    Generato dallo split di style.css (ordine cascata preservato).
    ============================================================ */
+        .device-summary {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            gap: 4px 10px;
+            margin: 12px 0 0;
+            padding: 8px 0 0;
+            border-top: 1px solid var(--border);
+            font-size: var(--fs-sm);
+        }
+        .device-summary dt { color: var(--text-muted); }
+        .device-summary dd { margin: 0; overflow-wrap: anywhere; }
         /* SNMP poll button states */
         .poll-btn-ok    { background:#1a3a1a!important; border-color:var(--active-color)!important; color:var(--active-color)!important; }
         .poll-btn-err   { background:#3a1a1a!important; border-color:var(--fault-color)!important; color:var(--fault-color)!important; }

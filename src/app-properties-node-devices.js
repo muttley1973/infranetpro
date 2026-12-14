@@ -676,18 +676,24 @@ function _powerSummaryLine(sum, conns, poeN){
     return null;   // un solo collegamento e nessun ingresso che manca: la riga «Alimentato da» lo dice già, ripeterlo non aggiunge niente
 }
 
-function _powerInletsSectionHtml(n){
-    if(!_powerInletsOwner(n)) return '';
+function devicePowerFacts(n){
     const inlets = normalizeInlets(n);
     const conns = connectionsTo(store.state, n, [getNodeDisplayName(n)]);
     const sum = powerSummary(inlets, conns);
     const poe = poeSources(store.state.links, getNodeByPortId, n, o => !!(TYPES[o.type] && TYPES[o.type].isRack) || o.type === 'switch');
+    const parts = [];
+    if(sum.declared) parts.push(t('pwi.prev.inletCount', { n: sum.declared }));
+    if(sum.declared || sum.connected) parts.push(t('pwi.prev.connectionCount', { n: sum.connected }));
+    if(sum.external) parts.push(t('pwi.prev.external', { n: sum.external }));
+    if(poe.length) parts.push(t('pwi.prev.poe'));
+    return { inlets, conns, sum, poe, preview: parts.join(' · ') || t('pwi.prev.none') };
+}
+
+function _powerInletsSectionHtml(n, facts){
+    if(!_powerInletsOwner(n)) return '';
+    const { inlets, conns, sum, poe } = facts;
     const line = _powerSummaryLine(sum, conns, poe.length);
-    let preview = t('pwi.prev.none');
-    if(sum.connected) preview = sum.declared ? t('pwi.prev.ofDeclared', { connected: sum.connected, declared: sum.declared }) : t('pwi.prev.connected', { n: sum.connected });
-    else if(poe.length) preview = t('pwi.prev.poe');
-    else if(sum.declared) preview = t('pwi.prev.declaredOnly', { declared: sum.declared });
-    if(sum.external && sum.declared) preview += ' · ' + t('pwi.prev.external', { n: sum.external });
+    let preview = facts.preview;
     const rearEntries = rearItemsIndexed(n);
     const rearSum = rearItemsSummary(rearEntries.map(r => r.item));
     if(rearSum.console) preview += ' · ' + t('rit.prev.console', { n: rearSum.console });
@@ -1905,7 +1911,8 @@ export function _nodeDeviceChainHtml(n, d){
                     ${typeof _powerLiveHtml==='function' ? _powerLiveHtml(n) : ''}
                 </div></details>`;
             }
-    return { h: h, devSpec: _devSpecHtml, net: _floorNet, power: _powerInletsSectionHtml(n) };
+    const facts = (d.isActive || d.hasIP || _powerInletsOwner(n)) ? devicePowerFacts(n) : null;
+    return { h, devSpec: _devSpecHtml, net: _floorNet, power: _powerInletsSectionHtml(n, facts), powerPreview: facts?.preview };
 }
 
 // Chiamati da app-properties-node (classic), app-properties-port (bundle),

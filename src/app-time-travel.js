@@ -154,7 +154,7 @@ function _removeGhosts() { const l = document.getElementById('tt-ghosts'); if (l
 export async function enterTimeTravel(meta) {
     if (!meta || !meta.id) return false;
     const pid = store.currentProjectId;
-    if (!pid || (store._currentUser && store._currentUser.role === 'viewer')) return false;
+    if (!pid || (store._currentUser && store._currentUser.role !== 'admin')) return false;
     if (store._snmpSyncing || store._driftRunning) { _showToast(t('tm.busy'), 'warn'); return false; }
     const mio = ++_tok;
     let grezzo;

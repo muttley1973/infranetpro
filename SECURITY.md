@@ -47,6 +47,8 @@ whether a finding is a vulnerability or a deployment choice:
   which case nothing is ever sent. Tile coordinates are integers in range and redirects are not
   followed, so neither path can be pointed at another address by a request.
 
+- **Three roles, and the one in the middle writes.** An administrator does everything; a **viewer** reads, with the SNMP secrets blank; a **technician** reads the same blanked view and saves only the inventory (racks, devices, ports, cables) of the projects an administrator assigned, through a route that rejects any change to the management configuration (`ARCHITECTURE.md`, *The technician role*). A finding where a technician reaches a secret, changes or removes a management configuration, reaches an administrator route or a project they were not given is in scope; a technician deleting a device that is not managed is, by design, not.
+
 And one premise that is easy to miss, because it is where the interesting input comes from: **the
 network being documented is untrusted input**. `sysName`, `sysDescr`, LLDP/CDP neighbour names,
 DHCP lease hostnames and HTTP page titles are written by whoever is on that network, and they reach

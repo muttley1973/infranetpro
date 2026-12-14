@@ -133,7 +133,7 @@ test('il campo è del documento e ha un posto solo: schema, definizione delle pr
   for (const act of ['power-inlet-add', 'power-inlet-del', 'power-inlet-field', 'power-connect', 'power-goto']) {
     assert.match(dev, new RegExp("'" + act + "':"), act + ' registrata');
   }
-  assert.match(dev, /power: _powerInletsSectionHtml\(n\)/, 'la catena restituisce la scheda');
+  assert.match(dev, /power: _powerInletsSectionHtml\(n, facts\)/, 'la scheda usa gli stessi dati del riepilogo');
   const nodo = leggi('src/app-properties-node.js');
   assert.match(nodo, /_powerInletsHtml = _dc\.power/);
   assert.match(nodo, /\+ _layoutPortsHtml\s+\+ _powerInletsHtml/, 'sui rack sta dopo il layout porte');

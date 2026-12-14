@@ -468,7 +468,7 @@ const _monitor = createMonitorScheduler({
 
 // Rearm idempotente: ferma i timer e li riavvia se il monitoraggio è ATTIVO con un
 // intervallo. Chiamata da setAutoMonitor e al caricamento progetto (app-core.loadProject).
-export function _startAutoMonitor(){ _monitor.start(); }
+export function _startAutoMonitor(){ if (store._currentUser?.role === 'technician') return; _monitor.start(); }
 export function _stopAutoMonitor(){ _monitor.stop(); }
 
 // Setter unico dal popover Automazioni: setAutoMonitor(enabled, interval, depth),

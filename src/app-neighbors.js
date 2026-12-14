@@ -27,7 +27,7 @@ import { ifOperOf } from './app-health.js';
 const STALE_MS = 24 * 3600 * 1000;   // le letture dei vicini seguono i giri COMPLETI, piu' radi: oltre un giorno non e' lo stato di adesso
 
 let _pid = null, _file = null, _decoded = null, _loading = null, _retryAt = 0;
-const _isViewer = () => !!(store._currentUser && store._currentUser.role === 'viewer');
+const _isViewer = () => !!(store._currentUser && store._currentUser.role !== 'admin');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
 
 function _sync() {
     if (_pid !== store.currentProjectId) { _pid = store.currentProjectId; _file = null; _decoded = null; _loading = null; _retryAt = 0; }

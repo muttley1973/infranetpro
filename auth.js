@@ -14,7 +14,7 @@ const rateLimit = require('express-rate-limit');
 // keyGenerator personalizzata — express-rate-limit v8 lo richiede quando si compone
 // la chiave a partire da req.ip, altrimenti avverte del rischio di bypass IPv6.
 const ipKeyGenerator = rateLimit.ipKeyGenerator;
-const { atomicWriteFile, readJsonWithBak, PRIVATE_MODE, hardenBackup } = require('./server/projects-store');
+const { atomicWriteFile, readJsonWithBak, PRIVATE_MODE, hardenBackup, listProjects } = require('./server/projects-store');
 const { createGate } = require('./lib/concurrency-gate.js');
 
 // Override via INFRANET_USERS_FILE: tiene gli account su un volume dati persistente
@@ -178,6 +178,22 @@ const _epochOf   = id => _sessionEpoch.get(id) || 0;
 const _bumpEpoch = id => _sessionEpoch.set(id, _epochOf(id) + 1);
 // Forma pubblica dell'utente in sessione: l'epoca resta dentro il server.
 const _publicUser = u => ({ id: u.id, username: u.username, role: u.role });
+const userRoles = ['admin', 'technician', 'viewer'];
+
+function editableProjects(user) {
+  if (user?.role !== 'technician') return [];
+  const account = loadUsers().find(u => u.id === user.id && u.role === 'technician');
+  return account?.editProjects || [];
+}
+
+function forgetProjectAccess(id) {
+  const record = _readUsersFile();
+  if (!record.ok && !record.absent) throw new Error('Archivio utenti illeggibile');
+  const users = record.users || [];
+  if (!users.some(u => u.editProjects?.includes(id))) return;
+  for (const u of users) if (u.editProjects) u.editProjects = u.editProjects.filter(p => p !== id);
+  saveUsers(users);
+}
 
 // ---- Primo avvio: crea admin di default ------------------------------------
 
@@ -360,10 +376,11 @@ async function loginApi(req, res) {
     // Anti user-enumeration: esegui SEMPRE un compare bcrypt (contro l'hash fittizio
     // se l'utente non esiste) così il tempo di risposta non distingue "username
     // sconosciuto" da "password errata".
+    const loginEpoch = user ? _epochOf(user.id) : null;
     const cmp = await _withBcryptSlot(() => bcrypt.compare(password, user ? user.passwordHash : _DUMMY_HASH));
     if (cmp.busy) return _busy(res);
     const okPw = cmp.value;
-    if (!user || !okPw) {
+    if (!user || !okPw || _epochOf(user.id) !== loginEpoch) {
       return res.status(401).json({ ok: false, error: 'Credenziali non valide' });
     }
 
@@ -374,7 +391,7 @@ async function loginApi(req, res) {
       if (regenErr) return res.status(500).json({ ok: false, error: 'Errore sessione' });
       // L'epoca CORRENTE entra nella sessione nuova; quelle già aperte restano
       // all'epoca in cui sono nate e, se è passata, muoiono alla prossima richiesta.
-      req.session.user = { id: user.id, username: user.username, role: user.role, epoch: _epochOf(user.id) };
+      req.session.user = { id: user.id, username: user.username, role: user.role, epoch: loginEpoch };
       req.session.save(err => {
         if (err) return res.status(500).json({ ok: false, error: 'Errore sessione' });
         res.json({ ok: true, user: _publicUser(req.session.user) });
@@ -400,8 +417,40 @@ const APP_VERSION = require('./package.json').version;
 function meApi(req, res) {
   // `passwordGenerated` sta FUORI da `user`: `user` e' la sessione, questo e' lo stato del file utenti, e si
   // legge a ogni richiesta cosi' sparisce non appena la password cambia, senza un nuovo login.
-  res.json({ ok: true, user: _publicUser(req.session.user), version: APP_VERSION,
+  const user = _publicUser(req.session.user);
+  const record = loadUsers().find(u => u.id === req.session.user.id);
+  user.dashboardSections = _validDashboardSections((record && record.dashboardSections) || req.session.user.dashboardSections);
+  if (user.role === 'technician') user.editProjects = editableProjects(user);
+  res.json({ ok: true, user, version: APP_VERSION,
              passwordGenerated: _hasGeneratedPassword(req.session.user.id) });
+}
+
+const DASHBOARD_SECTIONS = Object.freeze(['complete', 'truth', 'margin', 'recovery', 'security', 'health']);
+const DEFAULT_DASHBOARD_SECTIONS = Object.freeze(['complete', 'truth', 'margin']);
+function _validDashboardSections(value) {
+  if (!Array.isArray(value)) return [...DEFAULT_DASHBOARD_SECTIONS];
+  const sections = value.filter((key, i) => DASHBOARD_SECTIONS.includes(key) && value.indexOf(key) === i);
+  return sections.length ? sections : [...DEFAULT_DASHBOARD_SECTIONS];
+}
+function dashboardPreferencesApi(req, res) {
+  const sections = req.body && req.body.dashboardSections;
+  if (!Array.isArray(sections) || sections.length < 1 || sections.length > DASHBOARD_SECTIONS.length ||
+      sections.some((key, i) => !DASHBOARD_SECTIONS.includes(key) || sections.indexOf(key) !== i)) {
+    return res.status(400).json({ ok: false, error: 'Sezioni Dashboard non valide' });
+  }
+  const users = loadUsers();
+  const idx = users.findIndex(u => u.id === req.session.user.id);
+  if (idx < 0 && DEV_NO_AUTH) {
+    req.session.user.dashboardSections = [...sections];
+    return req.session.save(err => {
+      if (err) return res.status(500).json({ ok: false, error: 'Errore nel salvataggio delle preferenze' });
+      res.json({ ok: true, dashboardSections: [...sections] });
+    });
+  }
+  if (idx < 0) return res.status(404).json({ ok: false, error: 'Utente non trovato' });
+  users[idx].dashboardSections = [...sections];
+  saveUsers(users);
+  res.json({ ok: true, dashboardSections: [...sections] });
 }
 
 // Cambio password del PROPRIO account: ogni utente autenticato, viewer inclusi
@@ -470,8 +519,8 @@ async function changeOwnPassword(req, res) {
 // ---- User CRUD (admin only) -------------------------------------------------
 
 function listUsers(req, res) {
-  const users = loadUsers().map(({ id, username, role, createdAt }) =>
-    ({ id, username, role, createdAt }));
+  const users = loadUsers().map(({ id, username, role, createdAt, editProjects }) =>
+    ({ id, username, role, createdAt, ...(role === 'technician' && { editProjects: editProjects || [] }) }));
   res.json(users);
 }
 
@@ -486,8 +535,8 @@ function createUser(req, res) {
   if (typeof username !== 'string') {
     return res.status(400).json({ ok: false, error: 'Username non valido' });
   }
-  if (!['admin', 'viewer'].includes(role)) {
-    return res.status(400).json({ ok: false, error: 'Ruolo non valido (admin|viewer)' });
+  if (!userRoles.includes(role)) {
+    return res.status(400).json({ ok: false, error: 'Ruolo non valido' });
   }
   const users = loadUsers();
   if (users.find(u => u.username.toLowerCase() === username.toLowerCase())) {
@@ -522,8 +571,8 @@ function updateUser(req, res) {
     if (pErr) return res.status(400).json({ ok: false, error: pErr });
   }
   // Il ruolo, se c'e', e' uno dei due che esistono (come in createUser): prima qualsiasi valore finiva nel file
-  if (role != null && !['admin', 'viewer'].includes(role)) {
-    return res.status(400).json({ ok: false, error: 'Ruolo non valido (admin|viewer)' });
+  if (role != null && !userRoles.includes(role)) {
+    return res.status(400).json({ ok: false, error: 'Ruolo non valido' });
   }
   // Impedisce di cambiare il proprio ruolo
   if (req.session.user.id === id && role && role !== users[idx].role) {
@@ -539,15 +588,26 @@ function updateUser(req, res) {
 
   // Invalida le sessioni attive dell'utente se password o ruolo cambiano
   // (check PRIMA di aggiornare users[idx] per confrontare il valore corrente)
-  if (password || (role && role !== users[idx].role)) _bumpEpoch(id);
+  const invalidate = password || (role && role !== users[idx].role);
 
+  const grants = req.body?.editProjects;
+  if (grants !== undefined) {
+    const known = new Set(listProjects().map(p => p.id));
+    if ((role || users[idx].role) !== 'technician' || !Array.isArray(grants) ||
+        grants.some(p => !Number.isSafeInteger(p) || !known.has(p))) {
+      return res.status(400).json({ ok: false, error: 'Assegnazione progetti non valida' });
+    }
+    users[idx].editProjects = [...new Set(grants)];
+  }
   if (role) users[idx].role = role;
+  if (users[idx].role !== 'technician') delete users[idx].editProjects;
   if (password) {
     users[idx].passwordHash = bcrypt.hashSync(password, BCRYPT_COST);
     delete users[idx].passwordGenerated;                    // la password l'ha scelta un amministratore, non il server
   }
 
   saveUsers(users);
+  if (invalidate) _bumpEpoch(id);
   res.json({ ok: true, user: { id: users[idx].id, username: users[idx].username, role: users[idx].role } });
 }
 
@@ -608,6 +668,7 @@ function register(app) {
 
   // API auth — autenticate
   app.get('/api/auth/me', meApi);
+  app.put('/api/auth/preferences', dashboardPreferencesApi);
   app.post('/api/auth/password', changeOwnPassword);   // cambio password proprio (ogni ruolo)
 
   // API utenti — solo admin
@@ -618,7 +679,7 @@ function register(app) {
 }
 
 module.exports = {
-  register, requireAdmin,
+  register, requireAdmin, editableProjects, forgetProjectAccess,
   // esposti per i test (F16): store utenti + inizializzazione admin
   loadUsers, saveUsers, ensureDefaultAdmin, _readUsersFile, USERS_FILE,
   // SEC-M2: guardia pura del bypass auth (loopback + non-produzione)
@@ -630,4 +691,6 @@ module.exports = {
   // la route di modifica utente, per provarla senza montare il server
   _updateUser: updateUser,
   _createUser: createUser,
+  _validDashboardSections,
+  _dashboardPreferencesApi: dashboardPreferencesApi,
 };

@@ -53,7 +53,7 @@ These are deliberate. Don't "fix" them without understanding why:
 
 ```text
 server.js              Express bootstrap: static files, auth, routers, listen (127.0.0.1)
-auth.js                Sessions, bcrypt login, roles (admin/viewer), user CRUD
+auth.js                Sessions, bcrypt login, roles (admin/technician/viewer), user CRUD, per-user Dashboard
 server/                Backend (CommonJS): projects-store, netscan, classify,
                        pdf-report, label-sheet, routes/{projects,discovery,export,ai,skins,device-types,organization}
 server/scan-target.js  The ONE reading of an address that is about to become traffic — scan targets,
@@ -2352,7 +2352,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,252 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,288 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -2488,7 +2488,7 @@ E2E), `npm start` (server on `http://localhost:8421`). CI runs all of them.
 
 bcrypt-hashed passwords (cost 12), server-side sessions (httpOnly, sameSite=strict;
 `secure` behind a TLS proxy via `INFRANET_TRUST_PROXY=1`), a rate-limited login,
-admin/viewer roles, and **scan/poll routes gated to admin**. A viewer's page is read-only as well, not only the server (see *The viewer role* in §9). `execFile` is always
+admin/technician/viewer roles, and **scan/poll routes gated to admin**. A viewer's page is read-only as well, not only the server (see *The viewer role* in §9); a technician writes the inventory of the projects assigned to them and nothing else (see *The technician role* in §9). `execFile` is always
 called with an argument array (no shell → no injection). The session secret and the
 first-run admin password are generated with a **CSPRNG** (`crypto.randomBytes` /
 `crypto.randomInt`), never `Math.random`. Every `projectId` reaching the filesystem
@@ -2532,7 +2532,7 @@ no frontend code compiles strings, and `test/security-headers.test.js` (the poli
 the `no-eval`/`no-new-func` rules in `eslint.config.js` (browser sources) keep it that way),
 `nosniff`, `X-Frame-Options: DENY`,
 `Referrer-Policy: no-referrer`. `GET /api/projects/:id` **redacts SNMP secrets** (community + v3
-passphrases) for a non-admin reader (viewers can't save → loss-free), and the
+passphrases) for a non-admin reader (viewers can't save → loss-free; a technician can, and the merge in `server/technician-inventory.js` gives the original secrets back), and the
 `INFRANET_DEV_NO_AUTH` bypass is **fail-closed** (honoured only on a loopback bind, non-production).
 `users.json`,
 `.session-secret`, `api-tokens.json`, `data/ai-config.json`, `projects/` are
@@ -3221,6 +3221,18 @@ be in one list or the other, so a new button cannot arrive unclassified.
 and an autosave on a project that had it on would have failed. The consequence is for the tests: they measure the project's STATE
 (`JSON.stringify(state)` without `floorView` / `rackView`), because the signal proves nothing for a viewer. Not verified: a real
 tablet (the long-press guard is in the code, the finger is emulated in Chrome).
+
+### The technician role: the inventory of the assigned projects, and nothing else
+
+A `technician` account (`users.json`: `role`, plus `editProjects`, the ids an administrator ticked in *Users and access → Manage access*) is the one non-administrator that **saves**. That breaks the premise under SEC-M1 — a non-admin reader gets the project with the SNMP secrets blank *because they cannot save it back* — so the save is not a `PUT` of the document but `PATCH /api/projects/:id/inventory`, merged by `mergeInventory` (`server/technician-inventory.js`):
+
+- **Who:** `auth.editableProjects(user)` re-reads `users.json` on every request, so un-ticking a project is effective at once for an open session; deleting a project drops its id from every account (`forgetProjectAccess`, so a future project reusing the number starts with no grants). `GET` answers `X-InfraNet-Inventory-Edit: 1|0` and the page locks itself as a viewer when it is 0.
+- **What:** only `nodes, racks, links, ports, idSeq, currentRack, lagGroups, lagModes`; any other key is a 400. The rest of the document (history, presence, audit, autoPoll, backgrounds…) is the server's and is kept as is. The counter `idSeq` can only go up; the MEASURED fields of a node (`fieldsOfClass('node','measure')`) come back from the server, never from the body.
+- **How the secrets stay safe:** a managed node or VM cannot be left out of the list; for every node and every VM, `integration` and `snmp` of the body must be *exactly* the blanked view the technician was given (compared with `isDeepStrictEqual`), and then the stored object is put back; the address and hostname of a managed device cannot move; the NICs of a managed VM cannot change; a device cannot be born managed; `spec` cannot carry a management field. Reserved names (`__proto__`, `constructor`, `prototype`) are refused at any depth, and depth is capped.
+- **Concurrency:** `If-Match` with the current ETag is **required** (409 otherwise), inside the project's write lock, with the same sanitizers as the administrator's `PUT`. The audit line is `inventory-save`.
+- **The page:** `isViewer()` is true for a technician on a project that is not assigned (the whole viewer lock applies); on an assigned one `body.technician-mode` hides what the server would refuse (`TECHNICIAN_OFF_ACTS` in `lib/viewer-lock.js`, the guard in `_dispatch`, the `.tech-off` mark) and `isAdminAccount()` keeps the Time Machine, the health and neighbour readings and the live port card from calling administrator routes. Automatic monitoring does not start.
+
+A managed device or VM (one that carries `integration` or `snmp`) cannot be taken off the inventory either — removing it would throw away a community string only an administrator can put back — and the MEASURED fields of a port (`fieldsOfClass('port','measure')`) come back from the server like a node's. Known and accepted: a technician can delete a device that is not managed, and can write the derived data of a cable. `test/technician-inventory.test.js` (the merge, with hostile bodies), `test/technician-users.test.js` (grants, role changes, the per-user Dashboard), `test/technician-lock.test.js` and `test/e2e/technician-project.test.js` (a real session: grant, edit, 409, revoke) hold it.
 
 ### The Time Machine: a bar, and the past in read-only
 
