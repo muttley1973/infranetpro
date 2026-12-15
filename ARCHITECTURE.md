@@ -53,7 +53,7 @@ These are deliberate. Don't "fix" them without understanding why:
 
 ```text
 server.js              Express bootstrap: static files, auth, routers, listen (127.0.0.1)
-auth.js                Sessions, bcrypt login, roles (admin/technician/viewer), user CRUD, per-user Dashboard
+auth.js                Sessions, bcrypt login, roles (admin/technician/viewer), user CRUD (a per-user Dashboard preference still exists on the server; the page no longer uses it)
 server/                Backend (CommonJS): projects-store, netscan, classify,
                        pdf-report, label-sheet, routes/{projects,discovery,export,ai,skins,device-types,organization}
 server/scan-target.js  The ONE reading of an address that is about to become traffic — scan targets,
@@ -539,6 +539,20 @@ lib/                   Shared browser + test modules (the heart of the app)
                     a port number). And when the announced **port** MAC is the MAC of a documented node the neighbour is that node,
                     not `device-unknown` (a home router announcing a second chassis for its guest network). `supersededNeighborLinks`
                     (a neighbour-declared cable contradicted by a fresher one on the same port) is described with the HA second cable.
+  declarations.js   The «device label»: the place written in the field every device already has (`sysLocation`), `s=Server Room; r=Main Rack; u=26 | free text`.
+                    The three names are FIXED (`FIXED_LOCATION_KEYS`: s = room, r = rack, u = unit) — nobody chooses them, so nothing in the project says what a key means. Pure:
+                    `parseDeclaration` (any order, any case, spaces around `=` irrelevant, free text after the `|`, unknown keys reported, never dropped), `formatDeclaration` (ASCII,
+                    255 characters, the free text is cut first, then whole tags from the last), `sanitizeDeclarations` (what the project declares: `families` — the lines for other
+                    vendors —, `noLabel` — devices that carry no label —, `ignored` — a disagreement the person chose not to follow, keyed by the place the device said).
+  declaration-proposals.js  What a device says → where the project would put it (rack by KEY, unit free, outside, busy…): one decision per row, never in bulk.
+  declaration-writeback.js  From the project to the text to write, and the comparison with what the device says. `writebackPlan` gives per device the head (`s=…; r=…; u=…`), the free
+                    text (`locationNote` if a person wrote one, else what the device already says) and how much room is left (`freeMax`); status `ok` · `differs` · `room` / `note` (rack and
+                    unit right, room or free text to complete) · `missing` · `empty` · `unread`. `roomOfRack`: the room is the Room rectangle on the floor plan that contains the rack,
+                    the smallest if two, nothing if none or ambiguous. The adapter catalogue (ios, eos, junos, aoscx, routeros) holds the line, the enter/leave commands and how
+                    much it was tested (`tested: {hand: true, ansible: false}`); `cliSession` gives one device's complete lines, `ansiblePlaybook` a draft for all. A vendor-neutral
+                    rule: an unknown family is never invented — a person writes the line, or the assistant proposes it and the person saves it, marked not tested.
+  declaration-alignment.js  One row per device: aligned · conflict · deviceOnly · projectOnly · blocked · ignored (+ `labelOnly` when only the room or the free text is to be completed).
+  vendor-line.js    What may leave for «ask the assistant» (brand, model, platform, system description, stripped of name, addresses, MAC, serial, location, contact) and the shape of a draft.
   port-descriptions.js  portDescriptionCensus → how many ports carry a description in the
                     «jack | text» format, where the text comes from (typed by a person: `desc`,
                     always wins; or read from the device: `alias`, i.e. ifAlias), and — when the
@@ -824,6 +838,10 @@ src/app-guide.js       The "Guide" tab of the right panel: one topic per panel (
 server/routes/manual.js `GET /manual/it|en`: one of two fixed PDFs chosen by a whitelist, or a redirect to the public repository where the file is not shipped.
 src/app-floor-tip.js   The card on a floor-plan device: reads the project, draws `#floor-tip`, places it. Read-only — it never
                        touches the selection or the document.
+src/app-declarations.js  The work on the Dashboard → Recoverability → Location row, with no window: the three-step «Label the devices» panel (hooked into the row's detail through
+                       `store._locationPanel` / `_locationPanelNeeded`, never by importing — an import made the e2e depend on import order), Apply / Ignore on a device that says
+                       another place (`store._locationReadings`), the free-text field per device, the per-device «CLI lines», the vendor groups and «Ask the assistant». The panel
+                       redraws itself at once (`_patchPanel`); the rest of the Dashboard redraws after a moment.
 src/app-time-machine.js  The Time Machine bar (`#tm-div` + `#time-machine`): loads the snapshots and the Verify rows, draws the five lanes,
                        the wheel / drag / keyboard that move and zoom the window, the tab that hides it. Listens to `inp:project-loaded`,
                        `inp:snapshot-created`, `inp:timeline-appended`, `inp:timetravel`.
@@ -2352,7 +2370,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,376 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,437 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -3338,6 +3356,25 @@ remains; for the other two it is appended. The button is hidden for a viewer and
 `PAST_OFF_ACTS`), switched off while the list has not arrived or is empty, and the confirmation says the numbers in a form that works for one and for many
 ("entries: 3", "total: 4, named: 1", "rows: 500+" when the list shows only the last 500) and that it cannot be undone. After it the Time Machine re-reads
 (`inp:history-cleared`).
+
+### Device labels: the place written on the device
+
+A device's `sysLocation` can carry the place as `s=Server Room; r=Main Rack; u=26 | free text`. **InfraNet never writes to a device**: it reads, compares, and prepares text a person runs
+(a device's CLI lines, an Ansible draft, a CSV). The names are fixed and short on purpose (the field holds 255 characters and what is left is the person's); the order does not matter when reading,
+and the writer always uses `s; r; u`. The room is **deduced**, not typed: the Room rectangle that contains the rack icon (its centre), the smallest if two nest, nothing if none or tied. Where
+the device says a room different from the plan's, the label is only completed (status `room`): the room of the project is not changed from there, you move the rack.
+
+*Where it lives.* Not in a window: in the detail of the **Location** row (Dashboard → Recoverability). The row counts a device as located only if it has a rack **and the device does not
+contradict it** (`locReadings`, like a serial that differs). Once: the three-step panel (how it is written · what I write, per device with a free-text field and its CLI lines, and Ansible / CSV for
+all · the vendors InfraNet has no line for, grouped by vendor). Every day: `Apply` (the project takes the place the device says — the device wins) or `Ignore` (stored as `ignored[id]` = the place the
+device said; it comes back only if the device says another). `noLabel` removes a vendor's devices from the work, and Undo brings them back.
+
+*The free text* is `node.locationNote` (classified `document`): written for that device, up to `freeMax` characters; equal to what the device already says means no note at all; an empty note is a choice
+(the free text is removed).
+
+*Vendor lines.* The catalogue (`ADAPTERS`) holds only the five families tried by hand on a bench and read back after a reboot; a family a person declares gets `ansible.netcommon.cli_config` and is never marked
+tested. `POST /api/ai/vendor-line` (admin only) sends only the cleaned identity and returns a draft that must parse (a `{testo}` placeholder, nothing that does more than set the location) — it is not valid until
+the person saves it, and it carries `ai: true`. Every text that reaches a configuration line goes through `cliSafe` (quotes, apostrophes, backslashes, `$` and braces out).
 
 ### The Guide tab
 

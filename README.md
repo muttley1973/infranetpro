@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="6,376 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C376%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="6,437 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C437%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>87 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>89 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>89 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>90 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -76,7 +76,7 @@ InfraNet Pro is a **self-hosted web application** for documenting a network and 
 
 - **🗺️ The drawing checks itself** — port state, an IP change on the same MAC, a swapped serial, a device that vanished, a cable that never existed.
 - **✋ Manual-first, always** — what you declare is law. Discovery *proposes* and never overwrites: edited fields carry a padlock, and a measurement that disagrees is raised as a warning.
-- **🚫 It never bluffs** — every figure declares where it came from (declared, measured with its age, or derived). A number nobody measured shows as a dash, not a zero, and each lens names what it is *not* looking at.
+- **🚫 It never bluffs** — every figure declares where it came from (declared, measured with its age, or derived). A number nobody measured shows as a dash, not a zero, and each card names what it is *not* looking at.
 - **📦 Zero infrastructure** — one Node process and one JSON file per project. No database, no cloud, no agent on your devices, no telemetry. Binds to `127.0.0.1` by default; runs in Docker with one command.
 - **🔌 Standard MIBs, any vendor** — IF-MIB, Q-BRIDGE, LLDP/CDP, ENTITY-MIB, IEEE 802.3ad, UPS-MIB, Printer-MIB, HOST-RESOURCES. Vendor intelligence lives in hot-reloadable local plugins, never in the scan path.
 - **📤 Built to hand over** — a vector PDF dossier with an audit-ready asset register, editable draw.io racks, printable cable labels, a read-only REST API and a ready-made Ansible inventory.
@@ -124,7 +124,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 87 pages in Italian, 89 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 89 pages in Italian, 90 in English.</sub>
 </p>
 
 <p align="center">
@@ -228,7 +228,8 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Every cell carries a number, a plain-word verdict and the **provenance** of the figure: declared, measured with a date, derived, or *not declared* as a dash.
 - A health dot and verdict per column, a since-last-read delta, and a stale green that degrades after seven days without contact.
 - Every row opens in place and leads to where the thing is edited: a cable traces its physical path, a VLAN opens its panel.
-- Opt-in lenses: **Recoverability (DR)**, **Security & Services**, **Health**. A footnote under each names what it is *not* looking at.
+- A bar with the **Summary** and one entry per card — LAN, Conformance, Expansion, **Recoverability (DR)**, **Security & Services**, **Health** — each opening full screen. A footnote under each names what it is *not* looking at.
+- **Device labels**: the place written on the device itself (`s=Server Room; r=Main Rack; u=26 | free text`, in the field every device already has), read back and compared with the project. Open the **Location** row: once, three steps (how it is written, what would be written for each device with its CLI lines, the vendors InfraNet has no line for — one entry per vendor, with the assistant able to propose it); every day, a device that says another place gets **Apply** / **Ignore**. InfraNet never writes to a device: it prepares the text (CLI, Ansible draft, CSV).
 - Reports: free ports, port descriptions, L3 map, change history — with CSV.
 
 **📡 Live SNMP**
@@ -287,7 +288,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~87-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~90-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -568,7 +569,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **821** of them.
-- `npm test` runs the full regression suite (currently **6,376 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
+- `npm test` runs the full regression suite (currently **6,437 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 18, 20, 22 and 24.
