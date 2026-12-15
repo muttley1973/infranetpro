@@ -32,7 +32,11 @@ const { bindWarning } = require('./server/bind-warning');   // l'avviso quando H
 
 const app = express();
 
-app.use(express.json({ limit: '20mb' }));
+// Il corpo JSON delle richieste e' di 20 MB al massimo, TRANNE l'esportazione PDF: lei porta gli SVG di ogni rack (fronte e retro) e di ogni vista, e un
+// progetto con molti rack pieni supera i 20 MB (circa 90 rack col retro). Quel corpo si legge DOPO l'accesso da amministratore, dentro la rotta
+// (server/routes/export.js, EXPORT_BODY_LIMIT), non prima: una richiesta anonima non fa leggere a nessuno decine di megabyte.
+const jsonBody = express.json({ limit: '20mb' });
+app.use((req, res, next) => (req.path === '/api/export-pdf' ? next() : jsonBody(req, res, next)));
 
 // SEC-M3 (audit 2026-07-21): header di sicurezza di base su OGNI risposta.
 // - nosniff: niente MIME-sniffing (blocca alcuni XSS via content-type confuso).
