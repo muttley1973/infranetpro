@@ -125,7 +125,6 @@ function finto(risposte) {
   return f;
 }
 const OK = { status: 200, body: JSON.stringify(NOMINATIM) };
-let t0;
 const orologio = (start) => { let n = start; const f = () => n; f.avanza = (ms) => { n += ms; }; return f; };
 const fresco = (over) => geocoder.createGeocoder(Object.assign({ env: {}, version: '9.9.9' }, over || {}));
 
@@ -349,7 +348,7 @@ test('la rotta: ogni guasto ha il suo codice, e «troppo presto» dice fra quant
 
 test('la rotta: un corpo che non è { q } non arriva al servizio', async () => {
   let n = 0;
-  const finta = { config: () => ({ enabled: true }), search: async (q) => { n++; return { ok: false, code: 'bad-query' }; } };
+  const finta = { config: () => ({ enabled: true }), search: async (_q) => { n++; return { ok: false, code: 'bad-query' }; } };
   await conRotta(finta, 'admin', async (base) => {
     const r = await fetch(base + '/api/geocode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '[1,2]' });
     assert.equal(r.status, 400);

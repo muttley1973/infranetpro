@@ -1614,7 +1614,7 @@ function _wanMapSvg(doc, R, lang) {
 
   const nodeLines = {}, nodeTag = {}, edgeLabels = {}, edgeTone = {}, labelW = {};
   const box = Object.create(null);
-  let here = null, maxLabel = 0;
+  let here = null, maxLabel;   // maxLabel lo scrive _wanEdgeLabels (sotto): niente valore di partenza
 
   for (const s of sites) {
     if (s.here) here = s.id;
