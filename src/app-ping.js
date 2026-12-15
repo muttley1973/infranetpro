@@ -85,12 +85,23 @@ function _paint(nodeId){
     }
 }
 
-/** Pinga il dispositivo e tiene l'esito (si legge con `pingOutcome`). Dal menu lo mostra la scheda di src/app-nettools.js; dal pannello, la riga sotto l'IP. */
-export async function pingNode(nodeId){
+const _inflight = new Map();   // nodeId → la promessa del ping in corso
+
+/** Pinga il dispositivo e tiene l'esito (si legge con `pingOutcome`). Dal menu lo mostra la scheda di src/app-nettools.js; dal pannello, la riga sotto l'IP.
+ *  Se un ping dello stesso dispositivo e' GIA' in corso, chi arriva dopo aspetta quello e riceve lo stesso esito (una richiesta sola): prima tornava `null`, e
+ *  la scheda del menu, che non guardava il valore, restava su «Ping in corso…» per sempre. `null` ora vuol dire solo «niente da pingare» (nodo o IP assenti). */
+export function pingNode(nodeId){
     const n = nodeById(nodeId);
     const ip = _ipOf(n);
-    if(!n || !ip) return null;
-    if(_last.get(nodeId)?.checking) return null;
+    if(!n || !ip) return Promise.resolve(null);
+    const running = _inflight.get(nodeId);
+    if(running) return running;
+    const p = _ping(nodeId, ip).finally(() => { if(_inflight.get(nodeId) === p) _inflight.delete(nodeId); });
+    _inflight.set(nodeId, p);
+    return p;
+}
+
+async function _ping(nodeId, ip){
     _last.set(nodeId, { checking: true });
     _paint(nodeId);
     let res;

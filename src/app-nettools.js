@@ -273,9 +273,11 @@ async function _runCard(n, tool){
     const mine = _card;
     try{
         if(tool === 'ping'){
-            await pingNode(n.id);
+            const got = await pingNode(n.id);
             if(_card === mine){
                 body.textContent = '';
+                // `null` = niente da pingare (il dispositivo non c'e' piu' o ha perso l'IP): lo si dice, non si resta in attesa.
+                if(got === null){ _setBadge('!', 'warn'); _line(body, t('nt.failed'), 'warn'); _placeCard(mine, n.id); return; }
                 const o = pingOutcome(n.id);
                 // Il verdetto va nel badge; la riga porta il resto (tempo, come, ora): il primo pezzo era la parola «Risponde» / «Non risponde».
                 const rest = o.tone === 'ok' || o.tone === 'bad' ? o.text.split(' · ').slice(1).join(' · ') : o.text;
