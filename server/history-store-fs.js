@@ -40,7 +40,7 @@
 //   <baseDir>/<id>/health.json                    — salute delle interfacce: ultima lettura e quella di prima
 //   <baseDir>/<id>/neighbors.json                 — i vicini LLDP/CDP riferiti da ogni apparato, e da quante letture non si sentono
 const fs = require('fs');
-const { PRIVATE_MODE } = require('./projects-store');
+const { PRIVATE_MODE, PRIVATE_DIR_MODE } = require('./projects-store');
 const RENAME_RETRIES = 6;       // nuovi tentativi del rename atomico su Windows (EPERM/EBUSY/EACCES transitori); attese 20+40+…+120 ms = 420 ms al massimo
 const RENAME_WAIT_MS = 20;
 const path = require('path');
@@ -91,6 +91,9 @@ function createFsHistoryStore(opts = {}) {
   const _auditFile = (id) => path.join(_dir(id), 'audit.json');
   const _healthFile = (id) => path.join(_dir(id), 'health.json');
   const _neighborsFile = (id) => path.join(_dir(id), 'neighbors.json');
+
+  // Le cartelle dello storico sono private come i file che contengono (v. PRIVATE_DIR_MODE in projects-store.js).
+  const _mkdir = (dir) => fs.mkdirSync(dir, { recursive: true, mode: PRIVATE_DIR_MODE });
 
   // Scrittura atomica: tmp + rename (vale per stringhe e Buffer/gzip).
   function _atomicWrite(file, data) {
@@ -165,7 +168,7 @@ function createFsHistoryStore(opts = {}) {
   return {
     // ── TIMELINE (Fase 3) ─────────────────────────────────────────────
     appendTimeline(projectId, entry) {
-      fs.mkdirSync(_dir(projectId), { recursive: true });
+      _mkdir(_dir(projectId));
       const file = _timelineFile(projectId);
       const entries = _pruneTimeline(_readLines(file).concat([entry]));
       _atomicWrite(file, entries.map(e => JSON.stringify(e)).join('\n') + '\n');
@@ -195,7 +198,7 @@ function createFsHistoryStore(opts = {}) {
     // Salva lo `stateObj` INTERO gzip + una riga meta nell'indice, poi assottiglia.
     // meta = { at, by, label?, reason? }; ritorna il record salvato (con id, sizeGz).
     putSnapshot(projectId, meta, stateObj) {   // il record porta anche i conteggi (nodes, links): la curva della Time Machine non apre ogni blob
-      fs.mkdirSync(_snapDir(projectId), { recursive: true });
+      _mkdir(_snapDir(projectId));
       let id = String(Date.now());
       let blob = path.join(_snapDir(projectId), id + '.json.gz');
       while (fs.existsSync(blob)) { id = String(Number(id) + 1); blob = path.join(_snapDir(projectId), id + '.json.gz'); }
@@ -253,7 +256,7 @@ function createFsHistoryStore(opts = {}) {
     // altrimenti un apparato spento torna verde al primo reload.
     // File singolo sovrascritto (non append): esiste UNA presenza corrente.
     savePresence(projectId, presence) {
-      fs.mkdirSync(_dir(projectId), { recursive: true });
+      _mkdir(_dir(projectId));
       const rec = { at: new Date().toISOString(), nodes: (presence && presence.nodes) || {} };
       _atomicWrite(_presenceFile(projectId), JSON.stringify(rec));
       return rec;
@@ -268,7 +271,7 @@ function createFsHistoryStore(opts = {}) {
     // File singolo sovrascritto: esiste UN elenco corrente, già sfoltito da chi
     // lo passa (aging 90gg + tetto in lib/discovery-history.js).
     saveObservations(projectId, history) {
-      fs.mkdirSync(_dir(projectId), { recursive: true });
+      _mkdir(_dir(projectId));
       const list = (history && Array.isArray(history.observations)) ? history.observations : [];
       const rec = { at: new Date().toISOString(), observations: list };
       _atomicWrite(_observationsFile(projectId), JSON.stringify(rec));
@@ -285,7 +288,7 @@ function createFsHistoryStore(opts = {}) {
     // File singolo sovrascritto: la fusione (unione senza duplicati, cap alle più
     // recenti) la fa `foldAudit` in lib/audit-log.js prima di arrivare qui.
     saveAudit(projectId, journal) {
-      fs.mkdirSync(_dir(projectId), { recursive: true });
+      _mkdir(_dir(projectId));
       const entries = (journal && Array.isArray(journal.entries)) ? journal.entries : [];
       const rec = { at: new Date().toISOString(), entries };
       _atomicWrite(_auditFile(projectId), JSON.stringify(rec));
@@ -308,7 +311,7 @@ function createFsHistoryStore(opts = {}) {
     // file contiene righe piatte e scalari (v. quel file): il giorno che questo store passa a un database,
     // `saveHealth`/`readHealth` sono le UNICHE due funzioni da riscrivere.
     saveHealth(projectId, file) {
-      fs.mkdirSync(_dir(projectId), { recursive: true });
+      _mkdir(_dir(projectId));
       const rec = { v: (file && file.v) || 1, at: new Date().toISOString(), nodes: (file && file.nodes) || {} };
       _atomicWrite(_healthFile(projectId), JSON.stringify(rec));
       return rec;
@@ -323,7 +326,7 @@ function createFsHistoryStore(opts = {}) {
     // di arrivare qui. Il file contiene righe piatte e scalari: `saveNeighbors`/`readNeighbors` sono le UNICHE due funzioni
     // da riscrivere il giorno che questo store passa a un database.
     saveNeighbors(projectId, file) {
-      fs.mkdirSync(_dir(projectId), { recursive: true });
+      _mkdir(_dir(projectId));
       const rec = { v: (file && file.v) || 1, at: new Date().toISOString(), nodes: (file && file.nodes) || {} };
       _atomicWrite(_neighborsFile(projectId), JSON.stringify(rec));
       return rec;

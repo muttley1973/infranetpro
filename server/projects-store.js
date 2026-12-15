@@ -98,6 +98,10 @@ function _privateMode(raw) {
   return ((m & 0o600) === 0o600 && (m & 0o007) === 0) ? m : 0o600;
 }
 const PRIVATE_MODE = _privateMode(process.env.INFRANET_FILE_MODE);
+// Il modo di una CARTELLA che contiene file privati: dove il file ha «lettura» la cartella ha «accesso» (0600 → 0700, 0640 → 0750). Con la maschera di default
+// (0755) i nomi dei file — quali progetti, quante fotografie, quando — restavano visibili a chiunque sulla macchina anche con i file a 0600.
+const _dirModeOf = (fileMode) => fileMode | ((fileMode & 0o444) >> 2);
+const PRIVATE_DIR_MODE = _dirModeOf(PRIVATE_MODE);
 
 function hardenFile(file, mode) {
   try { fs.chmodSync(file, mode == null ? PRIVATE_MODE : mode); } catch (_) { /* assente / non nostro / FS senza permessi */ }
@@ -711,7 +715,7 @@ function safeProjectId(raw) {
 
 module.exports = {
   PROJECTS_DIR, ASSETS_DIR, atomicWriteFile, atomicWriteFileAsync, readJsonWithBak, withProject, CHIAVE_NUOVO,
-  PRIVATE_MODE, _privateMode, hardenFile, hardenBackup, hardenTree,
+  PRIVATE_MODE, PRIVATE_DIR_MODE, _dirModeOf, _privateMode, hardenFile, hardenBackup, hardenTree,
   _tmpPath, nextId, saveProject, loadProject, readProjectFile, listProjects, safeProjectId,
   HISTORY_DIR: path.join(PROJECTS_DIR, 'history'),   // lo storico, fuori dai <id>.json (server/history-store-fs.js)
   extractBgAsset, reattachBgAsset, removeBgAsset, projectEtag, fileEtag,
