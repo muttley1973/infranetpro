@@ -16,9 +16,9 @@ const MOD = require('../lib/rear-modules.js');
 const leggi = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const KINDS = L.REAR_LIBRARY_GROUPS.map((g) => g.kind);
 
-test('i gruppi sono sei, nell\'ordine: alimentazione, alimentatori a modulo, console, USB, ventole, moduli', () => {
-  assert.deepEqual(KINDS, ['power', 'psu', 'console', 'usb', 'fan', 'module']);
-  assert.equal(new Set(L.REAR_LIBRARY_GROUPS.map((g) => g.key)).size, 6, 'ogni gruppo ha la sua chiave (le preferenze di apertura si ricordano per chiave)');
+test('i gruppi sono sette, nell\'ordine: alimentazione, alimentatori a modulo, console, USB, rete, ventole, moduli', () => {
+  assert.deepEqual(KINDS, ['power', 'psu', 'console', 'usb', 'net', 'fan', 'module']);
+  assert.equal(new Set(L.REAR_LIBRARY_GROUPS.map((g) => g.key)).size, 7, 'ogni gruppo ha la sua chiave (le preferenze di apertura si ricordano per chiave)');
   for (const g of L.REAR_LIBRARY_GROUPS) assert.ok(g.types.length > 0, g.key + ' non è vuoto');
 });
 
@@ -27,13 +27,14 @@ test('una tessera è SOLO ciò che sta in un vocabolario chiuso (nomi di NetBox)
   assert.deepEqual(byKind.power, P.POWER_INLET_TYPES);
   assert.deepEqual(byKind.console, C.REAR_CONSOLE_TYPES);
   assert.deepEqual(byKind.usb, C.REAR_USB_TYPES);
+  assert.deepEqual(byKind.net, C.REAR_NETWORK_TYPES.filter((ty) => ty !== 'other'), 'la rete: RJ-45 e le gabbie ottiche (SFP, QSFP, QSFP-DD, OSFP), senza «non indicato»');
   assert.deepEqual(byKind.fan, ['fan-40', 'fan-60', 'fan-80', 'fan-tray-1u', 'fan-tray-2u'], 'le ventole: le tre misure e i due vassoi, senza «non indicato»');
   assert.equal(byKind.fan.includes('other'), false);
   assert.deepEqual(byKind.module, MOD.REAR_MODULE_ITEM_TYPES.filter((ty) => ty !== 'other'), 'i moduli: schede di linea, supervisor, lastre; senza «non indicato»');
   assert.deepEqual(byKind.psu, ['iec-60320-c14', 'iec-60320-c20', 'dc-terminal'], 'gli alimentatori a modulo: gli ingressi disegnati nel foglio');
   for (const ty of byKind.psu) assert.ok(P.POWER_INLET_TYPES.includes(ty), 'ingresso ' + ty + ' nel vocabolario delle prese');
   // ogni tipo offerto lo accetta anche la scheda «Retro» delle Proprietà (stessa scrittura: se la libreria offrisse un tipo che la scheda rifiuta, nascerebbe «non indicato»)
-  for (const k of ['console', 'usb', 'fan', 'module']) for (const ty of byKind[k]) assert.ok(R.REAR_ITEM_TYPES[k].includes(ty), k + '/' + ty + ' sta nel vocabolario delle voci');
+  for (const k of ['console', 'usb', 'net', 'fan', 'module']) for (const ty of byKind[k]) assert.ok(R.REAR_ITEM_TYPES[k].includes(ty), k + '/' + ty + ' sta nel vocabolario delle voci');
 });
 
 test('ogni tessera ha un disegno vero, una misura in mm e un nome in italiano e in inglese', () => {
@@ -191,5 +192,5 @@ test('il rilascio di un modulo passa dalla stessa scrittura della scheda (alimen
   assert.match(add, /kind === 'power' \|\| kind === 'psu'/, 'l\'alimentatore a modulo è un ingresso');
   assert.match(add, /if\(kind === 'psu'\) inlet\.module = true;/, 'con la cornice del modulo');
   assert.match(add, /kind === 'psu' \? clampItemPos\(/, 'ha l\'intero disegno dentro (è largo 73,5 mm), non i limiti stretti degli ingressi');
-  assert.match(add, /\['console', 'usb', 'fan', 'module'\]\.includes\(kind\)/, 'il modulo è una famiglia degli elementi');
+  assert.match(add, /\['console', 'usb', 'net', 'fan', 'module'\]\.includes\(kind\)/, 'il modulo è una famiglia degli elementi');
 });

@@ -329,7 +329,7 @@
            lo stesso stile delle porte collegate (.active), solo colore diverso.
            Niente animazione né scale: statica e pulita. */
         body.routing-mode .port-led.routing-target {
-            background:#f5c518 !important;
+            background:#f5c518 !important; --ink:#f5c518;
             box-shadow:0 0 5px #f5c518 !important;
             border-color:#f5c518 !important;
             cursor:crosshair !important;

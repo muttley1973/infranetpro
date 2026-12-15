@@ -102,7 +102,7 @@ export function rearInletsHtml(n, ruPx, band, face){
 
 /** Il nome mostrato di un elemento del retro: quello scritto, o «Console N» / «Ventola N» contando quelli della sua famiglia. */
 function _itemName(item, nth){
-    return item.label || t(item.kind === 'fan' ? 'rit.defaultFan' : (item.kind === 'usb' ? 'rit.defaultUsb' : (item.kind === 'module' ? 'rit.defaultModule' : (item.kind === 'other' ? 'rit.defaultOther' : 'rit.defaultConsole'))), { n: nth });
+    return item.label || t(item.kind === 'fan' ? 'rit.defaultFan' : (item.kind === 'usb' ? 'rit.defaultUsb' : (item.kind === 'net' ? 'rit.defaultNet' : (item.kind === 'module' ? 'rit.defaultModule' : (item.kind === 'other' ? 'rit.defaultOther' : 'rit.defaultConsole')))), { n: nth });
 }
 
 /**
@@ -117,7 +117,7 @@ export function rearItemsHtml(n, ruPx, sizeU, band, face){
     const pos = rearItemPositions(list.map(r => r.item), normalizeInlets(n).filter(i => faceOf(i) === f), sizeU);
     if(band) list.forEach((r, i) => { if(!(_isNum(r.item.x) && _isNum(r.item.y))) pos[i] = { x: pos[i].x, y: band.y }; });
     const k = pixelsPerMm(ruPx);
-    const nth = { console: 0, usb: 0, fan: 0, module: 0, other: 0 };
+    const nth = { console: 0, usb: 0, net: 0, fan: 0, module: 0, other: 0 };
     return list.map((r, i) => {
         const item = r.item;
         nth[item.kind]++;
@@ -125,9 +125,9 @@ export function rearItemsHtml(n, ruPx, sizeU, band, face){
         const px = { w: Math.round(mm.w * k * 10) / 10, h: Math.round(mm.h * k * 10) / 10 };
         const typeName = item.type ? t('rit.type.' + item.type) : t('rit.typeNone');
         const sel = _isRearSel('item', n.id, r.index);
-        const title = item.kind === 'other' ? _itemName(item, nth[item.kind]) : [_itemName(item, nth[item.kind]), typeName].join(' · ');   // «altra porta»: la descrizione basta, il tipo è sempre «non indicato»
+        const title = item.kind === 'other' ? _itemName(item, nth[item.kind]) : [_itemName(item, nth[item.kind]), typeName].concat(item.mgmt ? [t('rit.mgmtTag')] : []).join(' · ');   // «altra porta»: la descrizione basta, il tipo è sempre «non indicato»
         // Il disegno è una costante di lib/rear-connector.js o rear-modules.js (tavole congelate): nessun dato del progetto ci entra.
-        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : (item.kind === 'module' ? 'module' : 'console'))}${sel ? ' selected' : ''}" data-pitem="${escapeHTML(n.id + ':' + r.index)}" style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearItemSvg(item)}</div>`;
+        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : (item.kind === 'module' ? 'module' : 'console'))}${item.mgmt ? ' rear-item-mgmt' : ''}${sel ? ' selected' : ''}" data-pitem="${escapeHTML(n.id + ':' + r.index)}" style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearItemSvg(item)}</div>`;
     }).join('');
 }
 

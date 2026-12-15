@@ -626,7 +626,8 @@
             padding:1px 5px; font-size:var(--fs-xs); font-family: var(--font-mono); color:var(--text-main); }
         /* LED port — stati LAG */
         .port-led.lag-sel     { box-shadow:0 0 0 2px var(--accent), 0 0 7px #00d4ffaa !important; }
-        .port-led.lag-member  { background:var(--accent) !important; box-shadow:0 0 5px #00d4ffaa; }
+        .port-led.lag-member  { background:var(--accent) !important; --ink:var(--accent); box-shadow:0 0 5px #00d4ffaa; }
+        .port-led.sfp-slot.lag-member, .port-led.mgmt-slot.lag-member { --ink:var(--accent); }   /* gli slot hanno l'inchiostro nei loro stati (04): qui lo rimette il LAG, come il riempimento !important */
         /* …ma la MISURA dello switch batte il ciano del LAG: una porta in `shutdown`
            non è ciano perché fa parte di un aggregato — è chiusa, e per quel verso il
            LAG con lei. Stessa precedenza degli export (export.js, lib/drawio-export.js):
@@ -636,13 +637,16 @@
            senza rispondergli sulla stessa riga di cascata il nero non arriverebbe mai
            allo schermo. `lag-sel`/`lag-focus` restano SOPRA di proposito: quelli non
            sono dati, sono «ti sto puntando questa». */
-        .port-led.admin-down  { background:var(--shut-color)   !important; box-shadow:none !important; }
+        .port-led.admin-down  { background:var(--shut-color)   !important; --ink:var(--shut-color); box-shadow:none !important; }
+        .port-led.sfp-slot.admin-down, .port-led.mgmt-slot.admin-down { --ink:var(--shut-color); }
         /* ⚠️ L'alone del «senza link» va ripetuto QUI o non arriva mai allo schermo: e'
            questa riga a portare l'`!important`, e un `box-shadow:none` qui cancellava
            silenziosamente la regola scritta in 04-floor-rack.css. */
-        .port-led.no-link     { background:var(--inactive-color) !important; box-shadow:none !important; }
+        .port-led.no-link     { background:var(--inactive-color) !important; --ink:var(--inactive-color); box-shadow:none !important; }
+        .port-led.sfp-slot.no-link { --ink:rgba(154,165,177,.75); }
+        .port-led.mgmt-slot.no-link { --ink:rgba(0,212,255,.7); }
         /* Bundle selezionato: violetto coerente col badge "Membro LAG" (#a371f7) */
-        .port-led.lag-focus   { background:#a371f7 !important;
+        .port-led.lag-focus   { background:#a371f7 !important; --ink:#a371f7;
                                 box-shadow:0 0 7px #a371f7cc !important; z-index:2; }
         /* Sezione Gruppi LAG nel pannello proprietà */
         .lag-groups-section { margin:0; padding:0; }

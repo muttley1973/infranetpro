@@ -616,10 +616,10 @@ body.spare-mode .port-led { opacity: .28; transition: opacity .12s; }
 body.spare-mode .port-led.spare-free,
 body.spare-mode .port-led.spare-suspect { opacity: 1; }
 body.spare-mode .port-led.spare-free {
-    background: var(--active-color, #2ea043) !important;
+    background: var(--active-color, #2ea043) !important; --ink: var(--active-color, #2ea043);
 }
 body.spare-mode .port-led.spare-suspect {
-    background: var(--idle-color, #d29922) !important;
+    background: var(--idle-color, #d29922) !important; --ink: var(--idle-color, #d29922);
 }
 /* Report overlay (riusa .drift-overlay/.drift-modal). */
 .spare-summary { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-border); }

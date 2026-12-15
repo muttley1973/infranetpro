@@ -66,7 +66,7 @@ registerClickActions({
 registerChangeActions({
     'power-inlet-field': (el) => setPowerInletField(el.dataset.nid, +el.dataset.iindex, el.dataset.ifield, (el.dataset.ifield === 'external' || el.dataset.ifield === 'module') ? el.checked : el.value),
     'power-connect': (el) => connectToPduOutlet(el.dataset.nid, el.value),
-    'rear-item-field': (el) => setRearItemField(el.dataset.nid, +el.dataset.iindex, el.dataset.ifield, el.value),
+    'rear-item-field': (el) => setRearItemField(el.dataset.nid, +el.dataset.iindex, el.dataset.ifield, el.type === 'checkbox' ? el.checked : el.value),
 });
 
 // ── GRUPPI DI PRESE — la parola dell'utente, scritta sul nodo ───────────────
@@ -466,12 +466,12 @@ function setPowerInletField(nodeId, index, field, value){
 }
 
 // La parola del nome di partenza di una voce («Console 2», «USB 1», «Ventola 3»), per famiglia.
-function _rearDefaultKey(kind){ return kind === 'fan' ? 'rit.defaultFan' : (kind === 'usb' ? 'rit.defaultUsb' : (kind === 'module' ? 'rit.defaultModule' : (kind === 'other' ? 'rit.defaultOther' : 'rit.defaultConsole'))); }
+function _rearDefaultKey(kind){ return kind === 'fan' ? 'rit.defaultFan' : (kind === 'usb' ? 'rit.defaultUsb' : (kind === 'net' ? 'rit.defaultNet' : (kind === 'module' ? 'rit.defaultModule' : (kind === 'other' ? 'rit.defaultOther' : 'rit.defaultConsole')))); }
 
 // ── RETRO: console, USB e ventole dichiarati (lib/rear-items.js). Si scrive SOLO sul nodo; il disegno sul retro del rack legge da qui. ──
 function addRearItem(nodeId, kind){
     const n = nodeById(nodeId);
-    if(!n || !_powerInletsOwner(n) || !['console', 'usb', 'fan', 'module', 'other'].includes(kind)) return;
+    if(!n || !_powerInletsOwner(n) || !['console', 'usb', 'net', 'fan', 'module', 'other'].includes(kind)) return;
     if(!Array.isArray(n.rearItems)) n.rearItems = [];
     if(n.rearItems.length >= MAX_REAR_ITEMS) return;
     const nth = n.rearItems.filter(r => r && r.kind === kind).length + 1;
@@ -497,8 +497,11 @@ function removeRearItem(nodeId, index){
 function setRearItemField(nodeId, index, field, value){
     const n = nodeById(nodeId);
     const item = n && Array.isArray(n.rearItems) ? n.rearItems[index] : null;
-    if(!item || !['label', 'type', 'face'].includes(field)) return;
-    if(field === 'face'){
+    if(!item || !['label', 'type', 'face', 'mgmt'].includes(field)) return;
+    if(field === 'mgmt'){
+        if(item.kind !== 'net') return;   // il segno c'è solo sulle porte di rete
+        if(value === true || value === 'true') item.mgmt = true; else delete item.mgmt;
+    } else if(field === 'face'){
         if(value === 'front') item.face = 'front'; else delete item.face;
         delete item.x; delete item.y;
     } else if(field === 'label') item.label = String(value == null ? '' : value).trim().slice(0, item.kind === 'other' ? 60 : 24);
@@ -510,7 +513,7 @@ function setRearItemField(nodeId, index, field, value){
 
 // ── LIBRERIA DEL RETRO: un elemento trascinato dalla tessera nasce DICHIARATO, nel punto di rilascio ──
 // `kind`: 'power' (un ingresso di alimentazione, in `node.powerInlets`) | 'psu' (lo stesso, come alimentatore a MODULO) | 'console' | 'usb' | 'fan' |
-// 'module' (in `node.rearItems`).
+// 'net' | 'module' (in `node.rearItems`).
 // `place` = { fx, fy, wPx, hPx, boxW, boxH }: dove l'ha lasciato la persona (frazione del retro) e la misura del disegno in pixel
 // di schermo, per tenerlo INTERO dentro l'apparato. Una foto per l'annulla, un ridisegno. Chi non ha la scheda (PDU, UPS, ATS,
 // passivi, strutture) non lo riceve: si dice perché, e niente cambia.
@@ -532,7 +535,7 @@ export function addRearElement(nodeId, kind, type, place){
         markDirty(); renderProps(); renderAll();
         return { ok:true, kind:'inlet', index: n.powerInlets.length - 1 };
     }
-    if(!['console', 'usb', 'fan', 'module'].includes(kind) || !(REAR_ITEM_TYPES[kind] || []).includes(type)) return { ok:false, reason:'type' };
+    if(!['console', 'usb', 'net', 'fan', 'module'].includes(kind) || !(REAR_ITEM_TYPES[kind] || []).includes(type)) return { ok:false, reason:'type' };
     if((Array.isArray(n.rearItems) ? n.rearItems.length : 0) >= MAX_REAR_ITEMS) return { ok:false, reason:'full', max: MAX_REAR_ITEMS, name: getNodeDisplayName(n) || n.name || n.id };
     pushHistory();
     if(!Array.isArray(n.rearItems)) n.rearItems = [];
@@ -655,14 +658,15 @@ function _rearItemTypeOptionsHtml(kind, current){
 
 function _rearItemRowHtml(n, entry, nth){
     const item = entry.item, ix = String(entry.index);
-    const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : (item.kind === 'module' ? 'fa-server' : (item.kind === 'other' ? 'fa-ellipsis' : 'fa-terminal')));
+    const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : (item.kind === 'net' ? 'fa-network-wired' : (item.kind === 'module' ? 'fa-server' : (item.kind === 'other' ? 'fa-ellipsis' : 'fa-terminal'))));
     const isOther = item.kind === 'other';
     return `<div class="pdu-connection-row" data-rear-row="item:${ix}">
-        <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas ${escapeHTML(icon)}"></i>${escapeHTML(t(item.kind === 'fan' ? 'rit.item.fan' : (item.kind === 'usb' ? 'rit.item.usb' : (item.kind === 'module' ? 'rit.item.module' : (isOther ? 'rit.item.other' : 'rit.item.console'))), { n: nth }))}</span>
+        <div class="pdu-connection-head"><span class="pdu-connection-outlet"><i class="fas ${escapeHTML(icon)}"></i>${escapeHTML(t(item.kind === 'fan' ? 'rit.item.fan' : (item.kind === 'usb' ? 'rit.item.usb' : (item.kind === 'net' ? 'rit.item.net' : (item.kind === 'module' ? 'rit.item.module' : (isOther ? 'rit.item.other' : 'rit.item.console')))), { n: nth }))}</span>
             <button class="pwg-del" type="button" title="${escapeHTML(t('rit.removeItem'))}" aria-label="${escapeHTML(t('rit.removeItem'))}" data-act="rear-item-del" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}"><i class="fas fa-trash"></i></button></div>
         <div class="pdu-connection-fields">
             <label class="pdu-connection-field"><span>${escapeHTML(t(isOther ? 'rit.otherLabel' : 'rit.itemLabel'))}</span><input value="${escapeHTML(item.label)}" maxlength="${isOther ? 60 : 24}"${isOther ? ` placeholder="${escapeHTML(t('rit.otherPh'))}"` : ''} data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="label"></label>
             ${isOther ? '' : `<label class="pdu-connection-field"><span>${escapeHTML(t(item.kind === 'fan' ? 'rit.fanSize' : 'rit.itemType'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="type">${_rearItemTypeOptionsHtml(item.kind, item.type)}</select></label>`}
+            ${item.kind === 'net' ? `<label class="pwi-ext" data-tip="${escapeHTML(t('rit.mgmtTip'))}" data-tip-wrap><input type="checkbox" ${item.mgmt ? 'checked' : ''} data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="mgmt"> ${escapeHTML(t('rit.mgmt'))}</label>` : ''}
             ${_faceFieldHtml('rear-item-field', n.id, ix, item.face)}
         </div>
     </div>`;
@@ -670,11 +674,11 @@ function _rearItemRowHtml(n, entry, nth){
 
 // Un blocco per famiglia (console e USB · ventole): titolo, le sue voci, il pulsante per aggiungerne.
 function _rearItemsBlockHtml(n, kind, entries, total){
-    let html = `<div class="pwi-by">${escapeHTML(t(kind === 'fan' ? 'rit.fanTitle' : (kind === 'usb' ? 'rit.usbTitle' : (kind === 'module' ? 'rit.moduleTitle' : (kind === 'other' ? 'rit.otherTitle' : 'rit.consoleTitle')))))}</div>`;
-    if(!entries.length) html += `<div class="pwg-empty">${escapeHTML(t(kind === 'fan' ? 'rit.noFans' : (kind === 'usb' ? 'rit.noUsb' : (kind === 'module' ? 'rit.noModules' : (kind === 'other' ? 'rit.noOthers' : 'rit.noConsoles')))))}</div>`;
+    let html = `<div class="pwi-by">${escapeHTML(t(kind === 'fan' ? 'rit.fanTitle' : (kind === 'usb' ? 'rit.usbTitle' : (kind === 'net' ? 'rit.netTitle' : (kind === 'module' ? 'rit.moduleTitle' : (kind === 'other' ? 'rit.otherTitle' : 'rit.consoleTitle'))))))}</div>`;
+    if(!entries.length) html += `<div class="pwg-empty">${escapeHTML(t(kind === 'fan' ? 'rit.noFans' : (kind === 'usb' ? 'rit.noUsb' : (kind === 'net' ? 'rit.noNet' : (kind === 'module' ? 'rit.noModules' : (kind === 'other' ? 'rit.noOthers' : 'rit.noConsoles'))))))}</div>`;
     entries.forEach((entry, i) => { html += _rearItemRowHtml(n, entry, i + 1); });
     const addDisabled = total >= MAX_REAR_ITEMS ? 'disabled' : '';
-    return html + `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="rear-item-add" data-nid="${escapeHTML(n.id)}" data-kind="${escapeHTML(kind)}"><i class="fas fa-plus"></i> ${escapeHTML(t(kind === 'fan' ? 'rit.addFan' : (kind === 'usb' ? 'rit.addUsb' : (kind === 'module' ? 'rit.addModule' : (kind === 'other' ? 'rit.addOther' : 'rit.addConsole')))))}</button>`;
+    return html + `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="rear-item-add" data-nid="${escapeHTML(n.id)}" data-kind="${escapeHTML(kind)}"><i class="fas fa-plus"></i> ${escapeHTML(t(kind === 'fan' ? 'rit.addFan' : (kind === 'usb' ? 'rit.addUsb' : (kind === 'net' ? 'rit.addNet' : (kind === 'module' ? 'rit.addModule' : (kind === 'other' ? 'rit.addOther' : 'rit.addConsole'))))))}</button>`;
 }
 
 // La riga di giudizio: una frase sola, scelta dal derivato. Tono: «warn» solo per lo stesso PDU, il resto informa.
@@ -711,6 +715,7 @@ function _powerInletsSectionHtml(n, facts){
     const rearSum = rearItemsSummary(rearEntries.map(r => r.item));
     if(rearSum.console) preview += ' · ' + t('rit.prev.console', { n: rearSum.console });
     if(rearSum.usb) preview += ' · ' + t('rit.prev.usb', { n: rearSum.usb });
+    if(rearSum.net) preview += ' · ' + t('rit.prev.net', { n: rearSum.net });
     if(rearSum.fan) preview += ' · ' + t('rit.prev.fan', { n: rearSum.fan });
     if(rearSum.module) preview += ' · ' + t('rit.prev.module', { n: rearSum.module });
     if(rearSum.other) preview += ' · ' + t('rit.prev.other', { n: rearSum.other });
@@ -756,6 +761,7 @@ function _powerInletsSectionHtml(n, facts){
     html += `<button class="pwg-add" type="button" ${escapeHTML(addDisabled)} data-act="power-inlet-add" data-nid="${escapeHTML(n.id)}"><i class="fas fa-plus"></i> ${escapeHTML(t('pwi.addInlet'))}</button>`;
     html += _rearItemsBlockHtml(n, 'console', rearEntries.filter(r => r.item.kind === 'console'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'usb', rearEntries.filter(r => r.item.kind === 'usb'), rearEntries.length);
+    html += _rearItemsBlockHtml(n, 'net', rearEntries.filter(r => r.item.kind === 'net'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'fan', rearEntries.filter(r => r.item.kind === 'fan'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'module', rearEntries.filter(r => r.item.kind === 'module'), rearEntries.length);
     html += _rearItemsBlockHtml(n, 'other', rearEntries.filter(r => r.item.kind === 'other'), rearEntries.length);

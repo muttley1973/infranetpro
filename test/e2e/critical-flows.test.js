@@ -5012,11 +5012,11 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
         };
 
-        // la scheda c'è per chi non ha prese sue (con il titolo «Retro»); un PDU ha le sue prese e non ce l'ha; aprirla non scrive niente
+        // la scheda c'è per chi non ha prese sue (con il titolo «Ingressi e connessioni»); un PDU ha le sue prese e non ce l'ha; aprirla non scrive niente
         await scheda('pdu1');
         assert.equal(await p.locator('[data-section="power-inlets"]').count(), 0, 'un PDU non ha la scheda');
         await scheda('srv1');
-        assert.match(await p.evaluate(() => document.querySelector('[data-section="power-inlets"] summary').textContent), /Retro|Rear/);
+        assert.match(await p.evaluate(() => document.querySelector('[data-section="power-inlets"] summary').textContent), /Ingressi e connessioni|Inlets & connections/);
         assert.equal((await nodo('srv1')).rearItems, undefined, 'aprire la scheda non scrive niente nel documento');
 
         // dichiarare: una console, due ventole (una da 40 e una da 60 mm), ognuna col suo tipo
@@ -5162,7 +5162,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.ok(await visibili('#sidebar-left .equip-item[data-type="server"]') >= 1, 'e i dispositivi restano trascinabili');
         await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
         assert.equal(await visibili('#sidebar-left .palette-group:not(.rear-lib)'), 0, 'sulla scheda Retro i dispositivi si nascondono');
-        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_fan', 'rear_module']);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_net', 'rear_fan', 'rear_module']);
         const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
         for (const g of ['rear:power:iec-60320-c20', 'rear:console:rj-45', 'rear:console:de-9', 'rear:usb:usb-c', 'rear:fan:fan-40', 'rear:fan:fan-80']) assert.ok(gettoni.includes(g), 'tessera ' + g);
         assert.equal(gettoni.includes('rear:fan:other'), false, '«non indicato» non è una tessera');
@@ -5296,7 +5296,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
         // LA LIBRERIA: sei gruppi; i moduli e i vassoi hanno le loro tessere
         await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
-        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_fan', 'rear_module']);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_net', 'rear_fan', 'rear_module']);
         const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
         for (const g of ['rear:psu:iec-60320-c14', 'rear:psu:dc-terminal', 'rear:fan:fan-tray-1u', 'rear:fan:fan-tray-2u', 'rear:module:blank-card', 'rear:module:line-card', 'rear:module:supervisor', 'rear:module:blank-psu']) assert.ok(gettoni.includes(g), 'tessera ' + g);
         assert.equal(gettoni.some((g) => /pcie/.test(g)), false, 'nessun modulo INTERNO: niente schede PCIe (solo cio che si monta e si vede dal retro)');

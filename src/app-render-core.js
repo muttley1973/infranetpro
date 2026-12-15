@@ -31,6 +31,7 @@ import { _paintRoutingTargets } from './app-cabling-editor.js';   // ritiro pont
 import { _hasSnmpIntegration, _renderV3PendingChip, _v3NeedsCreds, _snmpIsStale } from './app-snmp.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { nodePresenceClass } from '../lib/presence.js';
+import { frontPortFit } from '../lib/front-port-fit.js';   // lib pura: quanto puo' essere grande la porta in questo apparato (il CSS fa il calcolo, questa gli dice i numeri)
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
 import { rackFace, rearInletsHtml, rearItemsHtml, pduInputHtml, rearChassisBand } from './app-rear-view.js';
 import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
@@ -737,6 +738,10 @@ function _renderAllNow(){
                     perRow + sfpPortCount >= 28
                 );
                 const densityCls = `${perRow > 16 ? ' dense-xl' : ''}${ultraDense ? ' dense-xxl' : ''}`;
+                // La DIMENSIONE della porta: la piu' grande che ci sta (v. lib/front-port-fit.js e `.fit-ports` in 04-floor-rack.css). Il cassetto ottico ha i suoi slot: niente.
+                const _fit = _slotLay ? null : frontPortFit({ rowLen: perRow, sizeU: sU, sfpGroups: _frontPanelSfpGroups(n, pc).map(g => g.ports.length), mgmtCount: _fpState.mgmtCount, ultraDense });
+                const fitCls = _fit ? ' fit-ports' : '';
+                const fitVars = _fit ? `--per:${_fit.per};--side:${_fit.side}px;--cap:${_fit.cap}px;--fgap:${_fit.gap}px;` : '';
                 if(sideRows.length || _fpState.mgmtPort){
                     const compactCls=sU===1?' compact-1u':'';
                     const maxRow=Math.max(...rows.map(r=>r.length)) || pc;
@@ -777,9 +782,9 @@ function _renderAllNow(){
                     const mgmtPos = _fpState.mgmtCount > 0 ? _fpState.mgmtPosition : null;
                     const sfpPos  = sideRows.length ? (sfpRight ? 'right' : 'left') : null;
                     const oppositeCls = (mgmtPos && sfpPos && mgmtPos !== sfpPos) ? ' has-mgmt-opposite' : '';
-                    pts=`<div class="rack-ports rack-ports-sfp-layout ${layoutCls}${compactCls}${densityCls}${oppositeCls}">${leftMgmt}${leftSfp}${mainBlock}${rightSfp}${rightMgmt}</div>`;
+                    pts=`<div class="rack-ports rack-ports-sfp-layout ${layoutCls}${compactCls}${densityCls}${oppositeCls}${fitCls}" style="${fitVars}">${leftMgmt}${leftSfp}${mainBlock}${rightSfp}${rightMgmt}</div>`;
                 } else if(rows.length===1){
-                    pts=`<div class="rack-ports${densityCls}" style="--port-gap:${breathGap(pc)}px">`;
+                    pts=`<div class="rack-ports${densityCls}${fitCls}" style="--port-gap:${breathGap(pc)}px;${fitVars}">`;
                     pts+=mkUnits(rows[0], 0);
                     pts+='</div>';
                 } else {
@@ -793,7 +798,7 @@ function _renderAllNow(){
                         html+=mkUnits(row, ri);
                         html+='</div>';
                     });
-                    pts=`<div class="rack-ports rack-ports-2row${compactCls}${densityCls}">${html}</div>`;
+                    pts=`<div class="rack-ports rack-ports-2row${compactCls}${densityCls}${fitCls}" style="${fitVars}">${html}</div>`;
                 }
             }
             // Hostname mostrato come tooltip nativo del browser al hover sul device.

@@ -595,7 +595,7 @@
            ciano MGMT e dai LED status. */
         .rack-port-unit.uplink .port-led { border:1px solid rgba(154,165,177,.75); box-shadow:0 0 0 1px rgba(154,165,177,.1); }
         .rack-port-unit.uplink .port-num { color:#7a8a9e; }
-        .rack-port-unit.shared-media-slot .port-led { border:1px dashed rgba(210,153,34,.8); box-shadow:0 0 0 1px rgba(210,153,34,.12); }
+        .rack-port-unit.shared-media-slot .port-led { --ink:rgba(210,153,34,.8); border:1px dashed rgba(210,153,34,.8); box-shadow:0 0 0 1px rgba(210,153,34,.12); }
         .rack-port-unit.shared-media-slot .port-num { color:#d29922; }
         .rack-port-unit.sfp-slot { gap:1px; }
         .rack-ports .rack-port-unit { width:var(--rack-port-cell); min-width:var(--rack-port-cell); max-width:var(--rack-port-cell); }
@@ -603,25 +603,25 @@
         .port-num { display:block; width:100%; font-size:4px; color:#7a8a9e; line-height:1; pointer-events:none; user-select:none; text-align:center; font-family: var(--font-mono); white-space:nowrap; max-width:none; overflow:visible; text-overflow:clip; letter-spacing:-0.1px; }
         /* Altissima densita': switch con >16 porte per riga (es. 48 porte = 24/riga). */
         .rack-ports.dense-xl .port-num { font-size:4px; letter-spacing:-.2px; max-width:16px; }
-        .rack-ports.dense-xl.compact-1u .port-num { font-size:3px; max-width:none; }
+        .rack-ports.dense-xl.compact-1u .port-num, .rack-ports.fit-ports .port-num { font-size:3px; max-width:none; }   /* il numero di porta e' LO STESSO (3px) in ogni apparato a porte: se e' piu' grande dove le porte sono poche, la porta SEMBRA piu' piccola. 3px e' quanto lascia l'altezza di un 1U (due file di LED + numero). */
         /* 1U doppia riga: LED 5px + numero 4px + gap1px = 10px×2+1px = 21px < 22px disponibili */
         .rack-ports-2row.compact-1u { --rack-port-cell:6px; gap:1px; }
         .rack-ports-2row.compact-1u .rack-port-unit { gap:1px; }
         .rack-ports-2row.compact-1u .port-led { width:5px; height:5px; }
-        .rack-ports-2row.compact-1u .port-num { font-size:4px; max-width:none; line-height:1; }
+        .rack-ports-2row.compact-1u:not(.fit-ports) .port-num { font-size:4px; max-width:none; line-height:1; }
         .rack-ports-2row.compact-1u:not(.dense-xl) { gap:0; }
         .rack-ports-2row.compact-1u:not(.dense-xl) .rack-port-unit { gap:1px; }
-        .rack-ports-2row.compact-1u:not(.dense-xl) .port-num { font-size:4px; line-height:1; }
+        .rack-ports-2row.compact-1u:not(.dense-xl):not(.fit-ports) .port-num { font-size:4px; line-height:1; }
         .rack-ports-sfp-layout.compact-1u { gap:2px; }
         .rack-ports-sfp-layout.compact-1u { --rack-port-cell:6px; }
         .rack-ports-sfp-layout.compact-1u .rack-ports-main { gap:0; }
         .rack-ports-sfp-layout.compact-1u .rack-port-unit { gap:0; }
         .rack-ports-sfp-layout.compact-1u .rack-port-unit.sfp-slot { width:auto; min-width:0; max-width:none; gap:0; }
         .rack-ports-sfp-layout.compact-1u .port-led:not(.sfp-slot):not(.mgmt-slot) { width:5px; height:5px; }
-        .rack-ports-sfp-layout.compact-1u .port-num { font-size:4px; max-width:none; line-height:1; }
+        .rack-ports-sfp-layout.compact-1u:not(.fit-ports) .port-num { font-size:4px; max-width:none; line-height:1; }
         .rack-ports-sfp-layout.compact-1u:not(.dense-xl) .rack-ports-main { gap:0; }
         .rack-ports-sfp-layout.compact-1u:not(.dense-xl) .rack-port-unit { gap:1px; }
-        .rack-ports-sfp-layout.compact-1u:not(.dense-xl) .port-num { font-size:4px; line-height:1; }
+        .rack-ports-sfp-layout.compact-1u:not(.dense-xl):not(.fit-ports) .port-num { font-size:4px; line-height:1; }
         .rack-ports-sfp-layout.compact-1u .rack-sfp-side {
             column-gap:1px;
             /* row-gap 0 VOLUTO (verificato a misura): in compact-1u il LED rame è
@@ -692,7 +692,7 @@
             letter-spacing:-.3px;
             max-width:8px;
         }
-        .port-led { width:7px; height:7px; border-radius:1px; background:var(--inactive-color); pointer-events:auto; cursor:crosshair; transition:transform .1s, box-shadow .1s; flex-shrink:0; }
+        .port-led { width:7px; height:7px; border-radius:1px; background:var(--inactive-color); --ink:var(--inactive-color); pointer-events:auto; cursor:crosshair; transition:transform .1s, box-shadow .1s; flex-shrink:0; }
         /* Cassetto ottico (lib/fiber-slot.js): la porta e' uno SLOT verticale con le proporzioni del disegno
            dell'utente (192,31 x 290,6) e i FORI del connettore dentro — due piccoli (LC duplex), uno grande
            (SC/ST/FC), uno solo piccolo (LC simplex), un'apertura larga (MPO). Il colore di stato resta sul
@@ -747,14 +747,14 @@
         .fdc-foot { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; }
         .fdc-apply:disabled { opacity:.5; cursor:default; }
         .fdc-ghost { position:fixed; display:none; width:30px; pointer-events:none; opacity:.85; z-index:5; }
-        .port-led.sfp-slot { width:8px; height:5px; border-radius:1px; background:transparent; border:2px solid rgba(154,165,177,.75); box-shadow:inset 0 0 0 1px rgba(154,165,177,.1); }
+        .port-led.sfp-slot { width:8px; height:5px; border-radius:1px; background:transparent; border:2px solid rgba(154,165,177,.75); --ink:rgba(154,165,177,.75); box-shadow:inset 0 0 0 1px rgba(154,165,177,.1); }
         .port-led:hover { transform:scale(1.5); box-shadow:0 0 6px var(--accent); }
         .port-led.sfp-slot:hover { box-shadow:0 0 6px rgba(154,165,177,.5); }
-        .port-led.active { background:var(--active-color); box-shadow:0 0 5px var(--active-color); }
-        .port-led.sfp-slot.active { background:rgba(63,185,80,.18); box-shadow:0 0 4px rgba(63,185,80,.5); border-color:rgba(63,185,80,.8); }
+        .port-led.active { background:var(--active-color); --ink:var(--active-color); box-shadow:0 0 5px var(--active-color); }
+        .port-led.sfp-slot.active { background:rgba(63,185,80,.18); box-shadow:0 0 4px rgba(63,185,80,.5); border-color:rgba(63,185,80,.8); --ink:var(--active-color); }
         .port-led.active:hover { box-shadow:0 0 9px var(--active-color); }
-        .port-led.fault  { background:var(--fault-color);  box-shadow:0 0 5px var(--fault-color); }
-        .port-led.sfp-slot.fault { background:rgba(248,81,73,.15); box-shadow:0 0 4px rgba(248,81,73,.5); border-color:rgba(248,81,73,.8); }
+        .port-led.fault  { background:var(--fault-color); --ink:var(--fault-color);  box-shadow:0 0 5px var(--fault-color); }
+        .port-led.sfp-slot.fault { background:rgba(248,81,73,.15); box-shadow:0 0 4px rgba(248,81,73,.5); border-color:rgba(248,81,73,.8); --ink:var(--fault-color); }
         /* Le due porte «off» — DOPO .active/.fault nella cascata, quindi a
            parita' di specificita' vincono: qualunque cosa il documento dica di questa
            porta, se lo switch la misura giu' quello e' il fatto che conta.
@@ -781,14 +781,14 @@
            `rgba(210,153,34,…)`: quell'hex e' gia' scritto in tre posti sorvegliati da
            test/porta-senza-link-colore.test.js, e tre copie a mano dentro il CSS sarebbero
            la quarta, quinta e sesta — invisibili a quella guardia. */
-        .port-led.no-link { background:var(--inactive-color); box-shadow:none; }
-        .port-led.sfp-slot.no-link { background:transparent; box-shadow:inset 0 0 0 1px rgba(154,165,177,.1); border-color:rgba(154,165,177,.75); }
+        .port-led.no-link { background:var(--inactive-color); --ink:var(--inactive-color); box-shadow:none; }
+        .port-led.sfp-slot.no-link { background:transparent; box-shadow:inset 0 0 0 1px rgba(154,165,177,.1); border-color:rgba(154,165,177,.75); --ink:rgba(154,165,177,.75); }
         /* Nero PIENO, senza anello e senza alone: identica in tutto a una porta non
            attiva, solo di un altro colore. Un contorno chiaro la faceva sembrare
            selezionata, cioe' un'altra cosa; e il bordo degli SFP/MGMT va spento
            anche lui, altrimenti resta un rettangolo vuoto invece di un buco. */
-        .port-led.admin-down { background:var(--shut-color); box-shadow:none; }
-        .port-led.sfp-slot.admin-down { background:var(--shut-color); border-color:var(--shut-color); box-shadow:none; }
+        .port-led.admin-down { background:var(--shut-color); --ink:var(--shut-color); box-shadow:none; }
+        .port-led.sfp-slot.admin-down { background:var(--shut-color); border-color:var(--shut-color); --ink:var(--shut-color); box-shadow:none; }
         /* Lo spanning-tree la tiene in blocco: c'e' link, il traffico non passa — PER SCELTA, e' la
            ridondanza che lavora, non un guasto. Percio' NON e' un colore: verde, rosso e ambra dicono
            gia' altro (l'ambra in particolare e' «vai a guardare», e qui non c'e' niente da guardare).
@@ -814,6 +814,92 @@
         .port-led.stp-blocked:hover { transform:none; }
         .port-led.sfp-slot.stp-blocked { overflow:visible; --stp-ink:rgba(154,165,177,.9); }
         .port-led.sfp-slot.stp-blocked::after { width:9px; transform:translate(-50%,-50%) rotate(32deg); }
+
+        /* ═══ IL CONNETTORE ══════════════════════════════════════════════════════════════════════════════════
+           Le porte del frontale NON sono piu' quadratini: sono il connettore (la presa RJ-45; la gabbia SFP per gli slot ottici; la MGMT e' una
+           RJ-45 col ciano) — stesso DISEGNO della libreria del retro (lib/rear-connector.js: 'rj-45' e 'sfp'), tenuto nella STESSA scatola di prima:
+           le porte quadrate restano quadrate (5x5, 6x6, 7x7…) e gli slot SFP/MGMT conservano il loro 8x5 / 6x4, quindi la densita' del rack non cambia.
+           Come e' fatto, dal fondo:
+             · il contenitore (.port-led) porta il TELAIO: il grigio scuro della parte scura del rack (#2b2b2b = l'estremo di --rack-metal), sempre, qualunque sia lo stato — e' la presa;
+             · ::before e' l'INTERNO (la bocca col suo fondo, cavita' e tacca in UN pezzo) con i contatti (scuri come il telaio) sopra: il colore di stato sta QUI;
+             · ::after e' la barra dello STP (v. sotto).
+           ⚠️ Il colore di stato e' `--ink`, dichiarato in OGNI regola che prima dava `background` o `border-color` (qui sopra, e nelle gemelle di
+           06-panels.css, 08-topology.css, 09-user-theme.css). Uno stato nuovo che cambia il colore della porta deve scrivere anche `--ink`.
+           L'interno e' acceso (`--cav: var(--ink)`) per gli stati che dicono qualcosa — verde, rosso, LAG, cavo da fare, spenta a mano (nero) — e per gli
+           slot che hanno un colore proprio (MGMT ciano, combo ambra); una porta inattiva o senza link ha l'interno grigio chiaro (#8b949e).
+           ⚠️ L'alone non e' piu' un `box-shadow` (un rettangolo): e' un `filter: drop-shadow`, che segue la forma della presa. Vale per gli stati
+           vivi (verde, rosso, LAG, cavo da fare); MAI per «spenta a mano» e «senza link», ne' a riposo ne' al passaggio del mouse.
+           Telaio, contatti e maschere sono data-URI SVG (nessuna richiesta di rete), i disegni di lib/rear-connector.js in scala 16 x 13,5 e 15,6 x 10,5;
+           i colori fissi dentro (grigio scuro del telaio e dei contatti, grigio chiaro dell'interno, nero della barra) sono scritti nei data-URI e li legge test/port-connector-css.test.js. ═══ */
+        .rack-port-unit {
+            --conn-interior: #8b949e;
+            --conn-rj-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2013.5'%20preserveAspectRatio%3D'none'%3E%3Cpath%20fill%3D'%232b2b2b'%20fill-rule%3D'evenodd'%20d%3D'M1.7%20.5H14.3A1.2%201.2%200%200%201%2015.5%201.7V11.8A1.2%201.2%200%200%201%2014.3%2013H1.7A1.2%201.2%200%200%201%20.5%2011.8V1.7A1.2%201.2%200%200%201%201.7%20.5ZM2.25%202.15H13.75V10.05H11.15V11.75H4.85V10.05H2.25Z'%2F%3E%3C%2Fsvg%3E");
+            --conn-rj-pins: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2013.5'%20preserveAspectRatio%3D'none'%3E%3Crect%20x%3D'4.08'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'5.10'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'6.12'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'7.14'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'8.16'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'9.18'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'10.20'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'11.22'%20y%3D'2.4'%20width%3D'0.7'%20height%3D'3.4'%20rx%3D'.2'%20fill%3D'%232b2b2b'%2F%3E%3C%2Fsvg%3E");
+            --conn-rj-cav: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2013.5'%20preserveAspectRatio%3D'none'%3E%3Cpath%20d%3D'M2.1%202H13.9V10.2H11.3V11.9H4.7V10.2H2.1Z'%2F%3E%3C%2Fsvg%3E");
+            --conn-rj-full: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2013.5'%3E%3Cg%20fill-rule%3D'evenodd'%3E%3Cpath%20d%3D'M1.7%20.5H14.3A1.2%201.2%200%200%201%2015.5%201.7V11.8A1.2%201.2%200%200%201%2014.3%2013H1.7A1.2%201.2%200%200%201%20.5%2011.8V1.7A1.2%201.2%200%200%201%201.7%20.5Z'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+            --conn-rj-stp: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2016%2013.5'%20preserveAspectRatio%3D'none'%3E%3Cline%20x1%3D'.5'%20y1%3D'.5'%20x2%3D'15.5'%20y2%3D'13'%20stroke%3D'%230a0d11'%20stroke-width%3D'.5'%20vector-effect%3D'non-scaling-stroke'%2F%3E%3C%2Fsvg%3E");
+            --conn-sfp-frame: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2015.6%2010.5'%20preserveAspectRatio%3D'none'%3E%3Cpath%20fill%3D'%232b2b2b'%20fill-rule%3D'evenodd'%20d%3D'M1.5%20.5H14.1A1%201%200%200%201%2015.1%201.5V9A1%201%200%200%201%2014.1%2010H1.5A1%201%200%200%201%20.5%209V1.5A1%201%200%200%201%201.5%20.5ZM1.25%201.15H14.35V9.35H1.25Z'%2F%3E%3C%2Fsvg%3E");
+            --conn-sfp-inner: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2015.6%2010.5'%20preserveAspectRatio%3D'none'%3E%3Crect%20x%3D'2.5'%20y%3D'4.57'%20width%3D'10.6'%20height%3D'3.57'%20fill%3D'%232b2b2b'%2F%3E%3Crect%20x%3D'2.85'%20y%3D'5.25'%20width%3D'0.9'%20height%3D'1'%20rx%3D'.2'%20fill%3D'%238b949e'%2F%3E%3Crect%20x%3D'4.65'%20y%3D'5.25'%20width%3D'0.9'%20height%3D'1'%20rx%3D'.2'%20fill%3D'%238b949e'%2F%3E%3Crect%20x%3D'6.45'%20y%3D'5.25'%20width%3D'0.9'%20height%3D'1'%20rx%3D'.2'%20fill%3D'%238b949e'%2F%3E%3Crect%20x%3D'8.25'%20y%3D'5.25'%20width%3D'0.9'%20height%3D'1'%20rx%3D'.2'%20fill%3D'%238b949e'%2F%3E%3Crect%20x%3D'10.05'%20y%3D'5.25'%20width%3D'0.9'%20height%3D'1'%20rx%3D'.2'%20fill%3D'%238b949e'%2F%3E%3Crect%20x%3D'11.85'%20y%3D'5.25'%20width%3D'0.9'%20height%3D'1'%20rx%3D'.2'%20fill%3D'%238b949e'%2F%3E%3C%2Fsvg%3E");
+            --conn-sfp-cav: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2015.6%2010.5'%20preserveAspectRatio%3D'none'%3E%3Crect%20x%3D'1.1'%20y%3D'1'%20width%3D'13.4'%20height%3D'8.5'%2F%3E%3C%2Fsvg%3E");
+            --conn-sfp-full: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2015.6%2010.5'%3E%3Cg%20fill-rule%3D'evenodd'%3E%3Cpath%20d%3D'M1.5%20.5H14.1A1%201%200%200%201%2015.1%201.5V9A1%201%200%200%201%2014.1%2010H1.5A1%201%200%200%201%20.5%209V1.5A1%201%200%200%201%201.5%20.5Z'%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+            --conn-sfp-stp: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2015.6%2010.5'%20preserveAspectRatio%3D'none'%3E%3Cline%20x1%3D'.5'%20y1%3D'.5'%20x2%3D'15.1'%20y2%3D'10'%20stroke%3D'%230a0d11'%20stroke-width%3D'.5'%20vector-effect%3D'non-scaling-stroke'%2F%3E%3C%2Fsvg%3E");
+        }
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot { position:relative; border:0 !important; border-radius:0; box-shadow:none !important; overflow:visible !important; transition:transform .1s, filter .1s; --cav:var(--conn-interior); }
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).active, .rack-port-unit .port-led.sfp-slot.sfp-slot.active, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.active,
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).fault, .rack-port-unit .port-led.sfp-slot.sfp-slot.fault, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.fault,
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).lag-member, .rack-port-unit .port-led.sfp-slot.sfp-slot.lag-member, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.lag-member,
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).lag-focus, .rack-port-unit .port-led.sfp-slot.sfp-slot.lag-focus, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.lag-focus,
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).routing-target, .rack-port-unit .port-led.sfp-slot.sfp-slot.routing-target, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.routing-target,
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).admin-down, .rack-port-unit .port-led.sfp-slot.sfp-slot.admin-down, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.admin-down,
+        .rack-port-unit .port-led.mgmt-slot.mgmt-slot, .rack-port-unit.shared-media-slot .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit.shared-media-slot .port-led.sfp-slot.sfp-slot { --cav:var(--ink); }   /* i colori propri: MGMT ciano, combo ambra */
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell) { background:var(--conn-rj-frame) center/100% 100% no-repeat !important; }
+        .rack-port-unit .port-led.sfp-slot.sfp-slot { background:var(--conn-sfp-frame) center/contain no-repeat !important; }
+        .rack-port-unit .port-led.mgmt-slot.mgmt-slot { background:var(--conn-rj-frame) center/contain no-repeat !important; }
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell)::before, .rack-port-unit .port-led.sfp-slot.sfp-slot::before, .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { content:''; position:absolute; pointer-events:none; }
+        .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell)::before { inset:0; background:var(--conn-rj-pins) center/100% 100% no-repeat, var(--cav); -webkit-mask:var(--conn-rj-cav) center/100% 100% no-repeat; mask:var(--conn-rj-cav) center/100% 100% no-repeat; }
+        .rack-port-unit .port-led.sfp-slot.sfp-slot::before, .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { inset:0; }   /* il disegno ha la SUA proporzione dentro lo slot (contain, come la cornice): non si deforma */
+        .rack-port-unit .port-led.sfp-slot.sfp-slot::before { background:var(--conn-sfp-inner) center/contain no-repeat, var(--cav); -webkit-mask:var(--conn-sfp-cav) center/contain no-repeat; mask:var(--conn-sfp-cav) center/contain no-repeat; }
+        .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { background:var(--conn-rj-pins) center/contain no-repeat, var(--cav); -webkit-mask:var(--conn-rj-cav) center/contain no-repeat; mask:var(--conn-rj-cav) center/contain no-repeat; }
+        /* L'alone: segue la forma. Stati vivi si; «spenta a mano» e «senza link» no. */
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).active:not(.admin-down):not(.no-link) { filter:drop-shadow(0 0 3px var(--ink)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).fault:not(.admin-down):not(.no-link) { filter:drop-shadow(0 0 3px var(--ink)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).lag-member:not(.admin-down):not(.no-link) { filter:drop-shadow(0 0 3px var(--ink)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).routing-target:not(.admin-down):not(.no-link) { filter:drop-shadow(0 0 3px var(--ink)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).lag-focus { filter:drop-shadow(0 0 5px var(--ink)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).lag-sel { filter:drop-shadow(0 0 1px var(--accent)) drop-shadow(0 0 4px var(--accent)); }   /* era un anello di 2px + alone: ora il contorno della presa */
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot):hover:not(.admin-down) { filter:drop-shadow(0 0 6px var(--accent)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).active:hover:not(.admin-down) { filter:drop-shadow(0 0 6px var(--ink)); }
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).admin-down, :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).admin-down:hover { filter:none !important; }
+        /* Lo STP: una LINEA da vertice a vertice della sagoma (dall'angolo in alto a sinistra a quello in basso a destra del connettore), di 0,5 px a
+           qualunque scala e sempre dello stesso colore, il nero del «chiusa a mano». E' un SVG (non un gradiente: a 5 px il gradiente sbavava) tagliato
+           dalla sagoma piena del connettore: non esce mai. Un segno, non un colore di stato. Sostituisce la barra ruotata di 1,4px qui sopra. */
+        :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).stp-blocked::after { content:''; position:absolute; inset:0; width:auto; height:auto; transform:none; pointer-events:none;
+            background:var(--conn-rj-stp) center/100% 100% no-repeat; -webkit-mask:var(--conn-rj-full) center/100% 100% no-repeat; mask:var(--conn-rj-full) center/100% 100% no-repeat; }
+        .rack-port-unit .port-led.sfp-slot.sfp-slot.stp-blocked::after { background:var(--conn-sfp-stp) center/contain no-repeat; -webkit-mask:var(--conn-sfp-full) center/contain no-repeat; mask:var(--conn-sfp-full) center/contain no-repeat; }
+        .rack-port-unit .port-led.mgmt-slot.mgmt-slot.stp-blocked::after { background:var(--conn-rj-stp) center/contain no-repeat; -webkit-mask:var(--conn-rj-full) center/contain no-repeat; mask:var(--conn-rj-full) center/contain no-repeat; }
+        /* ═══ LA DIMENSIONE DELLA PORTA ══════════════════════════════════════════════════════════════════════
+           La porta non ha piu' una misura per classe di apparato: prende la PIU' GRANDE che ci sta nel SUO apparato (.fit-ports, messa dal renderer
+           su ogni frontale a porte; non sul cassetto ottico, che ha i suoi slot). Il calcolo e' del CSS, con le container query, cosi' segue la
+           larghezza vera del frontale:
+              cella = clamp(minimo, ARROTONDATA PER DIFETTO a un px intero di (larghezza − blocchi laterali − margine − spazi) / porte per fila, massimo)
+              — il LED e' la cella meno 1 px (nell'«ultra denso», pari alla cella). Intero: una porta di 8,4 px sfocherebbe i bordi.
+           Il renderer (lib/front-port-fit.js) dice solo cio' che il CSS non puo' sapere: `--per` (porte per fila), `--side` (px dei blocchi SFP/MGMT),
+           `--cap` (il massimo: 8 px di LED, lo STESSO in ogni apparato — una porta non cambia misura da un apparato all'altro finche' ci sta) e `--fgap` (lo spazio fra le celle).
+           ⚠️ La variabile sta sui FIGLI del frontale (`> *`), non sul frontale: una container query misura il contenitore ANTENATO, e il frontale e'
+           il contenitore. Chi legge `--rack-port-cell` (le righe, le celle, i blocchi SFP) la eredita dal figlio.
+           ⚠️ Con le porte piu' grandi il numero di porta nei 1U passa a 3px (nei 1U l'altezza e' il vincolo: due file di LED + numero), e il passo
+           delle righe SFP (`row-gap`) segue la porta rame per restare sulle stesse orizzontali. Gli slot SFP/MGMT mantengono la loro misura. ═══ */
+        .rack-ports.fit-ports { container-type:inline-size; }
+        .rack-ports.fit-ports > * {
+            --rack-port-cell: clamp(5px, round(down, calc((100cqw - var(--side, 0px) - 14px - (var(--per, 1) - 1) * var(--fgap, 1px)) / var(--per, 1)), 1px), var(--cap, 9px));
+        }
+        .rack-ports.fit-ports .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell) { width:calc(var(--rack-port-cell) - 1px) !important; height:calc(var(--rack-port-cell) - 1px) !important; }
+        /* L'«ultra denso» (≥8 SFP, o file molto lunghe con SFP) non ha l'aria di 1 px dentro la cella: il LED e' grande quanto la cella, come prima — ma MAI piu' del massimo (la cella massima meno 1): la porta non e' piu' grande qui che altrove. */
+        .rack-ports.fit-ports.dense-xxl .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell) { width:min(var(--rack-port-cell), calc(var(--cap, 9px) - 1px)) !important; height:min(var(--rack-port-cell), calc(var(--cap, 9px) - 1px)) !important; }
+        .rack-ports.fit-ports.rack-ports-sfp-layout .rack-sfp-side { row-gap:max(0px, calc(var(--rack-port-cell) - 3px)); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.compact-1u .rack-sfp-side { row-gap:max(0px, calc(var(--rack-port-cell) - 6px)); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl .rack-sfp-side { row-gap:max(0px, calc(min(var(--rack-port-cell), var(--cap, 9px) - 1px) - 3px)); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl.compact-1u.dense-xl .rack-sfp-side { row-gap:max(0px, calc(min(var(--rack-port-cell), var(--cap, 9px) - 1px) - 4px)); }
         .rack-ports.pdu-power-ports {
             flex:1 1 auto;
             min-width:0;
@@ -915,6 +1001,7 @@
         .pdu-input { flex:0 0 auto; display:flex; align-items:center; margin:0 7px 0 3px; line-height:0; }   /* il cavo d'ingresso di una PDU, a un capo della barra */
         .pdu-input .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }
         .rear-inlet.external .pc-body { stroke:var(--accent); }
+        .rear-item-mgmt .pc-body { stroke:rgba(0,212,255,.9); }   /* la porta di GESTIONE: lo stesso ciano dello slot MGMT del frontale */
         /* Il cavo NON prende il mouse: parte dal centro del connettore e dalla presa, e ne coprirebbe il clic (spostare, tirare un cavo). */
         .power-cable { fill:none; stroke-width:2.6; stroke-linecap:round; opacity:.92; pointer-events:none; }
         .power-cable.pf-0 { stroke:var(--idle-color); color:var(--idle-color); }
@@ -1094,17 +1181,17 @@
            `.rack-port-unit.uplink .port-led` (border 1px + box-shadow outer
            halo 1px, non inset). Replico quel pattern qui col tinto ciano,
            per equivalenza pixel-per-pixel. */
-        .port-led.mgmt-slot { width:8px; height:5px; border-radius:1px; background:transparent; border:1px solid rgba(0,212,255,.55); box-shadow:0 0 0 1px rgba(0,212,255,.08); }
+        .port-led.mgmt-slot { width:8px; height:5px; border-radius:1px; background:transparent; border:1px solid rgba(0,212,255,.55); --ink:rgba(0,212,255,.7); box-shadow:0 0 0 1px rgba(0,212,255,.08); }
         .port-led.mgmt-slot:hover { box-shadow:0 0 6px rgba(0,212,255,.45); }
-        .port-led.mgmt-slot.active { box-shadow:0 0 4px rgba(0,212,255,.5); border-color:rgba(0,212,255,.85); }
-        .port-led.mgmt-slot.fault  { box-shadow:0 0 4px rgba(248,81,73,.5);  border-color:rgba(248,81,73,.7); }
+        .port-led.mgmt-slot.active { box-shadow:0 0 4px rgba(0,212,255,.5); border-color:rgba(0,212,255,.85); --ink:#00d4ff; }
+        .port-led.mgmt-slot.fault  { box-shadow:0 0 4px rgba(248,81,73,.5);  border-color:rgba(248,81,73,.7); --ink:var(--fault-color); }
         /* La MGMT e' trasparente col bordo ciano: qui il riempimento va rimesso, e va
            messo DOPO .port-led.mgmt-slot (che lo azzera) per vincere la cascata. Il
            «senza link» prende lo stesso trattamento dello slot SFP — traslucido, bordo
            tinto, alone — perche' due slot che dicono la stessa cosa non possono dirla
            in due modi; `admin-down` resta pieno e muto, che e' il suo. */
-        .port-led.mgmt-slot.no-link { background:transparent; border-color:rgba(0,212,255,.55); box-shadow:0 0 0 1px rgba(0,212,255,.08); }
-        .port-led.mgmt-slot.admin-down { background:var(--shut-color); border-color:var(--shut-color); box-shadow:none; }
+        .port-led.mgmt-slot.no-link { background:transparent; border-color:rgba(0,212,255,.55); --ink:rgba(0,212,255,.7); box-shadow:0 0 0 1px rgba(0,212,255,.08); }
+        .port-led.mgmt-slot.admin-down { background:var(--shut-color); border-color:var(--shut-color); --ink:var(--shut-color); box-shadow:none; }
         /* Numero sotto cella MGMT: stessa tipografia del .port-num SFP (font-size
            4px) ma colorato ciano per identificare visivamente come MGMT. */
         .port-num.mgmt-num { color:var(--accent); font-weight:600; }
@@ -1115,7 +1202,7 @@
         .rack-ports-sfp-layout.compact-1u .rack-mgmt-side { row-gap:0; }
         .rack-ports-sfp-layout.compact-1u .rack-mgmt-grid { row-gap:0; column-gap:1px; }
         .rack-ports-sfp-layout.compact-1u .rack-mgmt-grid .rack-port-unit.mgmt-slot { width:auto; min-width:0; max-width:none; gap:0; }
-        .rack-ports-sfp-layout.compact-1u .port-num.mgmt-num { font-size:4px; line-height:1; }
+        .rack-ports-sfp-layout.compact-1u:not(.fit-ports) .port-num.mgmt-num { font-size:4px; line-height:1; }
         .rack-ports-sfp-layout.compact-1u .rack-mgmt-title { font-size:4px; line-height:1; }
         .rack-ports-sfp-layout.mgmt-only { gap:5px; }
         /* MGMT sul lato opposto a SFP: il transform `translateX(-6/+6)` su

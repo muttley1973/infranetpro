@@ -30,7 +30,7 @@ test('le voci si puliscono: famiglia ignota scartata, tipo fuori elenco = non in
   assert.deepEqual(r.map((i) => [i.kind, i.type]), [['console', 'rj-45'], ['fan', 'fan-40'], ['console', ''], ['fan', ''], ['usb', 'usb-c'], ['console', '']]);
   assert.equal(r[0].label, 'Console');
   assert.equal(r[4].label.length, 24);
-  assert.deepEqual(R.rearItemsSummary(r), { console: 3, usb: 1, fan: 2, module: 0, other: 0, total: 6 }, 'console, USB e ventole si contano a parte');
+  assert.deepEqual(R.rearItemsSummary(r), { console: 3, usb: 1, net: 0, fan: 2, module: 0, other: 0, total: 6 }, 'console, USB e ventole si contano a parte');
   assert.ok(R.normalizeRearItems({ rearItems: Array.from({ length: 40 }, () => ({ kind: 'fan', type: 'fan-40' })) }).length <= R.MAX_REAR_ITEMS);
 });
 
@@ -52,8 +52,8 @@ test('ogni voce porta il SUO posto nella lista scritta: una scartata non fa scor
 });
 
 test('il riepilogo conta per famiglia', () => {
-  assert.deepEqual(R.rearItemsSummary(R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-40' }, { kind: 'console', type: 'de-9' }, { kind: 'fan', type: '' }] })), { console: 1, usb: 0, fan: 2, module: 0, other: 0, total: 3 });
-  assert.deepEqual(R.rearItemsSummary(null), { console: 0, usb: 0, fan: 0, module: 0, other: 0, total: 0 });
+  assert.deepEqual(R.rearItemsSummary(R.normalizeRearItems({ rearItems: [{ kind: 'fan', type: 'fan-40' }, { kind: 'console', type: 'de-9' }, { kind: 'fan', type: '' }] })), { console: 1, usb: 0, net: 0, fan: 2, module: 0, other: 0, total: 3 });
+  assert.deepEqual(R.rearItemsSummary(null), { console: 0, usb: 0, net: 0, fan: 0, module: 0, other: 0, total: 0 });
 });
 
 test('la disposizione di partenza non sovrappone nulla (nemmeno la targhetta del nome): quattro ventole da 40 mm, una console e due alimentatori', () => {
@@ -128,6 +128,7 @@ test('il campo è del documento e ha un posto solo: schema, azioni della scheda,
   for (const m of view.matchAll(/t\('(rit\.[a-zA-Z0-9.-]*[a-zA-Z0-9])'/g)) chiavi.add(m[1]);
   for (const t of C.REAR_CONSOLE_TYPES) chiavi.add('rit.type.' + t);
   for (const t of C.REAR_USB_TYPES) chiavi.add('rit.type.' + t);
+  for (const t of C.REAR_NETWORK_TYPES) chiavi.add('rit.type.' + t);
   for (const t of C.REAR_FAN_TYPES) chiavi.add('rit.type.' + t);
   assert.ok(chiavi.size > 15, 'sono ' + chiavi.size);
   for (const lingua of ['it', 'en']) for (const k of chiavi) assert.ok(I18N[lingua][k], lingua + ' ' + k);
@@ -135,7 +136,7 @@ test('il campo è del documento e ha un posto solo: schema, azioni della scheda,
 
 // ── I MODULI (lib/rear-modules.js): vassoi ventole dentro le ventole, la famiglia «module», l'alimentatore a modulo come ingresso ──
 test('i vassoi ventole sono ventole; schede, schede di linea e lastre sono «moduli»; l\'alimentatore a modulo NON è un elemento ma un ingresso', () => {
-  assert.deepEqual(R.REAR_ITEM_KINDS, ['console', 'usb', 'fan', 'module', 'other']);
+  assert.deepEqual(R.REAR_ITEM_KINDS, ['console', 'usb', 'net', 'fan', 'module', 'other']);
   assert.deepEqual(R.REAR_ITEM_TYPES.fan, ['fan-40', 'fan-60', 'fan-80', 'fan-tray-1u', 'fan-tray-2u', 'other']);
   assert.deepEqual(R.REAR_ITEM_TYPES.module, ['line-card', 'supervisor', 'blank-psu', 'blank-card', 'other']);
   const r = R.normalizeRearItems({ rearItems: [
@@ -145,7 +146,7 @@ test('i vassoi ventole sono ventole; schede, schede di linea e lastre sono «mod
     { kind: 'fan', type: 'line-card' },             // e un modulo non è una ventola
   ] });
   assert.deepEqual(r.map((i) => [i.kind, i.type]), [['fan', 'fan-tray-2u'], ['module', 'line-card'], ['module', ''], ['module', ''], ['fan', '']]);
-  assert.deepEqual(R.rearItemsSummary(r), { console: 0, usb: 0, fan: 2, module: 3, other: 0, total: 5 });
+  assert.deepEqual(R.rearItemsSummary(r), { console: 0, usb: 0, net: 0, fan: 2, module: 3, other: 0, total: 5 });
 });
 
 test('un modulo è largo e ha limiti di posizione larghi (l\'intero disegno lo tiene dentro `clampItemPos`); gli altri elementi restano come prima', () => {
@@ -193,4 +194,28 @@ test('«altra porta»: la descrizione è libera (fino a 60 caratteri), il tipo �
   assert.equal(r[2].label.length, 24, 'le altre famiglie restano a 24');
   assert.equal(R.rearItemsSummary(r).other, 2);
   assert.ok(R.rearItemSvg(r[1]).length > 0, 'ha una sagoma da disegnare');
+});
+
+// ── LA PORTA DI RETE DI GESTIONE (MGMT): un segno sulla porta, non un connettore diverso ──
+test('«mgmt» c\'è solo sulle porte di rete, e solo se vero', () => {
+  const r = R.normalizeRearItems({ rearItems: [
+    { kind: 'net', type: 'rj-45', label: 'Gestione', mgmt: true },
+    { kind: 'net', type: 'sfp', label: 'Uplink', mgmt: false },
+    { kind: 'net', type: 'rj-45', label: 'x', mgmt: 'true' },       // solo il booleano vero
+    { kind: 'console', type: 'rj-45', label: 'Console', mgmt: true }, // una console non è una porta di gestione
+    { kind: 'usb', type: 'usb-a', label: 'USB', mgmt: true },
+  ] });
+  assert.deepEqual(r.map((i) => !!i.mgmt), [true, false, false, false, false]);
+  assert.equal('mgmt' in r[1], false, 'l\'assenza è una porta normale: il campo non si scrive');
+  assert.deepEqual(r.map((i) => i.type), ['rj-45', 'sfp', 'rj-45', 'rj-45', 'usb-a'], 'il tipo resta quello del connettore: la gestione non lo cambia');
+});
+
+test('la scheda Retro scrive «mgmt» solo su una porta di rete, il retro lo mostra con il contorno ciano e la parola MGMT', () => {
+  const dev = leggi('src/app-properties-node-devices.js'), view = leggi('src/app-rear-view.js'), css = leggi('styles/04-floor-rack.css');
+  assert.match(dev, /if\(field === 'mgmt'\)\{\s*if\(item\.kind !== 'net'\) return;/, 'una console o una USB non diventano «di gestione»');
+  assert.match(dev, /data-ifield=\\"mgmt\\"|data-ifield="mgmt"/, 'la casella della scheda');
+  assert.match(view, /rear-item-mgmt/);
+  assert.match(view, /rit\.mgmtTag/);
+  assert.match(css, /\.rear-item-mgmt \.pc-body/);
+  for (const lingua of ['it', 'en']) for (const k of ['rit.mgmt', 'rit.mgmtTip', 'rit.mgmtTag']) assert.ok(I18N[lingua][k], lingua + ' ' + k);
 });
