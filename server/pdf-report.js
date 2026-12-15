@@ -598,6 +598,17 @@ const _TABLE_COLS = {
   },
 };
 
+// La misura dello SVG di un rack, dal suo viewBox: numeri finiti e positivi, con un tetto; ogni altra cosa e' la misura di partenza (560 × 840).
+const _RACK_VB_DEFAULT = { sW: 560, sH: 840 }, _RACK_VB_MAX = 20000;
+function _rackViewBoxSize(svgText) {
+  const m = /viewBox="([^"]+)"/.exec(String(svgText || ''));
+  if (!m) return { ..._RACK_VB_DEFAULT };
+  const p = m[1].trim().split(/[\s,]+/).map(Number);
+  const w = p[2], h = p[3];
+  if (!Number.isFinite(w) || !Number.isFinite(h) || w <= 0 || h <= 0) return { ..._RACK_VB_DEFAULT };
+  return { sW: Math.min(w, _RACK_VB_MAX), sH: Math.min(h, _RACK_VB_MAX) };
+}
+
 function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, lang = 'it') {
   const L = _rlang(lang);
   const opts = {
@@ -668,19 +679,19 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
       // Una pagina per rack: il frontale; e, se il rack ha qualcosa da mostrare sul retro (`rearSvg`, una stringa non vuota come `svg`), anche
       // la pagina del retro, con la stessa disposizione. Un rack senza `rearSvg` resta una pagina sola, com'era.
       const drawRackPage = (svgText, title) => {
-        const vbM = svgText.match(/viewBox="([^"]+)"/);
-        const vbP = vbM ? vbM[1].trim().split(/[\s,]+/).map(Number) : [0, 0, 560, 840];
-        const sW = vbP[2] || 560;
-        const sH = vbP[3] || 840;
+        // Il viewBox viene da un documento che chiunque puo' aver scritto: vale solo se larghezza e altezza sono numeri FINITI e POSITIVI (altrimenti la
+        // misura di partenza), e ha un tetto — `0 0 Infinity Infinity`, un numero negativo o enorme davano dimensioni NaN a pdfkit, che lanciava e faceva perdere il dossier.
+        const { sW, sH } = _rackViewBoxSize(svgText);
         const ratio = Math.min(_RW / sW, 780 / sH, 1);
-        const rW = Math.round(sW * ratio);
-        const rH = Math.round(sH * ratio);
+        const rW = Math.max(1, Math.round(sW * ratio));
+        const rH = Math.max(1, Math.round(sH * ratio));
         const pageH = Math.max(180, rH + 54);
         const x = _RM + Math.max(0, (_RW - rW) / 2);
 
-        doc.addPage({ size: [595, pageH], margins: { top: 0, bottom: 0, left: 0, right: 0 } });
-        _rHdr(doc, title, projName, date);
+        // Aggiungere la pagina e disegnarla stanno nello STESSO try: una pagina che non si disegna si salta e si dice, e le altre del dossier restano.
         try {
+          doc.addPage({ size: [595, pageH], margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+          _rHdr(doc, title, projName, date);
           SVGtoPDF(doc, svgText, x, 34, {
             imageCallback: _svgImageCallback,
             width: rW, height: rH, assumePt: true,
@@ -2208,4 +2219,4 @@ function _svgImageCallback(link) {
   return s;
 }
 
-module.exports = { _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addAssetRegisterPages, _assetRegisterCols, _TABLE_COLS, _addRecoveryPages, _addWanPages, _wanMapSvg, _addOverviewPages, _assetDeviceLabel, _fmtRevised, _rt, _fit, _wrapFit };
+module.exports = { _rackViewBoxSize, _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addAssetRegisterPages, _assetRegisterCols, _TABLE_COLS, _addRecoveryPages, _addWanPages, _wanMapSvg, _addOverviewPages, _assetDeviceLabel, _fmtRevised, _rt, _fit, _wrapFit };
