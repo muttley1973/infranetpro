@@ -891,7 +891,7 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     await page.click('#tab-rack');
     v = await apriGuida('rack');
     assert.strictEqual(v.titolo, 'Il rack'); assert.strictEqual(v.numeri, '123456');
-    assert.deepStrictEqual(v.punti, ['Crea e sposta i rack', 'Metti gli apparati', 'LED, porte libere e gateway', 'Il retro', 'Telai e moduli SFP', 'Il ripiano']);
+    assert.deepStrictEqual(v.punti, ['Crea e sposta i rack', 'Metti gli apparati', 'Porte, porte libere e gateway', 'Il retro', 'Telai e moduli SFP', 'Il ripiano']);
     assert.strictEqual(v.acceso, 'rack');
     await chiudiGuida('rack');
 
@@ -911,7 +911,7 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
 
     // ── dall'ASSISTENTE ──
     await page.click('#tab-ai');
-    v = await apriGuida('ai'); assert.strictEqual(v.titolo, 'L’assistente'); assert.strictEqual(v.numeri, '1234');
+    v = await apriGuida('ai'); assert.strictEqual(v.titolo, 'L’assistente'); assert.strictEqual(v.numeri, '12345');
 
     // ── la riga degli argomenti: un clic cambia argomento, resta in vista, il fuoco resta sul pulsante, e «Chiudi» torna comunque all'Assistente ──
     await page.click('.guide-chip[data-topic="time"]');
