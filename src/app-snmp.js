@@ -364,6 +364,9 @@ async function pollSNMP(nodeId){
 // tabella dello switch quando la si legge. Gira DI FIANCO alla lettura e nessuno lo aspetta: la scansione non
 // si allunga. Ritorna la funzione che lo ferma; il tetto di 3 minuti vale se nessuno la chiama.
 function _wakeQuietEndpoints(){
+    // La modalita' FURTIVA scelta in Scopri («discreta», anti-IDS) vale anche qui: questo giro e' una raffica di ping verso ogni endpoint muto,
+    // e proprio la firma che quella modalita' evita. Senza sveglia la lettura prosegue come sempre (qualche MAC puo' mancare dalla tabella).
+    if(document.getElementById('disc-scan-mode')?.value === 'stealth') return () => {};
     const ips = quietEndpointIps(store.state.nodes, store.state.links, n => _isLeafEndpoint(n.type, n));
     if(!ips.length) return () => {};
     const body = JSON.stringify({ ips }), end = Date.now() + 180000;

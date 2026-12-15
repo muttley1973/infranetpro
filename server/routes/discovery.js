@@ -17,6 +17,7 @@ const dhcpDrivers = require('../dhcp-drivers');
 const { crawlNetwork, probeArpCandidates } = require('../crawl-bfs');
 const { targetList, hostOrName, targetError } = require('../scan-target');   // la lettura unica dei bersagli
 const { planScanTargets, localNetworksFrom, bodyFlag, scanScope } = require('../scan-plan');
+const { createWakeRunner } = require('../wake');   // «Sveglia gli endpoint silenziosi»: un giro alla volta, che si ferma se il client se ne va   // piu' reti per scansione: il piano, l'ambito del crawl, le reti della macchina
 const { _parseIpv4Int } = require('../../lib/cidr.js');
 const { macKey } = require('../../lib/mac-class.js');   // la chiave di un MAC: una definizione sola, la stessa che il client usa per ritrovarlo
 const { REACHABILITY_BATCH, REACHABILITY_MAX_IPS } = require('../../lib/auto-monitor.js');   // ondata e tetto dello sweep: il client ne ricava la scadenza, UNA definizione
@@ -201,15 +202,19 @@ router.post('/api/poll-health', auth.requireAdmin, async (req, res) => {
 // ---- Sveglia degli apparati muti, mentre si leggono le tabelle MAC -------------
 // Un ping solo, senza ritentativi ne' TCP: non misura niente, serve a far passare traffico perche' lo
 // switch abbia il MAC in tabella quando lo si legge. La presenza la decide /api/reachability.
+// Un solo giro alla volta, e si ferma se chi l'ha chiesto se n'e' andato (v. server/wake.js).
+const _wake = createWakeRunner((ip) => _pingHostRetry(ip, 800, 1), REACHABILITY_BATCH);
 router.post('/api/wake', auth.requireAdmin, async (req, res) => {
   try {
     const { ips = [] } = req.body ?? {};
     const { targets } = targetList(Array.isArray(ips) ? ips : [], { max: REACHABILITY_MAX_IPS });
     const list = [...targets.keys()];
-    for (let i = 0; i < list.length; i += REACHABILITY_BATCH) {
-      await Promise.all(list.slice(i, i + REACHABILITY_BATCH).map(ip => _pingHostRetry(ip, 800, 1).catch(() => null)));
-    }
-    res.json({ ok: true, count: list.length });
+    // Si ascolta la chiusura della RISPOSTA, non quella della richiesta: la seconda scatta appena il corpo e' letto, col client ancora li' (v. /api/discover/topology).
+    let gone = false;
+    res.on('close', () => { if (!res.writableEnded) gone = true; });
+    const r = await _wake(list, () => gone);
+    if (gone) return;
+    res.json(r.busy ? { ok: true, count: 0, busy: true } : { ok: true, count: r.count });   // la forma di sempre; `busy` solo quando un altro giro girava
   } catch (err) {
     res.json({ ok: false, error: err?.message || String(err) });
   }
