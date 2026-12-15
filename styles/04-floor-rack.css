@@ -229,7 +229,7 @@
            per lo zoom-su-ricerca). touch-action:none evita che il touch nativo
            rubi il gesto di pan. */
         #rack-viewport { flex:1; overflow:hidden; touch-action:none; position:relative; display:flex; flex-direction:column; align-items:center; padding:24px 28px; background:#ffffff; }
-        #rack-chassis-wrap { display:flex; align-items:flex-start; transform-origin:top center; transition:transform .1s; position:relative; }
+        #rack-chassis-wrap { display:flex; align-items:flex-start; transform-origin:top center; position:relative; }   /* niente transizione: lo zoom risponde subito, come in planimetria */
         /* Durante il pan (drag) la transition renderebbe il trascinamento "molle":
            la disattiviamo finche' si panna; lo zoom (rotella) la riusa. */
         body.rack-panning #rack-chassis-wrap { transition:none; }

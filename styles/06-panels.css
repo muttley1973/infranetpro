@@ -313,6 +313,24 @@
         .pl-note { color:var(--text-muted); line-height:1.45; }
         /* Tolleranze di salute (src/app-health.js, pannello del progetto): i tre numeri di partenza su una riga ciascuno (nome con il «?» che
            spiega, campo, unita'), le ECCEZIONI degli apparati in chiaro con il ritorno al progetto, e il bottone che apre la tabella. */
+        /* Convenzioni sui dispositivi (src/app-declarations.js): per ogni campo l'elenco delle chiavi, l'esempio e quanti apparati lo scrivono
+           cosi'; nella scheda dell'apparato il valore letto si mostra a pezzi (.decl-chip). */
+        .decl-in { flex:1; min-width:0; background:var(--bg-color); border:1px solid var(--panel-border); color:var(--text-main); padding:5px 7px; border-radius:var(--radius-sm); font-family:inherit; font-size:var(--fs-lg); height:33px; }
+        .decl-in:focus { outline:none; border-color:var(--accent); }
+        .decl-in::placeholder { color:var(--text-muted); opacity:1; }
+        .decl-ex, .decl-cen { margin-top:4px; color:var(--text-muted); font-size:var(--fs-sm); line-height:1.45; word-break:break-word; }
+        .decl-ex code { color:var(--text-main); }
+        .decl-fam { margin-top:8px; padding:8px; border:1px solid var(--panel-border); border-radius:var(--radius-md); display:flex; flex-direction:column; gap:6px; }
+        .decl-fam-h { display:flex; gap:6px; align-items:center; }
+        .decl-fam-h .decl-in { font-weight:600; }
+        .decl-ta { width:100%; min-height:62px; resize:vertical; background:var(--bg-color); border:1px solid var(--panel-border); color:var(--text-main); border-radius:var(--radius-sm); font-family:var(--font-mono, monospace); font-size:var(--fs-md); padding:5px 7px; box-sizing:border-box; }
+        .decl-ta:focus { outline:none; border-color:var(--accent); }
+        .decl-ta::placeholder { color:var(--text-muted); opacity:1; }
+        .decl-val { display:inline-flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; }
+        .decl-chip { display:inline-block; padding:1px 7px; border:1px solid var(--panel-border); border-radius:var(--radius-sm); background:var(--surface-1); }
+        .decl-chip b { color:var(--text-muted); font-weight:600; margin-right:3px; }
+        .decl-chip.unk { border-style:dashed; }
+        .decl-free { flex-basis:100%; text-align:right; color:var(--text-muted); }
         .tol-grp { gap:2px; padding:4px 9px; }
         .tol-fr { display:flex; align-items:center; gap:6px; padding:5px 0; }
         .tol-fr + .tol-fr { border-top:1px solid var(--hairline); }

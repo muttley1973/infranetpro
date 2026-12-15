@@ -2231,3 +2231,31 @@ test('② VERO: ogni scheda ha la sua etichetta in italiano e in inglese', () =>
     }
   }
 });
+
+test('④ DR: la Posizione si fida meno se l\'apparato dice un altro posto — come la matricola diversa', () => {
+  const now = Date.parse('2026-07-29T00:00:00Z'), at = '2026-07-20T00:00:00Z';
+  const nodes = [
+    { id: 'a', type: 'switch', rackId: 'r1', serialNumber: 'A1', backup: { ref: 'x', at } },   // il progetto lo colloca e l'apparato dice lo stesso (o niente)
+    { id: 'b', type: 'switch', rackId: 'r1', serialNumber: 'B1', backup: { ref: 'x', at } },   // il progetto lo colloca, l'apparato dice un altro posto
+    { id: 'c', type: 'switch', serialNumber: 'C1', backup: { ref: 'x', at } },                  // il progetto NON lo colloca, l'apparato si
+    { id: 'd', type: 'switch', serialNumber: 'D1', backup: { ref: 'x', at } },                  // non lo colloca nessuno
+  ];
+  const base = buildOverview({ types: DR_TYPES, nodes, now }).recovery;
+  assert.equal(base.recoverable, 2, 'senza letture: a e b hanno rack, come prima');
+  const r = buildOverview({ types: DR_TYPES, nodes, now, locReadings: { b: { state: 'differs', place: 'Rack B · U 3' }, c: { state: 'says', place: 'Rack A · U 4' } } }).recovery;
+  const loc = rowOf(r, 'drLocation');
+  assert.equal(r.recoverable, 1, 'b non conta piu\' come ripristinabile: stanotte potresti andare al rack sbagliato');
+  assert.equal(loc.value, 1, 'solo a e\' collocato senza dubbi');
+  assert.deepEqual(loc.extra, { mismatch: 1, readable: 1 });
+  assert.deepEqual(loc.items.map((i) => [i.id, i.tag]), [['b', 'locDiffers'], ['c', 'locSays'], ['d', undefined]]);
+  assert.equal(loc.items[0].value, 'Rack B · U 3', 'la riga dice che posto dice l\'apparato');
+  assert.equal(r.health.issues, 3, 'non ripristinabili = total - recoverable');
+});
+
+test('④ DR: una lettura che non contraddice non toglie niente (e senza letture il conto e\' quello di sempre)', () => {
+  const now = Date.parse('2026-07-29T00:00:00Z'), at = '2026-07-20T00:00:00Z';
+  const nodes = [{ id: 'a', type: 'switch', rackId: 'r1', serialNumber: 'A1', backup: { ref: 'x', at } }];
+  assert.equal(buildOverview({ types: DR_TYPES, nodes, now, locReadings: {} }).recovery.recoverable, 1);
+  assert.equal(buildOverview({ types: DR_TYPES, nodes, now, locReadings: { zz: { state: 'differs' } } }).recovery.recoverable, 1, 'una lettura di un altro apparato non c\'entra');
+  assert.equal(buildOverview({ types: DR_TYPES, nodes, now, locReadings: { a: { state: 'says' } } }).recovery.recoverable, 1, '«lo dice l\'apparato» su uno gia\' collocato non puo\' toglierlo');
+});

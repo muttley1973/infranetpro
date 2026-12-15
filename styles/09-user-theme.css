@@ -779,6 +779,9 @@ body.spare-mode .port-led.spare-suspect {
 .pd-st-look { color: var(--text-main); font-weight: 700; }
 .drift-empty { font-size: .74rem; color: var(--text-muted); padding: 4px 8px; }
 
+/* Il nome dell'apparato e l'esito nelle righe dell'allineamento (la finestra e' sotto). */
+.dp-dev { color: var(--text-main); font-weight: 600; }
+
 /* ── Tendenza delle Verifiche (Principio ③) ─────────────────────────────────
    I corpi vengono dai token della scala: il cancello «i token non si riscrivono
    a mano» ha bocciato la prima versione, che li aveva in linea nel JS — stesso
@@ -986,3 +989,66 @@ body.spare-mode .port-led.spare-suspect {
 .audit-act { font-weight: 600; }
 .audit-sum { color: var(--text-muted); }
 .audit-meta { color: var(--text-muted); font-size: .8rem; margin-top: 1px; }
+
+.dw-btns { display: inline-flex; gap: 6px; margin-left: auto; }
+
+/* Allineamento (src/app-declarations.js): una riga per apparato, le due strade (adotta la lettura / copia la riga) nella stessa riga. */
+.da-bulk { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 6px 10px; border: 1px dashed var(--panel-border); border-radius: var(--radius-md); font-size: var(--fs-md); color: var(--text-muted); }
+.da-bulk > span:first-child { flex: 1; min-width: 0; }
+.da-act { display: flex; gap: 6px; justify-content: flex-end; overflow: visible !important; }
+.da-btn { padding: 3px 10px; margin: 0; white-space: nowrap; }
+.decl-card-write { display: flex; align-items: center; gap: 8px; padding-top: 4px; color: var(--text-muted); }
+.decl-card-write > span { flex: 1; min-width: 0; }
+.da-ask { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; padding: 10px; border: 1px solid var(--accent); border-radius: var(--radius-md); font-size: var(--fs-md); }
+.da-ask-t { color: var(--text-main); font-weight: 600; }
+.da-ask-out { padding: 6px 8px; background: var(--bg-color); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); color: var(--text-main); overflow-wrap: anywhere; }
+.da-ask-l { display: flex; flex-direction: column; gap: 4px; color: var(--text-muted); }
+.da-ask-l .decl-in { flex: none; }
+.da-more > summary { color: var(--text-main); }
+.da-more > .da-bulk { margin: 0 8px 8px; }
+.da-sub > summary { color: var(--text-muted); padding: 4px 0; }
+
+/* ── «Etichetta gli apparati»: i tre passi dentro il dettaglio della riga «Posizione» ───────────────────────────────────────── */
+.ov-detail.has-decl { overflow-y: auto; overflow-x: hidden; }
+.ov-detail.has-decl > ul { flex: 0 0 auto; overflow: visible; }
+.ov-detail > .ov-decl { flex: 0 0 auto; }
+.ov-detail > ul + .ov-decl { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--panel-border); }
+.da-panel { display: flex; flex-direction: column; gap: 8px; }
+.da-panel-t { color: var(--text-main); font-weight: 700; }
+.da-step { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--panel-border); border-radius: var(--radius-md); }
+.da-step.is-done { opacity: .75; }
+.da-step-h { display: flex; align-items: center; gap: 8px; color: var(--text-main); }
+.da-step-n { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--panel-border); font-size: var(--fs-sm); color: var(--text-muted); flex: none; }
+.da-step.is-done .da-step-n { color: var(--active-color); border-color: var(--active-color); }
+.da-step-b { padding-left: 28px; display: flex; flex-direction: column; gap: 6px; }
+.da-prev { display: flex; flex-direction: column; gap: 1px; margin-top: 6px; }
+.da-prow { display: grid; grid-template-columns: minmax(90px, 140px) minmax(90px, 1fr) minmax(260px, 2.4fr) auto; gap: 8px; align-items: center; padding: 3px 4px; }
+.da-prow > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.da-prow-head { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); font-weight: 700; border-bottom: 1px solid var(--panel-border); }
+.da-pnow { color: var(--text-muted); }
+.da-pmore { padding: 3px 4px; color: var(--text-muted); }
+.da-groups { display: flex; flex-direction: column; gap: 6px; }
+.da-g { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.da-g-n { font-weight: 600; color: var(--text-main); min-width: 110px; }
+.da-g-off { opacity: .6; }
+.da-g-s { color: var(--text-muted); }
+.da-prog { display: flex; align-items: center; gap: 10px; color: var(--text-muted); }
+.da-prog-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.da-prog-bar > i { display: block; height: 100%; background: var(--accent); }
+.ov-detail li .ov-acts { display: inline-flex; gap: 6px; margin-left: auto; }
+.ov-detail li:has(> .ov-acts) { flex-wrap: nowrap; }
+.ov-detail li > .ov-acts { flex: none; }
+/* blocchi che si aprono (anteprima, righe per altri costruttori) e la nota di cio' che manca a una riga */
+.da-more { border: 1px solid var(--panel-border); border-radius: var(--radius-md); font-size: var(--fs-md); }
+.da-more > summary { padding: 8px 10px; overflow-wrap: anywhere; }
+.da-more > summary, .da-sub > summary { cursor: pointer; }
+.da-more > .da-bulk { margin: 0 8px 8px; }
+.da-more > .da-prev { margin: 6px 8px 0; }
+.decl-miss { color: var(--text-main); font-weight: 600; }
+.da-ptag { margin-left: 6px; font-style: normal; font-size: var(--fs-sm); color: var(--text-muted); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); padding: 0 5px; }
+.da-pwill { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.da-pwill code { flex: none; }
+.da-psep { color: var(--text-muted); flex: none; }
+.da-pfree { flex: 1; min-width: 60px; background: var(--bg-color); border: 1px solid var(--panel-border); color: var(--text-main); padding: 3px 6px; border-radius: var(--radius-sm); font: inherit; }
+.da-pfree:focus { outline: none; border-color: var(--accent); }
+.da-pcount { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 6ch; text-align: right; }

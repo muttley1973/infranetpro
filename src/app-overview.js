@@ -26,6 +26,7 @@ import { openNetInNets, openVlanInFloor } from './app-properties-floor.js';   //
 import { _snmpFreshness } from './app-snmp.js';
 import { _driftRowHtml, _driftNetworksSection } from './app-drift.js';   // B3/B4: drill-down inline «Vero» riusa righe+azioni e la sezione «Reti» del Drift
 import { registerClickActions } from './app-delegation.js';
+import { isReadOnly } from './app-viewer-lock.js';   // «Applica» / «Ignora» sul posto che dice l'apparato: non per un visualizzatore
 import { setPropsSectionState } from './app-properties.js';   // click «Subnet»/«Indirizzi liberi» → pannello VLAN (dove le reti si DICHIARANO)
 import { _ipamAuditReport } from './app-l3.js';   // ② «Vero»: igiene IPAM (IP duplicati + overlap subnet), stesso modello dell'overlay L3 (include gli IP VM)
 import { wifiVlanCoherence } from './app-wifi.js';   // ⑤ «Sicurezza»: coerenza VLAN wireless (stesso motore del vecchio report, ora assorbito nella Dashboard)
@@ -59,131 +60,20 @@ function _saveView(v) {
     try { localStorage.setItem(VIEW_KEY, v || ''); } catch (_) { /* storage negato: pazienza */ }
 }
 
-// La LENTE della Panoramica: 'summary' = Sintesi (le 3 colonne) · 'recovery' =
-// «Ripristinabilità» · 'security' = «Sicurezza & Servizi» · 'health' = «Salute
-// live» (l'unica che parla del presente). Come la vista, è una
-// preferenza LOCALE (localStorage per macchina), MAI in `state`: cambiare lente
-// non deve sporcare il documento.
+// La LENTE della Panoramica = quale scheda si guarda. 'summary' = Sintesi (le tre colonne affiancate); ognuna delle sei schede — LAN, Conformità,
+// Espansione, Ripristinabilità, Sicurezza & Servizi, Salute live — e' una voce della barra e si apre a PIENO SCHERMO. Come la vista, e' una
+// preferenza LOCALE (localStorage per macchina), MAI in `state`: cambiare scheda non deve sporcare il documento.
+// (Prima una rotellina lasciava scegliere quali schede mostrare nella Sintesi, salvate per utente: non serve piu', ogni scheda e' a un clic.)
 const LENS_KEY = 'infranet.ov.lens';
-// Le lenti a colonna singola (non le 3 colonne della Sintesi).
-const _SINGLE_LENSES = ['recovery', 'security', 'health'];
 const _DASHBOARD_SECTIONS = ['complete', 'truth', 'margin', 'recovery', 'security', 'health'];
-const _DEFAULT_DASHBOARD_SECTIONS = ['complete', 'truth', 'margin'];
-let _customizeOpen = false;
-let _pendingDashboardSections = null;
+// Le tre colonne della Sintesi.
+const _SUMMARY_SECTIONS = ['complete', 'truth', 'margin'];
+const _LENSES = ['summary', ..._DASHBOARD_SECTIONS];
 function _savedLens() {
-    try { const v = localStorage.getItem(LENS_KEY); return _availableLenses().includes(v) ? v : 'summary'; } catch (_) { return 'summary'; }
+    try { const v = localStorage.getItem(LENS_KEY); return _LENSES.includes(v) ? v : 'summary'; } catch (_) { return 'summary'; }
 }
 function _saveLens(v) {
-    try { localStorage.setItem(LENS_KEY, _availableLenses().includes(v) ? v : 'summary'); } catch (_) { /* storage negato: pazienza */ }
-}
-
-function _dashboardSections() {
-    const saved = store._currentUser && store._currentUser.dashboardSections;
-    if (!Array.isArray(saved)) return [..._DEFAULT_DASHBOARD_SECTIONS];
-    const valid = saved.filter((key, i) => _DASHBOARD_SECTIONS.includes(key) && saved.indexOf(key) === i);
-    return valid.length ? valid : [..._DEFAULT_DASHBOARD_SECTIONS];
-}
-
-function _availableLenses() {
-    return ['summary', ..._dashboardSections().filter(key => _SINGLE_LENSES.includes(key))];
-}
-
-function _dashboardSettingsEl() {
-    const box = _el('section', 'ov-customize' + (_customizeOpen ? ' is-open' : ''));
-    box.hidden = !_customizeOpen;
-    const title = _el('h2', null, t('ov.customize.title'));
-    box.appendChild(title);
-    box.appendChild(_el('p', 'ov-customize-hint', t('ov.customize.hint')));
-    const list = _el('ol', 'ov-customize-list');
-    const sections = _pendingDashboardSections || _dashboardSections();
-    for (const [index, key] of sections.entries()) {
-        const row = _el('li', 'ov-customize-row');
-        const label = _el('label', 'ov-customize-label');
-        const check = document.createElement('input');
-        check.type = 'checkbox'; check.checked = true;
-        check.dataset.act = 'overview-section-toggle'; check.dataset.sec = key;
-        label.appendChild(check);
-        label.appendChild(_el('span', null, t('ov.sec.' + key)));
-        row.appendChild(label);
-        const move = _el('span', 'ov-customize-move');
-        for (const [delta, icon, keyName] of [[-1, '↑', 'up'], [1, '↓', 'down']]) {
-            const button = _el('button', 'ov-customize-arrow', icon);
-            button.type = 'button'; button.dataset.act = 'overview-section-move';
-            button.dataset.sec = key; button.dataset.delta = String(delta);
-            button.title = t('ov.customize.' + keyName);
-            button.setAttribute('aria-label', t('ov.customize.' + keyName, { section: t('ov.sec.' + key) }));
-            button.disabled = index + delta < 0 || index + delta >= sections.length;
-            move.appendChild(button);
-        }
-        row.appendChild(move); list.appendChild(row);
-    }
-    // Le sezioni non selezionate sono aggiungibili; ordine di catalogo stabile.
-    const inactive = _DASHBOARD_SECTIONS.filter(key => !sections.includes(key));
-    for (const key of inactive) {
-        const row = _el('li', 'ov-customize-row');
-        const label = _el('label', 'ov-customize-label');
-        const check = document.createElement('input');
-        check.type = 'checkbox'; check.checked = false;
-        check.dataset.act = 'overview-section-toggle'; check.dataset.sec = key;
-        label.appendChild(check); label.appendChild(_el('span', null, t('ov.sec.' + key)));
-        row.appendChild(label); list.appendChild(row);
-    }
-    box.appendChild(list);
-    const actions = _el('div', 'ov-customize-actions');
-    const save = _el('button', 'ov-customize-save', t('ov.customize.save'));
-    save.type = 'button'; save.dataset.act = 'overview-section-save';
-    const cancel = _el('button', 'ov-customize-cancel', t('ov.customize.cancel'));
-    cancel.type = 'button'; cancel.dataset.act = 'overview-section-cancel';
-    actions.append(save, cancel); box.appendChild(actions);
-    return box;
-}
-
-function _openDashboardSettings() {
-    _pendingDashboardSections = _dashboardSections();
-    _customizeOpen = !_customizeOpen;
-    renderOverview();
-}
-function _toggleDashboardSection(key) {
-    if (!_DASHBOARD_SECTIONS.includes(key)) return;
-    const sections = [...(_pendingDashboardSections || _dashboardSections())];
-    if (sections.includes(key)) {
-        if (sections.length <= 1) return;
-        _pendingDashboardSections = sections.filter(item => item !== key);
-    } else _pendingDashboardSections = [...sections, key];
-    renderOverview();
-}
-function _moveDashboardSection(key, delta) {
-    const sections = [...(_pendingDashboardSections || _dashboardSections())];
-    const from = sections.indexOf(key), to = from + Number(delta);
-    if (from < 0 || to < 0 || to >= sections.length) return;
-    [sections[from], sections[to]] = [sections[to], sections[from]];
-    _pendingDashboardSections = sections;
-    renderOverview();
-}
-async function _saveDashboardSections() {
-    const sections = _pendingDashboardSections || _dashboardSections();
-    const button = document.querySelector('#overview [data-act="overview-section-save"]');
-    if (button) button.disabled = true;
-    try {
-        const response = await fetch('/api/auth/preferences', {
-            method: 'PUT', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ dashboardSections: sections }),
-        });
-        const data = await response.json();
-        if (!response.ok || !data.ok) throw new Error(data.error || 'Salvataggio non riuscito');
-        if (store._currentUser) store._currentUser.dashboardSections = data.dashboardSections;
-        let savedLens = '';
-        try { savedLens = localStorage.getItem(LENS_KEY) || ''; } catch (_) { /* storage negato */ }
-        if (!_availableLenses().includes(savedLens)) _saveLens('summary');
-        _pendingDashboardSections = null; _customizeOpen = false;
-        renderOverview();
-        _showToast(t('ov.customize.saved'), 'ok');
-    } catch (error) {
-        if (button) button.disabled = false;
-        _showToast(error.message || t('ov.customize.error'), 'warn');
-    }
+    try { localStorage.setItem(LENS_KEY, _LENSES.includes(v) ? v : 'summary'); } catch (_) { /* storage negato: pazienza */ }
 }
 
 // Delta «dall'ultima lettura»: la baseline vive in localStorage (per progetto),
@@ -459,6 +349,8 @@ function _buildModel() {
 
     return {
         nodes, types: TYPES, links: Array.isArray(st.links) ? st.links : [], portMacNodeIds, portMacById, macToNode, presence,
+        // cosa dicono gli apparati del loro posto (riga «Posizione»): lo registra src/app-declarations.js nello stato condiviso — nessun import fra i due moduli
+        locReadings: (typeof store._locationReadings === 'function' ? store._locationReadings() : {}),
         orphanCables,
         ipamVlans: ipamByVidView(st),
         prefixes: prefixesOf(st),   // prefix-first: TUTTE le reti dichiarate (anche senza VLAN, e i 2° prefissi dual-stack)
@@ -798,7 +690,12 @@ function _tileStatus(r) {
         case 'drLocation': {
             if (r.prov === 'none') return { w: t('ov.dr.na'), tone: 'none' };
             const miss = (r.total || 0) - (r.value || 0);
-            return miss === 0 ? { w: t('ov.dr.locAll'), tone: 'ok' } : { w: t('ov.dr.locGap', { n: miss }), tone: 'warn' };
+            if (miss === 0) return { w: t('ov.dr.locAll'), tone: 'ok' };
+            // prima il disaccordo (puo' mandarti al rack sbagliato), poi chi un posto non ce l'ha
+            const gap = miss - (e.mismatch || 0), bits = [];
+            if (e.mismatch > 0) bits.push(t('ov.dr.locMismatch', { n: e.mismatch }));
+            if (gap > 0) bits.push(t('ov.dr.locGap', { n: gap }));
+            return { w: bits.join(' · '), tone: 'warn' };
         }
         case 'drPresence':   return r.prov === 'none'
             ? { w: t('ov.dr.presNone'), tone: 'none' }
@@ -877,11 +774,19 @@ function _meter(r) {
     return m;
 }
 
+// Una riga ha un dettaglio se ha un elenco (drill-down nativo), se e' una riga-categoria del Drift, o se porta un ponte che deve esserci sempre
+// (`always`: la finestra delle posizioni si deve trovare anche quando tutti sono collocati).
+// La riga «Posizione» porta, sotto l'elenco, il lavoro di etichettare gli apparati (src/app-declarations.js, dallo stato condiviso: nessun import).
+// Finche' c'e' qualcosa da fare la riga si apre anche senza un elenco; quando non c'e' piu', sparisce.
+const _hasLocationPanel = (secKey, r) => secKey === 'recovery' && r.key === 'drLocation' && typeof store._locationPanelNeeded === 'function' && !!store._locationPanelNeeded();
+function _hasDetail(secKey, r) {
+    return (Array.isArray(r.items) && r.items.length > 0) || !!r.drill || !!(_REPORT_CTA[secKey + ':' + r.key] || {}).always || _hasLocationPanel(secKey, r);
+}
+
 function _rowEl(secKey, r) {
     // Cliccabile se ha un elenco (drill-down nativo) OPPURE è una riga-categoria del
     // Drift (B3): il suo dettaglio riusa le righe+azioni dell'overlay (store._driftReport).
-    const clickable = (Array.isArray(r.items) && r.items.length > 0) || !!r.drill
-        || !!(_REPORT_CTA[secKey + ':' + r.key] || {}).always;
+    const clickable = _hasDetail(secKey, r);
     const el = document.createElement(clickable ? 'button' : 'div');
     const st = _tileStatus(r);
     el.className = 'ov-r s-' + st.tone + (r.prov === 'none' ? ' is-missing' : '');
@@ -1040,6 +945,19 @@ function _itemLi(it) {
         inner.appendChild(m);
     }
     li.appendChild(inner);
+    // Un apparato che dice un altro posto: due scelte, e vince l'apparato (e' quello che si e' spostato). «Applica» porta il progetto al suo posto,
+    // «Ignora» lo lascia com'e' finche' l'apparato dice lo stesso. Le fa il modulo delle etichette (src/app-declarations.js).
+    if ((it.tag === 'locDiffers' || it.tag === 'locSays') && aId != null && !isReadOnly()) {
+        const acts = _el('span', 'ov-acts');
+        const mk = (act, label, tip, primary) => {
+            const b = _el('button', 'toolbar-btn da-btn' + (primary ? ' primary' : ''), t(label));
+            b.type = 'button'; b.dataset.act = act; b.dataset.nid = String(aId); b.title = t(tip);
+            return b;
+        };
+        acts.appendChild(mk('decl-adopt', 'da.apply', 'da.apply.tip', true));
+        if (it.tag === 'locDiffers') acts.appendChild(mk('decl-ignore', 'da.ignore', 'da.ignore.tip', false));
+        li.appendChild(acts);
+    }
     // Il MAC va SOTTO l'indirizzo, non accanto: sono l'abbinamento ARP dello stesso
     // apparato, e affiancati su una riga di dettaglio finivano a ellissi tutti e due.
     // Quando manca si scrive un trattino — «non osservato» è un fatto, e va detto.
@@ -1122,8 +1040,8 @@ function _detailEl(secKey, r) {
     }
 
     const h = _el('div', 'ov-dh');
-    h.appendChild(_el('b', null, String(r.items.length)));
-    h.appendChild(document.createTextNode(' ' + t('ov.row.' + r.key)));
+    if (r.items.length) h.appendChild(_el('b', null, String(r.items.length)));
+    h.appendChild(document.createTextNode((r.items.length ? ' ' : '') + t('ov.row.' + r.key)));
     const x = _el('button', 'ov-x', t('ov.close') + ' ✕');
     x.type = 'button';
     x.dataset.act = 'overview-detail-close';
@@ -1183,6 +1101,14 @@ function _detailEl(secKey, r) {
         const ul = document.createElement('ul');
         for (const it of r.items) ul.appendChild(_itemLi(it));
         d.appendChild(ul);
+    }
+    // «Etichetta gli apparati»: il lavoro che si fa una volta, nello stesso spazio (HTML gia' escapato dal modulo che lo possiede).
+    if (_hasLocationPanel(secKey, r)) {
+        const panel = document.createElement('div');
+        panel.className = 'ov-decl';
+        d.classList.add('has-decl');   // il dettaglio scorre per intero: elenco e pannello uno sotto l'altro
+        panel.innerHTML = typeof store._locationPanel === 'function' ? store._locationPanel() : '';
+        d.appendChild(panel);
     }
     // Ponte alla dichiarazione: dal dettaglio subnet/indirizzi al pannello VLAN
     // (dove subnet e VLAN si dichiarano). Sempre presente su queste due righe:
@@ -1346,7 +1272,7 @@ function _sectionEl(secKey, num, sec, deltaN) {
     col.appendChild(rows);
     // Un dettaglio per riga con elenco (drill-down nativo) o per riga-categoria del
     // Drift (B3: il suo drill-down riusa le righe+azioni dell'overlay).
-    for (const r of sec.rows) if ((r.items && r.items.length) || r.drill) col.appendChild(_detailEl(secKey, r));
+    for (const r of sec.rows) if (_hasDetail(secKey, r)) col.appendChild(_detailEl(secKey, r));
     return col;
 }
 
@@ -1376,13 +1302,12 @@ function _perimeterEl(blindSpots) {
     return box;
 }
 
-// Selettore di LENTE (opt-in): [Sintesi] [Ripristinabilità] [Sicurezza]. La scelta
-// è una preferenza locale (localStorage), non tocca `state`. Sintesi resta il
-// default così la schermata a 3 colonne — il paletto «una schermata» — non si affolla.
+// Le voci della barra: [Sintesi] e una per scheda. La scelta e' una preferenza locale (localStorage), non tocca `state`. Sintesi resta il
+// default, cosi' la schermata a tre colonne — il paletto «una schermata» — non si affolla.
 function _lensSwitchEl(active) {
     const s = _el('div', 'ov-lens-switch');
-    for (const key of _availableLenses()) {
-        const b = _el('button', 'ov-lens-btn' + (key === active ? ' is-active' : ''), t('ov.lens.' + key));
+    for (const key of _LENSES) {
+        const b = _el('button', 'ov-lens-btn' + (key === active ? ' is-active' : ''), t(key === 'summary' ? 'ov.lens.summary' : 'ov.sec.' + key));
         b.type = 'button';
         b.dataset.act = 'overview-lens';
         b.dataset.lens = key;
@@ -1390,21 +1315,6 @@ function _lensSwitchEl(active) {
         s.appendChild(b);
     }
     return s;
-}
-
-function _overviewToolbarEl(active) {
-    const bar = _el('div', 'ov-toolbar');
-    bar.appendChild(_lensSwitchEl(active));
-    const settings = _el('button', 'ov-settings-btn');
-    settings.type = 'button'; settings.dataset.act = 'overview-customize';
-    settings.title = t('ov.customize.open');
-    settings.setAttribute('aria-label', t('ov.customize.open'));
-    settings.setAttribute('aria-expanded', _customizeOpen ? 'true' : 'false');
-    const icon = document.createElement('i');
-    icon.className = 'fas fa-gear'; icon.setAttribute('aria-hidden', 'true');
-    settings.appendChild(icon);
-    bar.appendChild(settings);
-    return bar;
 }
 
 // ④ RIPRISTINABILITÀ (DR-readiness) a tutta larghezza: verdetto grande «X di Y in
@@ -1429,7 +1339,7 @@ function _recoveryEl(secKey, sec) {
         const rows = _el('div', 'ov-rows');
         for (const r of sec.rows) rows.appendChild(_rowEl(secKey, r));
         col.appendChild(rows);
-        for (const r of sec.rows) if ((r.items && r.items.length) || r.drill) col.appendChild(_detailEl(secKey, r));
+        for (const r of sec.rows) if (_hasDetail(secKey, r)) col.appendChild(_detailEl(secKey, r));
     }
     return col;
 }
@@ -1458,7 +1368,7 @@ function _securityEl(secKey, sec) {
         const rows = _el('div', 'ov-rows');
         for (const r of sec.rows) rows.appendChild(_rowEl(secKey, r));
         col.appendChild(rows);
-        for (const r of sec.rows) if ((r.items && r.items.length) || r.drill) col.appendChild(_detailEl(secKey, r));
+        for (const r of sec.rows) if (_hasDetail(secKey, r)) col.appendChild(_detailEl(secKey, r));
     }
     return col;
 }
@@ -1594,14 +1504,20 @@ export function renderOverview() {
 
     // Selettore di LENTE: Sintesi (le 3 colonne) · Ripristinabilità · Sicurezza · Salute live.
     const lens = _savedLens();
-    root.appendChild(_overviewToolbarEl(lens));
-    root.appendChild(_dashboardSettingsEl());
+    root.appendChild(_lensSwitchEl(lens));
 
-    if (_SINGLE_LENSES.indexOf(lens) !== -1) {
+    if (lens !== 'summary') {
         const wrap = _el('div', 'ov-cols ov-cols-single');
-        const build = { recovery: () => _recoveryEl('recovery', o.recovery),
-                        security: () => _securityEl('security', o.security),
-                        health: () => _healthEl('health', o.health) };
+        // A pieno schermo le righe si dispongono su tre colonne come nelle schede Ripristinabilità e Sicurezza: la classe e' la stessa.
+        const wide = (col) => { col.classList.add('ov-col-recovery'); return col; };
+        const build = {
+            complete: () => wide(_sectionEl('complete', 1, o.complete, dl && dl.complete)),
+            truth: () => wide(_sectionEl('truth', 2, o.truth, dl && dl.truth)),
+            margin: () => wide(_sectionEl('margin', 3, o.margin, dl && dl.margin)),
+            recovery: () => _recoveryEl('recovery', o.recovery),
+            security: () => _securityEl('security', o.security),
+            health: () => _healthEl('health', o.health),
+        };
         wrap.appendChild(build[lens]());
         root.appendChild(wrap);
     } else {
@@ -1610,14 +1526,8 @@ export function renderOverview() {
             complete: () => _sectionEl('complete', 1, o.complete, dl && dl.complete),
             truth: () => _sectionEl('truth', 2, o.truth, dl && dl.truth),
             margin: () => _sectionEl('margin', 3, o.margin, dl && dl.margin),
-            recovery: () => _recoveryEl('recovery', o.recovery),
-            security: () => _securityEl('security', o.security),
-            health: () => _healthEl('health', o.health),
         };
-        const sections = _dashboardSections();
-        cols.style.setProperty('--ov-column-count', String(Math.min(3, sections.length)));
-        cols.classList.toggle('ov-cols-custom', sections.length > 3);
-        for (const key of sections) cols.appendChild(builders[key]());
+        for (const key of _SUMMARY_SECTIONS) cols.appendChild(builders[key]());
         root.appendChild(cols);
     }
 
@@ -1803,10 +1713,5 @@ registerClickActions({
     'overview-goto-vlan': (el) => _gotoVlan(el.dataset.vid),
     'overview-vlan-panel': () => _gotoVlanPanel(),
     'overview-lens': (el) => _setLens(el.dataset.lens),
-    'overview-customize': () => _openDashboardSettings(),
-    'overview-section-toggle': (el) => _toggleDashboardSection(el.dataset.sec),
-    'overview-section-move': (el) => _moveDashboardSection(el.dataset.sec, el.dataset.delta),
-    'overview-section-save': () => _saveDashboardSections(),
-    'overview-section-cancel': () => { _customizeOpen = false; _pendingDashboardSections = null; renderOverview(); },
     'overview-grp-tab': (el) => _switchGrpTab(el),
 });

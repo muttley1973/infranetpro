@@ -16,6 +16,10 @@
         button.zoom-label:focus-visible { outline:2px solid var(--accent); outline-offset:1px; border-radius:var(--radius-xs); }
         /* «Vedi tutto» della planimetria: sta dopo il +, separato perché non è un passo di zoom. */
         .zoom-controls .zoom-fit-btn { border-left:1px solid var(--panel-border); }
+        /* I comandi del rack stanno a DESTRA: il suggerimento, centrato sul bottone, usciva dalla finestra e si vedeva tagliato (un riquadro scuro
+           senza fine). Qui si allinea al bordo destro del bottone e cresce verso sinistra, dentro la finestra; in planimetria (a sinistra) resta centrato. */
+        #rack-view .zoom-controls [data-tip]::after { left:auto; right:0; transform:translateY(4px); }
+        #rack-view .zoom-controls [data-tip]:hover::after, #rack-view .zoom-controls [data-tip]:focus-visible::after { transform:translateY(0); }
         /* Oltre il pareggio: ne vedi solo una parte, e i fianchi — anello di stato
            compreso — sono fuori dalla finestra. Ambra, non rosso: e' una condizione
            della vista, non un guasto della rete. */

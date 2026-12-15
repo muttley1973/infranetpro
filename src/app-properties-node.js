@@ -47,6 +47,7 @@ import { registerClickActions, registerChangeActions, registerInputActions } fro
 import { updateIntegration, pollSNMP } from './app-snmp.js';   // ritiro ponte: integrazione SNMP (ex win.*)
 import { ifHealthCardHtml, sensorsCardHtml } from './app-health.js';
 import { toggleRoomLock, _liveStructColor, _liveStructOpacity, moveNodeToRack } from './app-search-zoom-rack.js';   // ritiro ponte: lock stanza · colore/opacita' live · sposta rack (ex win.*)
+import { declaredRowHtml, declaredWriteHtml } from './app-declarations.js';   // posizione e contatto letti, a pezzi, se il progetto dichiara le chiavi
 
 // Le due tendine della fibra — connettore e classe — di un patch panel in fibra/misto E di un cassetto ottico: UNA
 // definizione, perche' le opzioni devono restare le stesse (e lo stesso `ppFiberConnector` guida il disegno degli slot).
@@ -1114,9 +1115,11 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 const snmpSystemBlock = (showSnmp && intg.system && typeof intg.system === 'object') ? (() => {
                   const sy = intg.system;
                   const _row = (icon, label, val) => `<div style="display:flex;gap:8px;align-items:baseline;line-height:1.45"><i class="fas ${icon}" style="width:13px;text-align:center;color:var(--text-muted);flex-shrink:0"></i><span style="color:var(--text-muted);flex-shrink:0">${label}</span><span style="margin-left:auto;text-align:right;color:var(--text-main);word-break:break-word">${escapeHTML(val)}</span></div>`;
+                  // Con una convenzione dichiarata dal progetto (`state.declarations`) il testo nel formato si mostra a pezzi; altrimenti com'e'
                   const rows = [];
-                  if(sy.sysLocation)   rows.push(_row('fa-location-dot', t('intg.sysLocation'), sy.sysLocation));
-                  if(sy.sysContact)    rows.push(_row('fa-user',         t('intg.sysContact'),  sy.sysContact));
+                  if(sy.sysLocation)   rows.push(declaredRowHtml('fa-location-dot', t('intg.sysLocation'), 'location', sy.sysLocation));
+                  if(sy.sysContact)    rows.push(declaredRowHtml('fa-user',         t('intg.sysContact'),  'contact',  sy.sysContact));
+                  if(sy.sysLocation)   rows.push(declaredWriteHtml(n.id));   // se il progetto dice un altro posto: il tasto per copiare la riga
                   if(sy.sysUpTimeText) rows.push(_row('fa-clock',        t('intg.sysUptime'),   sy.sysUpTimeText));
                   if(!rows.length) return '';
                   return `<div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}</div>`;

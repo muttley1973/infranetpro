@@ -258,8 +258,21 @@ function zoomFloor(delta,ex=null,ey=null){
     }
     updateTransforms(); markDirty();
 }
-function zoomRack(delta){
-    store.state.rackView.zoom=Math.max(0.3,Math.min(5,store.state.rackView.zoom+delta));
+// Come in planimetria: lo zoom si ANCORA al punto che guardi (il cursore con la rotellina, il centro della finestra con i bottoni) e non
+// c'e' animazione — la risposta e' immediata. Il rack ha l'origine in alto al centro: il punto fermo si calcola dal riquadro del wrap
+// (con la transizione tolta il riquadro e' sempre quello vero), e lo scarto si somma alla traslazione.
+function zoomRack(delta, ex=null, ey=null){
+    const rv=store.state.rackView;
+    const old=rv.zoom||1;
+    const z=Math.max(0.3,Math.min(5,old+delta));
+    const wrap=document.getElementById('rack-chassis-wrap'), vp=document.getElementById('rack-viewport');
+    if(wrap && vp && z!==old){
+        const r=wrap.getBoundingClientRect(), v=vp.getBoundingClientRect();
+        const px=ex!==null?ex:v.left+v.width/2, py=ey!==null?ey:v.top+v.height/2;
+        const k=1-z/old, cx=r.left+r.width/2, cy=r.top;   // C = dove sta ora l'origine (alto, centro)
+        rv.x=(rv.x||0)+(px-cx)*k; rv.y=(rv.y||0)+(py-cy)*k;
+    }
+    rv.zoom=z;
     updateTransforms(); markDirty();
 }
 // Lo zoom al quale il rack ENTRA tutto nella sua finestra. Il chassis ha una
@@ -333,7 +346,7 @@ export function frameFloorOnOpen(){
     if(cutOffAtFactory(_floorBoxes(fp), { w: r.width, h: r.height })) fitFloor();
 }
 function handleFloorZoom(e){e.preventDefault();zoomFloor(e.deltaY>0?-0.1:0.1,e.clientX,e.clientY);}
-function handleRackZoom(e){e.preventDefault();zoomRack(e.deltaY>0?-0.1:0.1);}
+function handleRackZoom(e){e.preventDefault();zoomRack(e.deltaY>0?-0.1:0.1,e.clientX,e.clientY);}
 
 // ---- Pinch a due dita (touch) ----------------------------------------------
 // La geometria del gesto sta qui, dove vivono zoom e pan; chi LEGGE le dita e

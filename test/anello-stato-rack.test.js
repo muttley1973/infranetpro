@@ -95,7 +95,7 @@ test('adattare non porta fuori dalla scala dello zoom', () => {
     const fn = ZOOM.match(/export function rackFitZoom\(\)\{[\s\S]*?\n\}/)[0];
     const estremi = fn.match(/Math\.max\(([\d.]+),\s*Math\.min\((\d+)/);
     assert.ok(estremi, 'nessun limite: adattare potrebbe uscire dagli estremi di zoomRack');
-    const zr = ZOOM.match(/function zoomRack\(delta\)\{[\s\S]*?Math\.max\(([\d.]+),\s*Math\.min\((\d+)/);
+    const zr = ZOOM.match(/function zoomRack\(delta[^)]*\)\{[\s\S]*?Math\.max\(([\d.]+),\s*Math\.min\((\d+)/);
     assert.equal(estremi[1], zr[1], 'estremo minimo diverso da zoomRack');
     assert.equal(estremi[2], zr[2], 'estremo massimo diverso da zoomRack');
 });
@@ -104,4 +104,28 @@ test('il tooltip esiste in tutt\'e due le lingue', () => {
     const i18n = leggi('lib/i18n.js');
     assert.equal((i18n.match(/'rack\.fitTip':/g) || []).length, 2,
         'rack.fitTip deve esserci in italiano E in inglese');
+});
+
+// ── Il comando «adatta» del rack si VEDE: un bottone accanto al +, come in planimetria (prima c'era solo la percentuale cliccabile) ──
+test('i comandi di zoom del rack hanno il bottone «adatta» (icona espandi) accanto alla percentuale, come la planimetria', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'netmapper.html'), 'utf8');
+  const zona = html.slice(html.indexOf('data-act="zoom-rack" data-delta="-0.1"'), html.indexOf('id="rack-chassis-wrap"'));
+  assert.equal((zona.match(/data-act="rack-fit"/g) || []).length, 2, 'la percentuale e il bottone, come in planimetria');
+  assert.match(zona, /class="zoom-btn zoom-fit-btn"[^>]*data-act="rack-fit"[^>]*data-i18n-aria="rack\.fitAria"[^>]*aria-label="[^"]+"><i class="fas fa-expand">/, 'bottone con etichetta accessibile e icona «espandi»');
+  assert.ok(zona.indexOf('data-delta="0.1"') < zona.indexOf('zoom-fit-btn'), 'dopo il +, come in planimetria');
+  const I18N = require('../lib/i18n.js')._i18nDict;
+  for (const lingua of ['it', 'en']) assert.ok(I18N[lingua]['rack.fitAria'], 'rack.fitAria ' + lingua);
+});
+
+// ── Lo zoom del rack risponde subito e si ancora a ciò che guardi, come in planimetria ──
+test('zoom del rack: ancorato al cursore (rotella) o al centro (bottoni), senza animazione; suggerimenti dentro la finestra', () => {
+  const zoom = fs.readFileSync(path.join(__dirname, '..', 'src/app-search-zoom-rack.js'), 'utf8');
+  const css = fs.readFileSync(path.join(__dirname, '..', 'styles/04-floor-rack.css'), 'utf8');
+  const modali = fs.readFileSync(path.join(__dirname, '..', 'styles/07-modals.css'), 'utf8');
+  assert.match(zoom, /function zoomRack\(delta, ex=null, ey=null\)\{/, 'come zoomFloor: un punto fermo opzionale');
+  assert.match(zoom, /function handleRackZoom\(e\)\{e\.preventDefault\(\);zoomRack\(e\.deltaY>0\?-0\.1:0\.1,e\.clientX,e\.clientY\);\}/, 'la rotellina passa il cursore');
+  assert.match(zoom, /const k=1-z\/old, cx=r\.left\+r\.width\/2, cy=r\.top;/, 'l\'origine del rack è in alto al centro');
+  assert.match(zoom, /rv\.x=\(rv\.x\|\|0\)\+\(px-cx\)\*k; rv\.y=\(rv\.y\|\|0\)\+\(py-cy\)\*k;/, 'lo scarto si somma alla traslazione');
+  assert.doesNotMatch(css.match(/#rack-chassis-wrap \{[^}]*\}/)[0], /transition/, 'nessuna animazione: lo zoom risponde subito (e il riquadro è sempre quello vero)');
+  assert.match(modali, /#rack-view \.zoom-controls \[data-tip\]::after \{ left:auto; right:0;/, 'i suggerimenti dei comandi a destra non escono dalla finestra');
 });

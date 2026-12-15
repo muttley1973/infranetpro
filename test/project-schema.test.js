@@ -156,6 +156,9 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // del campione puo' averlo, e non perche' sia un campo finto: e' un campo che esiste solo
     // dopo una scelta. E' una DICHIARAZIONE del progetto, e come tale esce nell'export.
     'portDescSeparator',
+    // Le chiavi dichiarate per posizione e contatto (15/12, lib/declarations.js): esistono solo dopo che la persona le scrive nel pannello
+    // del progetto, quindi nessun progetto del campione puo' averle. `document`: una convenzione, esce nell'export.
+    'declarations',
     // Il messaggio dell'ultima lettura SNMP fallita (15/10): compare solo in un progetto SALVATO
     // mentre un apparato non rispondeva, e il censimento del 28/08 non ne aveva nessuno cosi'.
     // Anche questo l'ha trovato l'ALTRO guard, quello sui progetti veri. Campo vero, non finto.
@@ -181,6 +184,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // I lucchetti di modello/matricola/firmware (16/10): si chiudono quando una persona scrive il campo, quindi
     // non esistono in nessun progetto salvato prima. Dichiarazioni, non misure: escono nell'export.
     'modelManual', 'serialNumberManual', 'firmwareVerManual',
+    // Il testo libero scritto a mano per il campo posizione dell'apparato (15/12/2026): esiste solo dopo che una persona lo scrive.
+    'locationNote',
     // Il cavo contraddetto (17/10): lo scrive la Verifica quando il vicino osservato su una porta non e` quello
     // dichiarato dal cavo, e lo toglie quando tornano a combaciare. Esiste solo in un progetto SALVATO dopo una
     // Verifica su una rete con un cavo spostato — il censimento del 28/08 non poteva contenerlo — e l'ha trovato il

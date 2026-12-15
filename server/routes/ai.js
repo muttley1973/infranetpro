@@ -23,6 +23,8 @@ const { readOrganization } = require('../organization-store');
 const { extractEntities } = require('../../lib/ai-grounding');
 const { buildSystemPrompt } = require('../ai/prompt');
 const { chatCompletion } = require('../ai/provider');
+const { vendorLineMessages } = require('../ai/vendor-line');
+const { cleanIdentity, hasIdentity, parseVendorLineReply } = require('../../lib/vendor-line');
 const { extractCatalog, catalogLines } = require('../../lib/ui-catalog');
 const i18n = require('../../lib/i18n');
 const { loadProject } = require('../projects-store');
@@ -174,6 +176,29 @@ router.post('/api/ai/chat', auth.requireAdmin, async (req, res) => {
     res.json({ content: out.content, entities: extractEntities(context) });
   } catch (e) {
     // e.message può citare host/HTTP status (utile a chi configura) ma MAI la chiave.
+    res.status(502).json({ error: 'ai_provider', detail: String((e && e.message) || e) });
+  }
+});
+
+// POST vendor-line — «come si scrive la posizione su questo apparato?» per un costruttore fuori catalogo. NON e' la chat: del progetto
+// non esce niente, solo marca, modello, piattaforma e sistema, ripassati QUI dal filtro (il browser non e' la garanzia). Torna una
+// bozza o un no; il testo grezzo del modello non arriva al browser. Stessi cancelli della chat (chiave a pagamento, egress), piu'
+// gli interruttori dell'admin: «dispositivi» spento = l'identita' non esce; «Ansible» spento = niente bozze di configurazione.
+router.post('/api/ai/vendor-line', auth.requireAdmin, async (req, res) => {
+  const cfg = aiConfig.getConfigWithKey();
+  if (!cfg.enabled) return res.status(409).json({ error: 'ai_disabled' });
+  if (!cfg.endpoint) return res.status(409).json({ error: 'ai_no_endpoint' });
+  if (cfg.scope.devices === false || cfg.features.ansible === false) return res.status(409).json({ error: 'ai_feature_off' });
+  const body = req.body || {};
+  const identity = cleanIdentity(body.identity);
+  if (!hasIdentity(identity)) return res.status(400).json({ error: 'identity_missing' });
+  try {
+    const out = await chatCompletion({
+      endpoint: cfg.endpoint, model: cfg.model, key: cfg.key, temperature: 0,
+      messages: vendorLineMessages(identity, body.lang),
+    });
+    res.json(parseVendorLineReply(out.content));
+  } catch (e) {
     res.status(502).json({ error: 'ai_provider', detail: String((e && e.message) || e) });
   }
 });

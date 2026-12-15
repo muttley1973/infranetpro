@@ -271,3 +271,41 @@ test('liveFacts: ogni stringa ha un tetto, ogni elenco una lunghezza massima', (
   assert.ok(facts.drift.identityChanged[0].changes.length <= 6);
   assert.ok(JSON.stringify(facts).length < 2_000_000, 'il prompt non cresce con il corpo: ' + JSON.stringify(facts).length);
 });
+
+// ───────────────────────────── vendor-line: la riga per un costruttore fuori catalogo ─────────────────────────────
+const VL = { identity: { brand: 'Zyxel', model: 'GS1900-24E', system: 'fw 2.70 at 10.1.2.3', name: 'SW-SEGRETO', community: 'pubblica' }, lang: 'it' };
+const vlReply = (o) => () => ({ status: 200, body: { choices: [{ message: { content: JSON.stringify(o) } }] } });
+const vlOn = (extra) => aiConfig.setConfig(Object.assign({ enabled: true, endpoint: llmUrl, model: 'm', key: 'chiave-di-prova-123', scope: { devices: true }, features: { ansible: true } }, extra || {}));
+
+test('vendor-line: al provider arriva SOLO l\'identita\' ripulita, con la chiave nell\'intestazione; al browser solo la bozza', async () => {
+  role = 'admin'; vlOn(); resetLlm(vlReply({ known: true, lines: ['snmp location "{testo}"'], note: 'ok' }));
+  const r = await j('POST', '/api/ai/vendor-line', VL);
+  assert.deepEqual([r.status, r.json], [200, { status: 'draft', lines: ['snmp location "{testo}"'], note: 'ok' }]);
+  assert.equal(llmReceived.length, 1);
+  assert.equal(llmReceived[0].auth, 'Bearer chiave-di-prova-123');
+  const sent = JSON.parse(llmReceived[0].body);
+  assert.deepEqual(JSON.parse(sent.messages[1].content), { device: { brand: 'Zyxel', model: 'GS1900-24E', platform: '', system: 'fw 2.70 at' } });
+  assert.ok(!/SW-SEGRETO|pubblica|10\.1\.2\.3|context/.test(llmReceived[0].body), 'ne\' il nome, ne\' la community, ne\' l\'indirizzo, ne\' il contesto del progetto');
+});
+
+test('vendor-line: solo l\'amministratore, e niente parte se l\'assistente o i suoi interruttori sono spenti', async () => {
+  resetLlm();
+  for (const who of ['viewer', 'technician']) { role = who; vlOn(); assert.equal((await j('POST', '/api/ai/vendor-line', VL)).status, 403, who); }
+  role = 'admin';
+  vlOn({ enabled: false }); assert.deepEqual((await j('POST', '/api/ai/vendor-line', VL)).json, { error: 'ai_disabled' });
+  vlOn({ scope: { devices: false } }); assert.deepEqual((await j('POST', '/api/ai/vendor-line', VL)).json, { error: 'ai_feature_off' });
+  vlOn({ features: { ansible: false } }); assert.deepEqual((await j('POST', '/api/ai/vendor-line', VL)).json, { error: 'ai_feature_off' });
+  vlOn(); assert.equal((await j('POST', '/api/ai/vendor-line', { identity: { name: 'x' } })).status, 400);
+  assert.equal(llmReceived.length, 0, 'al provider non e\' arrivato niente');
+});
+
+test('vendor-line: comando pericoloso, risposta inutile ed errore del provider non danno una bozza, e il testo grezzo non passa', async () => {
+  role = 'admin'; vlOn();
+  resetLlm(vlReply({ known: true, lines: ['snmp location {testo}', 'reload'] }));
+  assert.deepEqual((await j('POST', '/api/ai/vendor-line', VL)).json, { status: 'unsafe', lines: [], note: '' });
+  resetLlm(() => ({ status: 200, body: { choices: [{ message: { content: 'prova con snmp-server location' } }] } }));
+  assert.deepEqual((await j('POST', '/api/ai/vendor-line', VL)).json, { status: 'invalid', lines: [], note: '' });
+  resetLlm(() => ({ status: 500, body: 'boom chiave-di-prova-123' }));
+  const e = await j('POST', '/api/ai/vendor-line', VL);
+  assert.equal(e.status, 502); assert.ok(!JSON.stringify(e.json).includes('chiave-di-prova-123'));
+});
