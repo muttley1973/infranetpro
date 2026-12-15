@@ -41,6 +41,8 @@
 //   <baseDir>/<id>/neighbors.json                 — i vicini LLDP/CDP riferiti da ogni apparato, e da quante letture non si sentono
 const fs = require('fs');
 const { PRIVATE_MODE, PRIVATE_DIR_MODE } = require('./projects-store');
+// Quante fotografie senza conteggi completa UNA richiesta (le piu' recenti) e quante per lotto il lavoro in sottofondo.
+const SNAP_BACKFILL_SYNC = 30, SNAP_BACKFILL_BATCH = 20;
 const RENAME_RETRIES = 6;       // nuovi tentativi del rename atomico su Windows (EPERM/EBUSY/EACCES transitori); attese 20+40+…+120 ms = 420 ms al massimo
 const RENAME_WAIT_MS = 20;
 const path = require('path');
@@ -153,6 +155,41 @@ function createFsHistoryStore(opts = {}) {
     return kept;
   }
 
+  // ── Conteggi delle fotografie nate PRIMA (nodes, links, idTop): si completano a lotti ──
+  const _haCounts = (m) => Number.isFinite(m.nodes) && Number.isFinite(m.links) && typeof m.idTop === 'string';
+  // UN lotto, tutto in un turno: rilegge l'indice FRESCO, completa al piu' `limit` fotografie incomplete (dalla piu' recente), riscrive. Una fotografia nata o
+  // tolta fra un lotto e l'altro non si perde, perche' il lotto non tiene in mano un elenco vecchio. Un blob illeggibile entra in `skip` (si riprova alla richiesta dopo).
+  // Ritorna true se ha scritto qualcosa.
+  function _backfillStep(projectId, limit, skip) {
+    const metas = _readLines(_snapIndex(projectId));
+    let fatti = 0, changed = false;
+    for (let i = metas.length - 1; i >= 0 && fatti < limit; i--) {
+      const m = metas[i];
+      if (_haCounts(m) || skip.has(m.id)) continue;
+      fatti++;
+      const st = _readBlob(projectId, m.id);
+      if (!st) { skip.add(m.id); continue; }
+      const c = tmStateCounts(st); m.nodes = c.nodes; m.links = c.links; m.idTop = nodeIdTopText(st.nodes); changed = true;
+    }
+    if (changed) _atomicWrite(_snapIndex(projectId), metas.map(m => JSON.stringify(m)).join('\n') + '\n');
+    return changed;
+  }
+  const _backfilling = new Set();
+  function _backfillLater(projectId, skip) {
+    const key = String(projectId);
+    if (_backfilling.has(key)) return;
+    _backfilling.add(key);
+    const turn = () => {
+      let rimasti;
+      try {
+        _backfillStep(projectId, SNAP_BACKFILL_BATCH, skip);
+        rimasti = _readLines(_snapIndex(projectId)).some(m => !_haCounts(m) && !skip.has(m.id));
+      } catch (_) { rimasti = false; /* best-effort: il resto si riprova alla richiesta dopo */ }
+      if (rimasti) setImmediate(turn); else _backfilling.delete(key);
+    };
+    setImmediate(turn);
+  }
+
   // Lo stato di una fotografia, o null. :sid arriva grezzo dall'URL. Gli id sono SEMPRE numerici (String(Date.now())
   // eventualmente +1 in caso di collisione), quindi qualunque cosa fuori da [0-9] è ostile: un id con separatori o «..»
   // potrebbe uscire dalla cartella snapshots/ (path traversal; admin-only, ma comunque da chiudere). Fuori formato → niente,
@@ -217,17 +254,13 @@ function createFsHistoryStore(opts = {}) {
     // richiesta).
     listSnapshots(projectId, o = {}) {
       // Indice cronologico (ASC). Filtra i record il cui blob è sparito (coerenza).
-      const metas = _readLines(_snapIndex(projectId));
-      const completo = (m) => Number.isFinite(m.nodes) && Number.isFinite(m.links) && typeof m.idTop === 'string';
-      if (o && o.withCounts && metas.some(m => !completo(m))) {
-        let changed = false;
-        for (const m of metas) {
-          if (completo(m)) continue;
-          const st = _readBlob(projectId, m.id);
-          if (!st) continue;
-          const c = tmStateCounts(st); m.nodes = c.nodes; m.links = c.links; m.idTop = nodeIdTopText(st.nodes); changed = true;
-        }
-        if (changed) _atomicWrite(_snapIndex(projectId), metas.map(m => JSON.stringify(m)).join('\n') + '\n');
+      let metas = _readLines(_snapIndex(projectId));
+      // I conteggi mancanti si completano a LOTTI: la richiesta ne fa subito al piu' SNAP_BACKFILL_SYNC (le piu' recenti, dove guarda la finestra del Time Machine),
+      // il resto lo fa un lavoro in sottofondo che cede il turno fra un lotto e l'altro. Prima si decomprimevano IN SINCRONO tutti i blob (fino a 600) dentro una GET.
+      if (o && o.withCounts && metas.some(m => !_haCounts(m))) {
+        const skip = new Set();
+        if (_backfillStep(projectId, SNAP_BACKFILL_SYNC, skip)) metas = _readLines(_snapIndex(projectId));
+        if (metas.some(m => !_haCounts(m) && !skip.has(m.id))) _backfillLater(projectId, skip);
       }
       return metas.filter(m => fs.existsSync(path.join(_snapDir(projectId), m.id + '.json.gz')));
     },
@@ -343,5 +376,5 @@ function createFsHistoryStore(opts = {}) {
 
 // TIMELINE_CAP/TIMELINE_MAX_AGE_MS sono esportate perché il loro ACCORDO è un
 // invariante sotto test: il tetto sul numero non deve mai anticipare l'età.
-module.exports = { createFsHistoryStore, removeProjectHistory, TIMELINE_CAP, TIMELINE_MAX_AGE_MS,
+module.exports = { createFsHistoryStore, removeProjectHistory, SNAP_BACKFILL_SYNC, TIMELINE_CAP, TIMELINE_MAX_AGE_MS,
   SNAPSHOT_CAP, SNAP_KEEP_ALL_MS, SNAP_HOURLY_MS, SNAP_DAILY_MS, SNAP_WEEKLY_MS, SNAP_MIN_GAP_MS };
