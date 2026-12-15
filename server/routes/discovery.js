@@ -16,7 +16,7 @@ const { publicMdns } = require('../../lib/discovery-mdns');
 const dhcpDrivers = require('../dhcp-drivers');
 const { crawlNetwork, probeArpCandidates } = require('../crawl-bfs');
 const { targetList, hostOrName, targetError } = require('../scan-target');   // la lettura unica dei bersagli
-const { planScanTargets, expandScanTargets, localNetworksFrom } = require('../scan-plan');   // piu' reti per scansione: il piano, l'ambito del crawl, le reti della macchina
+const { planScanTargets, localNetworksFrom, bodyFlag, scanScope } = require('../scan-plan');
 const { _parseIpv4Int } = require('../../lib/cidr.js');
 const { macKey } = require('../../lib/mac-class.js');   // la chiave di un MAC: una definizione sola, la stessa che il client usa per ritrovarlo
 const { REACHABILITY_BATCH, REACHABILITY_MAX_IPS } = require('../../lib/auto-monitor.js');   // ondata e tetto dello sweep: il client ne ricava la scadenza, UNA definizione
@@ -373,9 +373,11 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
   try {
     const {
       subnet, driver, community, port, timeout, concurrency,
-      safeMode = true, detectWeb = true, detectDns = true, detectSnmp = true,
+      safeMode = true, detectWeb: detectWebRaw = true, detectDns: detectDnsRaw = true, detectSnmp: detectSnmpRaw = true,
       deepScan = false, ignorePing = false, ...v3
     } = req.body ?? {};
+    // I flag si leggono TUTTI con la stessa definizione (v. bodyFlag): per truthiness la stringa «false» era vera e la sonda SNMP partiva.
+    const detectWeb = bodyFlag(detectWebRaw, true), detectDns = bodyFlag(detectDnsRaw, true), detectSnmp = bodyFlag(detectSnmpRaw, true);
     const drvKey = (driver || 'snmp-v2c').toLowerCase();
     const drv = DRIVERS[drvKey];
     // Driver ignoto (es. typo "snmpv2"): senza guardia `drv` resta undefined e la fase
@@ -500,7 +502,7 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
     // SERVIZIO pubblicato È il tipo (vendor-neutral) -> tipo+marca+modello MISURATI in
     // row.mdns, letti dal classificatore. Solo IP nel range scansionato (il multicast è
     // link-local: nessun risultato cross-subnet, onesto per design). Additivo, difensivo.
-    const useMdns = String(req.body?.mdns) === 'true' || req.body?.mdns === true;
+    const useMdns = bodyFlag(req.body?.mdns, false);
     if (useMdns) {
       try {
         const scannedSet = new Set(ips);
@@ -528,7 +530,9 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
     // ping, ma il device risponde a SNMP dalla mgmt station. Un responder SNMP
     // viene marcato vivo piu' sotto (prova di vita misurata, non inventata). In
     // Furtiva l'enrichment resta serializzato+shuffle → nessuna firma di rate.
-    const ignorePingOn = String(ignorePing) === 'true' || ignorePing === true;
+    // «Solo ping» e' una garanzia del SERVER, non solo del dialogo: senza SNMP «ignora ping» non ha niente da fare (sonda i muti all'ICMP con SNMP), e
+    // lasciarlo valere scansionava l'intero intervallo — fino a 1024 host — con DNS inverso e sonde web.
+    const ignorePingOn = detectSnmp && bodyFlag(ignorePing, false);
     const scanRows = ignorePingOn ? rows.slice() : rows.filter(r => r.alive || r.mac);
     // Furtiva: stessa cura del ping sweep anche sull'arricchimento (una GET SNMP UDP 161
     // + probe TCP/DNS per candidato = anch'esso uno sweep). Serializza (conc 1), ordine
@@ -632,7 +636,7 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
       }
     }
 
-    const useDeepScan = String(deepScan) === 'true' || deepScan === true;
+    const useDeepScan = bodyFlag(deepScan, false);
 
     // Nome dell'HOST LOCALE (la macchina che esegue InfraNet): `nbtstat -A` sul PROPRIO
     // IP fallisce ("Host non trovato") -> il nome del computer locale si prende da
@@ -798,7 +802,7 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
     // senza questo un «0 host» e' indistinguibile da una rete vuota.
     const warnings = toolWarnings();
     if (warnings.length) console.warn(`  [DISCOVER] ${subnet}: strumenti mancanti: ${warnings.map(w => w.tool).join(', ')}`);
-    res.json({ ok: true, total, found, seen: results.length, results, safeMode: safe, concurrencyUsed: sweepConc, stealth, scanDelayMs, warnings });
+    res.json({ ok: true, total, found, seen: results.length, results, safeMode: safe, concurrencyUsed: sweepConc, stealth, scanDelayMs, warnings, detectSnmp, ignorePing: ignorePingOn });
   } catch (err) {
     const msg = err?.message || String(err);
     console.error(`  [DISCOVER] errore non fatale: ${msg}`);
@@ -892,8 +896,17 @@ router.post('/api/discover/topology', auth.requireAdmin, async (req, res) => {
     seed, seeds: seedsArr,
     driver = 'snmp-v2c', community = 'public',
     port = 161, timeout = 3, maxDepth: maxDepthRaw = 5, maxDevices: maxDevicesRaw = 100,
-    scanCidr, allowPublicNeighbors, ...v3
+    scanCidr, allowPublicNeighbors: allowPublicRaw, ...v3
   } = req.body ?? {};
+  const allowPublicNeighbors = bodyFlag(allowPublicRaw, false);
+  // «Solo ping»: la topologia vive di SNMP, e la scansione che l'ha escluso non la fa partire — lo dice il server, non solo il dialogo.
+  if (!bodyFlag(req.body?.detectSnmp, true)) {
+    return res.status(400).json({ ok: false, error: 'Scansione «solo ping»: la topologia usa SNMP e non parte senza' });
+  }
+  // L'ambito (`scanCidr`) si valida PRIMA di aprire il flusso: un valore che non e' un testo, o senza una sola voce valida, e' un 400 — non un filtro vuoto
+  // che scarta in silenzio ogni vicino, ne' un filtro spento da una voce sbagliata.
+  const scope = scanScope(scanCidr);
+  if (scope.error) return res.status(400).json({ ok: false, error: scope.error, invalid: scope.invalid });
 
   // Tetti: arrivavano grezzi dal corpo. `maxDepth:99` + `maxDevices:100000` non
   // sono una richiesta legittima, sono una scansione che non finisce (smoke 07/09).
@@ -948,10 +961,10 @@ router.post('/api/discover/topology', auth.requireAdmin, async (req, res) => {
   // Attivo SOLO se il client passa la subnet scansionata (`scanCidr`) → filtro
   // anti-rumore: si propongono solo IP dentro quella subnet (niente dump ARP di
   // un core-router). Vive dentro il crawl → gia' gated dal toggle "Espandi LLDP/CDP".
-  let scanSet = null;
-  // `scanCidr` e' una LISTA quando la scansione ha avuto piu' reti: il filtro vale per TUTTE (una sola lettura della lista).
-  try { if (scanCidr) scanSet = new Set(expandScanTargets(scanCidr)); }
-  catch (_) { scanSet = null; }
+  // `scanCidr` e' una LISTA quando la scansione ha avuto piu' reti: il filtro vale per TUTTE (una sola lettura della lista). Una voce sbagliata
+  // non lo spegne: le buone restano e le cattive si dicono (sotto, come eventi 'warn').
+  const scanSet = scope.set;
+  for (const bad of scope.invalid) send({ type: 'warn', message: 'Intervallo scartato nell\'ambito della scansione — ' + bad.text + ': ' + bad.error });
 
   // Fase deep/neighbor: BFS livello-sincrono con pool bounded (server/crawl-bfs.js).
   // La scansione BASE degli host resta altrove (sequenziale/anti-IDS); qui si

@@ -121,4 +121,37 @@ function localNetworksFrom(ifaces) {
   return [...byCidr.values()].map((n) => ({ cidr: n.cidr, address: n.address, iface: n.names.join(', '), prefix: n.prefix, hosts: n.hosts }));
 }
 
-module.exports = { planScanTargets, expandScanTargets, localNetworksFrom, MAX_SCAN_PLAN_HOSTS, MAX_SCAN_RANGES };
+/** Un flag del CORPO di una richiesta, letto come un flag: `true`/`false` veri o scritti («true», «false», «1», «0», «on», «off»…). Assente, vuoto o
+ *  incomprensibile = il predefinito. Prima ogni rotta se lo leggeva a modo suo — per truthiness (la stringa «false» era vera) o con `String(x)==='true'` —
+ *  e lo stesso flag voleva due cose. @param {unknown} v @param {boolean} dflt @returns {boolean} */
+function bodyFlag(v, dflt) {
+  if (v === true || v === false) return v;
+  if (typeof v === 'number') return v === 1 ? true : v === 0 ? false : dflt;
+  if (typeof v !== 'string') return dflt;
+  const s = v.trim().toLowerCase();
+  if (s === 'true' || s === '1' || s === 'yes' || s === 'on') return true;
+  if (s === 'false' || s === '0' || s === 'no' || s === 'off') return false;
+  return dflt;
+}
+
+/** L'«ambito scansionato» che il crawl usa per filtrare i vicini, letto dal corpo. Tre esiti, mai un ambito vuoto per sbaglio:
+ *   · niente (assente, vuoto, solo separatori) → `{ set: null, invalid: [] }`: nessun filtro, com'era;
+ *   · una voce sbagliata in una lista → le buone formano l'ambito e `invalid` dice le cattive (il filtro NON si spegne);
+ *   · non un testo, troppe voci, o nessuna voce valida → `{ error }`: chi chiama risponde 400 invece di scartare in silenzio ogni vicino.
+ *  @param {unknown} value @returns {{set:Set<string>|null, invalid:{text:string,error:string}[], error?:string}} */
+function scanScope(value) {
+  if (value == null || value === '') return { set: null, invalid: [] };
+  if (typeof value !== 'string') return { set: null, invalid: [], error: 'scanCidr deve essere un testo: gli intervalli scansionati, separati da virgola' };
+  const tokens = splitScanTargets(value);
+  if (!tokens.length) return { set: null, invalid: [] };
+  if (tokens.length > MAX_SCAN_RANGES) return { set: null, invalid: [], error: `Massimo ${MAX_SCAN_RANGES} intervalli` };
+  const set = new Set(), invalid = [];
+  for (const token of tokens) {
+    try { for (const ip of expandSubnet(token)) set.add(ip); }
+    catch (e) { invalid.push({ text: token, error: e.message }); }
+  }
+  if (!set.size) return { set: null, invalid, error: 'Nessun intervallo valido in scanCidr: ' + invalid.map((x) => x.text).join(', ') };
+  return { set, invalid };
+}
+
+module.exports = { planScanTargets, expandScanTargets, localNetworksFrom, bodyFlag, scanScope, MAX_SCAN_PLAN_HOSTS, MAX_SCAN_RANGES };

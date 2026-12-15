@@ -277,6 +277,7 @@ test('le due rotte nuove sono SOLO per l\'admin come tutte quelle che toccano la
 
 test('il crawl legge `scanCidr` con la STESSA lista (un solo posto che spezza le voci)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'discovery.js'), 'utf8');
-  assert.match(src, /expandScanTargets\(scanCidr\)/, 'con piu\' reti il filtro dei vicini deve valere per TUTTE, non spegnersi');
+  // `scanScope` spezza la lista con la STESSA `splitScanTargets` di `expandScanTargets` e ne tiene le voci buone: v. test/discover-flags-scope.test.js.
+  assert.match(src, /scanScope\(scanCidr\)/, 'con piu\' reti il filtro dei vicini deve valere per TUTTE, non spegnersi');
   assert.doesNotMatch(src, /new Set\(expandSubnet\(scanCidr\)\)/, 'la lettura di una voce sola e\' la strada che spegneva il filtro in silenzio');
 });
