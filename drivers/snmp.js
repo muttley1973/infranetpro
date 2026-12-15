@@ -2934,7 +2934,7 @@ const { bytesToIpv6, pickBestIp6 } = require('../lib/ipv6.js');
 // Predicato PURO "interfaccia wireless" (ieee80211/nome) — stessa fonte di verità
 // del fallback client, per emettere `wifiIfs` nella risposta topologia (vendor-neutral).
 const { wirelessIfNames, isWirelessInterface } = require('../lib/wifi-assoc.js');
-const { stationOids, readStations } = require('../lib/wifi-stations.js');   // tabelle client dei produttori: una lettura, righe di dati
+const { stationOids, stationNeedsBanner, readStations } = require('../lib/wifi-stations.js');   // tabelle client dei produttori: una lettura, righe di dati
 // IP che un vicino dichiara di sé: scartati 0.x, loopback, link-local, multicast (stessa regola per LLDP e CDP).
 const { usableNeighborIp } = require('../lib/neighbor-type.js');
 
@@ -2998,7 +2998,10 @@ async function walkNeighbors(session, opts = {}) {
   }
   // Client wireless: solo le tabelle del produttore che l'apparato dichiara, nel budget che resta.
   if (!(deadline && Date.now() >= deadline)) {
-    const sta = stationOids(String(result[`${N_OID.sysObjectId}.0`] || ''));
+    const sysObjectId = String(result[`${N_OID.sysObjectId}.0`] || '');
+    // Un produttore grande (Cisco) riceve le tabelle dei controller wireless solo se il banner lo dice: una GET sola, e solo per lui.
+    if (stationNeedsBanner(sysObjectId)) await _runWalks(session, [OID.sysDescr], result, 'SNMP-NBR', 1, { retryBases: new Set(), deadline });
+    const sta = stationOids(sysObjectId, bufToStr(result[`${OID.sysDescr}.0`] || ''));
     if (sta.length) await _runWalks(session, sta, result, 'SNMP-NBR', st.deaf ? 1 : WALK_CONCURRENCY, { retryBases: new Set(), deadline });
   }
   return result;
