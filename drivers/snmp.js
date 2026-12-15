@@ -3166,10 +3166,12 @@ function extractNeighbors(vbs) {
     if (!dev) continue;
     const lpn = parseInt(entry.localPortNum);
     // Il numero 0 non esiste (lldpPortNum va da 1): certi agenti lo scrivono comunque. Se l'apparato annuncia UNA sola porta
-    // LLDP il vicino e' arrivato da quella; con piu' porte non si sceglie.
-    const own = Object.values(locPortName).filter(Boolean);
+    // LLDP il vicino e' arrivato da quella; con piu' porte non si sceglie. «Una sola» si conta sulle porte LOCALI annunciate (le righe
+    // della tabella, con o senza nome): contare solo quelle con un nome faceva scegliere l'unica nominata anche con un'altra senza nome.
+    const announced = Object.keys(locPortName);
+    const onlyLocalPort = lpn === 0 && announced.length === 1 ? locPortName[announced[0]] : '';
     neighbors.push({
-      localPort:    locPortName[lpn] || ifName[lpn] || (lpn === 0 && own.length === 1 ? own[0] : `port${lpn}`),
+      localPort:    locPortName[lpn] || ifName[lpn] || onlyLocalPort || `port${lpn}`,
       remoteDevice: dev,
       remotePort:   entry.remotePort  || '',
       // MAC della PORTA remota, quando il vicino identifica la porta cosi' invece
