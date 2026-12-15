@@ -1584,15 +1584,17 @@ function _loadLeaflet() {
   if (globalThis.L && globalThis.L.map) return Promise.resolve(globalThis.L);
   if (_leafletPromise) return _leafletPromise;
   _leafletPromise = new Promise((resolve, reject) => {
-    const falla = () => { _leafletPromise = null; reject(new Error('leaflet')); };
+    // Un tentativo FALLITO non lascia niente: il link e lo script si tolgono, cosi' il successivo non si somma ai vecchi (ogni riprova ne aggiungeva due).
+    const aggiunti = [];
+    const falla = () => { aggiunti.forEach(el => el.remove()); _leafletPromise = null; reject(new Error('leaflet')); };
     const css = document.createElement('link');
     css.rel = 'stylesheet'; css.href = '/vendor/leaflet/leaflet.css';
-    document.head.appendChild(css);
+    document.head.appendChild(css); aggiunti.push(css);
     const js = document.createElement('script');
     js.src = '/vendor/leaflet/leaflet.js';
     js.onload = () => (globalThis.L && globalThis.L.map ? resolve(globalThis.L) : falla());
     js.onerror = falla;
-    document.head.appendChild(js);
+    document.head.appendChild(js); aggiunti.push(js);
   });
   return _leafletPromise;
 }
@@ -1602,8 +1604,12 @@ function _loadLeaflet() {
 let _tilesStatusPromise = null;
 function _loadTilesStatus() {
   if (!_tilesStatusPromise) {
-    _tilesStatusPromise = fetch('/api/tiles/status', { headers: { Accept: 'application/json' } })
-      .then(r => (r.ok ? r.json() : null)).catch(() => null);
+    // Si tiene in cache la RISPOSTA (anche «spento»), non il guasto: un errore momentaneo (rete, server che riparte) si riprova alla volta dopo,
+    // invece di lasciare la mappa senza sfondo fino al ricaricamento della pagina.
+    const p = fetch('/api/tiles/status', { headers: { Accept: 'application/json' } })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null)
+      .then(v => { if (v == null && _tilesStatusPromise === p) _tilesStatusPromise = null; return v; });
+    _tilesStatusPromise = p;
   }
   return _tilesStatusPromise;
 }
@@ -1710,7 +1716,9 @@ async function _syncGeoMap() {
   try { L = await _loadLeaflet(); } catch (_) { dillo(t('org.geoMapLoadFailed')); return; }
   const status = _geoMap ? null : await _loadTilesStatus();
   if (tok !== _geoTok || !_st.view || _st.mapMode !== 'geo' || _el('org-geo-map') !== el || !el.isConnected) return;
-  if (!_geoMap) { _createGeoMap(L, el, status, dillo); dillo(''); }
+  // Prima si toglie «Carico la mappa…», POI si crea la mappa: e' lei a dire «sfondo non disponibile» (spento, o quattro tessere in errore), e un `dillo('')` dopo
+  // la creazione cancellava il messaggio un istante dopo averlo scritto.
+  if (!_geoMap) { dillo(''); _createGeoMap(L, el, status, dillo); }
   _drawGeoLayers(L);
 }
 
