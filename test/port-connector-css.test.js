@@ -63,17 +63,17 @@ test('i disegni del CSS sono in scala con quelli della libreria del retro, e la 
   assert.match(dec('conn-sfp-cav'), /x='1\.1' y='1' width='13\.4' height='8\.5'/);
 });
 
-test('telaio grigio scuro, interno grigio chiaro (NON nero), barra nera come «spenta a mano»', () => {
-  // Il grigio scuro del telaio è quello della parte SCURA del rack: l'estremo in basso di --rack-metal (01-tokens.css), non un grigio a parte.
+test('telaio e contatti grigio chiaro, interno grigio scuro (NON nero), barra nera come «spenta a mano»', () => {
+  // Il grigio scuro dell'interno è quello della parte SCURA del rack: l'estremo in basso di --rack-metal (01-tokens.css), non un grigio a parte. Telaio e contatti sono il chiaro.
   const metal = /--rack-metal:\s*linear-gradient\(180deg,\s*#[0-9a-fA-F]{6},\s*(#[0-9a-fA-F]{6})\)/.exec(leggi('styles/01-tokens.css'));
   assert.ok(metal, '--rack-metal nel blocco scuro dei token');
-  const FRAME = metal[1].toLowerCase(), INTERNO = '#8b949e';
-  assert.equal(FRAME, '#2b2b2b');
-  for (const n of ['rj-frame', 'sfp-frame', 'rj-pins']) assert.ok(dec('conn-' + n).toLowerCase().includes("fill='" + FRAME + "'"), n + ': il telaio e i contatti sono il grigio scuro ' + FRAME);
-  assert.equal(/--conn-interior:\s*(#[0-9a-fA-F]{6})/.exec(F04)[1].toLowerCase(), INTERNO, 'interno di una porta che non dice niente: grigio chiaro');
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(FRAME.slice(i, i + 2), 16));
-  assert.ok(Math.max(r, g, b) >= 0x20, 'il telaio è grigio scuro, non nero');
-  assert.notEqual(FRAME, TOKEN('shut-color'), 'il telaio non è del colore di «spenta a mano»: altrimenti una porta spenta non si distingue');
+  const FRAME = '#8b949e', INTERNO = metal[1].toLowerCase();
+  assert.equal(INTERNO, '#2b2b2b');
+  for (const n of ['rj-frame', 'sfp-frame', 'rj-pins']) assert.ok(dec('conn-' + n).toLowerCase().includes("fill='" + FRAME + "'"), n + ': il telaio e i contatti sono il grigio chiaro ' + FRAME);
+  assert.equal(/--conn-interior:\s*(#[0-9a-fA-F]{6})/.exec(F04)[1].toLowerCase(), INTERNO, 'interno di una porta che non dice niente: grigio scuro');
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(INTERNO.slice(i, i + 2), 16));
+  assert.ok(Math.max(r, g, b) >= 0x20, 'l\'interno è grigio scuro, non nero');
+  assert.notEqual(INTERNO, TOKEN('shut-color'), 'l\'interno a riposo non è del colore di «spenta a mano»: altrimenti una porta spenta non si distingue');
   assert.ok(dec('conn-rj-stp').toLowerCase().includes("stroke='" + TOKEN('shut-color') + "'"), 'la barra STP ha il nero del token --shut-color');
 });
 
