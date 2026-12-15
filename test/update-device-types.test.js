@@ -193,11 +193,18 @@ test('device-type updater: --from-canonical riscrive i conteggi del manifesto e 
     assert.equal(dopo.catalogModels, 3, 'i modelli in uso sono scesi di uno');
     assert.equal(dopo.excludedModels, 1, 'e quello scartato si vede');
     assert.equal(dopo.catalogVendors, 1);
-    // la sorgente non si tocca: stesso riferimento, stessa impronta, stesso diff, stesso conteggio di canonici
+    // la sorgente non si tocca: stesso riferimento, stessa impronta, stesso conteggio di canonici, stesse differenze di sorgente...
     assert.equal(dopo.sourceRef, prima.sourceRef);
     assert.equal(dopo.sourceSha256, prima.sourceSha256);
     assert.equal(dopo.canonicalModels, prima.canonicalModels);
-    assert.equal(fs.readFileSync(path.join(store, 'diff.json'), 'utf8'), diffPrima);
+    // ...ma `dropped` e' la PROIEZIONE, non la sorgente: dopo l'esclusione il diff elenca quel modello come scartato (prima restava com'era, e diceva 0 scartati
+    // mentre il manifesto ne contava 1). Tutto il resto del diff e' quello di prima, byte per byte.
+    const diffDopo = JSON.parse(fs.readFileSync(path.join(store, 'diff.json'), 'utf8'));
+    assert.deepEqual(diffDopo.dropped.map((d) => [d.slug, d.reason]), [['acme-sw-1', 'manual-exclusion']]);
+    assert.equal(diffDopo.dropped.length, dopo.excludedModels);
+    const { dropped: _d1, ...restoPrima } = JSON.parse(diffPrima);
+    const { dropped: _d2, ...restoDopo } = diffDopo;
+    assert.deepEqual(restoDopo, restoPrima);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

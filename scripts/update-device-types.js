@@ -373,9 +373,13 @@ function detectLicense(inputDir, source) {
 // Il canonico contiene GIA' tutto quello che serve: e' lui la fotografia della
 // sorgente. Quando cambia la PROIEZIONE — com'e' successo aggiungendo le prese —
 // non c'e' motivo di riscaricare 6000 file YAML per riscrivere un file che si
-// ricava da un altro che hai gia' sul disco. Non tocca canonico, manifesto e
-// diff: la sorgente non e' cambiata, e dire il contrario sarebbe una bugia
-// scritta in un file di provenienza.
+// ricava da un altro che hai gia' sul disco. Non tocca il canonico, il riferimento alla
+// sorgente (ref, sha, data) né le sue differenze (added, removed…): la sorgente non e'
+// cambiata, e dire il contrario sarebbe una bugia scritta in un file di provenienza.
+// ⚠️ Ma `dropped` NON e' la sorgente: e' cio' che la PROIEZIONE scarta, e cambia con il
+// filtro per ruolo. Lasciarlo com'era dopo un cambio di filtro faceva elencare nel diff,
+// come scartati, modelli che il catalogo in uso TIENE (38 ripetitori): il manifesto diceva
+// 7.141 esclusi e il diff 7.179. Si riscrive insieme al catalogo, e solo lui.
 function rebuildRuntimeFromCanonical(canonicalPath, options) {
   const doc = readJson(canonicalPath, null);
   const models = Array.isArray(doc) ? doc : (doc && Array.isArray(doc.models) ? doc.models : null);
@@ -405,8 +409,9 @@ function rebuildRuntimeFromCanonical(canonicalPath, options) {
     if (!sourceSlug || !String(dt.manufacturer).trim() || !String(dt.model).trim()) continue;
     const template = buildTemplate(dt);
     const role = roleOf(dt, template.counts);
-    if (exclusions.has(sourceSlug)) { dropped.push(sourceSlug); continue; }
-    if (useRoles && !role.keep) { dropped.push(sourceSlug); continue; }
+    // Lo stesso oggetto di `build()` (slug, model, role, reason): e' la forma che il diff porta, e che l'interfaccia mostra.
+    if (exclusions.has(sourceSlug)) { dropped.push({ slug: sourceSlug, model: dt.model || '', role: role.role, reason: 'manual-exclusion' }); continue; }
+    if (useRoles && !role.keep) { dropped.push({ slug: sourceSlug, model: dt.model || '', role: role.role, reason: 'role-filter' }); continue; }
     runtime.push(shallowMerge(runtimeModel(dt, template), controlFor(overrides, sourceSlug)));
   }
   runtime.sort((a, b) => (a.brand + a.model).localeCompare(b.brand + b.model));
@@ -449,9 +454,20 @@ async function main() {
       manifest.catalogVendors = new Set(result.runtime.map(model => model.brand).filter(Boolean)).size;
       manifest.excludedModels = result.dropped.length;
       jsonWriteAtomic(manifestPath, manifest);
-      log('Manifesto: aggiornati i soli conteggi della proiezione (modelli, produttori, esclusi). Sorgente e diff NON toccati.');
+      log('Manifesto: aggiornati i soli conteggi della proiezione (modelli, produttori, esclusi). Sorgente NON toccata.');
     } else {
-      log('Manifesto assente: non ricreato, la sorgente non e cambiata. Diff NON toccato.');
+      log('Manifesto assente: non ricreato, la sorgente non e cambiata.');
+    }
+    // Il diff: SOLO l'elenco degli scartati (la proiezione), mai ref, sha, data o differenze di sorgente. Se non c'e', non se ne inventa uno.
+    const diffDoc = readJson(diffPath, null);
+    if (diffDoc && typeof diffDoc === 'object' && !Array.isArray(diffDoc)) {
+      // L'ORDINE di prima resta (i modelli gia' elencati restano dove stanno, i nuovi in coda per slug): un file generato che si riordina a ogni giro
+      // sporca la storia di git di migliaia di righe per niente.
+      const rank = new Map((Array.isArray(diffDoc.dropped) ? diffDoc.dropped : []).map((d, i) => [d && d.slug, i]));
+      const at = (d) => (rank.has(d.slug) ? rank.get(d.slug) : Infinity);
+      const dropped = result.dropped.slice().sort((a, b) => (at(a) === at(b) ? a.slug.localeCompare(b.slug) : at(a) - at(b)));
+      jsonWriteAtomic(diffPath, { ...diffDoc, dropped });
+      log('Diff: riscritto il solo elenco degli scartati (' + result.dropped.length + '). Ref, sha e differenze di sorgente NON toccati.');
     }
     return;
   }

@@ -2138,30 +2138,6 @@
       "reason": "role-filter"
     },
     {
-      "slug": "avm-fritzrepeater-1200",
-      "model": "FRITZ!Repeater 1200",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "avm-fritzrepeater-1200ax",
-      "model": "FRITZ!Repeater 1200ax",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "avm-fritzrepeater-1750e",
-      "model": "FRITZ!Repeater 1750E",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "avm-fritzwlan-repeater-dvb-c",
-      "model": "FRITZ!WLAN Repeater DVB-C",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "avocent-dsriq-ps2",
       "model": "DSRIQ-PS2",
       "role": "other",
@@ -6260,18 +6236,6 @@
       "reason": "role-filter"
     },
     {
-      "slug": "cisco-cw9162i-e",
-      "model": "Catalyst CW9162I-E",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "cisco-cw9166i-e",
-      "model": "Catalyst CW9166I-E",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "cisco-dn1-hw-apl",
       "model": "DN1-HW-APL",
       "role": "other",
@@ -7426,12 +7390,6 @@
     {
       "slug": "cxr-fop-4fxo-mm2-sc",
       "model": "Modem Fibre Optique 4 voies FXO/SC - FOP-4FXO-MM2-SC",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "d-link-dap-1360",
-      "model": "DAP-1360",
       "role": "other",
       "reason": "role-filter"
     },
@@ -15986,18 +15944,6 @@
       "reason": "role-filter"
     },
     {
-      "slug": "eltex-wep-2l",
-      "model": "WEP-2L",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "eltex-wep-30l",
-      "model": "WEP-30L",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "eltex-wlc-hw-50",
       "model": "WLC-HW-50",
       "role": "other",
@@ -16168,12 +16114,6 @@
     {
       "slug": "flir-quasar-cp-6302-11-i",
       "model": "Quasar CP-6302-11-I",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "fortinet-fex-40d",
-      "model": "FortiExtender 40D",
       "role": "other",
       "reason": "role-filter"
     },
@@ -28406,24 +28346,6 @@
       "reason": "role-filter"
     },
     {
-      "slug": "lancom-883-voip",
-      "model": "883 VoIP",
-      "role": "endpoint",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "lancom-lw-600",
-      "model": "LW-600",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "lancom-lw-700",
-      "model": "LW-700",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "lancom-rack-mount",
       "model": "Rack Mount",
       "role": "endpoint",
@@ -31118,12 +31040,6 @@
       "reason": "role-filter"
     },
     {
-      "slug": "mikrotik-cap-rbcap2nd",
-      "model": "cAP RBcAP2nD",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "mikrotik-rblhgr-and-r11e-lte-us",
       "model": "RBLHGR&R11e-LTE-US",
       "role": "other",
@@ -31132,12 +31048,6 @@
     {
       "slug": "mikrotik-rblhgr-and-r11e-lte6",
       "model": "RBLHGR&R11e-LTE6",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "mikrotik-rbltap-2hnd",
-      "model": "RBLtAP-2HnD",
       "role": "other",
       "reason": "role-filter"
     },
@@ -31154,20 +31064,8 @@
       "reason": "role-filter"
     },
     {
-      "slug": "mikrotik-wap-60g",
-      "model": "wAP 60G",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "mikrotik-rbwapr-2nd-and-r11e-lr8g",
       "model": "wAP LR8G kit",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "mikrotik-wap-lte-kit",
-      "model": "wAP LTE kit",
       "role": "other",
       "reason": "role-filter"
     },
@@ -31252,18 +31150,6 @@
     {
       "slug": "mimosa-networks-a5x",
       "model": "A5x",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "mimosa-networks-b5c",
-      "model": "B5c",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "mimosa-networks-b5x",
-      "model": "B5X",
       "role": "other",
       "reason": "role-filter"
     },
@@ -34784,12 +34670,6 @@
       "reason": "role-filter"
     },
     {
-      "slug": "trendnet-tew-821dap",
-      "model": "TEW-821DAP",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "trendnet-tpe-113gi-a",
       "model": "TPE-113GI/A",
       "role": "other",
@@ -37232,62 +37112,14 @@
       "reason": "role-filter"
     },
     {
-      "slug": "ubiquiti-liteap-120",
-      "model": "LiteAP 120",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-liteap-gps",
-      "model": "LiteAP GPS",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-picostation-m2",
-      "model": "PicoStation M2",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "ubiquiti-surge-protector",
       "model": "Surge Protector",
       "role": "other",
       "reason": "role-filter"
     },
     {
-      "slug": "ubiquiti-u6-enterprise",
-      "model": "U6 Enterprise",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u6-lite",
-      "model": "U6 Lite",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u6-lr",
-      "model": "U6 Long-Range",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u6-mesh",
-      "model": "U6 Mesh",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "ubiquiti-u6-pro",
       "model": "U6 Professional",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u6-plus",
-      "model": "U6+",
       "role": "other",
       "reason": "role-filter"
     },
@@ -37310,32 +37142,8 @@
       "reason": "role-filter"
     },
     {
-      "slug": "ubiquiti-u7-pro-max",
-      "model": "U7 Pro Max",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u7-pro-outdoor",
-      "model": "U7 Pro Outdoor",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "ubiquiti-u7-pro-wall",
       "model": "U7 Pro Wall",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u7-pro-xg",
-      "model": "U7 Pro XG",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-u7-pro-xgs",
-      "model": "U7 Pro XGS",
       "role": "other",
       "reason": "role-filter"
     },
@@ -37358,39 +37166,9 @@
       "reason": "role-filter"
     },
     {
-      "slug": "ubiquiti-uap-ac-lite",
-      "model": "AC Lite",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-uap-ac-lr",
-      "model": "AC Long-Range",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-uap-ac-m",
-      "model": "AC Mesh",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-uap-flexhd",
-      "model": "FlexHD",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
       "slug": "ubiquiti-unifi-application-server",
       "model": "UniFi Application Server",
       "role": "server",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-ubb",
-      "model": "Unifi Building Bridge",
-      "role": "other",
       "reason": "role-filter"
     },
     {
@@ -37408,12 +37186,6 @@
     {
       "slug": "ubiquiti-cloud-key-gen2",
       "model": "Cloud Key Gen2",
-      "role": "other",
-      "reason": "role-filter"
-    },
-    {
-      "slug": "ubiquiti-uk-ultra",
-      "model": "Swiss Army Knife",
       "role": "other",
       "reason": "role-filter"
     },
