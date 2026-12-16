@@ -514,7 +514,10 @@ lib/                   Shared browser + test modules (the heart of the app)
                     `presa | testo` of lib/port-descriptions.js, checked against the drawing: disagreement = `conflict`, nothing
                     moves) and whether an endpoint is somewhere else than drawn (Verify bucket `outletMoved`, applied by
                     `_applyOutletMove`; History actions `outlet-move` / `outlet-seen` / `outlet-back`, the last two saved at once
-                    because they are readings). A `PORT-DESC` cable is the run drawn from a description only: the walk ignores it
+                    because they are readings). A `PORT-DESC` cable is the run drawn from a description only: the walk ignores it.
+                    An endpoint announced over LLDP/CDP goes to the outlet like a MAC-learned one, and is not held back by
+                    other devices learned on the port; a run already ending on the neighbour suppresses the direct cable
+                    (`_joinedByPassiveRun`, switch-to-switch included)
                     (also) `outletBehind` — the one wall outlet behind a switch port, through patch panels only. Such a port is
                     NOT transit (a trunk cable along the run, an active device on it, a media converter, no outlet or two
                     outlets still are), and a MAC-born cable learned there goes to the outlet (`MAC-WALLPORT`), not to the

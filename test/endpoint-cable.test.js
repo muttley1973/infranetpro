@@ -108,7 +108,7 @@ test('la regola e\' cablata: Sync (filtro, pulizia, conteggi), Layer 4, apertura
   const al = read('src', 'app-autolink.js');
   assert.match(al, /import \{ candidateOnEndpoint, settleEndpointCables, isInferredEndpointLink \} from '\.\.\/lib\/endpoint-cable\.js'/);
   assert.match(al, /if\(!n \|\| !_isLeafEndpoint\(n\.type, n\) \|\| TYPES\[n\.type\]\.passThrough\) return '';/, 'un passante (telefono) non e\' «a una porta»');
-  assert.match(al, /candidateOnEndpoint\(cand\.protocol, store\.state\.links\.filter\(l => l !== existing && _linkTouchesPort\(l, _epPid\)\)\) === 'skip'/, 'prima di creare, si guarda cosa c\'e\' gia\' sulla porta dell\'endpoint');
+  assert.match(al, /candidateOnEndpoint\(cand\.protocol, store\.state\.links\.filter\(l => l !== existing && !direct\.includes\(l\) && _linkTouchesPort\(l, _epPid\)\)\) === 'skip'/, 'prima di creare, si guarda cosa c\'e\' gia\' sulla porta dell\'endpoint');
   assert.match(al, /diag\.endpointReasons\['already-cabled'\]/, 'e si conta, non e\' un silenzio');
   assert.match(al, /freshLinks\.add\(existing\);/, 'una lettura riconfermata e\' «fresca»');
   assert.match(al, /for\(const rl of settleEndpointCablesNow\(freshLinks\)\)\{[\s\S]*?if\(createdLinks\.has\(rl\)\) created--;[\s\S]*?prunedEndpointLinks\+\+;/, 'dopo l\'applicazione: pulizia, e cio\' che era appena nato e viene tolto non conta come creato');

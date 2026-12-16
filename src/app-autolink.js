@@ -23,6 +23,7 @@ import { pickBestIp6, canonicalizeIpv6 } from '../lib/ipv6.js';   // ND discover
 import { collectWirelessClients, resolveClientAssoc } from '../lib/wifi-assoc.js';   // Layer 4c: associazioni wireless da FDB (L2) + vicini ARP/ND su radio (L3)
 import { radioPid, setRadioCount, apSsidList } from '../lib/radio.js';   // Layer 4c: pid/gestione radio + BSS serviti (import ESM → niente crescita del ponte win.*)
 import { pairSig, supersededNeighborLinks } from '../lib/correlate.js';   // Layer 4c: firma-coppia canonica (stesso formato di _pairSig usato per rejectedAutoLinks)
+import { farEnds } from '../lib/floor-tip.js';   // l'altro capo dei cavi, attraverso patch panel e prese (pura)
 import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione MAC (stessa del resto del motore)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
@@ -169,6 +170,24 @@ export function settleEndpointCablesNow(fresh){
     const r = settleEndpointCables(store.state.links, _endpointPidOf, { fresh });
     if(r.removed.length){ store.state.links = r.links; _invalidateIdx(); }
     return r.removed;
+}
+
+// Da `fromPid`, passando SOLO per elementi passivi che fanno proseguire il filo (patch panel, presa, cassetto), si arriva al nodo `nodeId`?
+// Il giro e' quello della scheda in planimetria (lib/floor-tip.js); si parte dai passivi accanto, cosi' un cavo DIRETTO non conta come tracciato.
+function _reachesThroughPassives(fromPid, nodeId){
+    const passes = n => !!(n && TYPES[n.type]?.isPassive && TYPES[n.type]?.passThrough === 'port');
+    const linksForPort = p => store.state.links.filter(l => _linkTouchesPort(l, p));
+    const firstHops = linksForPort(fromPid).flatMap(l => _linkAdjacentPorts(l, fromPid)).filter(p => passes(getNodeByPortId(p)));
+    return farEnds(firstHops, { linksForPort, adjacent: _linkAdjacentPorts, nodeOfPort: getNodeByPortId, isPassive: passes }, getPortNodeId(fromPid))
+        .some(e => e.node.id === nodeId);
+}
+
+// Le due porte di un candidato sono gia' unite da un tracciato disegnato? L'affermazione e' «questa porta di apparato arriva a quel dispositivo»,
+// quindi si parte dal capo di RETE (non dall'endpoint foglia): una porta switch senza tracciato resta libera di ricevere il suo cavo.
+function _joinedByPassiveRun(a, b){
+    const isLeaf = pid => { const n = getNodeByPortId(pid); return !!n && _isLeafEndpoint(n.type, n); };
+    const fromNetwork = [[a, b], [b, a]].filter(([from]) => !isLeaf(from));
+    return (fromNetwork.length ? fromNetwork : [[a, b]]).some(([from, to]) => _reachesThroughPassives(from, getPortNodeId(to)));
 }
 
 // Cronologia discovery: il cuore PURO (sfoltimento aging+cap e normalizzazione
@@ -434,10 +453,11 @@ function _outletForPort(swPid){
  * An outlet takes one device. The one already there gives way only if its cable was inferred from a MAC and
  * the tables now show it on another port (`displaced`); otherwise the outlet is taken (`blocked`). It is
  * also `blocked` when the port learns a second documented device, unless this one is the phone that carries it:
- * the tables do not say which of the two is in the outlet. `conflict`: description and drawing disagree.
+ * the tables do not say which of the two is in the outlet — an LLDP/CDP `announced` device does: it is the one on
+ * that port. `conflict`: description and drawing disagree.
  * @returns {{pid: string, outlet: boolean, blocked: boolean, conflict: boolean, displaced: object[]}}
  */
-function _outletAttachment(swPid, epPid){
+function _outletAttachment(swPid, epPid, announced = false){
     const verdict = _outletForPort(swPid);
     const no = { pid:'', outlet:true, blocked:true, conflict:false, displaced:[] };
     if(verdict.conflict) return { ...no, conflict:true };
@@ -445,7 +465,7 @@ function _outletAttachment(swPid, epPid){
     if(!wp) return { pid:swPid, outlet:false, blocked:false, conflict:false, displaced:[] };
     const ep = getNodeByPortId(epPid);
     const rivals = _endpointsOnPort(swPid).filter(n => n.id !== ep?.id);
-    if(rivals.length && !(TYPES[ep?.type]?.passThrough && !rivals.some(n => TYPES[n.type]?.passThrough))) return no;
+    if(!announced && rivals.length && !(TYPES[ep?.type]?.passThrough && !rivals.some(n => TYPES[n.type]?.passThrough))) return no;
     const swId = getPortNodeId(swPid);
     const displaced = [];
     for(const l of store.state.links){
@@ -1234,14 +1254,18 @@ async function _autoDiscoverLinks(nodeIds, opts){
     // A monitoring round takes no undo point of its own: it gets one before it moves a cable off an outlet.
     let undoTaken = !(opts && opts.silent);
 
-    // A MAC-based cable «switch port ↔ endpoint» whose port runs through patch panels to a wall outlet goes
-    // to the outlet. `_viaPort` keeps the switch port each rewritten pair was learned on, for the apply step.
+    // A cable «switch port ↔ endpoint» deduced from a MAC or announced over LLDP/CDP, on a port that serves a wall
+    // outlet, goes to the outlet. `_viaPort` keeps the switch port each rewritten pair was learned on, for the apply step.
+    // An announcement is left as it is when the drawn run already ends on that device (`_joinedByPassiveRun`, below).
     const _viaPort = new Map();
     const addCandidate = (srcPort, dstPort, conf, proto) => {
-        if(proto === 'MAC' || proto === 'ARP-MAC' || proto === 'MAC+ARP'){
+        const announced = /^(LLDP|CDP)/.test(String(proto || ''));
+        if(announced || proto === 'MAC' || proto === 'ARP-MAC' || proto === 'MAC+ARP'){
             for(const [swPid, epPid] of [[srcPort, dstPort], [dstPort, srcPort]]){
                 const ep = getNodeByPortId(epPid), sw = getNodeByPortId(swPid);
                 if(!ep || !sw || _isLeafEndpoint(sw.type, sw)) continue;
+                // A switch or a router that announces itself keeps its direct cable.
+                if(announced && (!_isLeafEndpoint(ep.type, ep) || _joinedByPassiveRun(swPid, epPid))) continue;
                 const verdict = _outletForPort(swPid);
                 const wp = verdict.outlet;
                 if(verdict.conflict && _isLeafEndpoint(ep.type, ep)){ diag.endpointReasons['outlet-conflict'] = (diag.endpointReasons['outlet-conflict'] || 0) + 1; return false; }
@@ -1249,7 +1273,8 @@ async function _autoDiscoverLinks(nodeIds, opts){
                 // Only an ENDPOINT can be what is plugged into the outlet. A server or another switch seen there gets no
                 // cable from its MAC: the switch port already has one, to the run.
                 if(!_isLeafEndpoint(ep.type, ep)){ diag.endpointReasons['port-trunk'] = (diag.endpointReasons['port-trunk'] || 0) + 1; return false; }
-                _viaPort.set(_pairSig(wp, epPid), { swPid, epPid });
+                const key = _pairSig(wp, epPid);
+                _viaPort.set(key, { swPid, epPid, announced: announced || !!_viaPort.get(key)?.announced });
                 return _cset.add(wp, epPid, conf, 'MAC-WALLPORT');
             }
         }
@@ -1955,17 +1980,31 @@ async function _autoDiscoverLinks(nodeIds, opts){
 
         const existing = existingByPair[pairKey] || null;
 
+        // La porta arriva gia' a quel dispositivo attraverso soli passivi (switch → patch panel → presa → AP): il tracciato E' il collegamento, e un
+        // cavo diretto accanto lo contraddirebbe. Quello diretto DEDOTTO lasciato da un giro prima si toglie; uno scritto a mano resta.
+        if(_joinedByPassiveRun(cand.src, cand.dst)){
+            if(existing && existing.autoLinked && existing.protocol !== 'FDB-SEGMENT' && _linkHasPair(existing, cand.src, cand.dst)){
+                store.state.links = store.state.links.filter(l => l !== existing);
+                _invalidateIdx();
+                delete existingByPair[pairKey];
+                prunedEndpointLinks++;
+                console.log(`[AutoLink] gia' collegati da un tracciato passivo: tolto il cavo diretto ${existing.src} <-> ${existing.dst} (${existing.protocol})`);
+            }
+            continue;
+        }
+
         // Un endpoint a una porta ha UN cavo: se la sua porta ne ha gia' uno che la FDB non puo' scalzare (scritto a mano, LLDP/CDP, o una deduzione
         // piu' specifica) questo cavo dedotto non nasce — era il «collegato a due porte» (lib/endpoint-cable.js).
         const _epPid = isInferredEndpointLink({ autoLinked:true, protocol:cand.protocol }) ? _endpointPidOf(cand) : '';
-        if(_epPid && candidateOnEndpoint(cand.protocol, store.state.links.filter(l => l !== existing && _linkTouchesPort(l, _epPid))) === 'skip'){
+        const via = _viaPort.get(pairKey);
+        const direct = via ? store.state.links.filter(l => l.autoLinked && l.protocol !== 'FDB-SEGMENT' && _linkHasPair(l, via.swPid, via.epPid)) : [];
+        if(_epPid && candidateOnEndpoint(cand.protocol, store.state.links.filter(l => l !== existing && !direct.includes(l) && _linkTouchesPort(l, _epPid))) === 'skip'){
             diag.endpointReasons['already-cabled'] = (diag.endpointReasons['already-cabled'] || 0) + 1;
             continue;
         }
 
-        const via = _viaPort.get(pairKey);
         if(via){
-            const at = _outletAttachment(via.swPid, via.epPid);
+            const at = _outletAttachment(via.swPid, via.epPid, via.announced);
             const stood = _outletCableOf(via.epPid);
             if(!undoTaken && !at.blocked && stood && stood.wp !== at.pid){ pushHistory(); undoTaken = true; }
             if(at.blocked){
@@ -1977,7 +2016,7 @@ async function _autoDiscoverLinks(nodeIds, opts){
             const wp = cand.src === via.epPid ? cand.dst : cand.src;
             const before = store.state.links.filter(l => isInferredEndpointLink(l) && l.protocol !== 'FDB-SEGMENT' && _linkTouchesPort(l, via.epPid)
                 && _linkAdjacentPorts(l, via.epPid).some(o => { const n = getNodeByPortId(o); return o !== wp && !!n && !_isLeafEndpoint(n.type, n); }));
-            const gone = [...at.displaced, ...before];
+            const gone = [...new Set([...at.displaced, ...before, ...direct])];
             if(gone.length){
                 store.state.links = store.state.links.filter(l => !gone.includes(l));
                 _invalidateIdx();
