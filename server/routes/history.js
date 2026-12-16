@@ -40,7 +40,7 @@ const _label  = (l) => String(l || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0
 // bucket nuovo che non arriva qui fa rosso invece di sparire.
 const COUNT_KEYS = [
   'consistent', 'portUnverified', 'stateDrift', 'macOrphan', 'undocumented', 'undocumentedEndpoint',
-  'ghostCable', 'shutCable', 'ipChanged', 'unverified', 'identityDrift', 'identityFirmware', 'ifHealth', 'sensorHealth', 'sensorWarn', 'neighborLost',
+  'ghostCable', 'shutCable', 'ipChanged', 'unverified', 'identityDrift', 'identityFirmware', 'ifHealth', 'sensorHealth', 'sensorWarn', 'neighborLost', 'outletMoved',
 ];
 
 function _projectExists(id) { return !!loadProject(id); }

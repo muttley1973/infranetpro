@@ -32,7 +32,7 @@ import { adoptIdentityFromRead } from '../lib/identity-reconcile.js';   // «Ado
 import { radioLabelForPid } from '../lib/radio.js';   // il nome di una radio sta sul modello, non nel pid
 import { ensureNodeRackVisible, focusNode, selectAndFocusNode } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { trace } from './app-pointer.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
-import { reconcileMiscabling } from './app-autolink.js';   // Proof-State: miscablaggio per-porta (l.miscabled) dai neighbor cache
+import { reconcileMiscabling, _outletDriftRows, _applyOutletMove } from './app-autolink.js';   // Proof-State: miscablaggio per-porta (l.miscabled) dai neighbor cache
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: pannello Drift (template dinamico) via event delegation
 import { aiExplainDrift } from './app-ai.js';   // ASSE B: bottone «Spiega» del Drift (delegato qui, definito in app-ai)
 import { hasSnmpTarget } from '../lib/snmp-target.js';   // «si interroga con SNMP?»: la definizione sta in un posto solo
@@ -210,6 +210,7 @@ export function _driftComputeFromDoc(docSnap, opts){
     try{ snmpSnap.ifHealth = healthDriftInput(state.nodes); }catch(_){ snmpSnap.ifHealth = []; }
     try{ snmpSnap.sensorHealth = healthSensorDriftInput(state.nodes); }catch(_){ snmpSnap.sensorHealth = []; }
     try{ snmpSnap.neighborLost = neighborDriftInput(state.nodes); }catch(_){ snmpSnap.neighborLost = []; }
+    try{ snmpSnap.outletMoved = _outletDriftRows(); }catch(e){ console.warn('[verify] outlet rows:', e && e.message); snmpSnap.outletMoved = []; }
     _lastSnmpSnap = snmpSnap;   // la presenza delle VM legge gli stessi segnali di vicinato, senza ricostruirli
     if(!Array.isArray(state.driftIgnores)) state.driftIgnores = [];
     store._driftReport = win.buildDriftReport(snmpSnap, docSnap, state.driftIgnores, {
@@ -537,13 +538,13 @@ function _persistPresence(){
 function _driftAllRows(){
     const rep = store._driftReport;
     if(!rep) return [];
-    return [].concat(rep.stateDrift, rep.macOrphan, rep.undocumented, rep.ghostCable, rep.shutCable || [], rep.ipChanged || [], rep.unverified || [], rep.identityDrift || [], rep.ifHealth || [], rep.sensorHealth || [], rep.sensorWarn || [], rep.neighborLost || []);
+    return [].concat(rep.stateDrift, rep.macOrphan, rep.undocumented, rep.ghostCable, rep.shutCable || [], rep.ipChanged || [], rep.unverified || [], rep.identityDrift || [], rep.ifHealth || [], rep.sensorHealth || [], rep.sensorWarn || [], rep.neighborLost || [], rep.outletMoved || []);
 }
 function _driftFindRow(key){ return _driftAllRows().find(r => r.key === key) || null; }
 function _driftDropRow(key){
     const rep = store._driftReport;
     if(!rep) return;
-    for(const cat of ['stateDrift','macOrphan','undocumented','ghostCable','shutCable','ipChanged','unverified','identityDrift','ifHealth','sensorHealth','sensorWarn','neighborLost']){
+    for(const cat of ['stateDrift','macOrphan','undocumented','ghostCable','shutCable','ipChanged','unverified','identityDrift','ifHealth','sensorHealth','sensorWarn','neighborLost','outletMoved']){
         if(!Array.isArray(rep[cat])) continue;
         rep[cat] = rep[cat].filter(r => r.key !== key);
         if(cat === 'undocumented'){
@@ -624,6 +625,20 @@ function driftApplyIpChange(key){
     if(typeof logAudit === 'function') logAudit('drift-ipchange', { target: row.label || n.name || n.id, summary: `${oldIp || '?'} → ${row.newIp}` });
     markDirty(); renderAll();
     _driftDropRow(key);
+    _renderDriftReport();
+}
+// «Apply» on a moved endpoint: the drawn cable goes where the device is now. It stays the person's cable.
+function driftApplyOutlet(key){
+    const rows = (store._driftReport && store._driftReport.outletMoved) || [];
+    const row = rows.find(r => r.key === key);
+    if(!row || row.kind !== 'moved') return;
+    const done = _applyOutletMove(row, rows, () => pushHistory());
+    if(!done.ok){ showAlert(t(done.reason === 'occupied' ? 'drift.outletOccupied' : 'drift.outletStale')); return; }
+    for(const r of done.moved){
+        if(typeof logAudit === 'function') logAudit('outlet-move', { target: r.label, summary: `${r.fromName} → ${r.toName || r.swName}` });
+    }
+    markDirty(); renderAll();
+    for(const r of done.moved) _driftDropRow(r.key);
     _renderDriftReport();
 }
 // Adotta l'identità hardware rilevata: allinea i campi DICHIARATI (serial/model/
@@ -731,6 +746,7 @@ const _DRIFT_CATS = [
     { k:'stateDrift',   tk:'drift.catStateDrift',   i:'fa-triangle-exclamation', c:'#d29922' },
     { k:'identityDrift',tk:'drift.catIdentity',     i:'fa-fingerprint',          c:'#db61a2' },
     { k:'ipChanged',    tk:'drift.catIpChanged',    i:'fa-right-left',           c:'#39c5ff' },
+    { k:'outletMoved',  tk:'drift.catOutletMoved',  i:'fa-plug-circle-exclamation', c:'#d29922' },
     { k:'macOrphan',    tk:'drift.catMacOrphan',    i:'fa-ghost',                c:'#8b949e' },
     { k:'unverified',   tk:'drift.catUnverified',   i:'fa-plug-circle-xmark',    c:'#6e7681' },
     { k:'undocumented', tk:'drift.catUndocumented', i:'fa-circle-question',      c:'#58a6ff' },
@@ -832,6 +848,15 @@ export function _driftRowHtml(cat, r){
         main = `<span class="drift-row-main">${esc(r.label || r.mac)}</span><span class="drift-row-sub">${esc(r.mac)} · <s>${esc(r.oldIp)}</s> → <b>${esc(r.newIp)}</b></span>${manualTag}`;
         const upBtn = `<button class="drift-act apply" data-act="drift-apply-ip" data-key="${esc(r.key)}" data-tip="${t('drift.tipUpdateIp')}"><i class="fas fa-arrows-rotate"></i></button>`;
         actions = `${upBtn}${ignBtn}${invBtn}`;
+    } else if(cat === 'outletMoved'){
+        const who = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${esc(r.nodeMac)} · `;
+        if(r.kind === 'conflict') main = `${who}${t('drift.outletConflictSub', { sw: esc(r.swName), described: `<b>${esc(r.describedName)}</b>`, drawn: `<b>${esc(r.drawnName)}</b>` })}</span>`;
+        else if(r.toPid) main = `${who}${t('drift.outletMovedSub', { to: `<b>${esc(r.toName)}</b>`, sw: esc(r.swName), from: `<b>${esc(r.fromName)}</b>` })}</span>`;
+        else main = `${who}${t('drift.outletPortSub', { sw: `<b>${esc(r.swName)}</b>`, from: `<b>${esc(r.fromName)}</b>` })}</span>`;
+        const moveBtn = r.kind === 'moved'
+            ? `<button class="drift-act apply" data-act="drift-apply-outlet" data-key="${esc(r.key)}" data-tip="${t('drift.tipApplyOutlet')}"><i class="fas fa-arrows-rotate"></i></button>`
+            : '';
+        actions = `${moveBtn}${ignBtn}${invBtn}`;
     } else if(cat === 'unverified'){
         const ipStr = r.ip ? ` · ${esc(r.ip)}` : '';
         // Sfumatura debole (opt-in): lease rilasciato → sotto-testo "probabilmente scollegato".
@@ -1143,6 +1168,7 @@ registerClickActions({
     'drift-ignore':      (el) => driftIgnore(el.dataset.key),
     'drift-apply-doc':   (el) => driftApplyDoc(el.dataset.key),
     'drift-apply-ip':    (el) => driftApplyIpChange(el.dataset.key),
+    'drift-apply-outlet': (el) => driftApplyOutlet(el.dataset.key),
     'drift-apply-identity': (el) => driftApplyIdentity(el.dataset.key),
     'drift-scan-net':    (el) => _driftScanNetwork(el.dataset.cidr),
     'drift-explain':     (el) => aiExplainDrift(el.dataset.cat, el.dataset.key),   // «Spiega» con l'assistente AI

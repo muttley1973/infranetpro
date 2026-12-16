@@ -11,10 +11,11 @@ import { uid } from './app-util.js';
 import { fillFromRead } from '../lib/field-provenance.js';   // la regola: chi scrive per conto di una lettura ne registra la provenienza
 import { answeredByHaPartner } from '../lib/ha-failover.js';   // la lettura fatta a un indirizzo di cluster e' di un'ALTRA unita'? Allora non e' di questo nodo
 import { dropMaterialized } from '../lib/neighbor-type.js';   // i vicini da cui il Sync ha appena creato il nodo non restano «non agganciati» nel riepilogo
-import { nodeById, markDirty, getNodeByPortId, getPortNodeId, renderCables, _showToast, _invalidateIdx, _linksForPort, canAddConnection, _createLinkRecord, _validateWallPortConnection } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { nodeById, markDirty, getNodeByPortId, getPortNodeId, renderCables, _showToast, _invalidateIdx, _createLinkRecord, pushHistory, logAudit, getNodeDisplayName, getWallPortLabel } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
-import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
-import { _findPortByIfName } from './app-topology-discover.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { TYPES, isPatchLike } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
+import { _findPortByIfName } from './app-topology-discover.js';
+import { portNumLabel } from './app-ports.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { applyPollResult, postSnmpRead } from './app-snmp.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { _vlansToRangeStr } from './app-vlan-autopoll.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { materializeTopologyNodes } from './app-topology-rebuild.js';   // materializza i nodi mancanti (gateway annunciato + switch inferito) col poll già raccolto
@@ -25,7 +26,10 @@ import { pairSig, supersededNeighborLinks } from '../lib/correlate.js';   // Lay
 import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione MAC (stessa del resto del motore)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
-import { endpointAttachDecision } from '../lib/endpoint-attach.js';
+import { endpointAttachDecision, walkRun, outletBehind, outletVerdict, outletFinding } from '../lib/endpoint-attach.js';
+import { portDescription, parsePortDescription, jackKey, documentJacks } from '../lib/port-descriptions.js';
+import { persistAuditEntries } from './app-history.js';
+import { _linkTouchesPort, _linkAdjacentPorts } from '../lib/link-model.js';
 import { candidateOnEndpoint, settleEndpointCables, isInferredEndpointLink } from '../lib/endpoint-cable.js';   // un endpoint a UNA porta ha UN cavo (pura)   // Layer 4: cosa fare di un endpoint foglia (pura, bundle-only)
 import { hasSnmpTarget, snmpTargetHost } from '../lib/snmp-target.js';   // «si interroga con SNMP?» e «a quale indirizzo?»: la definizione sta in un posto solo
 // ============================================================
@@ -365,9 +369,277 @@ function _isTransitPort(swPid, swId){
         const otherNid = getPortNodeId(otherPid);
         if(!otherNid || otherNid === swId) continue;
         const otherNode = nodeById(otherNid);
-        if(otherNode && !_isLeafEndpoint(otherNode.type, otherNode)) return true;
+        // A run of passive elements down to a wall outlet is the outlet's own wiring, not transit. A run that stops
+        // at the panel still is, unless the port description names the outlet.
+        if(otherNode && !_isLeafEndpoint(otherNode.type, otherNode)){
+            const run = walkRun(swPid, _runGraph());
+            return run.blocked || !(run.outlets.length === 1 || _describedOutlet(swPid));
+        }
     }
     return false;
+}
+
+// The cabling as a graph for `walkRun`. A cable this Sync drew from a port description (`PORT-DESC`) is left out
+// unless asked for: it repeats the description, and must not pass for the person's drawing.
+function _runGraph({ described = false } = {}){
+    return {
+        linksOf: p => store.state.links.filter(l => _linkTouchesPort(l, p) && (described || !_isDescribedRun(l))),
+        adjacent: _linkAdjacentPorts,
+        nodeOf: getNodeByPortId,
+        isOutlet: n => n.type === 'wallport',
+        isPassThrough: n => !!TYPES[n.type]?.isPassive && TYPES[n.type]?.passThrough === 'port',
+        isLeaf: n => _isLeafEndpoint(n.type, n),
+    };
+}
+function _isDescribedRun(l){ return !!l.autoLinked && l.protocol === 'PORT-DESC'; }
+
+function _documentedJacks(){
+    return documentJacks(store.state.nodes, {
+        outletLabel: getWallPortLabel,
+        nodeName: getNodeDisplayName,
+        isPanel: isPatchLike,
+        portCount: n => (n.ports !== undefined) ? n.ports : (TYPES[n.type]?.ports || 0),
+        isHidden: pid => !!(store.state.ports[pid] || {}).hidden,
+        portLabel: portNumLabel,
+    });
+}
+
+// The outlet the DESCRIPTION of a switch port names (`WA-02 | free text`), or ''. A patch panel port named there is
+// followed down the drawn wall run. Exactly one match, or nothing: the program compares names, it does not guess.
+function _describedOutlet(swPid){
+    const text = portDescription(store.state.ports[swPid]).text;
+    if(!text) return '';
+    const parsed = parsePortDescription(text, { separator: store.state.portDescSeparator });
+    if(!parsed.inFormat) return '';
+    const key = jackKey(parsed.jack);
+    const hits = _documentedJacks().filter(j => jackKey(j.label) === key);
+    if(hits.length !== 1) return '';
+    const pid = hits[0].pid;
+    if(getNodeByPortId(pid)?.type === 'wallport') return pid;
+    // From a panel port only the WALL side counts: the patch cord on it goes to a switch.
+    const g = _runGraph();
+    const passes = p => { const n = getNodeByPortId(p); return !!n && g.isPassThrough(n); };
+    return outletBehind(pid, { ...g, adjacent: (l, p) => _linkAdjacentPorts(l, p).filter(o => p !== pid || passes(o)) });
+}
+
+// Which outlet a switch port serves: description first, checked against the drawing.
+function _outletForPort(swPid){
+    const described = _describedOutlet(swPid);
+    const feeding = described ? walkRun(described, _runGraph()).ends : [];
+    return outletVerdict(swPid, outletBehind(swPid, _runGraph()), described, feeding);
+}
+
+/**
+ * Where the cable of an endpoint learned on `swPid` goes: the outlet that port serves, or the port itself.
+ * An outlet takes one device. The one already there gives way only if its cable was inferred from a MAC and
+ * the tables now show it on another port (`displaced`); otherwise the outlet is taken (`blocked`). It is
+ * also `blocked` when the port learns a second documented device, unless this one is the phone that carries it:
+ * the tables do not say which of the two is in the outlet. `conflict`: description and drawing disagree.
+ * @returns {{pid: string, outlet: boolean, blocked: boolean, conflict: boolean, displaced: object[]}}
+ */
+function _outletAttachment(swPid, epPid){
+    const verdict = _outletForPort(swPid);
+    const no = { pid:'', outlet:true, blocked:true, conflict:false, displaced:[] };
+    if(verdict.conflict) return { ...no, conflict:true };
+    const wp = verdict.outlet;
+    if(!wp) return { pid:swPid, outlet:false, blocked:false, conflict:false, displaced:[] };
+    const ep = getNodeByPortId(epPid);
+    const rivals = _endpointsOnPort(swPid).filter(n => n.id !== ep?.id);
+    if(rivals.length && !(TYPES[ep?.type]?.passThrough && !rivals.some(n => TYPES[n.type]?.passThrough))) return no;
+    const swId = getPortNodeId(swPid);
+    const displaced = [];
+    for(const l of store.state.links){
+        if(!_linkTouchesPort(l, wp)) continue;
+        for(const other of _linkAdjacentPorts(l, wp)){
+            if(other === epPid) continue;
+            const n = getNodeByPortId(other);
+            if(!n || _runGraph().isPassThrough(n) || n.id === swId) continue;
+            if(!_isLeafEndpoint(n.type, n)) return no;   // another active device sits on that outlet
+            const inferred = isInferredEndpointLink(l) && l.protocol !== 'FDB-SEGMENT';
+            const seen = inferred ? _resolveEndpointSwitchPort(n) : null;
+            if(!(seen && seen.ok && seen.swPid !== swPid)) return no;
+            displaced.push(l);
+        }
+    }
+    return { pid:wp, outlet:true, blocked:false, conflict:false, displaced };
+}
+
+// The description names an outlet whose run nobody drew: without a cable port → outlet the device on it would hang
+// from nothing. Drawn only on a free port and a free outlet, as inferred, and dropped by `_dropStaleDescribedRuns`.
+function _addDescribedRun(swPid, wp, confidence){
+    if(!wp || _describedOutlet(swPid) !== wp) return null;
+    const g = _runGraph({ described:true });
+    if(walkRun(wp, g).ends.length) return null;
+    const busy = store.state.links.some(l => _linkTouchesPort(l, swPid) && !isInferredEndpointLink(l));
+    if(busy) return null;
+    const rec = _createLinkRecord(swPid, wp, { autoLinked:true, confidence, protocol:'PORT-DESC' });
+    store.state.links.push(rec);
+    _invalidateIdx();
+    return rec;
+}
+
+// A run drawn from a description lives as long as the description names that outlet and nothing else says how the
+// port or the outlet is wired.
+function _dropStaleDescribedRuns(){
+    const stale = store.state.links.filter(l => {
+        if(!_isDescribedRun(l)) return false;
+        const [sw, wp] = getNodeByPortId(l.src)?.type === 'wallport' ? [l.dst, l.src] : [l.src, l.dst];
+        if(_describedOutlet(sw) !== wp) return true;
+        const others = store.state.links.filter(o => o !== l && !_isDescribedRun(o));
+        const wired = pid => others.some(o => _linkTouchesPort(o, pid) && _linkAdjacentPorts(o, pid).some(x => { const n = getNodeByPortId(x); return !!n && !_isLeafEndpoint(n.type, n); }));
+        return wired(sw) || wired(wp);
+    });
+    if(stale.length){
+        store.state.links = store.state.links.filter(l => !stale.includes(l));
+        _invalidateIdx();
+    }
+    return stale.length;
+}
+
+// The cable of an endpoint that ends on a wall outlet.
+function _outletCableOf(epPid){
+    for(const l of store.state.links){
+        if(!_linkTouchesPort(l, epPid)) continue;
+        const wp = _linkAdjacentPorts(l, epPid).find(o => getNodeByPortId(o)?.type === 'wallport');
+        if(wp) return { link:l, wp };
+    }
+    return null;
+}
+
+function _outletName(pid){ const n = getNodeByPortId(pid); return n ? (getWallPortLabel(n) || getNodeDisplayName(n)) : ''; }
+function _switchPortName(swPid){
+    const n = getNodeByPortId(swPid);
+    const ifName = (store.state.ports[swPid] || {}).ifName || `P${portNumLabel(swPid)}`;
+    return `${n ? (getNodeDisplayName(n) || n.id) : ''} · ${ifName}`;
+}
+
+/**
+ * Every documented endpoint the tables place on a port without doubt, and what that says about its outlet:
+ * `finding` null = it is where the drawing has it. Reads only the session FDB cache.
+ */
+export function _outletFindings(){
+    const out = [];
+    for(const node of store.state.nodes){
+        if(!_isLeafEndpoint(node.type, node) || !_normMacKey(node.mac)) continue;
+        const res = _resolveEndpointSwitchPort(node);
+        if(!res.ok || res.confidence < 0.8) continue;
+        const epPid = `${node.id}-1`;
+        const cable = _outletCableOf(epPid);
+        const verdict = _outletForPort(res.swPid);
+        let fed = [];
+        if(cable){
+            fed = walkRun(cable.wp, _runGraph({ described:true })).ends;
+            for(const [pid, pi] of Object.entries(store.state.ports)){
+                if((pi.desc || pi.alias) && _describedOutlet(pid) === cable.wp) fed.push(pid);
+            }
+        }
+        const finding = outletFinding({ current: cable ? cable.wp : '', fed, swPid: res.swPid, verdict });
+        out.push({ node, res, cable, verdict, finding });
+    }
+    return out;
+}
+
+// The findings as rows of the Verify report (lib/drift-report.js, `outletMoved`).
+export function _outletDriftRows(){
+    return _outletFindings().filter(f => f.finding).map(({ node, res, cable, verdict, finding }) => {
+        const conflict = finding.kind === 'conflict';
+        const to = conflict ? '' : finding.to;
+        return {
+            kind: finding.kind, nodeId: node.id, label: getNodeDisplayName(node) || node.id, nodeMac: node.mac,
+            linkId: cable ? cable.link.id : '', fromPid: cable ? cable.wp : '', fromName: cable ? _outletName(cable.wp) : '',
+            toPid: to, toName: to ? _outletName(to) : '', swPid: res.swPid, swName: _switchPortName(res.swPid),
+            describedName: conflict ? _outletName(verdict.conflict.described) : '',
+            drawnName: conflict ? (verdict.conflict.drawn ? _outletName(verdict.conflict.drawn) : verdict.conflict.feeding.map(_switchPortName).join(', ')) : '',
+        };
+    });
+}
+
+// Move one end of a cable, keeping everything else the person wrote on it.
+function _repointLink(l, fromPid, toPid){
+    if(l.src === fromPid) l.src = toPid;
+    if(l.dst === fromPid) l.dst = toPid;
+    for(const s of (Array.isArray(l.segments) ? l.segments : [])){
+        if(s.from === fromPid) s.from = toPid;
+        if(s.to === fromPid) s.to = toPid;
+    }
+}
+
+/**
+ * «Apply» on a moved row: the drawn cable goes where the endpoint is now. Changes nothing when the place is
+ * taken, unless the device there has a row the other way round — then the two swap.
+ * `beforeChange` is called once, before the first write (the undo point).
+ * @returns {{ok: true, moved: object[]} | {ok: false, reason: 'stale'|'occupied'}}
+ */
+export function _applyOutletMove(row, rows, beforeChange){
+    const target = row.toPid || row.swPid;
+    const cableOf = r => store.state.links.find(l => l.id === r.linkId && _linkTouchesPort(l, r.fromPid));
+    const link = cableOf(row);
+    if(!link || !target) return { ok:false, reason:'stale' };
+    const epPid = `${row.nodeId}-1`;
+    const g = _runGraph();
+    const inTheWay = store.state.links.filter(l => l !== link && _linkTouchesPort(l, target) && !_isDescribedRun(l)
+        && _linkAdjacentPorts(l, target).some(o => {
+            const n = getNodeByPortId(o);
+            if(!n || o === epPid) return false;
+            return row.toPid ? (!g.isPassThrough(n) && o !== row.swPid) : true;
+        }));
+    let swap = null;
+    if(inTheWay.length){
+        swap = inTheWay.length === 1 && (rows || []).find(r => r !== row && r.kind === 'moved' && r.linkId === inTheWay[0].id && r.toPid === row.fromPid);
+        if(!swap || !cableOf(swap)) return { ok:false, reason:'occupied' };
+    }
+    beforeChange();
+    const other = swap ? cableOf(swap) : null;
+    _repointLink(link, row.fromPid, target);
+    if(other) _repointLink(other, swap.fromPid, row.fromPid);
+    _invalidateIdx();
+    for(const r of [row, swap]){
+        if(r && r.toPid) _addDescribedRun(r.swPid, r.toPid, 0.85);
+    }
+    return { ok:true, moved: swap ? [row, swap] : [row] };
+}
+
+// The History lines of a Sync: what moved by itself, what was seen somewhere else than drawn, what came back.
+// A line is written once: the journal itself remembers the last thing said about each device.
+function _recordOutletHistory(outletBefore){
+    const written = [];
+    const lastOf = target => [...(store.state.auditLog || [])].reverse().find(e => e.target === target && String(e.action).startsWith('outlet-'));
+    const say = (action, target, summary) => {
+        const last = lastOf(target);
+        if(last && last.action === action && last.summary === summary) return;
+        written.push(logAudit(action, { target, summary }));
+    };
+    for(const { node, res, cable, finding } of _outletFindings()){
+        const target = getNodeDisplayName(node) || node.id;
+        const before = outletBefore.get(node.id);
+        const where = _switchPortName(res.swPid);
+        if(finding){
+            const conflict = finding.kind === 'conflict';
+            const seen = !conflict && finding.to ? _outletName(finding.to) : where;
+            say('outlet-seen', target, conflict ? t('audit.outletConflict', { sw: where })
+                : t('audit.outletSeen', { seen, drawn: _outletName(cable.wp) }));
+        } else if(before && cable && before !== cable.wp){
+            say('outlet-move', target, `${_outletName(before)} → ${_outletName(cable.wp)} (${where})`);
+        } else if(before && !cable){
+            const now = store.state.links.find(l => _linkTouchesPort(l, `${node.id}-1`));
+            if(now && now.autoLinked) say('outlet-move', target, `${_outletName(before)} → ${where}`);
+        } else if(cable && lastOf(target)?.action === 'outlet-seen'){
+            say('outlet-back', target, t('audit.outletBack', { outlet: _outletName(cable.wp) }));
+        }
+    }
+    persistAuditEntries(written);
+}
+
+// The documented endpoints whose MAC the switch learns on this port.
+function _endpointsOnPort(swPid){
+    const swId = getPortNodeId(swPid);
+    const onPort = new Map();   // ifName → is it this port?
+    const macs = new Set();
+    for(const [mm, ifName] of Object.entries(store._topoFdbCache[swId] || {})){
+        if(!onPort.has(ifName)) onPort.set(ifName, _findPortByIfName(swId, ifName) === swPid);
+        if(onPort.get(ifName)) macs.add(_normMacKey(mm));
+    }
+    return store.state.nodes.filter(n => _isLeafEndpoint(n.type, n) && macs.has(_normMacKey(n.mac)));
 }
 
 // L2L3-M3 (audit 2026-07-21): risolve le trunkVlans dell'aggregatore GIUSTO per la
@@ -490,31 +762,6 @@ function _resolveEndpointSwitchPort(node){
     return { ok:true, swId:best.swId, ifName:best.ifName, swPid:best.swPid, confidence:conf };
 }
 
-function _findWallPortBehindInfrastructurePort(infraPid, epPid){
-    const visited = new Set([infraPid]);
-    const queue = [infraPid];
-    while(queue.length){
-        const curr = queue.shift();
-        for(const l of _linksForPort(curr)){
-            for(const other of _linkAdjacentPorts(l, curr)){
-                if(!other || visited.has(other)) continue;
-                visited.add(other);
-                const n = getNodeByPortId(other);
-                if(!n) continue;
-                if(n.type === 'wallport'){
-                    const chk = epPid ? _validateWallPortConnection(other, epPid) : {ok:true};
-                    if(chk.ok && canAddConnection(other)) return other;
-                    continue;
-                }
-                if(TYPES[n.type]?.isPassive && !_isLeafEndpoint(n.type, n)){
-                    queue.push(other);
-                }
-            }
-        }
-    }
-    return '';
-}
-
 /**
  * Tenta di collegare automaticamente un endpoint alla porta-switch corretta.
  * - Rispetta i link MANUALI: se l'endpoint ne ha già uno, non fa nulla.
@@ -534,8 +781,20 @@ export function _autoLinkEndpoint(nodeId){
     if(existing && !existing.autoLinked) return { ok:false, reason:'manual-link' };
     const res = _resolveEndpointSwitchPort(node);
     if(!res.ok) return res;
-    const wallPid = _findWallPortBehindInfrastructurePort(res.swPid, epPid);
-    const attachPid = wallPid || res.swPid;
+    const at = _outletAttachment(res.swPid, epPid);
+    if(at.blocked) return { ok:false, reason: at.conflict ? 'outlet-conflict' : 'outlet-occupied', swId:res.swId, ifName:res.ifName };
+    if(at.displaced.length){
+        store.state.links = store.state.links.filter(l => !at.displaced.includes(l));
+        _invalidateIdx();
+    }
+    const wallPid = at.outlet ? at.pid : '';
+    const attachPid = at.pid;
+    const stood = _outletCableOf(epPid);
+    if(stood && stood.wp !== attachPid){
+        const target = getNodeDisplayName(node) || node.id;
+        persistAuditEntries([logAudit('outlet-move', { target, summary: `${_outletName(stood.wp)} → ${wallPid ? _outletName(wallPid) : _switchPortName(res.swPid)}` })]);
+    }
+    if(wallPid) _addDescribedRun(res.swPid, wallPid, res.confidence);
     if(existing){
         existing.src = attachPid; existing.dst = epPid;
         existing.autoLinked = true; existing.confidence = res.confidence; existing.protocol = wallPid ? 'MAC-WALLPORT' : 'MAC';
@@ -716,6 +975,8 @@ async function _autoLinkEndpointUI(){
         'port-uplink':       t('msg.net.alPortUplink'),
         'port-not-found':    t('msg.net.alPortNotFound'),
         'manual-link':       t('msg.net.alManualLink'),
+        'outlet-occupied':   t('msg.net.alOutletOccupied'),
+        'outlet-conflict':   t('msg.net.alOutletConflict'),
         'tipo-non-endpoint': t('msg.net.alNotEndpoint'),
     }[r.reason] || t('msg.net.alFailed');
     _showToast(msg, r.reason==='manual-link' ? 'ok' : 'warn');
@@ -734,6 +995,8 @@ export function _autoLinkDiagText(diag){
             'port-trunk':'MAC dietro trunk/uplink',
             'port-not-found':'porta non risolta',
             'manual-link':'link manuale',
+            'outlet-occupied':'presa con piu dispositivi',
+            'outlet-conflict':'descrizione e disegno in disaccordo',
             'tipo-non-endpoint':'non endpoint'
         };
         const top = Object.entries(diag.endpointReasons)
@@ -803,7 +1066,7 @@ export function _autoLinkDiagText(diag){
  * @param {string[]|null} nodeIds — null = tutti i nodi SNMP del progetto
  * @returns {{ created: number, updated: number, lagGroups: number, protocols: Set<string>, pruned: number }}
  */
-async function _autoDiscoverLinks(nodeIds){
+async function _autoDiscoverLinks(nodeIds, opts){
     const CONF_LLDP = 0.97;
     const CONF_CDP  = 0.90;
     const CONF_MAC  = 0.72;   // sotto soglia: non auto-crea
@@ -961,7 +1224,37 @@ async function _autoDiscoverLinks(nodeIds){
     // Accumulatore puro in lib/correlate.js (dedup per coppia, miglior confidenza).
     const _cset = win.createCandidateSet();
     let historyAdded = 0;
-    const addCandidate = (srcPort, dstPort, conf, proto) => _cset.add(srcPort, dstPort, conf, proto);
+    // Runs drawn from a description that no longer holds go first; then where every outlet cable stands before the Sync.
+    const droppedRuns = _dropStaleDescribedRuns();
+    const outletBefore = new Map();
+    for(const n of store.state.nodes){
+        const c = _isLeafEndpoint(n.type, n) ? _outletCableOf(`${n.id}-1`) : null;
+        if(c) outletBefore.set(n.id, c.wp);
+    }
+    // A monitoring round takes no undo point of its own: it gets one before it moves a cable off an outlet.
+    let undoTaken = !(opts && opts.silent);
+
+    // A MAC-based cable «switch port ↔ endpoint» whose port runs through patch panels to a wall outlet goes
+    // to the outlet. `_viaPort` keeps the switch port each rewritten pair was learned on, for the apply step.
+    const _viaPort = new Map();
+    const addCandidate = (srcPort, dstPort, conf, proto) => {
+        if(proto === 'MAC' || proto === 'ARP-MAC' || proto === 'MAC+ARP'){
+            for(const [swPid, epPid] of [[srcPort, dstPort], [dstPort, srcPort]]){
+                const ep = getNodeByPortId(epPid), sw = getNodeByPortId(swPid);
+                if(!ep || !sw || _isLeafEndpoint(sw.type, sw)) continue;
+                const verdict = _outletForPort(swPid);
+                const wp = verdict.outlet;
+                if(verdict.conflict && _isLeafEndpoint(ep.type, ep)){ diag.endpointReasons['outlet-conflict'] = (diag.endpointReasons['outlet-conflict'] || 0) + 1; return false; }
+                if(!wp && !verdict.conflict) continue;
+                // Only an ENDPOINT can be what is plugged into the outlet. A server or another switch seen there gets no
+                // cable from its MAC: the switch port already has one, to the run.
+                if(!_isLeafEndpoint(ep.type, ep)){ diag.endpointReasons['port-trunk'] = (diag.endpointReasons['port-trunk'] || 0) + 1; return false; }
+                _viaPort.set(_pairSig(wp, epPid), { swPid, epPid });
+                return _cset.add(wp, epPid, conf, 'MAC-WALLPORT');
+            }
+        }
+        return _cset.add(srcPort, dstPort, conf, proto);
+    };
 
     // ---- Layer 1+2: LLDP/CDP + Layer 3: MAC FDB ------------------------------
     // Le /api/topology sono I/O di RETE: girano in PARALLELO a blocchi (come la
@@ -1329,7 +1622,7 @@ async function _autoDiscoverLinks(nodeIds){
     // Ora che store._topoFdbCache contiene la MAC-table di TUTTI gli switch interrogati,
     // collega gli endpoint il cui MAC compare in modo non ambiguo (vedi
     // _resolveEndpointSwitchPort: un solo switch, porta access, non uplink).
-    let prunedEndpointLinks = 0;
+    let prunedEndpointLinks = droppedRuns;
     for(const node of store.state.nodes){
         if(!_isLeafEndpoint(node.type, node)) continue; // endpoint foglia a porta singola (incl. UPS/PDU)
         if(!win._normMacKey(node.mac)) continue;
@@ -1670,6 +1963,30 @@ async function _autoDiscoverLinks(nodeIds){
             continue;
         }
 
+        const via = _viaPort.get(pairKey);
+        if(via){
+            const at = _outletAttachment(via.swPid, via.epPid);
+            const stood = _outletCableOf(via.epPid);
+            if(!undoTaken && !at.blocked && stood && stood.wp !== at.pid){ pushHistory(); undoTaken = true; }
+            if(at.blocked){
+                diag.endpointReasons['outlet-occupied'] = (diag.endpointReasons['outlet-occupied'] || 0) + 1;
+                continue;
+            }
+            // The endpoint's own previous position goes too. «One endpoint, one cable» below leaves phones alone (they have
+            // two by construction), so a phone that moved would keep its old outlet: its cable to the PC behind stays.
+            const wp = cand.src === via.epPid ? cand.dst : cand.src;
+            const before = store.state.links.filter(l => isInferredEndpointLink(l) && l.protocol !== 'FDB-SEGMENT' && _linkTouchesPort(l, via.epPid)
+                && _linkAdjacentPorts(l, via.epPid).some(o => { const n = getNodeByPortId(o); return o !== wp && !!n && !_isLeafEndpoint(n.type, n); }));
+            const gone = [...at.displaced, ...before];
+            if(gone.length){
+                store.state.links = store.state.links.filter(l => !gone.includes(l));
+                _invalidateIdx();
+                for(const l of gone){ delete existingByPair[_pairSig(l.src, l.dst)]; prunedEndpointLinks++; }
+            }
+            const run = _addDescribedRun(via.swPid, wp, cand.confidence);
+            if(run){ existingByPair[_pairSig(run.src, run.dst)] = run; created++; }
+        }
+
         if(existing){
             if(existing.autoLinked){
                 existing.src = cand.src;
@@ -1932,6 +2249,7 @@ async function _autoDiscoverLinks(nodeIds){
 
     if(created > 0 || updated > 0 || lagGroups > 0 || pruned > 0 || historyAdded > 0) markDirty();
     // Fine giro: le osservazioni raccolte durante la scansione non aspettano il Salva.
+    _recordOutletHistory(outletBefore);
     if(historyAdded > 0){ win.pruneDiscoveryHistory(_ensureDiscoveryHistory()); _persistObservations(); }
     if(created===0 && updated===0){
         if(diag.topoOk===0) diag.reasons.push(t('pnl.sys.diagNoTopoResp'));
@@ -1954,7 +2272,7 @@ expose({
     _recordDiscoveryObservation, _persistObservations, _nodeByMacMap,
     _refreshTopoFdbCache, _refreshSnmpPortInventory, _isTransitPort, _lagTrunkVlansForPortLag,
     _isInferredUplinkProto,
-    _resolveEndpointSwitchPort, _findWallPortBehindInfrastructurePort, _autoLinkEndpoint,
+    _resolveEndpointSwitchPort, _autoLinkEndpoint, _outletDriftRows, _applyOutletMove,
     _autoLinkWirelessAssoc,
     _autoLinkEndpointUI, _autoLinkDiagText, _autoDiscoverLinks, reconcileMiscabling,
     // pruneDiscoveryHistory / normalizeFdbVlan / DISCOVERY_HISTORY_MAX* → lib/discovery-history.js

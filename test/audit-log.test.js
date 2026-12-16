@@ -191,11 +191,11 @@ test('⚠️ la lista non disegna 10.000 righe: finestra + avviso di quante rest
 // fermava all'ultimo Salva mentre la timeline delle Verifiche andava avanti.
 
 test('RUN_ACTIONS: solo ciò che registra un giro; una modifica al documento NO', () => {
-  assert.deepEqual(RUN_ACTIONS, ['snmp-sync']);
+  assert.deepEqual(RUN_ACTIONS, ['snmp-sync', 'outlet-seen', 'outlet-back']);   // the two outlet lines are readings, not edits
   assert.equal(isRunAction('snmp-sync'), true);
   // Queste descrivono una modifica al documento: una riga «IP rinnovato» su disco con l'IP
   // nuovo mai salvato racconterebbe una cosa che il documento non dice.
-  for (const a of ['device-add', 'cable-add', 'drift-ipchange-auto', 'drift-apply', 'restore', '', undefined, null]) {
+  for (const a of ['device-add', 'cable-add', 'drift-ipchange-auto', 'drift-apply', 'outlet-move', 'restore', '', undefined, null]) {
     assert.equal(isRunAction(a), false, 'non e\' un giro: ' + String(a));
   }
 });

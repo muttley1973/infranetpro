@@ -693,6 +693,7 @@ function _aiDriftQuestion(cat, row){
     if(cat === 'stateDrift') return t('assistant.qDrift', { name });
     if(cat === 'identityDrift') return t('assistant.qIdentity', { name });
     if(cat === 'undocumented' || cat === 'undocumentedEndpoint') return t('assistant.qUndoc', { mac: r.mac || name, vlan });
+    if(cat === 'outletMoved') return t('assistant.qOutlet', { name });
     if(cat === 'ghostCable') return t('assistant.qGhost', { name });
     return t('assistant.qGeneric', { name });
 }

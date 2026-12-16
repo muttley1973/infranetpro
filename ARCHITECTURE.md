@@ -510,6 +510,17 @@ lib/                   Shared browser + test modules (the heart of the app)
                     segment» choice) counts as the person's own: the FDB does not overrule it  (pure)
                     (also) `quietEndpointIps` — the addresses worth pinging WHILE the switches are read: leaf endpoints with a MAC and an
                     address and no link on any of their ports (a radio link counts; a declared radio takes them out)
+                    (also) `walkRun` / `outletVerdict` / `outletFinding`: which outlet a port serves (its description,
+                    `presa | testo` of lib/port-descriptions.js, checked against the drawing: disagreement = `conflict`, nothing
+                    moves) and whether an endpoint is somewhere else than drawn (Verify bucket `outletMoved`, applied by
+                    `_applyOutletMove`; History actions `outlet-move` / `outlet-seen` / `outlet-back`, the last two saved at once
+                    because they are readings). A `PORT-DESC` cable is the run drawn from a description only: the walk ignores it
+                    (also) `outletBehind` — the one wall outlet behind a switch port, through patch panels only. Such a port is
+                    NOT transit (a trunk cable along the run, an active device on it, a media converter, no outlet or two
+                    outlets still are), and a MAC-born cable learned there goes to the outlet (`MAC-WALLPORT`), not to the
+                    switch port. An outlet takes one device: an inferred cable gives way only when the tables show its
+                    device on another port; a hand-drawn cable never does, and neither is drawn when the port learns two
+                    documented devices, except the phone that carries the other (reason `outlet-occupied`)
   endpoint-cable.js  A device with ONE port (camera, TV, printer, PC, AP…) has ONE cable. The Sync deduces an endpoint's cable from
                     the switches' MAC tables, and the pair-based dedup left two on the same port after a MOVE (the old, now false, cable
                     stayed) or with two readings of the same device («behind the unmanaged switch» — `FDB-SEGMENT` — and «its MAC is seen

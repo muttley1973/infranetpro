@@ -32,7 +32,7 @@ import { registerClickActions, registerChangeActions } from './app-delegation.js
 import { markDirty, getNodeDisplayName, getWallPortLabel } from './app.js';
 import { portNumLabel } from './app-ports.js';
 import { TYPES, isPatchLike } from './app-types.js';
-import { portDescriptionCensus } from '../lib/port-descriptions.js';
+import { portDescriptionCensus, documentJacks } from '../lib/port-descriptions.js';
 import { _spareBuildDevices } from './app-spare.js';
 
 let _report = null;   // ultimo censimento calcolato (per l'export)
@@ -75,24 +75,14 @@ function _separator() {
 
 // Le prese che il PROGETTO documenta, come nomi (la chiave la fa la lib: una sola definizione).
 function _knownJacks() {
-    const out = [];
-    for (const n of (store.state.nodes || [])) {
-        if (!n) continue;
-        if (n.type === 'wallport') {
-            const label = getWallPortLabel(n);
-            if (label) out.push({ label, where: getNodeDisplayName(n) || n.id });
-        } else if (isPatchLike(n)) {
-            const name = n.name || getNodeDisplayName(n);
-            if (!name) continue;
-            const count = (n.ports !== undefined) ? n.ports : ((TYPES[n.type] || {}).ports || 0);
-            for (let i = 1; i <= count; i++) {
-                const pid = n.id + '-' + i;
-                if ((store.state.ports[pid] || {}).hidden) continue;   // una porta nascosta non è una presa
-                out.push({ label: name + '-' + portNumLabel(pid), where: getNodeDisplayName(n) || name });
-            }
-        }
-    }
-    return out;
+    return documentJacks(store.state.nodes, {
+        outletLabel: getWallPortLabel,
+        nodeName: getNodeDisplayName,
+        isPanel: isPatchLike,
+        portCount: (n) => (n.ports !== undefined) ? n.ports : ((TYPES[n.type] || {}).ports || 0),
+        isHidden: (pid) => !!(store.state.ports[pid] || {}).hidden,
+        portLabel: portNumLabel,
+    });
 }
 
 function _compute() {

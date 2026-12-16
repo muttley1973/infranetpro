@@ -523,7 +523,7 @@ async function pollAllSNMP(opts){
     // Saltato in dataOnly (polling automatico): solo refresh dati, niente topologia.
     if(ok > 0 && !dataOnly){
         setActLbl(`<i class="fas fa-spinner fa-spin"></i> ${t('sync.progress.topology')}`);
-        const _ld = await win._autoDiscoverLinks(null);
+        const _ld = await win._autoDiscoverLinks(null, { silent: !!(opts && opts.silent) });
         _recordAutoLink(_ld);
         // I vicini LLDP/CDP appena letti dalla fase topologia → la memoria dei vicini (sidecar). Entrano solo gli apparati riletti in
         // QUESTO giro: una lettura non riuscita non e' un silenzio. Mai fatale.
