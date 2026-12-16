@@ -22,6 +22,7 @@ import { pickBestIp6, canonicalizeIpv6 } from '../lib/ipv6.js';   // ND discover
 import { collectWirelessClients, resolveClientAssoc } from '../lib/wifi-assoc.js';   // Layer 4c: associazioni wireless da FDB (L2) + vicini ARP/ND su radio (L3)
 import { radioPid, setRadioCount, apSsidList } from '../lib/radio.js';   // Layer 4c: pid/gestione radio + BSS serviti (import ESM → niente crescita del ponte win.*)
 import { pairSig, supersededNeighborLinks } from '../lib/correlate.js';   // Layer 4c: firma-coppia canonica (stesso formato di _pairSig usato per rejectedAutoLinks)
+import { farEnds } from '../lib/floor-tip.js';   // l'altro capo dei cavi, attraverso patch panel e prese (pura)
 import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione MAC (stessa del resto del motore)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
@@ -165,6 +166,24 @@ export function settleEndpointCablesNow(fresh){
     const r = settleEndpointCables(store.state.links, _endpointPidOf, { fresh });
     if(r.removed.length){ store.state.links = r.links; _invalidateIdx(); }
     return r.removed;
+}
+
+// Da `fromPid`, passando SOLO per elementi passivi che fanno proseguire il filo (patch panel, presa, cassetto), si arriva al nodo `nodeId`?
+// Il giro e' quello della scheda in planimetria (lib/floor-tip.js); si parte dai passivi accanto, cosi' un cavo DIRETTO non conta come tracciato.
+function _reachesThroughPassives(fromPid, nodeId){
+    const passes = n => !!(n && TYPES[n.type]?.isPassive && TYPES[n.type]?.passThrough === 'port');
+    const linksForPort = p => store.state.links.filter(l => _linkTouchesPort(l, p));
+    const firstHops = linksForPort(fromPid).flatMap(l => _linkAdjacentPorts(l, fromPid)).filter(p => passes(getNodeByPortId(p)));
+    return farEnds(firstHops, { linksForPort, adjacent: _linkAdjacentPorts, nodeOfPort: getNodeByPortId, isPassive: passes }, getPortNodeId(fromPid))
+        .some(e => e.node.id === nodeId);
+}
+
+// Le due porte di un candidato sono gia' unite da un tracciato disegnato? L'affermazione e' «questa porta di apparato arriva a quel dispositivo»,
+// quindi si parte dal capo di RETE (non dall'endpoint foglia): una porta switch senza tracciato resta libera di ricevere il suo cavo.
+function _joinedByPassiveRun(a, b){
+    const isLeaf = pid => { const n = getNodeByPortId(pid); return !!n && _isLeafEndpoint(n.type, n); };
+    const fromNetwork = [[a, b], [b, a]].filter(([from]) => !isLeaf(from));
+    return (fromNetwork.length ? fromNetwork : [[a, b]]).some(([from, to]) => _reachesThroughPassives(from, getPortNodeId(to)));
 }
 
 // Cronologia discovery: il cuore PURO (sfoltimento aging+cap e normalizzazione
@@ -1661,6 +1680,19 @@ async function _autoDiscoverLinks(nodeIds){
         }
 
         const existing = existingByPair[pairKey] || null;
+
+        // La porta arriva gia' a quel dispositivo attraverso soli passivi (switch → patch panel → presa → AP): il tracciato E' il collegamento, e un
+        // cavo diretto accanto lo contraddirebbe. Quello diretto DEDOTTO lasciato da un giro prima si toglie; uno scritto a mano resta.
+        if(_joinedByPassiveRun(cand.src, cand.dst)){
+            if(existing && existing.autoLinked && existing.protocol !== 'FDB-SEGMENT' && _linkHasPair(existing, cand.src, cand.dst)){
+                store.state.links = store.state.links.filter(l => l !== existing);
+                _invalidateIdx();
+                delete existingByPair[pairKey];
+                prunedEndpointLinks++;
+                console.log(`[AutoLink] gia' collegati da un tracciato passivo: tolto il cavo diretto ${existing.src} <-> ${existing.dst} (${existing.protocol})`);
+            }
+            continue;
+        }
 
         // Un endpoint a una porta ha UN cavo: se la sua porta ne ha gia' uno che la FDB non puo' scalzare (scritto a mano, LLDP/CDP, o una deduzione
         // piu' specifica) questo cavo dedotto non nasce — era il «collegato a due porte» (lib/endpoint-cable.js).
