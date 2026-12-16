@@ -1,36 +1,46 @@
 // Ripiano del rack: tessere nel rack, riquadro in planimetria, collegamento degli apparati. Le regole sono in lib/shelf.js.
 import { t } from './_bridge.js';
 import { store } from './store.js';
-import { escapeHTML, floorNodeEl, normalizePortStatus } from './app-util.js';
-import { nodeById, getNodeDisplayName, markDirty, pushHistory, _showToast, renderCables, getPortNodeId, _removeNodeById, logAudit } from './app.js';   // cicli benigni: uso solo a runtime
+import { escapeHTML, floorNodeEl } from './app-util.js';
+import { nodeById, getNodeDisplayName, markDirty, pushHistory, renderCables, getPortNodeId, _removeNodeById, logAudit } from './app.js';   // cicli benigni: uso solo a runtime
 import { renderProps } from './app-properties.js';
 import { isReadOnly } from './app-viewer-lock.js';
 import { renderAll } from './app-render-core.js';
 import { TYPES, typeName } from './app-types.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
 import { frontOf } from '../lib/rack-pair.js';
-import { canSitOnShelf, shelfOf, shelfGuests, rackGuests, guestSpot, frameRect } from '../lib/shelf.js';
+import { focusNode, renderRackTabs, toggleRackPanel } from './app-search-zoom-rack.js';
+import { switchRightTab } from './app-props-tabs.js';
+import { canSitOnShelf, shelfOf, shelfGuests, rackGuests, freeGuestSpot } from '../lib/shelf.js';
 
 const _front = (id) => frontOf(store.state.racks, id);
 const _rackOfShelf = (shelf) => (shelf ? store.state.racks.find((r) => r.id === _front(shelf.rackId)) : null);
 const _name = (n) => getNodeDisplayName(n) || n.name || n.id;
 const _guestsOfRack = (rackId) => rackGuests(store.state.nodes, rackId, _front);
 
-/** Un apparato di un armadio col riquadro chiuso non si disegna in planimetria. */
-export function isShelfHidden(n) {
+/** L'armadio (posato in planimetria) sul cui ripiano sta l'apparato, o null. */
+export function shelfRackOf(n) {
     const rack = _rackOfShelf(shelfOf(store.state.nodes, n));
-    return !!(rack && rack.shelfClosed && rack.x !== undefined);
+    return rack && rack.x !== undefined ? rack : null;
+}
+
+/** Lo strato di rack (davanti o dietro) del ripiano su cui sta l'apparato, o null: è dove si vede la sua scheda. */
+export function shelfLayerOf(n) {
+    const shelf = shelfOf(store.state.nodes, n);
+    return shelf ? shelf.rackId : null;
+}
+
+/** Ciò che sta su un ripiano sta dentro l'armadio: accanto non si disegna, né in planimetria né in Topologia; cavi e linee arrivano sull'armadio. */
+export function isShelfHidden(n) {
+    return !!shelfRackOf(n);
 }
 
 // Aggancia e posa a destra dell'armadio. Senza foto per l'annulla: la fa chi chiama.
 export function placeOnShelf(shelf, n) {
     const rack = _rackOfShelf(shelf);
-    const index = rack ? _guestsOfRack(rack.id).length : 0;
     n.shelfId = shelf.id;
-    if (rack && rack.x !== undefined) {
-        Object.assign(n, guestSpot(rack, index));
-        rack.shelfClosed = false;
-    }
+    // Il posto accanto all'armadio è quello in cui ricomparirà quando lo si toglie dal ripiano.
+    if (rack && rack.x !== undefined) Object.assign(n, freeGuestSpot(rack, store.state.nodes, n));
 }
 
 export function addToShelf(shelfId, nodeId) {
@@ -61,27 +71,22 @@ function deleteFromShelf(nodeId) {
     markDirty(); renderAll(); renderProps();
 }
 
-// Dove si puo' lasciare un tile della planimetria: il ripiano nel rack, la sua scheda nel pannello, o l'icona dell'armadio.
-// `skip` e' il tile trascinato, che sta sotto il puntatore e non deve nascondere il bersaglio.
+// Dove si puo' lasciare un tile della planimetria: il ripiano nel rack o il suo elenco nel pannello. L'icona dell'armadio NON lo e' (16/12):
+// sul ripiano si mette entrando. `skip` e' il tile trascinato, che sta sotto il puntatore e non deve nascondere il bersaglio.
 function _dropTarget(x, y, skip) {
     const el = document.elementsFromPoint(x, y)
         .filter((e) => e !== skip && !(skip && skip.contains(e)))
-        .map((e) => e.closest && e.closest('.rack-device.type-shelf, [data-shelf-drop], .floor-rack'))
+        .map((e) => e.closest && e.closest('.rack-device.type-shelf, [data-shelf-drop]'))
         .find(Boolean);
-    if (!el) return null;
-    if (el.classList.contains('floor-rack')) {
-        const shelf = store.state.nodes.find((s) => s.type === 'shelf' && _front(s.rackId) === el.dataset.rackid);
-        return { el, shelfId: shelf ? shelf.id : '' };
-    }
-    return { el, shelfId: el.dataset.shelfDrop || el.dataset.id };
+    return el ? { el, shelfId: el.dataset.shelfDrop || el.dataset.id } : null;
 }
 
 /** Accende il bersaglio durante il trascinamento (come per le VM). Ritorna true se c'e'. */
 export function updateShelfDrop(x, y, nodeId, el) {
     const hit = canSitOnShelf(nodeById(nodeId)) ? _dropTarget(x, y, el) : null;
     clearShelfDrop();
-    if (hit && hit.shelfId) hit.el.classList.add('shelf-drop');
-    return !!(hit && hit.shelfId);
+    if (hit) hit.el.classList.add('shelf-drop');
+    return !!hit;
 }
 
 export function clearShelfDrop() {
@@ -95,9 +100,12 @@ export function dropOnShelf(nodeId, x, y, origin, el) {
     if (!canSitOnShelf(n)) return false;
     const hit = _dropTarget(x, y, el);
     if (!hit) return false;
-    if (!hit.shelfId) { _showToast(t('shelf.noShelf'), 'warn'); return false; }
     if (origin) { n.x = origin.x; n.y = origin.y; }
-    return addToShelf(hit.shelfId, nodeId);
+    const inPanel = hit.el.hasAttribute('data-shelf-drop');
+    if (!addToShelf(hit.shelfId, nodeId)) return false;
+    // Lasciato sul blocco del pannello: il trascinamento aveva scelto l'apparato e il pannello restava com'era; si torna sul ripiano, con l'elenco aggiornato.
+    if (inPanel) { store.selType = 'node'; store.selId = hit.shelfId; store._propsExplicit = true; renderAll(); renderProps(); }
+    return true;
 }
 
 /** L'armadio si sposta: i suoi apparati lo seguono. */
@@ -108,53 +116,44 @@ export function moveShelfGuests(rackId, dx, dy) {
         const el = floorNodeEl(n.id);
         if (el) { el.style.left = `${n.x}px`; el.style.top = `${n.y}px`; }
     }
-    const frame = document.querySelector(`.floor-shelf-frame[data-frame="${rackId}"]`);
-    if (frame) { frame.style.left = `${parseFloat(frame.style.left) + dx}px`; frame.style.top = `${parseFloat(frame.style.top) + dy}px`; }
     renderCables();
 }
 
-// La scatola di un oggetto COM'E' DISEGNATO, in coordinate della planimetria: icone e tile hanno il punto d'ancoraggio al
-// centro (trasformazione CSS), quindi x/y non sono l'angolo. Non ancora impaginato (vista nascosta): il punto e una misura tipica.
-function _box(layer, el, x, y){
-    const r = el && el.getBoundingClientRect(), o = layer.getBoundingClientRect(), z = (r && el.offsetWidth) ? r.width / el.offsetWidth : 1;   // la scala che si VEDE
-    if(!r || !r.width) return { x: x - 45, y: y - 26, w: 90, h: 52 };
-    return { x: (r.left - o.left) / z, y: (r.top - o.top) / z, w: r.width / z, h: r.height / z };
-}
-
-/** I riquadri in planimetria, dietro agli oggetti. Si chiama dopo che tile e icone dei rack sono nel DOM. */
-export function buildShelfFrames(layer) {
-    for (const old of Array.from(layer.querySelectorAll('.floor-shelf-frame'))) old.remove();
+/** Quanti apparati stanno sui ripiani dell'armadio: un numero verde sotto il totale della sua icona; un clic apre l'armadio, dove si vedono. */
+export function buildShelfCounts() {
+    for (const old of document.querySelectorAll('.floor-shelf-count')) old.remove();
     for (const rack of store.state.racks) {
         if (rack.x === undefined || _front(rack.id) !== rack.id) continue;
         const guests = _guestsOfRack(rack.id);
-        if (!guests.length) continue;
-        const closed = !!rack.shelfClosed;
-        const icon = document.querySelector(`.floor-rack[data-rackid="${rack.id}"]`);
-        const boxes = [_box(layer, icon, rack.x, rack.y)];
-        if (!closed) for (const n of guests) boxes.push(_box(layer, floorNodeEl(n.id), n.x, n.y));
-        const r = frameRect(boxes);
-        const el = document.createElement('div');
-        el.className = 'floor-shelf-frame';
-        el.dataset.frame = rack.id;
-        el.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
-        el.innerHTML = `<button type="button" class="floor-shelf-toggle" data-act="shelf-toggle" data-rack="${escapeHTML(rack.id)}" data-tip="${escapeHTML(t(closed ? 'shelf.open' : 'shelf.close'))}"><i class="fas ${closed ? 'fa-chevron-down' : 'fa-chevron-up'}"></i> ${closed ? `+${Number(guests.length)}` : ''}</button>`;
-        layer.appendChild(el);
+        const icon = guests.length ? document.querySelector(`.floor-rack[data-rackid="${rack.id}"] .floor-rack-icon`) : null;
+        if (!icon) continue;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'floor-shelf-count';
+        Object.assign(b.dataset, { act: 'shelf-open', rack: rack.id, tip: t('shelf.open') });
+        b.textContent = `+${guests.length}`;
+        icon.appendChild(b);
     }
 }
 
-// L'icona ha la classe e quindi il COLORE di quella in planimetria; un guasto o un link che manca si vedono anche qui.
-// Nel rack la tessera non ha `data-act`: i suoi clic (uno seleziona, due aprono le proprietà) li legge app-pointer.
-function _tileHtml(n) {
-    const icon = (TYPES[n.type] && TYPES[n.type].icon) || 'fa-cube';
-    const pi = store.state.ports[`${n.id}-1`] || {};
-    const state = (n.ports === 1) ? normalizePortStatus(pi.statusOvr ?? pi.status) : '';
-    return `<button type="button" class="shelf-tile" data-nid="${escapeHTML(n.id)}" data-tip="${escapeHTML(_name(n))}"><i class="fas ${escapeHTML(icon)} icon ${escapeHTML(state)}"></i><span>${escapeHTML(_name(n))}</span></button>`;
+/**
+ * Porta a vedere un ripiano: apre il pannello di destra sul suo rack e ci sposta la vista (una vista rimasta altrove lo lascerebbe fuori).
+ * `shelf` è quello cercato; senza, il primo dell'armadio con qualcosa sopra. La selezione non si tocca.
+ */
+export function openShelfRack(rackId, shelf = _fullShelf(rackId)) {
+    if (store._rackCollapsed) toggleRackPanel();
+    const id = shelf ? shelf.rackId : rackId;   // in una coppia il ripiano può essere sullo strato dietro
+    if (store.state.currentRack !== id) { store.state.currentRack = id; renderRackTabs(); }
+    switchRightTab('rack');
+    renderAll();
+    if (shelf) focusNode(shelf);
 }
+const _fullShelf = (rackId) => store.state.nodes.find((n) => n.type === 'shelf' && _front(n.rackId) === rackId && shelfGuests(store.state.nodes, n.id).length);
 
-/** Il frontale del ripiano nel rack: una tessera per apparato. */
-export function shelfFaceHtml(n) {
+/** Il frontale del ripiano nel rack: una scheda per apparato, disegnata da chi disegna la planimetria (`card`): le stesse cose del suo riquadro. */
+export function shelfFaceHtml(n, card) {
     let tiles = '';
-    for (const g of shelfGuests(store.state.nodes, n.id)) tiles += _tileHtml(g);
+    for (const g of shelfGuests(store.state.nodes, n.id)) tiles += card(g);
     return `<div class="shelf-face">${tiles}</div>`;
 }
 
@@ -220,13 +219,7 @@ registerClickActions({
     'shelf-select': (el) => { store.selType = 'node'; store.selId = el.dataset.nid; renderAll(); renderProps(); },
     'shelf-remove': (el) => removeFromShelf(el.dataset.nid),
     'shelf-delete': (el) => deleteFromShelf(el.dataset.nid),
-    'shelf-toggle': (el) => {
-        const rack = store.state.racks.find((r) => r.id === el.dataset.rack);
-        if (!rack) return;
-        pushHistory();
-        rack.shelfClosed = !rack.shelfClosed;
-        markDirty(); renderAll();
-    },
+    'shelf-open': (el) => openShelfRack(el.dataset.rack),
 });
 registerChangeActions({
     'shelf-add': (el) => { if (el.value) addToShelf(el.dataset.nid, el.value); },

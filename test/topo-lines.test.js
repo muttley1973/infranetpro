@@ -887,3 +887,20 @@ test('adiacenza senza porta: senza `adjacencies` il risultato è identico a prim
   const conVuoto = buildTopoLines(Object.assign({}, base, { adjacencies: [] }));
   assert.equal(JSON.stringify(senza.pairs.map(p => p.edges)), JSON.stringify(conVuoto.pairs.map(p => p.edges)));
 });
+
+test('chi sta sul ripiano è dentro l’armadio: nessuna linea verso lo switch accanto, e verso la planimetria si parte dal rack', () => {
+  const nodes = [
+    { id: 'sw', type: 'switch', rackId: 'r1' },
+    { id: 'cam', type: 'pc', x: 900, y: 900 },        // sul ripiano di r1 (ha ancora le sue coordinate)
+    { id: 'wp', type: 'wallport', x: 100, y: 100 },
+  ];
+  const racks = [{ id: 'r1', x: 500, y: 100 }];
+  const conta = (dst, insideRack) => {
+    const out = buildTopoLines(model({ nodes, racks, links: [{ id: 'l1', src: 'cam-1', dst }], insideRack }));
+    return { coppie: out.pairs.length, fanout: out.fanout.map((f) => [f.rackId, f.rackNodeId, f.floorNodeId]) };
+  };
+  assert.deepEqual(conta('sw-1', { cam: 'r1' }), { coppie: 0, fanout: [] });
+  assert.deepEqual(conta('wp-1', { cam: 'r1' }), { coppie: 0, fanout: [['r1', 'cam', 'wp']] });
+  // senza ripiano resta com’era: un cavo fra planimetria e rack, dal riquadro
+  assert.deepEqual(conta('sw-1', undefined), { coppie: 0, fanout: [['r1', 'sw', 'cam']] });
+});

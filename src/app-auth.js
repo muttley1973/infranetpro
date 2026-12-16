@@ -200,7 +200,7 @@ async function umLoadUsers(){
         list.innerHTML = users.map(u=>`
             <div class="um-user-row">
                 <span class="um-user-name">${escapeHTML(u.username)}
-                    ${u.id===store._currentUser?.id?`<span style="font-size:9px;color:var(--text-muted)"> ${t('pnl.sys.youMarker')}</span>`:''}
+                    ${u.id===store._currentUser?.id?`<span style="font-size:var(--fs-2xs);color:var(--text-muted)"> ${t('pnl.sys.youMarker')}</span>`:''}
                 </span>
                 <span class="role-badge ${escapeHTML(u.role)}">${escapeHTML(roleLabel(u.role))}</span>
                 <span class="um-user-date">${u.createdAt?.substring(0,10)||''}</span>

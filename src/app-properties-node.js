@@ -10,13 +10,14 @@
 // solo per i pochi simboli lib-script (stack/ha-pair) ancora sul ponte + lo stato
 // via store. selId/selType via store; t dal ponte. Nessun cambiamento di logica.
 // ============================================================
+import { applyPropsTiles } from './app-props-tiles.js';
 import { win, expose, t, getLang } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, normalizeNumber } from './app-util.js';
 import { nodeById, getNodeDisplayName, selected, _patchPanelOffset, _enableManualValueInProps, _activatePropsTab, getNodeRackSize, _patchPanelChainOptions, isRackTopNumbered, rackUToVisible, updateN, updateFrontPanel, getPortNodeId, deleteNode, visibleUToRackU, markDirty, logAudit } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // P4: re-render dopo adozione/scarto del retype proposto
 import { TYPES, typeName, _nodeSpecView, _fixedRackLabel, _frontPanelState, isPatchLike } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
-import { _propsSectionIsOpen, _buildNetAccessHtml, renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsIconForType, _buildPatchPanelPreview } from './app-properties.js';   // ritiro ponte: builder pannello (ex win.*)
+import { _propsSectionIsOpen, _buildNetAccessHtml, renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsIconForType, _buildPatchPanelPreview, _buildDcimSourceHtml } from './app-properties.js';   // ritiro ponte: builder pannello (ex win.*)
 import { osIconHtmlFor } from '../lib/os-icon.js';   // icona OS (accento colorato nell'intestazione device)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { fiberDrawerStats, fiberSlotPlan, fiberNodeSlots, fiberCompositionStats, FIBER_MODULES, FIBER_ROW_SLOTS } from '../lib/fiber-slot.js';   // conti e limite di una fila del cassetto ottico, e la sua composizione
@@ -448,7 +449,7 @@ export function _renderNodeProps(panel){
             const _badgesHtml = _serviceBadgesHtml(n) + _identityBadgesHtml(n, d);   // prima con cosa si è fatto riconoscere, poi cosa ha
             const _showIdentity = !!(_idSrc || _hintVendor || _badgesHtml || n.possibleReplacement || _pReconcile || _typeShift);
             const _idColor = _idConf === 'high' ? '#39d353' : _idConf === 'mid' ? '#d29922' : '#8b949e';
-            const _identityBlock = _showIdentity ? `<div style="margin:8px 0 12px;padding:8px 10px;background:color-mix(in srgb, var(--accent) 7%, transparent);border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);border-radius:6px;display:flex;flex-direction:column;gap:5px;font-size:0.74rem">
+            const _identityBlock = _showIdentity ? `<div style="margin:8px 0 12px;padding:8px 10px;background:color-mix(in srgb, var(--accent) 7%, transparent);border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);border-radius:6px;display:flex;flex-direction:column;gap:5px;font-size:var(--fs-xs)">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     <span style="font-weight:600;color:var(--text-main)">${t('pnl.node.detectedIdentity')}</span>
                     ${_idSrc ? `<span style="padding:2px 6px;border-radius:999px;background:rgba(88,166,255,.12);color:#58a6ff;border:1px solid rgba(88,166,255,.25)">${escapeHTML(_idLabel)}</span>` : ''}
@@ -515,7 +516,7 @@ export function _renderNodeProps(panel){
                     _layoutPortsHtml = `<details class="props-collapsible" ${_propsSectionIsOpen('layout-ports')?'open':''} data-toggle="props-section" data-section="layout-ports"><summary class="props-collapsible-head"><span><i class="fas fa-grip-vertical"></i> ${t('sec.portLayout')}</span>${_lpPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">${(typeof _deviceTypeApplyHtml==='function' && !isPatch) ? _deviceTypeApplyHtml(n) : ''}
 ${n.type==='pdu' ? '' : `<div class="prop-row2">
   <div class="prop-group" style="grid-column:1/-1"><label>${t('field.portCount')}</label>
-    <input type="number" min="0" max="96" value="${escapeHTML(n.ports!==undefined?n.ports:d.ports)}" data-change="update-n" data-nfield="ports" data-ncoerce="int" data-ndef="${d.ports}" data-nmin="0" data-nmax="96"${_fdComposed?' disabled':''}>${_fdComposed?`<div class="fd-ports-derived" style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-circle-info" style="margin-right:5px"></i>${t('pnl.fd.portsDerived')}</div>`:''}${n.portsReal?`<div style="font-size:0.78rem;color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('field.portCount.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('field.portCount.drift',{n:n.portsReal}))}</div>`:''}${n.portsMeasured?`<div style="font-size:0.78rem;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:#e3b341" data-tip="${escapeHTML(t('field.portCount.measuredTip'))}"><i class="fas fa-satellite-dish"></i> ${escapeHTML(t('field.portCount.measured',{n:n.portsMeasured}))}</span><button type="button" data-act="adopt-ports" data-nid="${escapeHTML(n.id)}" style="padding:2px 8px;border-radius:4px;border:1px solid #d29922;background:#d2992222;color:#e3b341;cursor:pointer">${escapeHTML(t('field.portCount.adopt'))}</button></div>`:''}${_serviceIfHtml(n)}
+    <input type="number" min="0" max="96" value="${escapeHTML(n.ports!==undefined?n.ports:d.ports)}" data-change="update-n" data-nfield="ports" data-ncoerce="int" data-ndef="${d.ports}" data-nmin="0" data-nmax="96"${_fdComposed?' disabled':''}>${_fdComposed?`<div class="fd-ports-derived" style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-circle-info" style="margin-right:5px"></i>${t('pnl.fd.portsDerived')}</div>`:''}${n.portsReal?`<div style="font-size:var(--fs-sm);color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('field.portCount.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('field.portCount.drift',{n:n.portsReal}))}</div>`:''}${n.portsMeasured?`<div style="font-size:var(--fs-sm);margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="color:#e3b341" data-tip="${escapeHTML(t('field.portCount.measuredTip'))}"><i class="fas fa-satellite-dish"></i> ${escapeHTML(t('field.portCount.measured',{n:n.portsMeasured}))}</span><button type="button" data-act="adopt-ports" data-nid="${escapeHTML(n.id)}" style="padding:2px 8px;border-radius:4px;border:1px solid #d29922;background:#d2992222;color:#e3b341;cursor:pointer">${escapeHTML(t('field.portCount.adopt'))}</button></div>`:''}${_serviceIfHtml(n)}
   </div>
 </div>`}
 <div class="prop-group" style="margin-top:6px"><label>${t('f.baseLayout')}</label>
@@ -1079,7 +1080,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                               <span class="lag-chips">${members}</span>
                               ${_lagVlanInp}
                               ${_modeSel}
-                              <button class="lag-group-del" data-act="lag-dissolve" data-gid="${escapeHTML(gid)}" data-tip="${t('pnl.node.dissolveGroup')}">✕</button>
+                              <button class="lag-group-del" data-act="lag-dissolve" data-gid="${escapeHTML(gid)}" data-tip="${t('pnl.node.dissolveGroup')}" aria-label="${t('pnl.node.dissolveGroup')}"><i class="fas fa-trash-alt"></i></button>
                             </div>${_lagWarn}`;
                         }
                         lagHtml+='</div></div></details>';
@@ -1122,7 +1123,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                   if(sy.sysLocation)   rows.push(declaredWriteHtml(n.id));   // se il progetto dice un altro posto: il tasto per copiare la riga
                   if(sy.sysUpTimeText) rows.push(_row('fa-clock',        t('intg.sysUptime'),   sy.sysUpTimeText));
                   if(!rows.length) return '';
-                  return `<div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}</div>`;
+                  return `<div class="kv-card" style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}</div>`;
                 })() : '';
                 // Spanning-tree (BRIDGE-MIB, albero predefinito): chi comanda, a che costo, quale porta
                 // porta alla radice, quali porte sono in blocco. SOLA LETTURA e nessun verdetto: l'ambito
@@ -1196,7 +1197,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                   }
                   // Con l'elenco di tutti gli alberi la frase sul titolo cambia: la radice e' di un albero, i blocchi di tutti.
                   const tip = escapeHTML(t(st ? (stpAllTreesTipKey(st.blockedTrees) || scope.tip) : 'intg.stpUnreadTip'));
-                  return `<div style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)"><div style="color:var(--text-muted)" data-tip="${tip}"><i class="fas fa-sitemap" style="width:13px;text-align:center;margin-right:6px"></i>${t('intg.stpTitle')} · ${escapeHTML(t(scope.label))}</div>${stpRows.join('')}</div>`;
+                  return `<div class="kv-card" style="display:flex;flex-direction:column;gap:5px;margin-top:8px;padding:7px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)"><div style="color:var(--text-muted)" data-tip="${tip}"><i class="fas fa-sitemap" style="width:13px;text-align:center;margin-right:6px"></i>${t('intg.stpTitle')} · ${escapeHTML(t(scope.label))}</div>${stpRows.join('')}</div>`;
                 })() : '';
                 // Stato stampante live (Printer-MIB): barre toner/inchiostro per
                 // colore + contapagine + stato. Stessa card grigia neutra; i colori
@@ -1218,7 +1219,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                   if(pr.hasError)  foot.push(`<span style="color:#f85149"><i class="fas fa-triangle-exclamation" style="margin-right:4px"></i>${t('prt.error')}</span>`);
                   const footHtml = foot.length ? `<div style="display:flex;gap:12px;flex-wrap:wrap;color:var(--text-muted);padding-top:4px;border-top:1px solid rgba(139,148,158,.15);margin-top:1px">${foot.join('')}</div>` : '';
                   if(!rows.length && !footHtml) return '';
-                  return `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}${footHtml}</div>`;
+                  return `<div class="kv-card" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}${footHtml}</div>`;
                 })() : '';
                 // Risorse host live (HOST-RESOURCES): CPU/RAM/dischi con barre
                 // colorate per occupazione. Stessa card grigia neutra.
@@ -1233,13 +1234,13 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                   if(hr.ram) rows.push(_row('fa-memory','RAM',hr.ram.pct,_fb(hr.ram.totalBytes),`${_fb(hr.ram.usedBytes)} / ${_fb(hr.ram.totalBytes)}`));
                   (hr.volumes||[]).forEach(v=>rows.push(_row('fa-hard-drive',v.name,v.pct,_fb(v.totalBytes),`${_fb(v.usedBytes)} / ${_fb(v.totalBytes)}`)));
                   if(!rows.length) return '';
-                  return `<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}</div>`;
+                  return `<div class="kv-card" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:8px 9px;background:rgba(139,148,158,.07);border:1px solid rgba(139,148,158,.25);border-radius:5px;font-size:var(--fs-2xs)">${rows.join('')}</div>`;
                 })() : '';
                 // Salute delle interfacce: la scheda esiste solo se c'e' una lettura (il Sync la fa); sta nel sidecar, non nel documento.
                 const snmpIfHealthBlock = showSnmp ? ifHealthCardHtml(n, _propsSectionIsOpen('if-health')) + sensorsCardHtml(n, _propsSectionIsOpen('sensors-health')) : '';
                 // Sul rack le due schede vanno sopra Stacking (assemblaggio sotto); sui floor, che non hanno Stacking, restano in coda a Integrazione.
                 _healthHtml = d.isRack ? snmpIfHealthBlock : '';
-                const snmpImportBlock = showSnmp ? `<div style="margin-top:10px"><button class="toolbar-btn primary" style="width:100%;font-size:0.78rem;padding:5px 6px" id="snmp-poll-btn" data-act="snmp-poll" data-nid="${n.id}"><i class="fas fa-network-wired"></i> ${t('snmp.import')}</button></div>` : '';
+                const snmpImportBlock = showSnmp ? `<div style="margin-top:10px"><button class="toolbar-btn primary" style="width:100%;font-size:var(--fs-sm);padding:5px 6px" id="snmp-poll-btn" data-act="snmp-poll" data-nid="${n.id}"><i class="fas fa-network-wired"></i> ${t('snmp.import')}</button></div>` : '';
                 // Avviso: device SNMPv3 rilevato dalla discovery senza credenziali.
                 const snmpV3CredWarn = v3NeedsCreds ? `<div style="display:flex;align-items:center;gap:6px;margin-top:10px;padding:6px 8px;background:rgba(210,153,34,.10);border:1px solid rgba(210,153,34,.35);border-radius:5px;font-size:var(--fs-2xs)"><i class="fas fa-key" style="color:#d29922;flex-shrink:0"></i><span style="color:#d29922;font-weight:600">${t('intg.v3NeedsCreds')}</span></div>` : '';
                 const _intgPreview = (() => {
@@ -1281,7 +1282,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                     _backupHtml = `<details class="props-collapsible props-secondary" ${_propsSectionIsOpen('backup') ? 'open' : ''} data-toggle="props-section" data-section="backup"><summary class="props-collapsible-head"><span><i class="fas fa-database"></i> ${t('sec.backup')}</span>${_bPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">`
                         + `<div class="prop-group"><label>${t('backup.ref')}</label><input value="${escapeHTML(_bk.ref || '')}" placeholder="${t('backup.refPlaceholder')}" data-tip="${t('backup.refTip')}" data-change="backup-ref" data-node="${n.id}"></div>`
                         + `<div class="prop-group"><label>${t('backup.method')}</label><select data-change="backup-method" data-node="${n.id}">${_mOpt('', t('o.sepNone'))}${_mOpt('ansible', 'Ansible')}${_mOpt('rancid', 'RANCID')}${_mOpt('oxidized', 'Oxidized')}${_mOpt('git', 'Git')}${_mOpt('manual', t('backup.methodManual'))}</select></div>`
-                        + `<div class="prop-group"><label>${t('backup.last')}</label><div style="display:flex;align-items:center;gap:8px"><span style="color:${_bColor};font-size:0.78rem;font-weight:600">${escapeHTML(_bAtLabel)}</span><button type="button" class="toolbar-btn" style="font-size:var(--fs-2xs);padding:3px 8px" data-act="backup-mark-now" data-node="${n.id}" data-tip="${t('backup.markNowTip')}"><i class="fas fa-check"></i> ${t('backup.markNow')}</button></div></div>`
+                        + `<div class="prop-group"><label>${t('backup.last')}</label><div style="display:flex;align-items:center;gap:8px"><span style="color:${_bColor};font-size:var(--fs-sm);font-weight:600">${escapeHTML(_bAtLabel)}</span><button type="button" class="toolbar-btn" style="font-size:var(--fs-2xs);padding:3px 8px" data-act="backup-mark-now" data-node="${n.id}" data-tip="${t('backup.markNowTip')}"><i class="fas fa-check"></i> ${t('backup.markNow')}</button></div></div>`
                         + `</div></details>`;
                 }
                 } // fine Integrazione SNMP (rack attivi/power + floor con IP)
@@ -1361,6 +1362,9 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             if(typeof _l3SviSectionHtml === 'function') h += _l3SviSectionHtml(n.id);
             // Skin pannello custom (prototipo): solo device rack (hanno un frontale).
             if(d.isRack && n.type !== 'shelf' && typeof _panelSkinSectionHtml === 'function') h += _panelSkinSectionHtml(n);
+            // Chi ha i campi d'inventario propri (PC, AP, telecamera, patch panel…) non passa dal blocco comune: quello che dichiara il DCIM
+            // si aggiunge qui, una volta sola.
+            if(!h.includes('class="dcim-src"')){ const _dcim = _buildDcimSourceHtml(n); if(_dcim) h += `<div class="dcim-box">${_dcim}</div>`; }
             const _notesLen = (n.notes||'').trim().length;
             const _notesPreview = _notesLen
                 ? `<span class="props-collapsible-preview">${t('notes.chars',{n:_notesLen})}</span>`
@@ -1379,6 +1383,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             panel.querySelectorAll('.snmp-section input, .snmp-section select, [data-act="snmp-poll"]').forEach(el => { el.disabled = true; });
         }
         _enableManualValueInProps(panel);
+        if(!d.isStructural) applyPropsTiles(panel, n.id);   // le sezioni diventano riquadri e aree (src/app-props-tiles.js)
         _activatePropsTab(n.name||d.name);
 }
 

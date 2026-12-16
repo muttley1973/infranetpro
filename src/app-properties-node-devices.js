@@ -19,12 +19,12 @@ import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFiel
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount,  pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
 import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, powerCables, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
-import { MAX_REAR_ITEMS, REAR_ITEM_TYPES, rearItemsIndexed, rearItemsSummary, clampItemPos } from '../lib/rear-items.js';
+import { MAX_REAR_ITEMS, REAR_ITEM_TYPES, rearItemsIndexed, rearItemsSummary, clampItemPos, rearPortKeys, rearPortOwners } from '../lib/rear-items.js';
 import { OUTLET_TYPES, outletType, outletRange } from '../lib/power-outlet.js';   // il tipo di presa: dichiarato o importato
 import { clampInletPos } from '../lib/power-connector.js';   // console, USB e ventole del retro: dichiarati, mai dedotti
 import { resizeGroup, outletGroupIndex, MAX_POWER_GROUPS, powerGroups, powerGroupView, nextGroupId, normalizeGroupId, normalizeSwitching, normalizeBackup } from '../lib/power-groups.js';   // gruppi di prese: due assi soli, dichiarati
 import { _showToast, nodeById, getNodeByPortId, getNodeDisplayName, markDirty, pushHistory, selected, checked, getWallPortLabel, updateFloorId, updateWallPortId, _toggleArrayField } from './app.js';   // ritiro ponte: helper option-selected/checked + (ASSE B) setter ex-onchange
-import { renderAll } from './app-render-core.js';
+import { renderAll, rearPortInfo } from './app-render-core.js';
 import { selectAndFocusNode } from './app-search-zoom-rack.js';   // «Vai al PDU» dalla scheda Alimentazione: seleziona e inquadra
 import { _effPortVlan, setEndpointVlan } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup + (ASSE B) setEndpointVlan (ex onchange)
 import { _hvPanelHtml, _vmSectionHtml } from './app-hypervisor.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*)
@@ -497,8 +497,12 @@ function removeRearItem(nodeId, index){
 function setRearItemField(nodeId, index, field, value){
     const n = nodeById(nodeId);
     const item = n && Array.isArray(n.rearItems) ? n.rearItems[index] : null;
-    if(!item || !['label', 'type', 'face', 'mgmt'].includes(field)) return;
-    if(field === 'mgmt'){
+    if(!item || !['label', 'type', 'face', 'mgmt', 'port'].includes(field)) return;
+    if(field === 'port'){
+        const key = String(value == null ? '' : value), owner = rearPortOwners(n).get(key);
+        if(item.kind !== 'net') return;
+        if(key && rearPortInfo(n, key) && (owner === undefined || owner === Number(index))) item.port = key; else delete item.port;
+    } else if(field === 'mgmt'){
         if(item.kind !== 'net') return;   // il segno c'è solo sulle porte di rete
         if(value === true || value === 'true') item.mgmt = true; else delete item.mgmt;
     } else if(field === 'face'){
@@ -656,6 +660,20 @@ function _rearItemTypeOptionsHtml(kind, current){
         + (REAR_ITEM_TYPES[kind] || []).map(ty => `<option value="${escapeHTML(ty)}" ${selected(current, ty)}>${escapeHTML(t('rit.type.' + ty))}</option>`).join('');
 }
 
+// «È la porta…»: quale porta vera dell'apparato è questo elemento di rete. Una porta sta su un elemento solo (le altre scelte sono spente).
+function _rearPortFieldHtml(n, entry){
+    const pc = n.ports !== undefined ? n.ports : ((TYPES[n.type] || {}).ports || 0);
+    const keys = rearPortKeys(pc, 9), owners = rearPortOwners(n), current = entry.item.port || '';
+    let opts = `<option value="">${escapeHTML(t('rit.portNone'))}</option>`;
+    for(const key of keys){
+        const info = rearPortInfo(n, key);
+        if(!info) continue;
+        const taken = owners.has(key) && owners.get(key) !== entry.index;
+        opts += `<option value="${escapeHTML(key)}" ${selected(current, key)}${taken ? ' disabled' : ''}>${escapeHTML([info.label, info.name && info.name !== info.label ? info.name : '', info.peer ? t('rit.portTo', { peer: info.peer }) : ''].filter(Boolean).join(' · '))}</option>`;
+    }
+    return `<label class="pdu-connection-field"><span>${escapeHTML(t('rit.port'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(String(entry.index))}" data-ifield="port" data-no-manual="1">${opts}</select></label>`;
+}
+
 function _rearItemRowHtml(n, entry, nth){
     const item = entry.item, ix = String(entry.index);
     const icon = item.kind === 'fan' ? 'fa-fan' : (item.kind === 'usb' ? 'fa-plug' : (item.kind === 'net' ? 'fa-network-wired' : (item.kind === 'module' ? 'fa-server' : (item.kind === 'other' ? 'fa-ellipsis' : 'fa-terminal'))));
@@ -666,6 +684,7 @@ function _rearItemRowHtml(n, entry, nth){
         <div class="pdu-connection-fields">
             <label class="pdu-connection-field"><span>${escapeHTML(t(isOther ? 'rit.otherLabel' : 'rit.itemLabel'))}</span><input value="${escapeHTML(item.label)}" maxlength="${isOther ? 60 : 24}"${isOther ? ` placeholder="${escapeHTML(t('rit.otherPh'))}"` : ''} data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="label"></label>
             ${isOther ? '' : `<label class="pdu-connection-field"><span>${escapeHTML(t(item.kind === 'fan' ? 'rit.fanSize' : 'rit.itemType'))}</span><select data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="type">${_rearItemTypeOptionsHtml(item.kind, item.type)}</select></label>`}
+            ${item.kind === 'net' ? _rearPortFieldHtml(n, entry) : ''}
             ${item.kind === 'net' ? `<label class="pwi-ext" data-tip="${escapeHTML(t('rit.mgmtTip'))}" data-tip-wrap><input type="checkbox" ${item.mgmt ? 'checked' : ''} data-change="rear-item-field" data-nid="${escapeHTML(n.id)}" data-iindex="${escapeHTML(ix)}" data-ifield="mgmt"> ${escapeHTML(t('rit.mgmt'))}</label>` : ''}
             ${_faceFieldHtml('rear-item-field', n.id, ix, item.face)}
         </div>
@@ -872,7 +891,7 @@ export function _floorAccessVlanRow(n, pid){
         return `<div style="display:flex;align-items:center;gap:7px;padding:5px 7px;background:var(--bg-color);border:1px solid var(--panel-border);border-radius:4px;font-size:var(--fs-lg)">
             <span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
             <b>VLAN ${eff}</b>${name?`<span style="color:var(--text-muted)">— ${name}</span>`:''}
-            <span style="font-size:.66rem;color:var(--text-muted);margin-left:auto;white-space:nowrap"><i class="fas fa-circle-info" style="margin-right:3px"></i>${hint}</span>
+            <span style="font-size:var(--fs-2xs);color:var(--text-muted);margin-left:auto;white-space:nowrap"><i class="fas fa-circle-info" style="margin-right:3px"></i>${hint}</span>
           </div>`;
     }
     // Editabile: scrive l'override di porta dell'endpoint, tenendo il nodo selezionato.

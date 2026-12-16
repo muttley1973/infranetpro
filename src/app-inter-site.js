@@ -723,7 +723,7 @@ function _geoBlock(s, i, ro) {
         <i class="fas ${f && f.busy && f.kind === 'dcim' ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'}"></i>
         ${escapeHTML(f && f.busy && f.kind === 'dcim' ? t('org.geoBusy') : t('org.geoDcim'))}</button>`;
   const togli = (ro || !(s.geo || d)) ? '' : `<button class="um-btn ghost org-mini" data-act="org-geo-clear" data-idx="${i}">
-        <i class="fas fa-xmark"></i> ${escapeHTML(t('org.geoClear'))}</button>`;
+        <i class="fas fa-trash-alt"></i> ${escapeHTML(t('org.geoClear'))}</button>`;
   const cands = (f && !f.busy && f.candidates.length)
     ? `<p class="org-hint">${escapeHTML(t('org.geoCands'))}</p>
        <ul class="org-geo-cands">${f.candidates.map((c, k) => `<li class="org-geo-cand">

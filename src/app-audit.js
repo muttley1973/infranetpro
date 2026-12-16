@@ -404,7 +404,7 @@ function _snapNotice(n){
     if(!n || !n.msg) return '';
     const ok = n.type !== 'err';
     const col = ok ? '#3fb950' : '#f85149';
-    return `<div style="margin:0 0 10px;padding:8px 12px;border-radius:8px;font-size:.85rem;display:flex;align-items:center;gap:8px;background:${ok?'rgba(63,185,80,.14)':'rgba(248,81,73,.14)'};border:1px solid ${col};color:var(--text-main,#e6edf3)"><i class="fas ${ok?'fa-circle-check':'fa-circle-exclamation'}" style="color:${col}"></i> ${escapeHTML(n.msg)}</div>`;
+    return `<div style="margin:0 0 10px;padding:8px 12px;border-radius:8px;font-size:var(--fs-sm);display:flex;align-items:center;gap:8px;background:${ok?'rgba(63,185,80,.14)':'rgba(248,81,73,.14)'};border:1px solid ${col};color:var(--text-main,#e6edf3)"><i class="fas ${ok?'fa-circle-check':'fa-circle-exclamation'}" style="color:${col}"></i> ${escapeHTML(n.msg)}</div>`;
 }
 async function _renderSnapshotsTab(notice){
     const box = document.getElementById('storia-body'); if(!box) return;

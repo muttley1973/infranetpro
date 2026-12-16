@@ -156,9 +156,9 @@ if(typeof document !== 'undefined' && typeof document.addEventListener === 'func
         if(!target || !target.closest) return;
         if(target.closest('input,select,textarea,[data-pid],.rear-item,.rear-inlet,.power-cable-hit,.pdu-power-outlet,.node-ctx-menu,.rack-face-bar')) return;
         if(rackFace() === 'rear') return;   // sul retro i gesti sono dei cavi di alimentazione
-        const el = target.closest('.rack-device[data-id], .floor-node[data-id]');
+        const el = target.closest('.shelf-dev[data-nid], .rack-device[data-id], .floor-node[data-id]');
         if(!el || isReadOnly()) return;
-        const n = nodeById(el.dataset.id);
+        const n = nodeById(el.dataset.nid || el.dataset.id);
         const d = n && TYPES[n.type];
         if(!d || d.isStructural) return;   // stanze, piani: non sono apparati
         e.preventDefault();

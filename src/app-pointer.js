@@ -177,12 +177,13 @@ let _pduOutletDblTime = 0;
 // ma renderProps non parte durante un drag armato): la zona resta sotto il cursore.
 // Manual-first: assorbe solo su gesto esplicito dell'utente.
 let _vmDropHost = null;
-function _vmDropZoneEl(hostId){ return document.querySelector(`[data-vm-dropzone][data-host-id="${hostId}"]`); }
+// Le zone di un host possono essere due (il riquadro sul riepilogo e la sezione nell'area): se ne vede una, si accendono entrambe.
+function _vmDropZoneEls(hostId){ return [...document.querySelectorAll(`[data-vm-dropzone][data-host-id="${hostId}"]`)]; }
 function _setVmDropTarget(hostId){
     if(_vmDropHost === hostId) return;
-    if(_vmDropHost){ const p = _vmDropZoneEl(_vmDropHost); if(p) p.classList.remove('active'); }
+    if(_vmDropHost){ for(const p of _vmDropZoneEls(_vmDropHost)) p.classList.remove('active'); }
     _vmDropHost = hostId || null;
-    if(_vmDropHost){ const el = _vmDropZoneEl(_vmDropHost); if(el) el.classList.add('active'); }
+    if(_vmDropHost){ for(const el of _vmDropZoneEls(_vmDropHost)) el.classList.add('active'); }
 }
 // "Fantasma" di trascinamento: il tile floor è clippato da #floorplan (overflow
 // hidden) e #floor-canvas ha un transform → non può comparire SOPRA il pannello
@@ -377,7 +378,7 @@ function handleDrop(e,zone){
 // POINTER EVENTS
 // ============================================================
 function handlePointerDown(e){
-    if(e.target.closest('header')||e.target.closest('#sidebar-left')||e.target.closest('#sidebar-divider')||e.target.closest('#props-panel-wrap')||e.target.closest('#right-tab-bar')||e.target.closest('.zoom-controls')||e.target.closest('#map-view-bar')||e.target.closest('#overview')||e.target.closest('#modal-overlay')||e.target.closest('.tool-modal-overlay')||e.target.closest('#user-manager-overlay')||e.target.closest('#chpwd-overlay')||e.target.closest('#vlan-members-overlay')||e.target.closest('.rack-header')||e.target.closest('#popup')||e.target.closest('#lag-sel-banner')||e.target.closest('#topo-tip')||e.target.closest('#topo-legend')||e.target.closest('#ms-stage')||e.target.closest('#ms-dock')) return;
+    if(e.target.closest('header')||e.target.closest('#sidebar-left')||e.target.closest('#sidebar-divider')||e.target.closest('#props-panel-wrap')||e.target.closest('#right-tab-bar')||e.target.closest('.zoom-controls')||e.target.closest('#map-view-bar')||e.target.closest('#overview')||e.target.closest('#modal-overlay')||e.target.closest('.tool-modal-overlay')||e.target.closest('#user-manager-overlay')||e.target.closest('#chpwd-overlay')||e.target.closest('#vlan-members-overlay')||e.target.closest('.rack-header')||e.target.closest('#popup')||e.target.closest('#lag-sel-banner')||e.target.closest('#topo-tip')||e.target.closest('#topo-legend')||e.target.closest('#ms-stage')||e.target.closest('#ms-dock')||e.target.closest('.floor-shelf-count')) return;
     // P1.5 — Modalita' instradamento cavo (editor segmenti, Opzione A):
     // SOLO il click su una porta agisce (spezza il cavo se la porta e'
     // evidenziata, avvisa altrimenti). Ogni altro click — area vuota mappa,
@@ -509,7 +510,7 @@ function handlePointerDown(e){
                 if(store.linkStart){ _cancelLink(); }
                 const _pid=port.dataset.pid;
                 const _pNode=getNodeByPortId(_pid);
-                const _isFloor=_pNode&&TYPES[_pNode.type]?.isFloor;
+                const _isFloor=_pNode&&TYPES[_pNode.type]?.isFloor&&!port.closest('.shelf-dev');   // nel ripiano si comporta come una porta del rack
                 store.selType='port'; store.selId=_pid;
                 trace(_pid);
                 // Evidenzia in violetto (come il badge "Membro LAG") le porte
@@ -1105,7 +1106,7 @@ function handleDoubleClick(e){
         closePop();
         const _pid = port.dataset.pid;
         const _pNode = getNodeByPortId(_pid);
-        const _isFloor = _pNode && TYPES[_pNode.type]?.isFloor;
+        const _isFloor = _pNode && TYPES[_pNode.type]?.isFloor && !port.closest('.shelf-dev');
         store.selType='port'; store.selId=_pid;
         trace(_pid);
         _renderModeIndicator();
@@ -1137,9 +1138,9 @@ function handleDoubleClick(e){
         return;
     }
     // Priorita 2: device rack — apre le sue proprieta nel pannello a destra
-    const el = e.target.closest('.rack-device');
+    const el = e.target.closest('.shelf-dev, .rack-device');
     if(el){
-        store.selId = el.dataset.id; store.selType = 'node';
+        store.selId = el.dataset.nid || el.dataset.id; store.selType = 'node';
         store._propsExplicit = true;
         _renderModeIndicator();
         switchRightTab('props');

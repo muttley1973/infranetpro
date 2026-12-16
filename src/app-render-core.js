@@ -10,7 +10,7 @@ import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, hexToRgba, normalizePortStatus, floorNodeEl, rackDeviceEl } from './app-util.js';
 import { DOWN_STREAK_N, portShade, stpBlockedState } from '../lib/port-state.js';   // lib pura importata ESM (come lib/node-label.js): NON un globale su window
-import { nodeById, getNodeByPortId, getPortNodeId, renderCables, _linksForPort, _nodeRadios, _renderModeIndicator, getWallPortLabel, isRackTopNumbered, getRackSize, _dispName, clampRackDevice, _rackDeviceBg, isPortOnNode } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { nodeById, getNodeByPortId, getPortNodeId, renderCables, _linksForPort, _nodeRadios, _renderModeIndicator, getWallPortLabel, isRackTopNumbered, getRackSize, _dispName, clampRackDevice, _rackDeviceBg, isPortOnNode, getNodeDisplayName } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { propagateVlans, _linkIsTrunk, _effPortVlan } from './app-vlan-autopoll.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderTopoOverlay, _renderTopoLegend } from './app-topology-overlay.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -23,7 +23,7 @@ import { normalizePduOutletCount, outletStatusText, pduOutletStatusState, pduOut
 import { outletType, powerOutletSvg } from '../lib/power-outlet.js';   // la forma della presa, quando il tipo è noto
 import { groupOfOutlet, outletGroupIndex } from '../lib/power-groups.js';   // la fascia di gruppo sulla presa: dichiarata, non misurata
 import { switchRack, toggleRackPanel, applyUiColors, _updateRackFloorBtn, paintFloorGrid } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
-import { portTip, _portLagGid, _isLagFocusedPort, _updateLagBanner } from './app-ports.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
+import { portTip, portNumLabel, _portLagGid, _isLagFocusedPort, _updateLagBanner } from './app-ports.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
 import { _l3GatewayNodeIds } from './app-l3.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _getRackFloorLinks, _linkMatchesVlanFilter } from './app-popup.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _panelSkinRackHtml, _resolveNodeSkin } from './app-panel-skin.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
@@ -33,10 +33,11 @@ import { _applySpareHighlight } from './app-spare.js';   // ritiro ponte: coda f
 import { nodePresenceClass } from '../lib/presence.js';
 import { frontPortFit } from '../lib/front-port-fit.js';   // lib pura: quanto puo' essere grande la porta in questo apparato (il CSS fa il calcolo, questa gli dice i numeri)
 import { fiberCellSvg } from '../lib/fiber-slot.js';   // lib pura (come lib/port-state.js): la geometria dello slot del cassetto ottico
+import { rearPortKeys } from '../lib/rear-items.js';
 import { rackFace, rearInletsHtml, rearItemsHtml, pduInputHtml, rearChassisBand } from './app-rear-view.js';
 import { chassisHtml } from './app-chassis-view.js';   // gli slot di un telaio modulare (schede con porte vere)
 import { normalizeChassis } from '../lib/chassis.js';
-import { shelfFaceHtml, buildShelfFrames, isShelfHidden, markShelfOverflow } from './app-shelf.js';
+import { shelfFaceHtml, buildShelfCounts, isShelfHidden, markShelfOverflow } from './app-shelf.js';
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro ha UN segnaposto sulla planimetria   // il retro del rack: gli ingressi di alimentazione dove stanno davvero
 
 // «Solo i cambiamenti» nel passato (Time Machine): i segni calcolati all'ingresso nel viaggio, o null (opzione spenta, o si guarda il presente).
@@ -88,6 +89,27 @@ function _portStateCls(pi){
     // LED, i membri si': li' lo stato arriva dal poll (drivers/snmp.js), qui basta leggere il campo.
     const stp = stpBlockedState(pi) ? ' stp-blocked' : '';
     return (shade ? ` ${shade === 'shut' ? 'admin-down' : 'no-link'}` : '') + stp;
+}
+
+// Un elemento di RETE del retro può essere una porta VERA dell'apparato (`rearItems[i].port`): stato, numero, suggerimento e «dove va» sono quelli
+// della porta, non un dato nuovo. null = l'apparato non ha quella porta (o è nascosta): l'elemento resta un disegno.
+export function rearPortInfo(n, key){
+    const pc = n.ports !== undefined ? n.ports : ((TYPES[n.type] || {}).ports || 0);
+    const fp = _frontPanelState(n, pc);
+    if(!rearPortKeys(pc, fp && fp.mgmtPort ? fp.mgmtCount : 0).includes(key)) return null;
+    const pid = `${n.id}-${key}`, pi = store.state.ports[pid] || {};
+    if(pi.hidden) return null;
+    const mgmt = key.startsWith('mgmt');
+    let portText;
+    if(mgmt){ const base = fp.mgmtLabel || 'MGMT'; portText = fp.mgmtCount === 1 ? base : base + key.slice(4); }
+    else portText = String(_frontPanelPortLabel(n, Number(key), pc));
+    const portCls = normalizePortStatus(pi.statusOvr ?? pi.status) + _portStateCls(pi) + (_portLagGid(pid) ? ' lag-member' : '') + (mgmt ? ' linked-mgmt' : '');
+    const peers = _linksForPort(pid).map(l => l.src === pid ? l.dst : l.src).map(other => {
+        const o = getNodeByPortId(other);
+        return o ? getNodeDisplayName(o) + ' ' + t('pnl.dev.portN', { n: portNumLabel(other) }) : '';
+    }).filter(Boolean);
+    const tip = String(portTip(pid) || '') + (peers.length ? ' → ' + peers.join(', ') : '');
+    return { pid, cls: portCls, label: portText, mgmt, tip, peer: peers.join(', '), name: String(pi.ifName || '') };   // `name` = il nome dell'interfaccia (NetBox o SNMP)
 }
 
 function _pduPowerOutlets(n){
@@ -351,6 +373,7 @@ function _buildRackIconEl(rack, fI){
     // Doppio click: apre la vista del rack corrispondente (espande il pannello se nascosto)
     el.addEventListener('dblclick', e => {
         e.stopPropagation();
+        if (e.target.closest('.floor-shelf-count')) return;   // due clic sul «+N» non aprono il rack
         if(store._rackCollapsed) toggleRackPanel();
         switchRack(rack.id);
     });
@@ -377,6 +400,26 @@ function _rimuoviRackIcons(fI){
 // riuso è l'output di questa funzione, mai un elenco dei suoi input.)
 // ─────────────────────────────────────────────────────────────────
 /** @typedef {{key:string, structural:boolean, className:string, cssText:string, title:string, html:string}} FloorNodeDesc */
+/** Col filtro VLAN acceso: questo apparato della planimetria NON sta su quella VLAN (né una porta, né un cavo, né una radio). */
+function _dimmedByVlan(n, def){
+    if(!store._filterVlan) return false;
+    const pc2 = n.ports!==undefined?n.ports:def.ports;
+    for(let i=1;i<=pc2;i++){
+        const pid = `${n.id}-${i}`;
+        const eff = _effPortVlan(pid);
+        if(eff === store._filterVlan) return false;
+        if(_linksForPort(pid).some(lk=>_linkMatchesVlanFilter(lk))) return false;
+    }
+    // Porte RADIO (wireless): il device è "sulla" VLAN dell'SSID a cui è associato,
+    // non solo su quella del suo IP → un client wireless è filtrabile per la sua VLAN
+    // reale (BSS). Le porte numeriche sopra sono solo cablate. `radioPid` ESM.
+    for(let ri=0; ri<((n.radios && n.radios.length) || 0); ri++){
+        const rpid = (typeof radioPid==='function') ? radioPid(n.id, ri) : `${n.id}-radio${ri?ri+1:''}`;
+        if(_effPortVlan(rpid) === store._filterVlan) return false;
+        if(_linksForPort(rpid).some(lk=>_linkMatchesVlanFilter(lk))) return false;
+    }
+    return true;
+}
 function _buildFloorNodeEl(n, def, absentCls){
     if(def.isStructural){
         // `floor-struct` PRIMA della classe di tipo: è la classe con cui il resto
@@ -399,24 +442,7 @@ function _buildFloorNodeEl(n, def, absentCls){
             html: `<span style="font-size:${_fontSize}px">${escapeHTML(n.name)}</span>${_lockIcon}${_resizeHandle}` };
     }
     const _selectedPortOnNode = store.selType==='port' && store.selId && getPortNodeId(store.selId)===n.id;
-    const _nodeDim = store._filterVlan && (()=>{
-        const pc2 = n.ports!==undefined?n.ports:def.ports;
-        for(let i=1;i<=pc2;i++){
-            const pid = `${n.id}-${i}`;
-            const eff = _effPortVlan(pid);
-            if(eff === store._filterVlan) return false;
-            if(_linksForPort(pid).some(lk=>_linkMatchesVlanFilter(lk))) return false;
-        }
-        // Porte RADIO (wireless): il device è "sulla" VLAN dell'SSID a cui è associato,
-        // non solo su quella del suo IP → un client wireless è filtrabile per la sua VLAN
-        // reale (BSS). Le porte numeriche sopra sono solo cablate. `radioPid` ESM.
-        for(let ri=0; ri<((n.radios && n.radios.length) || 0); ri++){
-            const rpid = (typeof radioPid==='function') ? radioPid(n.id, ri) : `${n.id}-radio${ri?ri+1:''}`;
-            if(_effPortVlan(rpid) === store._filterVlan) return false;
-            if(_linksForPort(rpid).some(lk=>_linkMatchesVlanFilter(lk))) return false;
-        }
-        return true;
-    })();
+    const _nodeDim = _dimmedByVlan(n, def);
     if(_nodeDim && store._topoVisible) return null;   // nascosto in topologia → salta
     // Chi e' "endpoint" lo decide lib/topo-lines.js, la stessa funzione che filtra
     // le LINEE: qui c'era una seconda regola («endpoint = senza pass-through») che
@@ -497,6 +523,22 @@ function _floorLabelHtml(n){
     const nameCls = p.derived ? 'nl-name nl-derived' : 'nl-name';
     const addr = p.secondary ? `<span class="nl-addr">${escapeHTML(p.secondary)}</span>` : '';
     return `<span class="${nameCls}">${escapeHTML(primary)}</span>${addr}`;
+}
+// La scheda di un apparato sul ripiano, dentro il rack: le stesse cose del suo riquadro in planimetria (icona, nome, indirizzo, porte, allarmi).
+function _shelfCardHtml(g){
+    const def = TYPES[g.type] || {};
+    const pc = g.ports !== undefined ? g.ports : def.ports;
+    const absent = nodePresenceClass(g, store._driftReport);
+    const fault = _hasSnmpIntegration(g) && g.snmpStatus === 'err' && !absent ? ' snmp-fault' : '';
+    let icon = `<i class="fas ${escapeHTML(def.icon || 'fa-cube')} icon"></i>`;
+    if(pc === 1){
+        const pid = `${g.id}-1`, pi = store.state.ports[pid] || {}, st = normalizePortStatus(pi.statusOvr ?? pi.status) + _portStateCls(pi);
+        icon = `<i class="fas ${escapeHTML(def.icon || 'fa-cube')} icon port ${escapeHTML(st)}${store.selType === 'port' && store.selId === pid ? ' selected' : ''}" data-pid="${escapeHTML(pid)}" title="${escapeHTML(portTip(pid))}"></i>`;
+    }
+    let ports = '';
+    if(pc > 1){ for(let i = 1; i <= pc; i++) ports += getPortHTML(`${g.id}-${i}`); ports = `<span class="shelf-dev-ports">${ports}</span>`; }
+    const state = `${absent}${fault}${_dimmedByVlan(g, def) ? ' vlan-dim' : ''}${tmMarkClass(_ttMarks(), 'nodes', g.id)}${store.selId === g.id ? ' selected' : ''}`;
+    return `<div class="shelf-tile shelf-dev${escapeHTML(state)}" data-nid="${escapeHTML(g.id)}" role="button" tabindex="0">${icon}<span class="shelf-dev-label">${_floorLabelHtml(g)}</span>${ports}${_radioPortHtml(g)}</div>`;
 }
 function _renderAllNow(){
     // Hold tab-Rack (selectPathSegment): decade appena il segmento non e' piu'
@@ -625,7 +667,7 @@ function _renderAllNow(){
                 // Il RETRO: niente porte di rete (stanno sul fronte), solo ciò che la persona dichiara — ingressi di alimentazione, console/USB, ventole.
                 const _band = rearChassisBand(n, 'rear');
                 const _rearCards = _band ? '<div class="chassis-rear" style="height:' + Number(_band.cardsPct) + '%">' + chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisRearPortUnit(n, i, slotNo, portNo, media)) + '</div>' : '';
-                pts=_rearCards+rearInletsHtml(n,rackUPx(),_band,'rear')+rearItemsHtml(n,rackUPx(),sU,_band,'rear');
+                pts=_rearCards+rearInletsHtml(n,rackUPx(),_band,'rear')+rearItemsHtml(n,rackUPx(),sU,_band,'rear', key => rearPortInfo(n, key));
             } else if(normalizeChassis(n)){
                 // Un TELAIO MODULARE: il frontale sono i suoi slot (schede con porte, supervisor, lastre); le porte sono numerate di seguito.
                 const _frontCards = chassisHtml(normalizeChassis(n), (i, slotNo, portNo, media)=>_chassisPortUnit(n, i, slotNo, portNo, media));
@@ -843,7 +885,7 @@ function _renderAllNow(){
             // Gli elementi che la persona ha dichiarato SUL FRONTE (alimentatori, ventole, console… di certi telai): si disegnano sopra il frontale, come sul retro.
             if(!_rear && !_hasSkin && !rendersOutletGrid(n)){
                 const _fb = rearChassisBand(n, 'front');
-                pts += rearInletsHtml(n,rackUPx(),_fb,'front')+rearItemsHtml(n,rackUPx(),sU,_fb,'front');
+                pts += rearInletsHtml(n,rackUPx(),_fb,'front')+rearItemsHtml(n,rackUPx(),sU,_fb,'front', key => rearPortInfo(n, key));
             }
             if(_rear) _clsDev += ' rear-face';
             // Con la skin: niente padding/bordo del device → l'artwork riempie tutto
@@ -854,7 +896,7 @@ function _renderAllNow(){
                 const cmFingers='<div class="cm-fingers"><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span><span class="cm-finger"></span></div>';
                 _htmlDev=`<div class="cm-face"></div>${cmFingers}`;
             } else if(n.type==='shelf'){
-                _htmlDev=shelfFaceHtml(n);
+                _htmlDev=shelfFaceHtml(n, _shelfCardHtml);
             } else {
                 // Con la skin la targhetta nera (nome/ID) viene OMESSA per liberare
                 // tutto il campo all'artwork; il nome resta nell'hover del device
@@ -879,7 +921,7 @@ function _renderAllNow(){
         if(frontOf(store.state.racks, rack.id) !== rack.id) return;   // il dietro di una coppia non ha un segnaposto suo
         _buildRackIconEl(rack, fI);
     });
-    buildShelfFrames(fS);
+    buildShelfCounts();
 
     // F6: la resa Proprieta' e' costosa SOLO nel ramo planimetria (nessuna selezione):
     // _renderFloorProps calcola l'occupazione di ogni rete dichiarata con
@@ -945,10 +987,18 @@ export function renderSelection(){
     document.querySelectorAll(
         '#floor-structures .selected, #floor-items .selected, #rack-chassis .selected, ' +
         '#floor-items .port-selected')
-        .forEach(el => { el.classList.remove('selected'); el.classList.remove('port-selected'); });
+        .forEach(el => {
+            el.classList.remove('selected'); el.classList.remove('port-selected');
+            // Una scheda del ripiano sta DENTRO l'html del ripiano: si scorda la firma, così il prossimo render la riscrive.
+            if(el.classList.contains('shelf-dev')) _sigDi.delete(el.closest('.rack-device'));
+        });
     if(store.selType === 'node' && store.selId){
         const el = floorNodeEl(store.selId) || rackDeviceEl(store.selId);
         if(el) el.classList.add('selected');
+        for(const card of document.querySelectorAll('#rack-chassis .shelf-dev')){
+            if(card.dataset.nid !== store.selId) continue;
+            card.classList.add('selected'); _sigDi.delete(card.closest('.rack-device'));
+        }
     }
     // `_rightTab` letto bare (var globale su window, come alla riga gemella di
     // _renderAllNow) → 0 nuove letture win.*.
@@ -1020,7 +1070,7 @@ function _renderFloorNow(){
         if(frontOf(store.state.racks, rack.id) !== rack.id) return;   // il dietro di una coppia non ha un segnaposto suo
         _buildRackIconEl(rack, fI);
     });
-    buildShelfFrames(fS);
+    buildShelfCounts();
     // Topology overlay deve girare DOPO layout (usa offsetWidth/Height)
     requestAnimationFrame(renderTopoOverlay);
     // Modalita' instradamento: ridipingi i target anche dopo un render
@@ -1157,7 +1207,7 @@ function shouldRenderLink(l){
             if(_sn && TYPES[_sn.type]?.isFloor) return isPortOnNode(l.src,store.selId)||isPortOnNode(l.dst,store.selId);
         }
     }
-    if(store._rightTab==='props' && store.selType==='port' && store.selId && !isRackPort(store.selId)) return false;
+    if(store._rightTab==='props' && store.selType==='port' && store.selId && !isInRackPort(store.selId)) return false;
     if(store._rightTab==='props' && store.selType==='node' && store.selId){
         const n=nodeById(store.selId);
         if(n && TYPES[n.type]?.isFloor) return false;
@@ -1175,6 +1225,8 @@ function shouldRenderLink(l){
 }
 
 export function isRackPort(pid){ return !!TYPES[getNodeByPortId(pid)?.type]?.isRack; }
+// Per il disegno dei cavi: una porta che in planimetria sta DENTRO un armadio (un apparato del rack, o uno sul suo ripiano).
+export function isInRackPort(pid){ return isRackPort(pid) || isShelfHidden(getNodeByPortId(pid)); }
 
 expose({
     rackUPx, renderAll, renderNow, renderScope, _renderAllNow, renderFloor, _renderFloorNow,

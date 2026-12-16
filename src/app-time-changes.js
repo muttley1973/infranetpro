@@ -13,6 +13,7 @@
 // ⚠️ Chi disegna il pannello Proprieta' (`_activatePropsTab`) porta da solo su «Proprieta'» quando si seleziona qualcosa: un ridisegno con una
 // selezione (la spunta, «Solo cambiamenti») non deve buttare fuori da questa scheda → `keepChangesTab`.
 // ============================================================
+import { revealInTiles } from './app-props-tiles.js';
 import { store } from './store.js';
 import { t } from './_bridge.js';
 import { escapeHTML } from './app-util.js';
@@ -202,6 +203,7 @@ function _reveal(f, tentativi) {
         if (card) _flash(card);
         return;
     }
+    revealInTiles(panel, el);   // la scheda che contiene il campo
     for (let e = el.parentElement; e && e !== panel; e = e.parentElement) if (e.tagName === 'DETAILS' && !e.open) e.open = true;
     if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     _flash(el.closest('.prop-group') || el);

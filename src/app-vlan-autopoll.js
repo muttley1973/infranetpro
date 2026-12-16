@@ -953,7 +953,7 @@ function _voiceAssignHtml(){
           <label class="prop-check"><input type="radio" name="va-policy" value="empty" checked data-change="voice-preview"> ${_tV('voice.policyEmpty','Solo telefoni senza voce')}</label>
           <label class="prop-check"><input type="radio" name="va-policy" value="all" data-change="voice-preview"> ${_tV('voice.policyAll','Sovrascrivi tutti')}</label>
         </div>
-        <div id="voice-assign-count" style="margin-top:10px;font-size:.85rem;color:var(--text-muted)"></div>
+        <div id="voice-assign-count" style="margin-top:10px;font-size:var(--fs-sm);color:var(--text-muted)"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
           <button class="toolbar-btn" data-act="voice-close">${_tV('common.cancel','Annulla')}</button>
           <button class="toolbar-btn primary" data-act="voice-confirm"><i class="fas fa-phone"></i> ${_tV('voice.apply','Assegna')}</button>
@@ -1058,7 +1058,7 @@ export function showVlanMembers(vid){
         srcDevices.forEach(d=>{
             const ic=TYPES[d.type]?.icon || (TYPES[d.type]?.isRack ? 'fa-server' : 'fa-microchip');
             const ports=d.ports.slice().sort((a,b)=>String(a).localeCompare(String(b), undefined, {numeric:true}));
-            const portsHtml=ports.map(pn=>`<li><i class="fas fa-circle-dot" style="color:${color};font-size:9px;margin-right:6px"></i><span class="vm-port">${escapeHTML(t('pnl.feat.portN',{n:pn}))}</span></li>`).join('');
+            const portsHtml=ports.map(pn=>`<li><i class="fas fa-circle-dot" style="color:${color};font-size:var(--fs-2xs);margin-right:6px"></i><span class="vm-port">${escapeHTML(t('pnl.feat.portN',{n:pn}))}</span></li>`).join('');
             const roleBadge = d.role==='source'
                 ? `<span class="vm-dev-role src" data-tip="${escapeHTML(t('pnl.feat.roleSourceTip'))}">${escapeHTML(t('pnl.feat.roleSource'))}</span>`
                 : `<span class="vm-dev-role cap" data-tip="${escapeHTML(t('pnl.feat.roleCapableTip'))}">${escapeHTML(t('pnl.feat.roleCapable'))}</span>`;
@@ -1078,7 +1078,7 @@ export function showVlanMembers(vid){
     body+=`<div class="vm-section"><h4><i class="fas fa-code-branch" style="color:${color};margin-right:6px"></i>${escapeHTML(t('pnl.feat.trunkLinks',{n:trunkLinks.length}))}</h4>`;
     if(trunkLinks.length){
         body+=`<ul class="vm-list">`;
-        trunkLinks.forEach(l=>{ body+=`<li><i class="fas fa-arrows-left-right" style="color:${color};font-size:9px;margin-right:6px"></i>${escapeHTML(l.srcName)} ↔ ${escapeHTML(l.dstName)}</li>`; });
+        trunkLinks.forEach(l=>{ body+=`<li><i class="fas fa-arrows-left-right" style="color:${color};font-size:var(--fs-2xs);margin-right:6px"></i>${escapeHTML(l.srcName)} ↔ ${escapeHTML(l.dstName)}</li>`; });
         body+=`</ul>`;
     } else { body+=`<p class="vm-empty">${escapeHTML(t('pnl.feat.noTrunkLink'))}</p>`; }
     body+=`</div>`;

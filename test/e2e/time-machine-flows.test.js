@@ -900,7 +900,7 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     v = await apriGuida('device'); assert.strictEqual(v.titolo, 'Il dispositivo'); assert.strictEqual(v.numeri, '123456'); assert.strictEqual(v.acceso, 'device');
     await chiudiGuida('props');                                                   // si torna alle Proprieta, da dove si veniva
     await seleziona('port', 'sw1-1');
-    v = await apriGuida('port'); assert.strictEqual(v.titolo, 'La porta'); assert.deepStrictEqual(v.punti, ['Tre stati, non di più', 'La tua dichiarazione resta tua', 'Nella descrizione, la presa', 'Lettura dal vivo', 'Prese di corrente e altre porte', 'Più porte su un endpoint']);
+    v = await apriGuida('port'); assert.strictEqual(v.titolo, 'La porta'); assert.deepStrictEqual(v.punti, ['Tre stati, non di più', 'La tua dichiarazione resta tua', 'Nella descrizione, la catena','Lettura dal vivo', 'Prese di corrente e altre porte', 'Più porte su un endpoint']);
     await chiudiGuida('props');
     await seleziona('link', 'l1');
     v = await apriGuida('cable'); assert.strictEqual(v.titolo, 'Il cavo'); assert.strictEqual(v.numeri, '123456');

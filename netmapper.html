@@ -71,7 +71,7 @@
     <button class="toolbar-btn" id="btn-org" data-act="org-open" aria-pressed="false" data-i18n-tip="org.tip" data-tip="Sedi, uplink WAN e collegamenti fra le sedi"><i class="fas fa-sitemap"></i><span class="btn-label" data-i18n="org.btnLabel"> Multisito</span></button>
     <div id="impexp-menu-wrap" style="position:relative">
         <button class="toolbar-btn" id="btn-impexp" data-act="impexp-toggle" data-i18n-tip="impexp.tip" data-tip="Importa / Esporta">
-            <i class="fas fa-right-left"></i><span class="btn-label" data-i18n="impexp.btnLabel"> Esporta</span><i class="fas fa-chevron-down" style="font-size:0.6rem;margin-left:4px;opacity:.6"></i>
+            <i class="fas fa-right-left"></i><span class="btn-label" data-i18n="impexp.btnLabel"> Esporta</span><i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);margin-left:4px;opacity:.6"></i>
         </button>
         <div id="impexp-dropdown" class="header-menu-dropdown" style="display:none">
             <button class="header-menu-item" data-act="impexp-import-json">
@@ -201,7 +201,7 @@
         </button>
         <div id="automation-menu-wrap" style="position:relative">
             <button class="toolbar-btn icon-only" id="btn-automation" data-act="automation-menu-toggle" data-i18n-tip="autom.tip" data-tip="Automazioni di rete: polling SNMP in background e rinnovo automatico IP (DHCP)">
-                <i class="fas fa-arrows-rotate"></i><span class="btn-label" data-i18n="autom.label"> Automazioni</span><i class="fas fa-chevron-down" style="font-size:0.6rem;margin-left:4px;opacity:.6"></i>
+                <i class="fas fa-arrows-rotate"></i><span class="btn-label" data-i18n="autom.label"> Automazioni</span><i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);margin-left:4px;opacity:.6"></i>
             </button>
             <div id="automation-dropdown" class="header-menu-dropdown autom-pop" style="display:none"></div>
         </div>
@@ -214,11 +214,11 @@
         <div id="user-menu-wrap" style="position:relative">
             <button class="toolbar-btn" id="btn-user" data-act="user-menu-toggle" data-i18n-tip="user.tipAccount" data-tip="Account">
                 <i class="fas fa-user-circle"></i>
-                <span id="user-label" style="margin-left:5px;font-size:0.8rem">…</span>
-                <i class="fas fa-chevron-down" style="font-size:0.65rem;margin-left:4px;opacity:.6"></i>
+                <span id="user-label" style="margin-left:5px;font-size:var(--fs-sm)">…</span>
+                <i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);margin-left:4px;opacity:.6"></i>
             </button>
             <div id="user-dropdown" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:8px;min-width:180px;z-index:500;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:6px 0;">
-                <div id="user-info-row" style="padding:8px 14px 6px;font-size:0.85rem;color:var(--text-muted);border-bottom:1px solid var(--panel-border);margin-bottom:4px;"></div>
+                <div id="user-info-row" style="padding:8px 14px 6px;font-size:var(--fs-sm);color:var(--text-muted);border-bottom:1px solid var(--panel-border);margin-bottom:4px;"></div>
                 <button class="user-menu-item admin-only" data-act="user-manager-open">
                     <i class="fas fa-shield-halved"></i> <span data-i18n="user.manage">Utenti e accessi</span>
                 </button>
@@ -230,7 +230,7 @@
                 </button>
                 <div style="border-top:1px solid var(--panel-border);margin:4px 0"></div>
                 <div class="user-menu-lang">
-                    <span style="font-size:0.85rem;color:var(--text-muted)"><i class="fas fa-language" style="margin-right:6px;opacity:.8"></i><span data-i18n="user.language">Lingua</span></span>
+                    <span style="font-size:var(--fs-sm);color:var(--text-muted)"><i class="fas fa-language" style="margin-right:6px;opacity:.8"></i><span data-i18n="user.language">Lingua</span></span>
                     <span class="lang-opts">
                         <button class="lang-opt" data-lang="it" data-act="lang-switch">IT</button>
                         <button class="lang-opt" data-lang="en" data-act="lang-switch">EN</button>
@@ -575,7 +575,7 @@
                     </div>
                     <div id="rack-menu-wrap" style="position:relative">
                         <button class="toolbar-btn" id="rack-menu-btn" style="margin:0;padding:3px 9px" data-act="rack-menu-toggle" data-tip="Gestione rack">
-                            <i class="fas fa-server"></i> Rack <i class="fas fa-chevron-down" style="font-size:0.62rem;opacity:.7;margin-left:4px"></i>
+                            <i class="fas fa-server"></i> Rack <i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);opacity:.7;margin-left:4px"></i>
                         </button>
                         <div id="rack-menu-dropdown" class="rack-menu-dropdown" style="display:none">
                             <button class="rack-menu-item" data-act="rack-add"><i class="fas fa-plus"></i> <span data-i18n="rack.new">Nuovo rack</span></button>
@@ -691,10 +691,10 @@
         </div>
         <div class="um-row" style="align-items:center;gap:12px">
           <button class="um-btn" id="dcim-test-btn" data-act="dcim-test"><i class="fas fa-plug"></i> <span data-i18n="integrations.test">Prova connessione</span></button>
-          <span id="dcim-status" data-i18n="integrations.notConnected" style="font-size:.85rem;color:var(--text-muted)">Non connesso</span>
+          <span id="dcim-status" data-i18n="integrations.notConnected" style="font-size:var(--fs-sm);color:var(--text-muted)">Non connesso</span>
         </div>
       </div>
-      <div id="dcim-catalog-summary" style="margin-top:12px;padding:9px 11px;border:0.5px solid var(--border);border-radius:var(--radius);font-size:.8rem;color:var(--text-muted)"></div>
+      <div id="dcim-catalog-summary" style="margin-top:12px;padding:9px 11px;border:0.5px solid var(--border);border-radius:var(--radius);font-size:var(--fs-sm);color:var(--text-muted)"></div>
       <div class="um-tabs" style="margin-top:16px">
         <button class="um-tab active" id="dcim-tab-import" data-act="dcim-tab" data-tab="import"><i class="fas fa-download"></i> <span data-i18n="integrations.importTab">Importa</span></button>
         <button class="um-tab" id="dcim-tab-export" data-act="dcim-tab" data-tab="export"><i class="fas fa-lock"></i> <span data-i18n="integrations.exportTab">Esporta · Pro</span></button>
@@ -936,7 +936,7 @@
       <div id="td-log"></div>
       <div id="td-results" style="display:none">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <span id="td-summary" style="font-size:0.8rem;font-weight:600"></span>
+          <span id="td-summary" style="font-size:var(--fs-sm);font-weight:600"></span>
           <label style="font-size:var(--fs-xs);color:var(--text-muted);cursor:pointer">
             <input type="checkbox" id="td-selall" data-change="td-selall" style="margin-right:4px;accent-color:var(--accent)"><span data-i18n="common.selectAllPl">Seleziona tutti</span>
           </label>
@@ -1056,7 +1056,7 @@
       <div id="disc-progress" class="tm-progress"></div>
       <div id="disc-results" style="display:none">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <span id="disc-summary" style="font-size:0.8rem;font-weight:600"></span>
+          <span id="disc-summary" style="font-size:var(--fs-sm);font-weight:600"></span>
           <label style="font-size:var(--fs-xs);color:var(--text-muted);cursor:pointer">
             <input type="checkbox" id="disc-selall" data-change="disc-selall" style="margin-right:4px;accent-color:var(--accent)"><span data-i18n="common.selectAllPl">Seleziona tutti</span>
           </label>
@@ -1165,7 +1165,7 @@
       <div id="dhcp-sources" style="margin-top:14px"></div>
       <!-- Opzione presenza: un lease RILASCIATO annota il grigio "probabilmente scollegato" (mai rosso) -->
       <div style="margin-top:14px;border-top:1px solid var(--panel-border);padding-top:12px">
-        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:0.8rem">
+        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-size:var(--fs-sm)">
           <input type="checkbox" id="dhcp-released-hint" data-change="dhcp-released-hint" style="width:auto">
           <span><i class="fas fa-plug-circle-xmark" style="color:var(--text-muted)"></i> <span data-i18n="dhcp.releasedHint">Lease rilasciato = probabilmente scollegato</span></span>
         </label>
@@ -1238,7 +1238,7 @@
     <div class="tool-modal-body">
       <div style="display:flex;flex-direction:column;gap:12px">
         <label style="display:flex;flex-direction:column;gap:4px">
-          <span style="font-size:0.8rem;font-weight:600" data-i18n="lbl.format">Formato</span>
+          <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.format">Formato</span>
           <select id="lblexp-format" onchange="syncLabelExportUi()" style="padding:6px">
             <option value="csv">CSV (mail-merge: Avery Design&amp;Print / Dymo Connect / Word)</option>
             <option value="avery-l7651">PDF — Avery L7651 (A4, 65/foglio, 38×21mm)</option>
@@ -1250,7 +1250,7 @@
         </label>
 
         <div style="display:flex;flex-direction:column;gap:4px">
-          <span style="font-size:0.8rem;font-weight:600" data-i18n="lbl.fields">Campi da esportare</span>
+          <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.fields">Campi da esportare</span>
           <div id="lblexp-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px"></div>
         </div>
 
@@ -1259,7 +1259,7 @@
         </label>
 
         <div id="lblexp-grid" style="display:none;flex-direction:column;gap:6px;border-top:1px solid var(--panel-border);padding-top:10px">
-          <span style="font-size:0.8rem;font-weight:600" data-i18n="lbl.gridTitle">Griglia generica (mm)</span>
+          <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.gridTitle">Griglia generica (mm)</span>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
             <label style="font-size:var(--fs-2xs)">colonne<input type="number" id="lblg-cols" value="4" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
             <label style="font-size:var(--fs-2xs)">righe<input type="number" id="lblg-rows" value="10" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>

@@ -98,7 +98,7 @@ body.view-overview #export-area { display: none; }
    la scelta piu' vicina al +20% richiesto — xs(0.75)→md(0.9), sm(0.82)→lg(1.0).
    Nessun valore inventato: si riusano le classi di scala esistenti. */
 .ov-col h2 {
-    margin: 0; font-size: var(--fs-lg); font-weight: 600; color: var(--text-muted);
+    margin: 0; font-size: var(--fs-title); font-weight: 600; color: var(--text-muted);
     letter-spacing: .6px; text-transform: uppercase;
     display: flex; align-items: baseline; gap: 8px;
 }
@@ -232,7 +232,7 @@ button.ov-r:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
    larghezza, perche' le celle sono ~150px per costruzione. Meglio un riquadro
    largo il doppio che due numeri su due righe o un testo rimpicciolito. */
 .ov-r.has-alt { grid-column: span 2; }
-.ov-num-alt { font-size: var(--fs-lg); font-weight: 600; color: var(--idle-color); }
+.ov-num-alt { font-size: var(--fs-title); font-weight: 600; color: var(--idle-color); }
 .ov-sub-alt { font-size: var(--fs-md); color: var(--idle-color); opacity: .8; }
 .ov-r.s-warn .ov-val .ov-num { color: var(--idle-color); }
 .ov-r.s-bad  .ov-val .ov-num { color: var(--fault-color); }

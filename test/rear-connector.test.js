@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const R = require('../lib/rear-connector.js');
 const P = require('../lib/power-connector.js');
 
-const CLASSES_OK = new Set(['pc-svg', 'pc-body', 'pc-fill', 'pc-hole', 'pc-pin', 'pc-hot']);
+const CLASSES_OK = new Set(['pc-svg', 'pc-body', 'pc-fill', 'pc-hole', 'pc-pin', 'pc-hot', 'pc-port', 'pc-solid']);
 
 function viewBoxOf(svg) { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? { w: Number(m[1]), h: Number(m[2]) } : null; }
 

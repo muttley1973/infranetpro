@@ -314,7 +314,7 @@
             #project-select { max-width: 92px; }
             .search-panel { flex: 1 1 96px; min-width: 60px; }
             .sync-fresh-chip { padding: 4px 9px; font-size: var(--fs-sm); }
-            .sync-fresh-chip .sync-fresh-ico { font-size: .78rem; }
+            .sync-fresh-chip .sync-fresh-ico { font-size: var(--fs-sm); }
             .header-right { gap: 4px; }   /* sotto i 1420 il cluster torna stretto per restare su una riga */
         }
         /* ≤1280px (schermi 1280/1152 o zoom del browser su monitor più grandi):
@@ -339,7 +339,7 @@
            `|` restano visibili (l'utente li vuole), perché non è più necessario toglierli
            per far spazio. gap NON riportato a 8px: quello di ≤1420 resta valido. */
         @media (max-width: 1200px) {
-            .header-title { font-size:var(--fs-lg); }
+            .header-title { font-size:var(--fs-title); }
             /* Qui NON si riallarga niente: nascondere le etichette sembra liberare
                spazio per ricerca/selettore, ma riallargarli disferebbe la compattazione
                dei breakpoint precedenti proprio dove lo spazio è meno. */
@@ -579,7 +579,7 @@ header .header-right [data-tip]:not([data-tip-pos]):focus-visible::after {
 .drift-allok {
     display: flex; align-items: center; gap: 9px; padding: 12px;
     background: rgba(57,211,83,.10); border: 1px solid rgba(57,211,83,.30);
-    border-radius: 7px; color: #39d353; font-weight: 600; font-size: .84rem; margin-bottom: 8px;
+    border-radius: 7px; color: #39d353; font-weight: 600; font-size: var(--fs-sm); margin-bottom: 8px;
 }
 .drift-allok-note { color: var(--text-muted); font-weight: 400; }
 /* Banner "cieca": la Verifica non ha potuto osservare la rete (tutto non
@@ -602,12 +602,12 @@ header .header-right [data-tip]:not([data-tip-pos]):focus-visible::after {
 #adopt-overlay .drift-head,
 #spare-overlay .drift-head,
 #l3-overlay .drift-head,
-#audit-overlay .drift-head { font-size: 1.4em; }
+#audit-overlay .drift-head { font-size: var(--fs-title); }
 #drift-overlay .drift-sec > .props-collapsible-head,
-#spare-overlay .drift-sec > .props-collapsible-head { font-size: calc(var(--fs-md) * 1.2); }
+#spare-overlay .drift-sec > .props-collapsible-head { font-size: var(--fs-sm); }
 /* +120% pillole contatore colorate per categoria (.72rem → .86rem) */
 #drift-overlay .drift-count,
-#spare-overlay .drift-count { font-size: .86rem; }
+#spare-overlay .drift-count { font-size: var(--fs-sm); }
 
 /* ===== PORTE LIBERE (spare capacity) ===== */
 /* Highlight nel rack: attenua le occupate, fa "pop" le libere (verde) e le
@@ -624,10 +624,10 @@ body.spare-mode .port-led.spare-suspect {
 /* Report overlay (riusa .drift-overlay/.drift-modal). */
 .spare-summary { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--panel-border); }
 .spare-summary-hdr { display: flex; align-items: center; gap: 12px; }
-.spare-summary-big { font-size: 1.05rem; color: var(--text-main); }
+.spare-summary-big { font-size: var(--fs-sm); color: var(--text-main); }
 .spare-summary-big b { color: var(--active-color); font-size: 1.25rem; }
-.spare-summary-sub { font-size: .76rem; color: var(--text-muted); }
-.spare-hl { display: inline-flex; align-items: center; gap: 5px; font-size: .76rem; color: var(--text-muted); cursor: pointer; user-select: none; margin-left: auto; }
+.spare-summary-sub { font-size: var(--fs-xs); color: var(--text-muted); }
+.spare-hl { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); color: var(--text-muted); cursor: pointer; user-select: none; margin-left: auto; }
 .spare-hl.active { color: var(--active-color); }
 .spare-hl input { width: auto; margin: 0; }
 .spare-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--radius-md); font-size: var(--fs-lg); }
@@ -681,13 +681,13 @@ body.spare-mode .port-led.spare-suspect {
 .vlan-l3-hint.warn { color: #e3b341; }
 /* Sezione "Gateway L3 / SVI" nel pannello device */
 .l3-svi-intro { font-size: var(--fs-xs); color: var(--text-muted); margin: 0 2px 6px; }
-.l3-svi-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-md); font-size: .8rem; }
+.l3-svi-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-md); font-size: var(--fs-sm); }
 .l3-svi-row:hover { background: var(--surface-hover); }
 .l3-svi-vlan { font-weight: 700; flex-shrink: 0; min-width: 62px; }
 .l3-svi-name { color: var(--text-main); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Indirizzo + rete su una riga sola: in IPv6 sono due stringhe lunghe, quindi la
    cella si accorcia con l'ellissi invece di spingere fuori il nome. */
-.l3-svi-gw { color: var(--text-muted); font-size: .74rem; margin-left: auto; min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l3-svi-gw { color: var(--text-muted); font-size: var(--fs-xs); margin-left: auto; min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .l3-svi-sub { opacity: .7; }
 /* La porta da cui esce la rete: è una DICHIARAZIONE della porta (modalità L3 +
    rete scelta), quindi porta l'ambra di tutto ciò che si dichiara a mano. */
@@ -777,7 +777,7 @@ body.spare-mode .port-led.spare-suspect {
 .pd-st { color: var(--text-muted); font-size: var(--fs-md); }
 /* «sconosciuta» e «ambigua» si leggono in grassetto, non in rosso: sono da guardare, non un errore. */
 .pd-st-look { color: var(--text-main); font-weight: 700; }
-.drift-empty { font-size: .74rem; color: var(--text-muted); padding: 4px 8px; }
+.drift-empty { font-size: var(--fs-xs); color: var(--text-muted); padding: 4px 8px; }
 
 /* Il nome dell'apparato e l'esito nelle righe dell'allineamento (la finestra e' sotto). */
 .dp-dev { color: var(--text-main); font-weight: 600; }
@@ -792,7 +792,7 @@ body.spare-mode .port-led.spare-suspect {
 .tl-trend { margin-bottom: 12px; padding: 10px 12px; border-radius: 8px;
             border: 1px solid var(--border); background: var(--surface-hover); }
 .tl-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.tl-verdetto { font-size: var(--fs-xl); text-transform: uppercase; letter-spacing: .04em; }
+.tl-verdetto { font-size: var(--fs-title); text-transform: uppercase; letter-spacing: .04em; }
 .tl-samples { font-size: var(--fs-md); color: var(--text-muted); }
 .tl-row { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: var(--fs-lg); }
 .tl-arrow { width: 1.1em; color: var(--text-muted); }
@@ -866,7 +866,7 @@ body.spare-mode .port-led.spare-suspect {
     list-style: none; cursor: pointer; user-select: none;
     display: flex; align-items: center; gap: 6px;
     padding: 5px 8px; border-radius: var(--radius-md); border: 1px dashed var(--hairline);
-    color: var(--text-muted); font-size: .73rem; font-style: italic;
+    color: var(--text-muted); font-size: var(--fs-xs); font-style: italic;
 }
 .drift-endpoint-head::-webkit-details-marker { display: none; }
 .drift-endpoint-head:hover { background: var(--surface-hover); color: var(--text-main); }
@@ -880,7 +880,7 @@ body.spare-mode .port-led.spare-suspect {
 }
 .drift-row:hover { background: var(--surface-hover); }
 .drift-row-main { color: var(--text-main); font-weight: 600; }
-.drift-row-sub { color: var(--text-muted); font-size: .8rem; margin-left: 8px; }
+.drift-row-sub { color: var(--text-muted); font-size: var(--fs-sm); margin-left: 8px; }
 /* Trasparenza "perché è nascosto": tag-pillola per ogni segnale BYOD scattato. */
 .drift-why { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 8px; }
 .drift-why-tag {
@@ -907,7 +907,7 @@ body.spare-mode .port-led.spare-suspect {
 /* Toggle "mostra utente/BYOD in chiaro": spinto a sinistra, Adotta resta a destra. */
 .drift-ep-toggle {
     margin-right: auto; display: inline-flex; align-items: center; gap: 5px;
-    font-size: .74rem; color: var(--text-muted); cursor: pointer; user-select: none;
+    font-size: var(--fs-xs); color: var(--text-muted); cursor: pointer; user-select: none;
 }
 .drift-ep-toggle input { cursor: pointer; }
 .drift-row-acts { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
@@ -929,25 +929,25 @@ body.spare-mode .port-led.spare-suspect {
 .drift-net-tag { font-size: var(--fs-xs); line-height: 1.5; padding: 0 6px; border-radius: var(--radius-pill); border: 1px solid var(--hairline); color: var(--text-muted); white-space: nowrap; flex-shrink: 0; }
 .drift-net-tag.is-decl { color: var(--accent); border-color: var(--accent); }
 .drift-net-tag.is-default { color: var(--inactive-color); border-style: dashed; }
-.drift-net-meta { color: var(--text-muted); font-size: .8rem; white-space: nowrap; }
-.drift-net-hint { color: var(--text-muted); font-size: .8rem; flex: 1 1 200px; min-width: 140px; }
+.drift-net-meta { color: var(--text-muted); font-size: var(--fs-sm); white-space: nowrap; }
+.drift-net-hint { color: var(--text-muted); font-size: var(--fs-sm); flex: 1 1 200px; min-width: 140px; }
 .drift-net-scan { margin-left: auto; flex-shrink: 0; }
 /* Badge presenza (dopo una Verifica) + device non verificabili annidati sotto la /24 */
-.drift-net-presence { font-size: .78rem; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.drift-net-presence { font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .drift-net-presence.ok { color: #3fb950; }
 .drift-net-presence.blind { color: #8b949e; }
 .drift-net-unver { margin: 0 0 4px 22px; }
-.drift-net-unver-head { cursor: pointer; font-size: .8rem; color: #8b949e; padding: 3px 6px; display: inline-flex; align-items: center; gap: 6px; user-select: none; list-style: none; }
+.drift-net-unver-head { cursor: pointer; font-size: var(--fs-sm); color: #8b949e; padding: 3px 6px; display: inline-flex; align-items: center; gap: 6px; user-select: none; list-style: none; }
 .drift-net-unver-head::-webkit-details-marker { display: none; }
 .drift-net-unver-body { padding-left: 6px; }
 .drift-net-orphan { margin-top: 6px; }
-.drift-net-orphan-head { font-size: .8rem; color: #8b949e; padding: 4px 8px; display: flex; align-items: center; gap: 6px; }
+.drift-net-orphan-head { font-size: var(--fs-sm); color: #8b949e; padding: 4px 8px; display: flex; align-items: center; gap: 6px; }
 .adopt-modal { display: flex; flex-direction: column; max-height: 80vh; }
 .adopt-modal .drift-body { overflow: auto; flex: 1; }
 .adopt-intro { font-size: var(--fs-md); color: var(--text-muted); margin: 2px 2px 10px; line-height: 1.4; }
 .adopt-table { width: 100%; border-collapse: collapse; font-size: var(--fs-lg); }   /* tipografia come Verifica documentazione */
 .adopt-table th {
-    text-align: left; font-size: .8rem; text-transform: uppercase; letter-spacing: .4px;
+    text-align: left; font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .4px;
     color: var(--text-muted); font-weight: 700; padding: 5px 8px;
     border-bottom: 1px solid var(--panel-border); position: sticky; top: 0; background: var(--bg-color);
 }
@@ -955,7 +955,7 @@ body.spare-mode .port-led.spare-suspect {
 .adopt-row:hover { background: var(--surface-hover); }
 .adopt-row.is-endpoint { opacity: .92; }
 .adopt-mac { font-size: var(--fs-md); color: var(--text-main); }
-.adopt-seen { color: var(--text-muted); font-size: .85rem; }
+.adopt-seen { color: var(--text-muted); font-size: var(--fs-sm); }
 /* Select tipo: sfondo scuro + testo chiaro come il menu di Scopri (.disc-table select);
    con --input-bg le option restavano grigio chiaro su bianco = invisibili. */
 .adopt-table select { padding: 3px 6px; font-size: var(--fs-md); font-family: inherit; background: var(--bg-color); color: var(--text-main); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); }
@@ -964,7 +964,7 @@ body.spare-mode .port-led.spare-suspect {
     display: flex; align-items: center; gap: 12px; flex-shrink: 0;
     padding: 10px 14px; border-top: 1px solid var(--panel-border);
 }
-.adopt-autolink { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--text-muted); cursor: pointer; user-select: none; }
+.adopt-autolink { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-muted); cursor: pointer; user-select: none; }
 .adopt-autolink input { width: auto; margin: 0; }
 .adopt-foot .toolbar-btn.primary { margin-left: auto; }
 
@@ -988,7 +988,7 @@ body.spare-mode .port-led.spare-suspect {
 .audit-main { color: var(--text-main); line-height: 1.35; }
 .audit-act { font-weight: 600; }
 .audit-sum { color: var(--text-muted); }
-.audit-meta { color: var(--text-muted); font-size: .8rem; margin-top: 1px; }
+.audit-meta { color: var(--text-muted); font-size: var(--fs-sm); margin-top: 1px; }
 
 .dw-btns { display: inline-flex; gap: 6px; margin-left: auto; }
 

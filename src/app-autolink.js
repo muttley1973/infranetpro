@@ -28,7 +28,7 @@ import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
 import { endpointAttachDecision, walkRun, outletBehind, outletVerdict, outletFinding } from '../lib/endpoint-attach.js';
-import { portDescription, parsePortDescription, jackKey, documentJacks } from '../lib/port-descriptions.js';
+import { portDescription, parsePortDescription, documentJacks, matchJacks } from '../lib/port-descriptions.js';
 import { persistAuditEntries } from './app-history.js';
 import { _linkTouchesPort, _linkAdjacentPorts } from '../lib/link-model.js';
 import { candidateOnEndpoint, settleEndpointCables, isInferredEndpointLink } from '../lib/endpoint-cable.js';   // un endpoint a UNA porta ha UN cavo (pura)   // Layer 4: cosa fare di un endpoint foglia (pura, bundle-only)
@@ -423,29 +423,87 @@ function _documentedJacks(){
     });
 }
 
-// The outlet the DESCRIPTION of a switch port names (`WA-02 | free text`), or ''. A patch panel port named there is
-// followed down the drawn wall run. Exactly one match, or nothing: the program compares names, it does not guess.
-function _describedOutlet(swPid){
+// What the DESCRIPTION of a switch port NAMES, as ports of the drawing: the panel port its patch cord goes to and the
+// wall outlet (`p=PP-A-2; w=WA-02 | text`, or `WA-02 | text`). Exactly one match per name, or that name says nothing
+// and is listed in `missing`: the program compares names, it does not guess.
+function _describedNames(swPid){
+    const out = { panel:'', outlet:'', keyed:false, missing:[] };
     const text = portDescription(store.state.ports[swPid]).text;
-    if(!text) return '';
+    if(!text) return out;
     const parsed = parsePortDescription(text, { separator: store.state.portDescSeparator });
-    if(!parsed.inFormat) return '';
-    const key = jackKey(parsed.jack);
-    const hits = _documentedJacks().filter(j => jackKey(j.label) === key);
-    if(hits.length !== 1) return '';
-    const pid = hits[0].pid;
-    if(getNodeByPortId(pid)?.type === 'wallport') return pid;
-    // From a panel port only the WALL side counts: the patch cord on it goes to a switch.
+    if(!parsed.inFormat) return out;
+    out.keyed = parsed.panel !== undefined;
+    for(const m of matchJacks(parsed, _documentedJacks())){
+        if(m.hits.length === 1) out[m.hits[0].kind] = m.hits[0].pid;
+        else out.missing.push({ name:m.name, found:m.hits.length });
+    }
+    return out;
+}
+
+// The passive ports a drawn run reaches from `pid`, nearest first.
+function _passivesFrom(pid, g){
+    const seen = new Set([pid]), queue = [pid], found = [];
+    while(queue.length){
+        const curr = queue.shift();
+        for(const l of g.linksOf(curr)){
+            for(const o of g.adjacent(l, curr)){
+                const n = o && !seen.has(o) ? g.nodeOf(o) : null;
+                if(!n || !g.isPassThrough(n)) continue;
+                seen.add(o); queue.push(o); found.push(o);
+            }
+        }
+    }
+    return found;
+}
+
+// The panel port at the far end of an outlet's wall run, where the switch's patch cord goes; '' when none or several.
+function _runEnd(wp, g){
+    const run = _passivesFrom(wp, g).filter(p => !g.isOutlet(g.nodeOf(p)));
+    const ends = run.filter((p, i) => !g.linksOf(p).some(l => g.adjacent(l, p).some(o => run.indexOf(o) > i)));
+    return ends.length === 1 ? ends[0] : '';
+}
+
+// The outlet behind a panel port. Only the WALL side counts: the patch cord on it goes to a switch.
+function _outletBehindPanel(pid){
     const g = _runGraph();
     const passes = p => { const n = getNodeByPortId(p); return !!n && g.isPassThrough(n); };
     return outletBehind(pid, { ...g, adjacent: (l, p) => _linkAdjacentPorts(l, p).filter(o => p !== pid || passes(o)) });
 }
 
+// Where the hand-drawn cabling contradicts a keyed description: the path it has instead, as [from, to] ports.
+function _chainClash(swPid, panel, outlet){
+    const g = _runGraph();
+    if(panel){
+        const wall = _outletBehindPanel(panel);
+        if(wall && outlet && wall !== outlet) return [panel, wall];
+        const run = (outlet ? _passivesFrom(outlet, g) : []).filter(p => !g.isOutlet(g.nodeOf(p)));
+        if(run.length && !run.includes(panel)) return [_runEnd(outlet, g) || run[0], outlet];
+        const cord = _passivesFrom(swPid, g);
+        if(cord.length && !cord.includes(panel)) return [swPid, cord[0]];
+    }
+    if(outlet){
+        const behind = outletBehind(swPid, g);
+        if(behind && behind !== outlet) return [swPid, behind];
+        const others = walkRun(outlet, g).ends;
+        if(others.length && !others.includes(swPid)) return [others[0], outlet];
+    }
+    return null;
+}
+
+// The chain a port description declares. A panel port named alone is followed down the drawn wall run to its outlet.
+function _describedRun(swPid){
+    const named = _describedNames(swPid);
+    const outlet = named.outlet || (named.panel ? _outletBehindPanel(named.panel) : '');
+    return { ...named, outlet, clash: named.keyed ? _chainClash(swPid, named.panel, outlet) : null };
+}
+function _describedOutlet(swPid){ return _describedRun(swPid).outlet; }
+
 // Which outlet a switch port serves: description first, checked against the drawing.
 function _outletForPort(swPid){
-    const described = _describedOutlet(swPid);
-    const feeding = described ? walkRun(described, _runGraph()).ends : [];
-    return outletVerdict(swPid, outletBehind(swPid, _runGraph()), described, feeding);
+    const d = _describedRun(swPid);
+    if(d.clash) return { outlet:'', conflict:{ described:d.outlet, drawn:'', feeding:[], chain:true } };
+    const feeding = d.outlet ? walkRun(d.outlet, _runGraph()).ends : [];
+    return outletVerdict(swPid, outletBehind(swPid, _runGraph()), d.outlet, feeding);
 }
 
 /**
@@ -484,30 +542,56 @@ function _outletAttachment(swPid, epPid, announced = false){
     return { pid:wp, outlet:true, blocked:false, conflict:false, displaced };
 }
 
-// The description names an outlet whose run nobody drew: without a cable port → outlet the device on it would hang
-// from nothing. Drawn only on a free port and a free outlet, as inferred, and dropped by `_dropStaleDescribedRuns`.
+// The description names an outlet nobody cabled to this port: the missing pieces are drawn from it, as inferred
+// (`_dropStaleDescribedRuns` takes them away again). They are the patch cord to the panel port (the end of the drawn
+// wall run, else the one `p=` names) and, when `p=` names a port with no run, the wall run. No panel: port → outlet.
 function _addDescribedRun(swPid, wp, confidence){
-    if(!wp || _describedOutlet(swPid) !== wp) return null;
+    const made = [];
+    const d = wp ? _describedRun(swPid) : null;
+    if(!d || d.outlet !== wp || d.clash) return made;
     const g = _runGraph({ described:true });
-    if(walkRun(wp, g).ends.length) return null;
-    const busy = store.state.links.some(l => _linkTouchesPort(l, swPid) && !isInferredEndpointLink(l));
-    if(busy) return null;
-    const rec = _createLinkRecord(swPid, wp, { autoLinked:true, confidence, protocol:'PORT-DESC' });
-    store.state.links.push(rec);
-    _invalidateIdx();
-    return rec;
+    if(walkRun(wp, g).ends.length) return made;
+    const end = _runEnd(wp, g);
+    const panel = end || d.panel;
+    const draw = (a, b) => {
+        const rec = _createLinkRecord(a, b, { autoLinked:true, confidence, protocol:'PORT-DESC' });
+        store.state.links.push(rec);
+        _invalidateIdx();
+        made.push(rec);
+    };
+    // A cord already on the port stays the cord: only a wall run `p=` names can be missing behind it.
+    if(store.state.links.some(l => _linkTouchesPort(l, swPid) && !isInferredEndpointLink(l))){
+        if(d.panel && !end && _passivesFrom(swPid, g).includes(d.panel)) draw(d.panel, wp);
+        return made;
+    }
+    if(!panel){ draw(swPid, wp); return made; }
+    if(!end && walkRun(panel, g).ends.length) return made;   // that panel port is already patched elsewhere
+    draw(swPid, panel);
+    if(!end) draw(panel, wp);
+    return made;
 }
 
-// A run drawn from a description lives as long as the description names that outlet and nothing else says how the
-// port or the outlet is wired.
+// A piece drawn from a description lives as long as some description names it and nobody cabled its ends by hand.
 function _dropStaleDescribedRuns(){
+    if(!store.state.links.some(_isDescribedRun)) return 0;
+    const g = _runGraph();
+    const passive = p => { const n = getNodeByPortId(p); return !!n && g.isPassThrough(n); };
+    const handTo = (pid, test) => g.linksOf(pid).some(l => _linkAdjacentPorts(l, pid).some(x => {
+        const n = getNodeByPortId(x);
+        return !!n && !_isLeafEndpoint(n.type, n) && test(n);
+    }));
+    const declared = Object.keys(store.state.ports).map(_describedRun).filter(d => d.panel && d.outlet && !d.clash);
     const stale = store.state.links.filter(l => {
         if(!_isDescribedRun(l)) return false;
-        const [sw, wp] = getNodeByPortId(l.src)?.type === 'wallport' ? [l.dst, l.src] : [l.src, l.dst];
-        if(_describedOutlet(sw) !== wp) return true;
-        const others = store.state.links.filter(o => o !== l && !_isDescribedRun(o));
-        const wired = pid => others.some(o => _linkTouchesPort(o, pid) && _linkAdjacentPorts(o, pid).some(x => { const n = getNodeByPortId(x); return !!n && !_isLeafEndpoint(n.type, n); }));
-        return wired(sw) || wired(wp);
+        if(passive(l.src) && passive(l.dst)){   // a wall run
+            const [panel, wp] = getNodeByPortId(l.src)?.type === 'wallport' ? [l.dst, l.src] : [l.src, l.dst];
+            if(handTo(wp, n => g.isPassThrough(n)) || handTo(panel, n => g.isOutlet(n))) return true;
+            return !declared.some(d => d.panel === panel && d.outlet === wp);
+        }
+        const [sw, x] = passive(l.src) ? [l.dst, l.src] : [l.src, l.dst];   // a patch cord, or port → outlet
+        const d = _describedRun(sw);
+        if(!d.outlet || d.clash || x !== (_runEnd(d.outlet, g) || d.panel || d.outlet)) return true;
+        return handTo(sw, () => true) || handTo(x, n => !g.isPassThrough(n));
     });
     if(stale.length){
         store.state.links = store.state.links.filter(l => !stale.includes(l));
@@ -561,7 +645,8 @@ export function _outletFindings(){
 
 // The findings as rows of the Verify report (lib/drift-report.js, `outletMoved`).
 export function _outletDriftRows(){
-    return _outletFindings().filter(f => f.finding).map(({ node, res, cable, verdict, finding }) => {
+    // A contradicted `p=/w=` line is told once, on the port (`_chainRows`), not again for each device on it.
+    return _outletFindings().filter(f => f.finding && !f.verdict.conflict?.chain).map(({ node, res, cable, verdict, finding }) => {
         const conflict = finding.kind === 'conflict';
         const to = conflict ? '' : finding.to;
         return {
@@ -570,8 +655,31 @@ export function _outletDriftRows(){
             toPid: to, toName: to ? _outletName(to) : '', swPid: res.swPid, swName: _switchPortName(res.swPid),
             describedName: conflict ? _outletName(verdict.conflict.described) : '',
             drawnName: conflict ? (verdict.conflict.drawn ? _outletName(verdict.conflict.drawn) : verdict.conflict.feeding.map(_switchPortName).join(', ')) : '',
+            // La presa nominata arriva già, nel disegno, a un'altra porta (`drawnName` è quella porta, non una presa): la frase lo deve dire.
+            fed: conflict && !verdict.conflict.drawn,
         };
-    });
+    }).concat(_chainRows());
+}
+
+// What a `p=/w=` line says that the project does not: a name it does not have, or a piece drawn another way. Needs no
+// device on the port: the line is checked against the drawing.
+function _chainRows(){
+    const jacks = _documentedJacks();
+    const name = pid => {
+        if(getNodeByPortId(pid)?.type === 'wallport') return _outletName(pid);
+        return jacks.find(j => j.pid === pid)?.label || _switchPortName(pid);
+    };
+    const rows = [];
+    for(const swPid of Object.keys(store.state.ports)){
+        const n = getNodeByPortId(swPid);
+        if(!n || _isLeafEndpoint(n.type, n) || TYPES[n.type]?.isPassive) continue;
+        const d = _describedRun(swPid);
+        if(!d.keyed) continue;
+        const base = { kind:'chain', nodeId:n.id, label:_switchPortName(swPid), swPid };
+        for(const m of d.missing) rows.push({ ...base, reason: m.found ? 'ambiguous' : 'unknown', said:m.name, drawn:'' });
+        if(d.clash) rows.push({ ...base, reason:'drawn', said:[d.panel, d.outlet].filter(Boolean).map(name).join(' → '), drawn:d.clash.map(name).join(' → ') });
+    }
+    return rows;
 }
 
 // Move one end of a cable, keeping everything else the person wrote on it.
@@ -2022,8 +2130,7 @@ async function _autoDiscoverLinks(nodeIds, opts){
                 _invalidateIdx();
                 for(const l of gone){ delete existingByPair[_pairSig(l.src, l.dst)]; prunedEndpointLinks++; }
             }
-            const run = _addDescribedRun(via.swPid, wp, cand.confidence);
-            if(run){ existingByPair[_pairSig(run.src, run.dst)] = run; created++; }
+            for(const run of _addDescribedRun(via.swPid, wp, cand.confidence)){ existingByPair[_pairSig(run.src, run.dst)] = run; created++; }
         }
 
         if(existing){

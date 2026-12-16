@@ -21,7 +21,8 @@ import { shortcutAction, isTextEditingTarget } from '../lib/undo-history.js';   
 import { repairUnsafeIds } from '../lib/id-safety.js';   // un id è un nome, non HTML: lo stato caricato con id strani viene riparato (e i riferimenti con lui)
 import { nodeIdMax, mergeNodeIdSeq, nextNodeIdFor } from '../lib/node-ids.js';   // un numero di id dato non si ridà più (state.idSeq): la Time Machine accoppia per id
 import { identityLockFlag } from '../lib/identity-reconcile.js';   // modello/matricola/firmware: scritti a mano, il loro lucchetto si chiude
-import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: chiamate prima bare-global
+import { renderAll, isInRackPort } from './app-render-core.js';
+import { isShelfHidden, shelfRackOf, shelfLayerOf } from './app-shelf.js';   // ritiro ponte fase 2: chiamate prima bare-global
 import { rackFace, drawPowerCables } from './app-rear-view.js';
 import { frontOf, applyLegacyImportedPairs } from '../lib/rack-pair.js';   // la coppia di rack davanti + dietro   // il retro del rack: ci sono solo i cavi di alimentazione
 import { renderProps } from './app-properties.js';   // idem
@@ -280,8 +281,9 @@ export function _buildDefaultState() {
 // l'onda resta puntata sul device specifico, com'era prima.
 function _wlRackIconAnchor(pid){
     const n = getNodeByPortId(pid);
-    if(n && TYPES[n.type]?.isRack && n.rackId)
-        return document.querySelector(`.floor-rack[data-rackid="${frontOf(state.racks, n.rackId)}"]`);   // coppia: il segnaposto e' quello del rack davanti
+    const rackId = n && TYPES[n.type]?.isRack ? n.rackId : (isShelfHidden(n) ? shelfRackOf(n).id : null);   // anche chi sta sul ripiano è dentro l'armadio
+    if(rackId)
+        return document.querySelector(`.floor-rack[data-rackid="${frontOf(state.racks, rackId)}"]`);   // coppia: il segnaposto e' quello del rack davanti
     return null;
 }
 
@@ -1560,6 +1562,11 @@ function _renderCablesNow(){
     document.querySelectorAll(PORT_ANCHOR_SEL).forEach(el=>{
         pidMap[el.dataset.pid]=el;
     });
+    // Le sole porte disegnate NEL rack: servono a chi sta su un ripiano di un armadio non posato in planimetria, che ha anche il suo riquadro.
+    const rackPidMap={};
+    document.querySelectorAll('.rack-device [data-pid]').forEach(el=>{ rackPidMap[el.dataset.pid]=el; });
+    // Il rack dove si VEDE un apparato: il suo, o quello del ripiano su cui sta.
+    const _rackShown = n => TYPES[n.type]?.isRack ? n.rackId : shelfLayerOf(n);
 
     // Proof-State ATTIVO solo se il progetto e' stato verificato almeno una volta
     // (>=1 nodo con n.proof): senza dati di prova NON tratteggiamo nulla — un cavo
@@ -1598,12 +1605,17 @@ function _renderCablesNow(){
         // il cavo device↔rack (cablato o wireless) resta visibile e punta al rack giusto,
         // invece di sparire o finire a (0,0). Solo per cavi MISTI floor↔rack; i rack↔rack
         // tengono il ramo vp-relativo qui sotto.
-        const _srcRack = isRackPort(ends.src), _dstRack = isRackPort(ends.dst);
+        let _srcRack = isInRackPort(ends.src), _dstRack = isInRackPort(ends.dst);
         const _undrawable = el => !el || (()=>{ const r=el.getBoundingClientRect(); return r.width===0 && r.height===0; })();
         if(_srcRack !== _dstRack){
             if(_srcRack && _undrawable(src)){ const a=_wlRackIconAnchor(ends.src); if(a && !_undrawable(a)) src=a; }
             if(_dstRack && _undrawable(dst)){ const a=_wlRackIconAnchor(ends.dst); if(a && !_undrawable(a)) dst=a; }
         }
+        // Un capo sul ripiano e tutti e due visibili nel rack mostrato: il cavo si disegna LÌ, fra le schede, come fra due apparati del rack
+        // (anche quando l'armadio non è in planimetria e il riquadro resta a vista).
+        const _inRack=rackPidMap[ends.src], _outRack=rackPidMap[ends.dst];
+        const _onShelf=[ends.src, ends.dst].some(pid=>{ const n=getNodeByPortId(pid); return !!(n && shelfLayerOf(n)); });
+        if(_onShelf && !_undrawable(_inRack) && !_undrawable(_outRack)){ src=_inRack; dst=_outRack; _srcRack=_dstRack=true; }
         if(!src||!dst) return;                       // cross-rack: uno dei due manca → gestito sotto
         const sr=src.getBoundingClientRect(), dr=dst.getBoundingClientRect();
         // Un capo-RACK ancora a 0×0 (rack non piazzato sulla planimetria → niente icona,
@@ -1672,7 +1684,7 @@ function _renderCablesNow(){
             renderAll(); renderProps();
         };
         hit.onclick=_cableOnClick;
-        if(isRackPort(ends.src)&&isRackPort(ends.dst)){
+        if(_srcRack&&_dstRack){
             const x1=sr.left-vp.left+sr.width/2, y1=sr.top-vp.top+sr.height/2;
             const x2=dr.left-vp.left+dr.width/2, y2=dr.top-vp.top+dr.height/2;
             const d=getRackCablePath(x1,y1,x2,y2);
@@ -1707,8 +1719,9 @@ function _renderCablesNow(){
         if(_filterVlan&&!_linkMatchesVlanFilter(l)) return;
         const sn=getNodeByPortId(l.src), dn=getNodeByPortId(l.dst);
         if(!sn||!dn) return;
-        if(!TYPES[sn.type]?.isRack||!TYPES[dn.type]?.isRack) return;
-        const srcCur=sn.rackId===state.currentRack, dstCur=dn.rackId===state.currentRack;
+        const srcRackId=_rackShown(sn), dstRackId=_rackShown(dn);
+        if(!srcRackId||!dstRackId) return;
+        const srcCur=srcRackId===state.currentRack, dstCur=dstRackId===state.currentRack;
         if(srcCur===dstCur) return;
 
         const localPid=srcCur?l.src:l.dst;
@@ -1764,10 +1777,11 @@ function _renderCablesNow(){
     });
 
     // --- Banner cross-rack in sospeso ---
-    if(linkStart&&isRackPort(linkStart)){
+    if(linkStart&&isInRackPort(linkStart)){
         const lsNode=getNodeByPortId(linkStart);
-        if(lsNode&&lsNode.rackId!==state.currentRack){
-            const fromRack=getRackById(lsNode.rackId);
+        const lsRack=lsNode&&(TYPES[lsNode.type]?.isRack ? lsNode.rackId : shelfLayerOf(lsNode));
+        if(lsNode&&lsRack!==state.currentRack){
+            const fromRack=getRackById(lsRack);
             const portN=linkStart.split('-').pop();
             banner.innerHTML=`<i class="fas fa-link" style="color:#39d353"></i>`
                 +` Collegamento da <strong>${escapeHTML(lsNode.name||typeName(lsNode.type))}</strong>`

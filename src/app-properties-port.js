@@ -191,7 +191,7 @@ function _portInheritedLinkData(pid){
 // gia' membro, la membership e «Rimuovi» sono nell'intestazione (`_lagHead`).
 function _lagAddButtonHtml(pid, portNode){
     if(!portNode || !TYPES[portNode.type]?.isActive || (store.state.ports[pid]||{}).lagGroup) return '';
-    return `<div style="margin:0 0 10px"><button class="toolbar-btn" style="width:100%;padding:6px;font-size:0.8rem" data-act="port-lag-add" data-pid="${escapeHTML(pid)}">⛓ ${t('pnl.misc.addToLag')}</button></div>`;
+    return `<div style="margin:0 0 10px"><button class="toolbar-btn" style="width:100%;padding:6px;font-size:var(--fs-sm)" data-act="port-lag-add" data-pid="${escapeHTML(pid)}">⛓ ${t('pnl.misc.addToLag')}</button></div>`;
 }
 
 // La sezione VLAN del pannello porta e' una fisarmonica come quella del pannello cavo (`link-vlan`): titolo, un
@@ -393,7 +393,7 @@ export function _renderPortProps(panel){
             // popup porta che lo ospitava non viene piu' aperto (click porta ->
             // Proprieta), quindi era rimasto orfano.
             return `<div class="props-lag-head">
-                <span style="background:#a371f7;color:#fff;padding:2px 9px;border-radius:4px;font-weight:700;font-size:0.74rem" data-tip="${gname}">${t('pnl.dev.lagMember')}</span>
+                <span style="background:#a371f7;color:#fff;padding:2px 9px;border-radius:4px;font-weight:700;font-size:var(--fs-xs)" data-tip="${gname}">${t('pnl.dev.lagMember')}</span>
                 <span class="lag-chips">${chips.join('')}</span>
                 <button class="toolbar-btn danger" style="padding:3px 9px;font-size:var(--fs-2xs)" data-act="port-lag-remove-render" data-pid="${pid}">${t('pnl.misc.remove')}</button>
             </div>`;
@@ -494,9 +494,9 @@ export function _renderPortProps(panel){
                     <div style="display:flex;gap:5px">
                       <input type="number" min="1" max="4094" value="${escapeHTML(_vlanDet ? effVlan : '')}" placeholder="${escapeHTML(effVlan)}" class="${pi.vlanOvr!=null?'ovr':''}" style="flex:1"
                              data-change="port-field" data-pid="${pid}" data-pfield="vlanOvr">
-                      <button type="button" class="toolbar-btn" style="padding:2px 7px;margin:0;font-size:0.78rem;line-height:1${pi.vlanOvr!=null?';color:var(--accent);border-color:var(--accent)':''}" data-tip="${t(pi.vlanOvr!=null?'lock.locked':'lock.unlocked')}" aria-label="${t(pi.vlanOvr!=null?'lock.locked':'lock.unlocked')}" aria-pressed="${pi.vlanOvr!=null?'true':'false'}" data-act="port-vlan-lock" data-pid="${pid}"><i class="fas fa-lock${pi.vlanOvr!=null?'':'-open'}"></i></button>
+                      <button type="button" class="toolbar-btn" style="padding:2px 7px;margin:0;font-size:var(--fs-sm);line-height:1${pi.vlanOvr!=null?';color:var(--accent);border-color:var(--accent)':''}" data-tip="${t(pi.vlanOvr!=null?'lock.locked':'lock.unlocked')}" aria-label="${t(pi.vlanOvr!=null?'lock.locked':'lock.unlocked')}" aria-pressed="${pi.vlanOvr!=null?'true':'false'}" data-act="port-vlan-lock" data-pid="${pid}"><i class="fas fa-lock${pi.vlanOvr!=null?'':'-open'}"></i></button>
                     </div>
-                    ${state.vlanNames?.[effVlan]?`<div style="font-size:var(--fs-md);color:var(--text-muted);margin-top:3px;padding-left:2px"><i class="fas fa-tag" style="font-size:0.65rem;margin-right:4px"></i>${escapeHTML(state.vlanNames[effVlan])}</div>`:''}
+                    ${state.vlanNames?.[effVlan]?`<div style="font-size:var(--fs-md);color:var(--text-muted);margin-top:3px;padding-left:2px"><i class="fas fa-tag" style="font-size:var(--fs-2xs);margin-right:4px"></i>${escapeHTML(state.vlanNames[effVlan])}</div>`:''}
                   </div>`;
 
                 // Porta passiva (patch/presa/…): solo il campo VLAN semplice.
@@ -564,7 +564,7 @@ export function _renderPortProps(panel){
                        <b>${escapeHTML(t('legend.routedLink'))}</b><span style="color:var(--text-muted)">— ${escapeHTML(t('cable.paintRouted'))}</span>
                      </span>`
                   : _isTrunk
-                  ? `<span style="background:#0e2233;border:1px solid #2d6a9f;border-radius:4px;padding:2px 10px;font-size:0.78rem;font-weight:700;color:#5ba3f5">TRUNK</span>
+                  ? `<span style="background:#0e2233;border:1px solid #2d6a9f;border-radius:4px;padding:2px 10px;font-size:var(--fs-sm);font-weight:700;color:#5ba3f5">TRUNK</span>
                      <span style="margin-left:6px;font-size:var(--fs-md);color:var(--text-muted)">${t('cable.trunkNative')}&nbsp;<b style="color:var(--text-main)">VLAN ${effVlan}</b></span>
                      ${_tagged.length?`<span style="margin-left:6px;font-size:var(--fs-md);color:var(--text-muted)">· ${t('cable.trunkCarried')}&nbsp;<b style="color:var(--text-main)">${escapeHTML(_tagged.join(', '))}</b></span>`:''}
                      ${_fromSnmp?`<span style="margin-left:6px;font-size:var(--fs-2xs);color:#5ba3f5"><i class="fas fa-satellite-dish"></i> SNMP</span>`:''}`
@@ -583,7 +583,7 @@ export function _renderPortProps(panel){
                   <div class="prop-group" style="margin-top:8px;border-top:1px solid var(--panel-border);padding-top:8px">
                     <label>${t('cable.portMode')}</label>
                     <div style="display:flex;gap:6px;margin-top:4px">
-                      <button class="toolbar-btn${(!_isTrunk&&!_isRouted)?' soft':''}" style="flex:1;padding:5px" data-act="port-mode" data-pid="${pid}" data-mode="access"><i class="fas fa-circle" style="font-size:0.6rem"></i> Access</button>
+                      <button class="toolbar-btn${(!_isTrunk&&!_isRouted)?' soft':''}" style="flex:1;padding:5px" data-act="port-mode" data-pid="${pid}" data-mode="access"><i class="fas fa-circle" style="font-size:var(--fs-2xs)"></i> Access</button>
                       <button class="toolbar-btn${_isTrunk?' soft':''}" style="flex:1;padding:5px" data-act="port-mode" data-pid="${pid}" data-mode="trunk"><i class="fas fa-layer-group" style="font-size:var(--fs-2xs)"></i> Trunk</button>
                       <button class="toolbar-btn${_isRouted?' soft':''}" style="flex:1;padding:5px" data-tip="${escapeHTML(t('port.routedModeTip'))}" data-tip-wrap data-act="port-mode" data-pid="${pid}" data-mode="routed"><i class="fas fa-route" style="font-size:var(--fs-2xs)"></i> ${escapeHTML(t('legend.routedLink'))}</button>
                     </div>
@@ -596,7 +596,7 @@ export function _renderPortProps(panel){
                            style="width:100%"
                            data-change="port-trunk-vlans" data-pid="${pid}" data-blur="port-trunk-vlans">
                     <div style="font-size:var(--fs-md);color:var(--text-muted);margin-top:3px">
-                      ${_fromSnmp?`<span style="color:#5ba3f5"><i class="fas fa-satellite-dish" style="font-size:0.6rem;margin-right:3px"></i>SNMP</span> · `:''}${t('cable.vlansConfigured',{n:_tvArr.length})} · ${t('port.trunkPropNote')}
+                      ${_fromSnmp?`<span style="color:#5ba3f5"><i class="fas fa-satellite-dish" style="font-size:var(--fs-2xs);margin-right:3px"></i>SNMP</span> · `:''}${t('cable.vlansConfigured',{n:_tvArr.length})} · ${t('port.trunkPropNote')}
                     </div>
                   </div>`:''}${_vlanSectionClose()}`;
             })()}

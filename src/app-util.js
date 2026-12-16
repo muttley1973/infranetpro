@@ -152,7 +152,8 @@ export function _shadeHex(hex, factor) {
 // del pannello, che quando la scheda attiva è un'altra ha rect 0×0 a (0,0): chi
 // disegna un cavo lo tira dall'angolo, chi evidenzia una porta illumina un bottone.
 // Chi cerca la POSIZIONE o l'ASPETTO di una porta deve passare da qui.
-export const PORT_ANCHOR_SEL = '.floor-node [data-pid], .rack-device [data-pid]';
+// Un riquadro non disegnato (apparato sul ripiano, in planimetria) non è un'ancora: la sua porta è quella della scheda nel rack.
+export const PORT_ANCHOR_SEL = '.floor-node:not(.shelf-hidden) [data-pid], .rack-device [data-pid]';
 
 function _cssEsc(v) {
     const s = String(v == null ? '' : v);
@@ -163,7 +164,7 @@ function _cssEsc(v) {
 export function portAnchorEl(pid) {
     if (pid == null || pid === '') return null;
     const e = _cssEsc(pid);
-    return document.querySelector(`.floor-node [data-pid="${e}"], .rack-device [data-pid="${e}"]`);
+    return document.querySelector(`.floor-node:not(.shelf-hidden) [data-pid="${e}"], .rack-device [data-pid="${e}"]`);
 }
 
 /**

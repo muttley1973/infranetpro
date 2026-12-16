@@ -87,7 +87,9 @@ export function resetProjectRuntime() {
     // restava ferma a com'era PRIMA che il progetto arrivasse — al caricamento
     // dichiarava «la rete è ancora vuota» su un documento pieno, e al cambio
     // progetto mostrava i numeri di quello precedente (audit 2026-08-20, C4).
-    store._viewMode = (store._viewMode === 'overview') ? 'overview' : 'map';
+    // Lo stesso vale per «Multisito»: è una vista, non un dato del progetto, e il <body> resta in `view-multisite`. Se il progetto finiva di
+    // caricarsi dopo che l'avevi aperta, tornava a 'map' sotto i tuoi occhi e il «↥» della briciola diceva il contrario di quello che fa.
+    store._viewMode = (store._viewMode === 'overview' || store._viewMode === 'multisite') ? store._viewMode : 'map';
     store._topoData = null;
     store._topoVisible = false;
     store._topoNeighborsCache = {};

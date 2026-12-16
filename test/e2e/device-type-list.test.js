@@ -8,6 +8,7 @@
 // «Mostra tutti i modelli» li ridà tutti agli altri. Il catalogo e' quello VERO servito dal server di prova: cosi' si
 // prova anche che i ruoli scritti dal generatore arrivano al browser.
 // OFF di default come gli altri e2e: RUN_E2E=1.
+const { apriSezione } = require('./helpers/props.js');
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -55,6 +56,7 @@ test('E2E «Applica modello»: elenco per tipo, catalogo completo e rifiuto di u
     });
     const apri = async (id) => {
       await page.evaluate((nid) => { window._propsExplicit = true; selType = 'node'; selId = nid; renderProps(); }, id);
+      await apriSezione(page, 'layout-ports');
       await page.waitForSelector('input[data-change="apply-device-type"]', { timeout: 8000 });
     };
     const elenco = async () => {
@@ -193,6 +195,7 @@ test('E2E «Applica modello»: resta scritto quale, si annulla col tasto vero, e
     });
     const apri = async () => {
       await page.evaluate(() => { window._propsExplicit = true; selType = 'node'; selId = 'sw1'; renderProps(); });
+      await apriSezione(page, 'layout-ports');
       await page.waitForSelector('input[data-change="apply-device-type"]', { timeout: 8000 });
     };
     const nodo = () => page.evaluate(() => { const n = nodeById('sw1'); return { model: n.model || '', ports: n.ports, traccia: !!(n.catalogMatch && n.catalogMatch.applied) }; });
@@ -213,14 +216,14 @@ test('E2E «Applica modello»: resta scritto quale, si annulla col tasto vero, e
     await page.getByRole('button', { name: 'OK', exact: true }).click();
     let t = await traccia();
     assert.ok(t && t.testo.includes(nomeSw), 'la riga dice quale modello');
-    const summary = page.locator('dl.device-summary');
-    assert.ok(await summary.isVisible());
-    const summaryText = await summary.innerText();
-    assert.ok(summaryText.includes(nomeSw));
-    assert.match(summaryText, /SNMPv2c/);
-    assert.match(summaryText, /(?:Ingressi|Inlets): 2/i);
-    assert.match(summaryText, /(?:Collegamenti|Connections): 0/i);
-    assert.match(summaryText, /(?:esterni|external): 1/i);
+    // i riquadri dicono modello, gestione e ingressi (il riepilogo in fondo alle fisarmoniche non si mostra più)
+    const riquadro = (k) => page.locator('#props-panel .ptile[data-area="' + k + '"]').textContent();
+    assert.ok((await riquadro('sheet')).includes(sw.model));
+    assert.match(await riquadro('manage'), /SNMPv2c/);
+    const alim = await riquadro('power');
+    assert.match(alim, /(?:Ingressi|Inlets): 2/i);
+    assert.match(alim, /(?:Collegamenti|Connections): 0/i);
+    assert.match(alim, /(?:esterni|external): 1/i);
     assert.strictEqual(t.modificato, false);
     assert.strictEqual(await page.isDisabled('#btn-undo'), false, 'applicare si puo\' annullare');
 

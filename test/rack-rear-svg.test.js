@@ -81,6 +81,24 @@ test('classi → attributi: i colori sono quelli di styles/04-floor-rack.css (`.
   assert.match(css, /\.pc-unknown \.pc-body\s*\{\s*stroke-dasharray/, 'la sagoma «non indicato» è tratteggiata');
 });
 
+test('le interfacce (`.pc-port`) hanno i colori delle porte del frontale, a schermo e nel PDF; alimentazione e ventole no', () => {
+  const css = leggi('styles/04-floor-rack.css');
+  for (const [cls, v] of Object.entries(R.PORT_PAINT)) {
+    const m = new RegExp('\\.pc-port \\.' + cls + '\\b[^{}]*\\{ fill:(#[0-9a-f]{6}); \\}').exec(css);
+    assert.ok(m, 'manca .pc-port .' + cls);
+    assert.equal(v.fill, m[1], cls);
+  }
+  for (const t of ['rj-45', 'sfp', 'qsfp-dd', 'de-9', 'usb-a']) {
+    assert.match(CONN.rearConnectorSvg(t), /<g class="pc-port">/, t);
+    const pdf = R.inlineClasses(CONN.rearConnectorSvg(t), 1);
+    assert.match(pdf, /fill="#8b949e"/, t + ': cornice chiara'); assert.match(pdf, /fill="#2b2b2b"/, t + ': bocca scura');
+  }
+  // il gruppo resta anche dentro un modulo, e non dipinge il modulo
+  const scheda = R.inlineClasses(MODS.rearModuleSvg('line-card'), 1);
+  assert.match(scheda, /fill="#2b2b2b"/, 'le gabbie della scheda'); assert.match(scheda, /fill="#1c2128"/, 'il corpo della scheda resta scuro');
+  for (const svg of [PWR.powerConnectorSvg('iec-60320-c14'), CONN.rearConnectorSvg('fan-40'), CONN.rearConnectorSvg('other')]) assert.doesNotMatch(svg, /pc-port/);
+});
+
 test('classi → attributi: il corpo, i fori, i contatti, le lame e la sagoma «non indicato» tratteggiata', () => {
   const body = R.paintAttrs('pc-body', 0.5);
   assert.match(body, /fill="#1c2128"/); assert.match(body, /stroke="#8b949e"/);

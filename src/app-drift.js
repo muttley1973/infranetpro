@@ -848,9 +848,13 @@ export function _driftRowHtml(cat, r){
         main = `<span class="drift-row-main">${esc(r.label || r.mac)}</span><span class="drift-row-sub">${esc(r.mac)} · <s>${esc(r.oldIp)}</s> → <b>${esc(r.newIp)}</b></span>${manualTag}`;
         const upBtn = `<button class="drift-act apply" data-act="drift-apply-ip" data-key="${esc(r.key)}" data-tip="${t('drift.tipUpdateIp')}"><i class="fas fa-arrows-rotate"></i></button>`;
         actions = `${upBtn}${ignBtn}${invBtn}`;
+    } else if(cat === 'outletMoved' && r.kind === 'chain'){
+        const sub = t({ drawn:'drift.chainSub', unknown:'drift.chainUnknownSub', ambiguous:'drift.chainAmbiguousSub' }[r.reason] || 'drift.chainSub', { said: `<b>${esc(r.said)}</b>`, drawn: `<b>${esc(r.drawn)}</b>` });
+        main = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${sub}</span>`;
+        actions = `${ignBtn}${invBtn}`;
     } else if(cat === 'outletMoved'){
         const who = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${esc(r.nodeMac)} · `;
-        if(r.kind === 'conflict') main = `${who}${t('drift.outletConflictSub', { sw: esc(r.swName), described: `<b>${esc(r.describedName)}</b>`, drawn: `<b>${esc(r.drawnName)}</b>` })}</span>`;
+        if(r.kind === 'conflict') main = `${who}${t(r.fed ? 'drift.outletFedSub' : 'drift.outletConflictSub', { sw: esc(r.swName), described: `<b>${esc(r.describedName)}</b>`, drawn: `<b>${esc(r.drawnName)}</b>` })}</span>`;
         else if(r.toPid) main = `${who}${t('drift.outletMovedSub', { to: `<b>${esc(r.toName)}</b>`, sw: esc(r.swName), from: `<b>${esc(r.fromName)}</b>` })}</span>`;
         else main = `${who}${t('drift.outletPortSub', { sw: `<b>${esc(r.swName)}</b>`, from: `<b>${esc(r.fromName)}</b>` })}</span>`;
         const moveBtn = r.kind === 'moved'

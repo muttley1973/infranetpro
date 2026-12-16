@@ -7,6 +7,7 @@
 // (tocco emulato, eventi Pointer di tipo 'touch': e' il caso del tablet, dove il drag HTML5 non funzionerebbe).
 // La logica (piano per slot, numerazione, cavi coinvolti) e' provata a parte, senza browser: fiber-compose.test.js.
 // OFF di default come gli altri e2e: RUN_E2E=1.
+const { apriSezione } = require('./helpers/props.js');
 const test = require('node:test');
 const assert = require('node:assert');
 
@@ -44,6 +45,7 @@ async function apri(browser, srv, ctxOpts) {
   return { ctx, page, errs };
 }
 const apriCompositore = async (page) => {
+  await apriSezione(page, 'device-fiberdrawer');
   await page.waitForSelector('[data-act="fd-compose"]', { timeout: 8000 });
   await page.click('[data-act="fd-compose"]');
   await page.waitForSelector('#fdcomp-overlay .fdc-slot', { timeout: 5000 });
@@ -323,6 +325,7 @@ test('E2E pannello del cassetto composto: la gabbia (colonne allineate, misure a
       n.spec.fdSlots = ['lc-duplex', 'lc-quad', 'sc', 'mpo-12', 'blank', 'sc-duplex'];
       _renderAllNow(); window._propsExplicit = true; selType = 'node'; selId = 'fd1'; renderProps();
     });
+    await apriSezione(page, 'device-fiberdrawer');
     await page.waitForSelector('.fd-panel .fd-chip', { timeout: 5000 });
     const gabbia = () => page.evaluate(() => {
       const b = (el) => el.getBoundingClientRect();
@@ -346,7 +349,7 @@ test('E2E pannello del cassetto composto: la gabbia (colonne allineate, misure a
     assert.strictEqual(g.chipXs.length, 2, 'tessere su due colonne');
     assert.ok(Math.abs(g.selX - g.chipXs[0]) < 0.6, 'la classe di fibra parte dalla prima colonna delle tessere');
     assert.ok(Math.abs(g.statsX - g.chipXs[1]) < 0.6, 'il riepilogo parte dalla seconda colonna delle tessere');
-    assert.strictEqual(g.selH, 40, 'campo da 40 px');
+    assert.strictEqual(g.selH, 32, 'campo da 32 px, come tutti i campi del pannello');
     assert.strictEqual(g.chipH, 32, 'tessera da 32 px');
     assert.strictEqual(g.labGap, 8, '8 px fra etichetta e campo');
     assert.strictEqual(g.chipGapY, 8, '8 px fra le tessere');

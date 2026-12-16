@@ -20,6 +20,7 @@ import { rackDeviceEl } from './app-util.js';
 import { connectPowerInlet, removePowerCable, deleteRearElement } from './app-properties-node-devices.js';
 import { selectAndFocusNode } from './app-search-zoom-rack.js';
 import { clampInletPos } from '../lib/power-connector.js';
+import { showPropsSection } from './app-props-tiles.js';
 import { clampItemPos } from '../lib/rear-items.js';
 import { isTextEditingTarget } from '../lib/undo-history.js';
 import { rackFace, parseInletKey, inletEl, cableAnchorEl } from './app-rear-view.js';
@@ -143,7 +144,13 @@ export function rearPointerDown(e){
     if(store._powerLink && e.button === 0 && !(e.target.closest && e.target.closest('.pdu-power-outlet'))) cancelPowerLink();
     const item = _itemFromEvent(e);
     if(item){
-        if(isReadOnly()) return false;           // un visualizzatore non sposta niente: il gesto resta un normale click
+        if(isReadOnly()){
+            // un visualizzatore non sposta niente; se l'elemento è una porta vera, il click la apre come sul frontale
+            if(e.button !== 0 || !item.el.dataset.rport) return false;
+            e.preventDefault(); e.stopPropagation();
+            store.selType = 'port'; store.selId = item.el.dataset.rport; renderAll();
+            return true;
+        }
         e.preventDefault(); e.stopPropagation();
         if(e.button !== 0) return true;
         _drag = { kind: 'item', nodeId: item.nodeId, index: item.index, el: item.el, x0: e.clientX, y0: e.clientY, moved: false, pos: null };
@@ -248,7 +255,9 @@ function _finishCable(e){
 
 // Doppio clic su un elemento del retro: la scheda «Retro» dell'apparato, aperta sulla sua riga.
 function _openRearProps(d){
+    store.selType = 'node'; store.selId = d.nodeId;   // il primo click di un doppio può aver scelto la porta: qui si apre la riga dell'apparato
     setPropsSectionState('power-inlets', true);
+    showPropsSection(d.nodeId, 'power-inlets');
     store._propsExplicit = true;
     switchRightTab('props');
     renderProps();
@@ -277,7 +286,9 @@ export function rearPointerUp(e){
             renderAll();
         } else {
             // Un click senza trascinare: seleziona l'apparato (e ne mostra le proprietà), come un click sul suo telaio, e accende l'elemento.
-            store.selType = 'node'; store.selId = d.nodeId;
+            // Se l'elemento È una porta vera, mostra le proprietà della PORTA.
+            const rport = d.el.dataset.rport;
+            if(rport){ store.selType = 'port'; store.selId = rport; } else { store.selType = 'node'; store.selId = d.nodeId; }
             store._rearSel = { kind: d.kind, nodeId: d.nodeId, index: d.index }; store._rearCable = null;
             renderAll();
             const key = `${d.kind}:${d.nodeId}:${d.index}`, now = Date.now();

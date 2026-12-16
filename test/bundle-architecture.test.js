@@ -91,6 +91,7 @@ test('⚠️ resetProjectRuntime non azzera la vista Dashboard (C4)', () => {
     'il reset non deve riportare la vista a "map" senza guardare se la Dashboard e\' aperta: '
     + 'il <body> resterebbe in `view-overview` e la Panoramica smetterebbe di ridisegnarsi. '
     + 'Riga trovata: ' + line.trim());
+  assert.ok(/multisite/.test(line), 'e nemmeno se è aperto «Multisito», per lo stesso motivo. Riga trovata: ' + line.trim());
 });
 
 test('⚠️ nessun sorgente contiene byte di controllo: git li tratterebbe da binari', () => {

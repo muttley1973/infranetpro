@@ -10,7 +10,7 @@ const PI = require('../lib/power-inlets.js');
 const C = require('../lib/rear-connector.js');
 const R = require('../lib/rear-items.js');
 
-const CLASSES_OK = new Set(['pc-svg', 'pc-body', 'pc-fill', 'pc-hole', 'pc-pin', 'pc-hot', 'pc-unknown']);
+const CLASSES_OK = new Set(['pc-svg', 'pc-body', 'pc-fill', 'pc-hole', 'pc-pin', 'pc-hot', 'pc-port', 'pc-solid', 'pc-unknown']);
 const TYPES = M.REAR_MODULE_TYPES;
 
 function viewBoxOf(svg) { const m = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg); return m ? { w: Number(m[1]), h: Number(m[2]) } : null; }

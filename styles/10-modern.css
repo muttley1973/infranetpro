@@ -413,7 +413,7 @@ header {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--fs-lg);
+    font-size: var(--fs-title);
     color: var(--accent);
     background: rgba(0,212,255,.10);
     border: 1px solid rgba(0,212,255,.35);
@@ -488,7 +488,7 @@ header {
 #modern-subbar .msb-crumb .msb-up { flex:0 1 auto; min-width:0; display:inline-flex; align-items:center; gap:5px;
   background:none; border:0; padding:0; cursor:pointer; font:inherit; color:var(--text-muted);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#modern-subbar .msb-crumb .msb-up i { color:inherit; font-size:10px; }
+#modern-subbar .msb-crumb .msb-up i { color:inherit; font-size:var(--fs-2xs); }
 #modern-subbar .msb-crumb .msb-up:hover { color:var(--accent); text-decoration:underline; }
 #modern-subbar .msb-crumb .msb-up:hover i { color:var(--accent); }
 #modern-subbar .msb-crumb .msb-up:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:3px; }
@@ -500,7 +500,7 @@ header {
    testo 12 → 14,4 px (= --fs-md, esattamente 1,2 × --fs-xs), numeri 12,5 → 15 px, icona 11,2 → ~13 px
    (--fs-sm), pallino 8 → 10 px, spazi 6 → 7 e 18 → 22 px. La barra e' alta 40 px: ci sta con margine. */
 #modern-subbar .msb-stats { flex:1 1 0; display:flex; align-items:center; justify-content:flex-end; gap:22px; }
-#modern-subbar .msb-stat { display:inline-flex; align-items:center; gap:7px; font-size:var(--fs-md); color:var(--text-muted); white-space:nowrap; }
+#modern-subbar .msb-stat { display:inline-flex; align-items:center; gap:7px; font-size:calc(var(--fs-xs) * 1.2); color:var(--text-muted); white-space:nowrap; }   /* 14,4 px: ingrandite al 120% a richiesta, fuori dalla scala di proposito */
 #modern-subbar .msb-stat > i { color:#5b6570; font-size:var(--fs-sm); }
 #modern-subbar .msb-stat b { color:var(--text-main); font-weight:700; font-size:15px; }
 #modern-subbar .msb-stat-l { color:var(--text-muted); }
@@ -532,7 +532,7 @@ header {
 #modern-subbar .msb-vlan:hover { filter:brightness(1.2); }
 #modern-subbar .msb-vlan:focus-visible { outline:2px solid #00d4ff88; outline-offset:1px; }
 #modern-subbar .msb-vlan > i { font-size:var(--fs-2xs); flex-shrink:0; }
-#modern-subbar .msb-vlan .msb-vlan-x { font-size:10px; opacity:.7; }
+#modern-subbar .msb-vlan .msb-vlan-x { font-size:var(--fs-2xs); opacity:.7; }
 
 /* Stretto: nascondi il breadcrumb e le etichette-parola delle statistiche
    (restano icone e valori). */

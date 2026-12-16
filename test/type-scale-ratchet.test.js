@@ -117,7 +117,11 @@ test('scala tipografica: i token non si riscrivono a mano', () => {
 // 08/12: 183 → 184 col numero dello slot di un telaio (`.chassis-no`, 6px): sta DENTRO il frontale del rack, nelle coordinate che si
 // scalano con lo zoom, come `.port-num` (4px) — lì un corpo in rem non ha senso e non c'è un token da riusare.
 // ⚠️ Il tetto si scrive QUI e in nessun altro posto: le note lo citano per NOME.
-const MAX_OFFSCALE_FONTS = 184;
+// 16/12: 184 → 62 con la scala unica (13 testo · 12 note · 11 pastiglie · 16 nomi): restano i corpi dentro i disegni, le cifre grandi e gli `em`.
+// Due di quelli che restano sono le statistiche della barra (Doc, Device, SNMP), ingrandite al 120% a richiesta.
+// 16/12: 64 → 66 con nome e indirizzo sulle schede del ripiano (`.82em` e `.9em`, chiesti dall’utente più piccoli per recuperare spazio). Stanno
+// nel disegno del rack, dove la scala non ha un corpo sotto gli 11 px.
+const MAX_OFFSCALE_FONTS = 66;
 
 test('scala tipografica: i corpi fuori scala possono solo calare', () => {
   const off = declarations().filter((d) => !/^var\(--fs-/.test(d.value));

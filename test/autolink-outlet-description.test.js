@@ -89,6 +89,16 @@ test('description and drawing disagree: nothing moves, and it is said', async ()
   assert.equal(row.kind, 'conflict');
   assert.equal(row.describedName, 'WA-01');
   assert.equal(row.drawnName, 'WA-02');
+  assert.equal(row.fed, false);
+});
+
+test('the described outlet already hangs from another port: the row says which port, not which outlet', async () => {
+  const m = monta({ ports: porte('', 'WA-01 | x'), links: [...RUN1, dedotto('c1', 'wa1-1', 'pcA-1')], table: su('Gi1/2', PA) });
+  const r = await m.sync();
+  assert.equal(r.reasons['outlet-conflict'], 1);
+  const [row] = m.righe();
+  assert.equal(row.fed, true);
+  assert.match(row.drawnName, /Gi1\/1/, 'la porta a cui WA-01 arriva nel disegno');
 });
 
 test('a description naming a panel port follows the drawn wall run to the outlet', async () => {
@@ -224,4 +234,114 @@ test('the report counts the rows as work to do, and «ignore» follows the place
   const key = r.outletMoved[0].key;
   assert.equal(buildDriftReport({ outletMoved: [row] }, {}, [key]).counts.outletMoved, 0);
   assert.equal(buildDriftReport({ outletMoved: [{ ...row, toPid: 'wa3-1' }] }, {}, [key]).counts.outletMoved, 1);
+});
+
+// ── One line, the whole chain: `p=panel port; w=wall outlet` ────────────────
+
+const CHAIN = 'p=PP-2; w=WA-02 | ufficio';
+const WALL = mano('w2', 'pp-2', 'wa2-1');
+const CORD = mano('c2', 'sw1-2', 'pp-2');
+const tutto = (m) => ({ sw: m.cavi('sw1-2'), pp: m.cavi('pp-2'), pc: m.cavi('pcA-1') });
+const DISEGNATA = { sw: ['pp-2 PORT-DESC'], pp: ['sw1-2 PORT-DESC', 'wa2-1 PORT-DESC'], pc: ['wa2-1 MAC-WALLPORT'] };
+
+test('p= and w=, nothing drawn: cord, wall run and device, and no cable from the switch to the outlet', async () => {
+  const m = monta({ ports: porte('', CHAIN), table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(tutto(m), DISEGNATA);
+  await m.sync();
+  assert.deepEqual(tutto(m), DISEGNATA, 'a second Sync changes nothing');
+  assert.deepEqual(m.righe(), []);
+});
+
+test('the order of the keys, a space instead of «;» and no free text read the same', async () => {
+  for (const d of ['w=WA-02; p=PP-2', 'P = pp 2 w=wa_02 |x']) {
+    const m = monta({ ports: porte('', d), table: su('Gi1/2', PA) });
+    await m.sync();
+    assert.deepEqual(tutto(m), DISEGNATA, d);
+  }
+});
+
+test('wall run drawn: the cord goes to the panel port, whether the line names it or not', async () => {
+  for (const d of [CHAIN, 'w=WA-02', 'WA-02 | x', 'p=PP-2']) {
+    const m = monta({ ports: porte('', d), links: [WALL], table: su('Gi1/2', PA) });
+    await m.sync();
+    await m.sync();
+    assert.deepEqual(tutto(m), { sw: ['pp-2 PORT-DESC'], pp: ['sw1-2 PORT-DESC', 'wa2-1 manual'], pc: ['wa2-1 MAC-WALLPORT'] }, d);
+    assert.deepEqual(m.righe(), [], d);
+  }
+});
+
+test('cord drawn by hand: only the wall run p= names is added', async () => {
+  const m = monta({ ports: porte('', CHAIN), links: [CORD], table: su('Gi1/2', PA) });
+  await m.sync();
+  await m.sync();
+  assert.deepEqual(tutto(m), { sw: ['pp-2 manual'], pp: ['sw1-2 manual', 'wa2-1 PORT-DESC'], pc: ['wa2-1 MAC-WALLPORT'] });
+  assert.deepEqual(m.righe(), []);
+});
+
+test('no panel named and none drawn: port to outlet, and it becomes a cord once the wall run is drawn', async () => {
+  const m = monta({ ports: porte('', 'w=WA-02'), table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(m.cavi('sw1-2'), ['wa2-1 PORT-DESC']);
+  run(m.ctx, `state.links.push({ id:'w2', src:'pp-2', dst:'wa2-1' }); _invalidateIdx();`);
+  await m.sync();
+  assert.deepEqual(m.cavi('sw1-2'), ['pp-2 PORT-DESC']);
+});
+
+test('the line changes: what it drew goes, the new chain comes', async () => {
+  const m = monta({ ports: porte('', CHAIN), table: su('Gi1/2', PA) });
+  await m.sync();
+  run(m.ctx, `state.ports['sw1-2'].desc = 'p=PP-3; w=WA-01';`);
+  await m.sync();
+  assert.deepEqual(m.cavi('sw1-2'), ['pp-3 PORT-DESC']);
+  assert.deepEqual(m.cavi('pp-3'), ['sw1-2 PORT-DESC', 'wa1-1 PORT-DESC']);
+  assert.deepEqual(m.cavi('pp-2'), []);
+  assert.deepEqual(m.cavi('pcA-1'), ['wa1-1 MAC-WALLPORT']);
+});
+
+test('a segment drawn another way: nothing is drawn or moved, and one row says which, with no device needed', async () => {
+  const casi = [
+    ['the wall run of that panel port ends on another outlet', [mano('w', 'pp-2', 'wa1-1')], 'PP-2 → WA-01'],
+    ['the outlet hangs from another panel port', [mano('w', 'pp-5', 'wa2-1')], 'PP-5 → WA-02'],
+    ['the cord on the switch port goes elsewhere', [mano('c', 'sw1-2', 'pp-5')], 'SW1 · Gi1/2 → PP-5'],
+    ['the outlet is patched to another switch port', [WALL, mano('c', 'sw1-1', 'pp-2')], 'SW1 · Gi1/1 → WA-02'],
+  ];
+  for (const [cosa, links, disegnato] of casi) {
+    const m = monta({ nodes: [...NODES], ports: porte('', CHAIN), links });
+    const righe = m.righe();
+    assert.deepEqual(righe.map((r) => [r.kind, r.reason, r.swPid, r.said, r.drawn]), [['chain', 'drawn', 'sw1-2', 'PP-2 → WA-02', disegnato]], cosa);
+  }
+  const m = monta({ ports: porte('', CHAIN), links: [mano('w', 'pp-5', 'wa2-1')], table: su('Gi1/2', PA) });
+  const r = await m.sync();
+  assert.equal(r.reasons['outlet-conflict'], 1, 'like any contradiction: the device is not cabled by guess');
+  assert.deepEqual(m.cavi('pcA-1'), []);
+  assert.deepEqual(m.cavi('pp-2'), []);
+  assert.deepEqual(m.righe().map((r) => r.kind), ['chain'], 'told once, not again for the device');
+});
+
+test('a name the project does not have is said on the port; the other one still works', async () => {
+  const m = monta({ ports: porte('', 'p=PP-99; w=WA-02'), table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(m.cavi('pcA-1'), ['wa2-1 MAC-WALLPORT']);
+  assert.deepEqual(m.righe().map((r) => [r.kind, r.reason, r.said]), [['chain', 'unknown', 'PP-99']]);
+  const r = buildDriftReport({ outletMoved: m.righe() }, {}, []);
+  assert.equal(r.counts.outletMoved, 1);
+  assert.equal(buildDriftReport({ outletMoved: m.righe() }, {}, [r.outletMoved[0].key]).counts.outletMoved, 0);
+});
+
+test('the keys only find their own kind: p= is a panel port, w= a wall outlet', async () => {
+  const m = monta({ ports: porte('', 'p=WA-02; w=PP-2'), table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(m.cavi('pcA-1'), ['sw1-2 MAC']);
+  assert.deepEqual(m.righe().map((r) => r.reason), ['unknown', 'unknown']);
+});
+
+test('the port description census reads the keyed form', () => {
+  const { parsePortDescription, portDescriptionCensus } = require('../lib/port-descriptions.js');
+  assert.deepEqual(parsePortDescription('p=PP-A-2; w=WA-02 | a; b=c'), { inFormat: true, jack: 'PP-A-2 · WA-02', note: 'a; b=c', panel: 'PP-A-2', outlet: 'WA-02' });
+  assert.equal(parsePortDescription('p=; w=').inFormat, false);
+  const jacks = [{ label: 'PP-A-2', kind: 'panel' }, { label: 'WA-02', kind: 'outlet' }];
+  const stato = (desc) => portDescriptionCensus([{ id: 's', ports: [{ pid: 's-1', desc }] }], { jacks }).items[0].jackState;
+  assert.equal(stato('p=PP-A-2; w=WA-02'), 'known');
+  assert.equal(stato('p=PP-A-2; w=WA-09'), 'unknown');
 });

@@ -46,7 +46,7 @@ test('la lista delle azioni consentite nel pannello e\' FISSATA: aggiungerne una
   // del pannello — mai scrivere nello stato (`markDirty`, un campo del nodo, una richiesta al server). Poi si aggiorna questo elenco.
   assert.deepStrictEqual([...PANEL_READONLY_ACTS].sort(), [
     'ifh-open-port', 'link-seg-pick', 'mgmt-open', 'net-goto', 'power-goto', 'prefix-expand', 'props-collapse-all', 'props-expand-all',
-    'props-reset-sections', 'pw-toggle', 'vm-back', 'vm-mgmt-open', 'vm-open', 'wifi-assoc-open',
+    'props-reset-sections', 'pw-toggle', 'vlan-expand', 'vm-back', 'vm-mgmt-open', 'vm-open', 'wifi-assoc-open',
   ]);
   assert.ok(Object.isFrozen(PANEL_READONLY_ACTS), 'la lista e\' congelata: nessuno la allunga a runtime');
   assert.ok(Object.isFrozen(VIEWER_OFF_ACTS), 'anche quella dei comandi spenti');

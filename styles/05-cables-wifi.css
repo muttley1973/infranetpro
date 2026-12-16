@@ -56,7 +56,7 @@
         .netaccess-wifi { margin-top:10px; padding-top:10px; border-top:1px solid var(--hairline); display:flex; gap:8px; }
         .netaccess-wifi > .link-wireless-toggle {
             flex:1 1 0; min-width:0; box-sizing:border-box; padding:8px 8px; border-radius: var(--radius-md);
-            font-weight:600; gap:6px; font-size:.88rem; justify-content:center; white-space:nowrap;
+            font-weight:600; gap:6px; font-size:var(--fs-sm); justify-content:center; white-space:nowrap;
             background:color-mix(in srgb, var(--accent) 7%, transparent);
             border:1px solid color-mix(in srgb, var(--accent) 20%, transparent);
         }
@@ -131,7 +131,7 @@
         .radio-iface-row, .radio-assoc-row {
             display:flex; align-items:center; gap:7px; padding:5px 8px; margin-top:4px;
             border:1px solid var(--panel-border); border-radius:5px; cursor:pointer;
-            font-size:0.78rem; transition:background .12s,border-color .12s;
+            font-size:var(--fs-sm); transition:background .12s,border-color .12s;
         }
         .radio-iface-row:hover, .radio-assoc-row:hover { background:rgba(0,212,255,.06); border-color:var(--accent); }
         .radio-iface-row.selected { border-color:var(--accent); background:rgba(0,212,255,.10); }

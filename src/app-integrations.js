@@ -686,10 +686,10 @@ function _renderScopeStep() {
 
 function _renderEntityStep() {
   const e = _wiz.selection.entities;
-  const tog = (key, icon, label) => `<label class="row" style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:7px;font-size:13px">
+  const tog = (key, icon, label) => `<label class="row" style="display:flex;align-items:center;gap:10px;padding:9px 11px;border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:7px;font-size:var(--fs-sm)">
     <input type="checkbox" data-change="dcim-ent" data-key="${key}"${e[key] !== false ? ' checked' : ''}>
     <i class="fas ${icon}" style="color:var(--text-secondary)"></i><span style="flex:1">${escapeHTML(label)}</span></label>`;
-  return `<p style="font-size:.85rem;color:var(--text-muted);margin:0 0 10px">${escapeHTML(t('integrations.entHint'))}</p>`
+  return `<p style="font-size:var(--fs-sm);color:var(--text-muted);margin:0 0 10px">${escapeHTML(t('integrations.entHint'))}</p>`
     + tog('devices', 'fa-server', t('integrations.entDevices'))
     + tog('cabling', 'fa-network-wired', t('integrations.entCabling'))
     + tog('ipam', 'fa-sitemap', t('integrations.entIpam'))
@@ -1071,9 +1071,9 @@ function _renderPreviewStep() {
   const previewWarningHtml = _renderDecisions(p);
   const devs = sm.devices || [];
   const rows = devs.length
-    ? `<p style="font-size:.85rem;color:var(--text-muted);margin:0 0 6px">${escapeHTML(t('integrations.excludeHint'))}</p>` + devs.map(d => {
+    ? `<p style="font-size:var(--fs-sm);color:var(--text-muted);margin:0 0 6px">${escapeHTML(t('integrations.excludeHint'))}</p>` + devs.map(d => {
       const checked = !_wiz.selection.exclude.includes(d.key);
-      return `<label class="row" style="display:flex;align-items:center;gap:10px;padding:6px 10px;border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:5px;font-size:13px">
+      return `<label class="row" style="display:flex;align-items:center;gap:10px;padding:6px 10px;border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:5px;font-size:var(--fs-sm)">
         <input type="checkbox" data-change="dcim-dev-row" data-key="${escapeHTML(d.key)}"${checked ? ' checked' : ''}>
         <span style="flex:1">${escapeHTML(d.name)}${d.model ? ` <span style="color:var(--text-muted)">· ${escapeHTML(d.model)}</span>` : ''}</span></label>`;
     }).join('')

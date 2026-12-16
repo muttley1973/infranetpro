@@ -450,7 +450,9 @@ function confirmPdfExport(){
 
 function _buildFloorSVG(opts){
     opts = opts || {};
-    const floorNodes=state.nodes.filter(n=>TYPES[n.type]?.isFloor);
+    // Ciò che sta su un ripiano è dentro l'armadio: non ha un riquadro suo, e il suo cavo arriva sull'armadio (come a schermo).
+    const inRack=n=>{ const sh=n&&n.shelfId?nodeById(n.shelfId):null; const rk=sh&&sh.type==='shelf'?(state.racks||[]).find(r=>r.id===sh.rackId):null; return rk&&rk.x!==undefined?rk:null; };
+    const floorNodes=state.nodes.filter(n=>TYPES[n.type]?.isFloor&&!inRack(n));
 
     // --- Dimensioni reali dell'immagine di sfondo dal DOM ---
     const bgEl=document.getElementById('floor-bg-img');
@@ -613,6 +615,7 @@ function _buildFloorSVG(opts){
     // --- Cavi floor→floor (con colore VLAN, filtrati se attivo) ---
     function floorPos(nid){
         const n=nodeById(nid); if(!n||!TYPES[n.type]?.isFloor) return null;
+        const rk=inRack(n); if(rk) return {x:rk.x,y:rk.y};
         return TYPES[n.type]?.isStructural?{x:n.x+(n.w||200)/2,y:n.y+(n.h||200)/2}:{x:n.x,y:n.y};
     }
     state.links.forEach(l=>{

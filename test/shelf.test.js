@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { canSitOnShelf, shelfOf, shelfGuests, rackGuests, guestSpot, frameRect } = require('../lib/shelf.js');
+const { canSitOnShelf, shelfOf, shelfGuests, rackGuests, guestSpot, freeGuestSpot } = require('../lib/shelf.js');
 
 const nodes = [
   { id: 'shf1', type: 'shelf', rackId: 'r1' },
@@ -37,7 +37,11 @@ test('guestSpot: three per row, right of the rack', () => {
   assert.deepEqual(guestSpot({ x: 100, y: 200 }, 4), { x: 330, y: 290 });
 });
 
-test('frameRect: encloses every box with margin and title band', () => {
-  assert.deepEqual(frameRect([{ x: 10, y: 20, w: 50, h: 30 }, { x: 200, y: 5, w: 40, h: 40 }]), { x: -2, y: -29, w: 254, h: 91 });
-  assert.equal(frameRect([]), null);
+test('freeGuestSpot: il primo posto libero accanto all’armadio, anche contando chi è nascosto sul ripiano', () => {
+  const rack = { x: 100, y: 200 };
+  const me = { id: 'me', type: 'pc' };
+  const nodes = [me, { id: 'a', type: 'pc', ...guestSpot(rack, 0), shelfId: 'sh' }, { id: 'b', type: 'pc', ...guestSpot(rack, 2) },
+    { id: 'sw', type: 'switch', rackId: 'r', x: guestSpot(rack, 1).x, y: guestSpot(rack, 1).y }];   // un apparato del rack non occupa posto
+  assert.deepEqual(freeGuestSpot(rack, nodes, me), guestSpot(rack, 1));
+  assert.deepEqual(freeGuestSpot(rack, [me], me), guestSpot(rack, 0));
 });

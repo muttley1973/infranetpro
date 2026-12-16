@@ -18,7 +18,7 @@ let chromium, startServer;
 if (RUN) { ({ chromium } = require('playwright-core')); ({ startServer } = require('./helpers/server.js')); }
 
 const cfgs = [];
-for (const sU of [1, 2]) for (const rj of [8, 16, 24, 32, 48]) for (const sfp of [[0, 0], [4, 0], [6, 2], [8, 4]]) for (const mg of [0, 1]) {
+for (const sU of [1, 2]) for (const rj of [8, 16, 24, 32, 48]) for (const sfp of [[0, 0], [4, 0], [6, 2], [8, 4]]) for (const mg of [0, 1, 2]) {
   if (rj === 8 && sU === 1 && sfp[0]) continue;
   cfgs.push({ sU, rj, s1: sfp[0], s2: sfp[1], mg });
 }
@@ -54,7 +54,8 @@ test('Dimensione della porta: nessun apparato esce, le SFP restano allineate, e 
           const cy = (l) => { const b = l.getBoundingClientRect(); return Math.round((b.top + b.height / 2) * 2) / 2; };
           let align = null;
           if (sfp.length && main.length) { const ys = [...new Set(main.map(cy))].sort((a, b) => a - b), sy = [...new Set(sfp.map(cy))].sort((a, b) => a - b); if (ys.length >= 2 && sy.length >= 2) align = Math.max(Math.abs(ys[0] - sy[0]), Math.abs(ys[ys.length - 1] - sy[sy.length - 1])); }
-          return { c, oh, ov, w: lb.width, h: lb.height, align, fit: rp.classList.contains('fit-ports'), cls: rp.className, num: getComputedStyle(rp.querySelector('.port-num')).fontSize };
+          const lato = (s) => { const e = rp.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [b.width, b.height]; };
+          return { c, oh, ov, w: lb.width, h: lb.height, align, sfp: lato('.port-led.sfp-slot'), mgmt: lato('.port-led.mgmt-slot'), fit: rp.classList.contains('fit-ports'), cls: rp.className, num: getComputedStyle(rp.querySelector('.port-num')).fontSize };
         })), 300));
       }, batch);
       risultati.push(...res);
@@ -66,6 +67,9 @@ test('Dimensione della porta: nessun apparato esce, le SFP restano allineate, e 
       assert.equal(r.w, r.h, nome + ': la porta resta quadrata');
       assert.equal(r.num, '3px', nome + ': il numero di porta è lo stesso in ogni apparato (' + r.num + ')');
       assert.ok(Number.isInteger(r.w), nome + ': misura intera, niente bordi sfocati (' + r.w + ')');
+      // le porte dei blocchi laterali stanno in proporzione alla RJ-45: la MGMT e' una RJ-45 (stesso quadrato), la gabbia SFP e' 15,6/16 di larghezza e 10,5/13,5 di altezza
+      if (r.mgmt) assert.deepEqual(r.mgmt, [r.w, r.h], nome + ': la MGMT è grande come le altre RJ-45');
+      if (r.sfp) assert.ok(Math.abs(r.sfp[0] - r.w * 15.6 / 16) < 0.1 && Math.abs(r.sfp[1] - r.h * 10.5 / 13.5) < 0.1, nome + ': SFP ' + r.sfp.join('x') + ' accanto a porte da ' + r.w);
       if (r.c.sfora) { assert.ok(r.oh > 0.5, nome + ': un 2U da 96 non ci sta e il test lo sa'); continue; }
       assert.ok(r.oh <= 0.5, nome + ': esce in larghezza di ' + r.oh + ' px');
       assert.ok(r.ov <= 0.5, nome + ': esce in altezza di ' + r.ov + ' px');

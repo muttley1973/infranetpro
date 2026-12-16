@@ -22,6 +22,7 @@ import { _isLeafEndpoint } from './app-autolink.js';
 import { nodeById, getNodeByPortId, getNodeDisplayName, _linksForPort, switchRightTab, _showToast } from './app.js';
 import { focusNode } from './app-search-zoom-rack.js';
 import { _showPhysicalCablePath } from './app-popup.js';   // click su un cavo in lista → evidenzia il percorso sul floor
+import { showFloorSection } from './app-props-tiles.js';
 import { openNetInNets, openVlanInFloor } from './app-properties-floor.js';   // subnet/gateway/VLAN in lista → pannello di dichiarazione
 import { _snmpFreshness } from './app-snmp.js';
 import { _driftRowHtml, _driftNetworksSection } from './app-drift.js';   // B3/B4: drill-down inline «Vero» riusa righe+azioni e la sezione «Reti» del Drift
@@ -1650,6 +1651,7 @@ function _gotoVlanPanel() {
     store.selId = null;
     store._propsExplicit = true;                 // intent esplicito: il pannello si apre
     if (typeof setPropsSectionState === 'function') setPropsSectionState('floor-vlan', true);
+    showFloorSection('floor-vlan');
     if (typeof switchRightTab === 'function') switchRightTab('props');
 }
 

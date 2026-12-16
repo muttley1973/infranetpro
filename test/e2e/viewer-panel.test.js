@@ -52,6 +52,7 @@ const APERTI = (consentite) => {
   root.querySelectorAll('input, select, textarea, button').forEach((e) => {
     const act = e.getAttribute('data-act');
     if (act && consentite.includes(act)) return;
+    if (e.hasAttribute('data-panel-nav') && !act) return;   // i pulsanti dei riquadri (e «indietro»): spostano la vista, non scrivono
     const ty = (e.type || '').toLowerCase();
     const testo = e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && TESTO.includes(ty));
     if (!(testo ? e.readOnly : e.disabled)) cattivi.push(e.tagName.toLowerCase() + (ty ? ':' + ty : '') + ' ' + (act || e.getAttribute('data-input') || e.getAttribute('data-change') || e.id || ''));
@@ -148,6 +149,7 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
     const sporco = async () => (await stato()) !== base;
     await scegli(page, "selType = 'port'; selId = 'sw1-1';");
     await pulito();
+    await page.click('#props-panel .ptile[data-area="port"]');
     const campo = '#props-panel input[placeholder="Gi0/1"]';
     const prima = await page.inputValue(campo);
     await page.click(campo); await page.keyboard.type('digitata dal lettore'); await page.keyboard.press('Tab');
@@ -160,6 +162,7 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
     assert.deepStrictEqual(await page.evaluate(() => JSON.stringify(state.ports['sw1-1'])), JSON.stringify({ ifName: 'Gi0/1' }), 'la porta non e\' cambiata');
     // «Modulo inserito» sulla porta SFP: c'e', e' spento, e la GUARDIA ferma la scelta anche se lo si riaccende a forza
     await scegli(page, "selType = 'port'; selId = 'sw1-7';");
+    await page.click('#props-panel .ptile[data-area="port"]');
     const tx = '#props-panel select[data-change="port-transceiver"]';
     assert.strictEqual(await page.evaluate((s) => { const e = document.querySelector(s); return !!e && e.disabled; }, tx), true, 'il campo «Modulo inserito» c\'e\' ed e\' spento per un visualizzatore');
     await pulito();
@@ -180,25 +183,25 @@ test('E2E pannello in sola lettura: un visualizzatore non scrive, un amministrat
     // ── 4 · la NAVIGAZIONE e la fisarmonica restano vive e non sporcano ─────────────────────────────────────────
     await scegli(page, "selType = 'node'; selId = 'srv1';");
     await pulito();
+    // i riquadri sono navigazione: un visualizzatore li apre, torna indietro, e la testata non copre la riga «Sola lettura»
+    await page.click('#props-panel .ptile[data-area="vm"]');
+    assert.ok(await page.evaluate(() => document.querySelector('#props-panel .props-readonly-note').getBoundingClientRect().bottom <= document.querySelector('#props-panel .props-selected-title').getBoundingClientRect().top + 1), 'la riga «Sola lettura» resta intera sopra la testata');
     await page.click('#props-panel [data-act="vm-open"]');
     await page.waitForTimeout(200);
     assert.strictEqual(await page.evaluate(() => selType), 'vm', '«Apri la scheda della VM» funziona per un visualizzatore');
     await page.click('#props-panel [data-act="vm-back"]');
     await page.waitForTimeout(200);
     assert.strictEqual(await page.evaluate(() => selType), 'node', '«Torna all\'apparato» funziona');
-    const aperte = await page.evaluate(() => document.querySelectorAll('#props-panel details.props-collapsible[open]').length);
-    await page.click('#props-panel [data-act="props-collapse-all"]');
-    await page.waitForTimeout(150);
-    const chiuse = await page.evaluate(() => document.querySelectorAll('#props-panel details.props-collapsible[open]').length);
-    assert.ok(aperte > 0 && chiuse < aperte, '«Comprimi tutto» funziona (' + aperte + ' → ' + chiuse + ')');
-    assert.strictEqual(await sporco(), false, 'navigare e stringere le sezioni non sporca il documento');
+    await page.click('#props-panel .ptile-back');
+    assert.strictEqual(await page.locator('#props-panel .ptile[data-area="vm"]').isVisible(), true, '«Indietro» torna al riepilogo');
+    assert.strictEqual(await sporco(), false, 'navigare fra i riquadri non sporca il documento');
     // l'ASPETTO: un bottone bloccato si VEDE spento, uno vivo no, e la riga «Sola lettura» e' disegnata (non solo presente nel DOM)
     await scegli(page, 'selType = null; selId = null;');
     const aspetto = await page.evaluate(() => {
       const el = (s) => document.querySelector(s);
       const op = (s) => { const e = el(s); return e ? +getComputedStyle(e).opacity : null; };
       const nota = el('#props-panel .props-readonly-note');
-      return { spento: op('#props-panel [data-act="nets-add"]'), spento2: op('#props-panel [data-act="vlan-clear-all"]'), vivo: op('#props-panel [data-act="props-expand-all"]'),
+      return { spento: op('#props-panel [data-act="nets-add"]'), spento2: op('#props-panel [data-act="vlan-clear-all"]'), vivo: op('#props-panel .ptile'),
         notaVisibile: !!nota && nota.getBoundingClientRect().height > 10 && getComputedStyle(nota).display !== 'none' };
     });
     assert.ok(aspetto.spento !== null && aspetto.spento <= 0.45 && aspetto.spento2 <= 0.45, 'un bottone bloccato appare SPENTO (opacita\' ' + aspetto.spento + ' / ' + aspetto.spento2 + ')');

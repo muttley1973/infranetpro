@@ -321,7 +321,7 @@ function _l3HygieneHtml(audit, esc){
     const _nc = (audit && audit.notChecked) ? audit.notChecked : [];
     const _acrossVrf = (audit && audit.duplicateIpsAcrossVrf) ? audit.duplicateIpsAcrossVrf : [];
     if(!audit || (!audit.duplicateIps.length && !audit.subnetOverlaps.length && !_expected && !_acrossVrf.length && !_fuori.length && !_vlanFuori.length && !_nc.length)) return '';
-    const rs = 'style="font-size:0.8rem;color:var(--text-muted);padding:2px 0"';
+    const rs = 'style="font-size:var(--fs-sm);color:var(--text-muted);padding:2px 0"';
     const rows = [];
     for(const d of audit.duplicateIps){
         rows.push(`<div ${rs}>⚠ ${t('l3.dupIpRow',{ip:`<b>${esc(d.ip)}</b>`, names:esc(d.nodes.map(n=>n.name).join(', '))})}</div>`);
@@ -371,7 +371,7 @@ function _l3HygieneHtml(audit, esc){
     // e «non ho guardato» — e in un audit la seconda viene creduta come la prima.
     for(const c of _nc){
         const _che = t('l3.chk.' + c.check), _perche = t('l3.why.' + c.reason);
-        rows.push(`<div ${rs} style="font-size:0.8rem;color:var(--text-muted);padding:2px 0;opacity:.85">${t('l3.notCheckedRow',{what:esc(_che), why:esc(_perche)})}</div>`);
+        rows.push(`<div ${rs} style="font-size:var(--fs-sm);color:var(--text-muted);padding:2px 0;opacity:.85">${t('l3.notCheckedRow',{what:esc(_che), why:esc(_perche)})}</div>`);
     }
     return `<div class="l3-hygiene" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">`
         + `<div style="font-weight:600;margin-bottom:4px"><i class="fas fa-triangle-exclamation" style="color:#d29922"></i> ${t('l3.ipamHygiene')}</div>`

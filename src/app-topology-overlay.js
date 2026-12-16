@@ -1,6 +1,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
+import { shelfRackOf } from './app-shelf.js';   // cicli benigni: uso solo a runtime
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro: il dietro non ha un segnaposto suo
 import { nodeById, getPortNodeId, _showToast, _chainAmbiguousLinkIds, _chainVlanColors } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
@@ -231,8 +232,12 @@ export function _renderTopoLegend(hidden){
 // dalla lib testabile; ogni nuova regola di visibilita'/colore va li' (con
 // test), NON nel codice di disegno qui sotto.
 function _buildTopoModel(){
+    // Chi sta su un ripiano è dentro l'armadio e non ha un riquadro suo: le sue linee partono dal rack.
+    const insideRack = {};
+    for(const n of store.state.nodes){ const rack = shelfRackOf(n); if(rack) insideRack[n.id] = rack.id; }
     return {
         nodes: store.state.nodes, links: store.state.links, racks: store.state.racks,
+        insideRack,
         types: TYPES,
         topoData: store._topoData,
         // Adiacenze senza porta raccolte dall'ultimo Sync: due apparati che si

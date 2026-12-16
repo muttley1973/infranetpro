@@ -5,6 +5,8 @@
 // Estratto da app.js — migrato a modulo ESM (src/).
 // I globali legacy si leggono via win.*; t (i18n) dal ponte.
 // ============================================================
+import { isShelfHidden, shelfRackOf, openShelfRack } from './app-shelf.js';   // cicli benigni: uso solo a runtime
+import { shelfOf } from '../lib/shelf.js';
 import { expose, t } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions, registerFocusActions, registerKeydownActions } from './app-delegation.js';   // ASSE B: event delegation (data-act/change/input/focus/keydown) — toolbar rack/zoom/palette + search box
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
@@ -159,6 +161,8 @@ export function selectAndFocusNode(n){ensureNodeRackVisible(n);store.selType='no
 export function focusNode(n){
     if(!n) return;
     const def=TYPES[n.type];
+    // Sta su un ripiano e in planimetria non si disegna: si va al suo armadio.
+    if(def?.isFloor && isShelfHidden(n)){ openShelfRack(shelfRackOf(n).id, shelfOf(store.state.nodes, n)); return; }
     if(def?.isFloor){
         const fp=document.getElementById('floorplan').getBoundingClientRect();
         const tx=n.x+(def.isStructural?(n.w||200)/2:0), ty=n.y+(def.isStructural?(n.h||200)/2:0);

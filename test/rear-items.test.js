@@ -15,6 +15,15 @@ const I18N = require('../lib/i18n.js')._i18nDict;
 
 const leggi = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
+test('porta vera: solo sulle porte di rete, chiave ben formata, e una porta sta su un elemento solo', () => {
+  const node = { rearItems: [{ kind: 'net', type: 'rj-45', port: '1' }, { kind: 'net', type: 'sfp', port: 'mgmt1' }, { kind: 'net', port: '1' }, { kind: 'usb', port: '2' }, { kind: 'net', port: 'ciao' }, { kind: 'net', port: 0 }, { kind: 'net', port: 3 }] };
+  assert.deepEqual(R.normalizeRearItems(node).map((i) => i.port), ['1', 'mgmt1', '1', undefined, undefined, undefined, '3']);
+  assert.deepEqual([...R.rearPortOwners(node)], [['1', 0], ['mgmt1', 1], ['3', 6]], 'la porta 1 resta al primo');
+  assert.deepEqual(R.rearPortKeys(3, 2), ['1', '2', '3', 'mgmt1', 'mgmt2']);
+  assert.deepEqual(R.rearPortKeys(0, 0), []);
+  assert.deepEqual(R.rearPortKeys('4', -1), []);
+});
+
 test('le voci si puliscono: famiglia ignota scartata, tipo fuori elenco = non indicato, nome corto, tetto', () => {
   assert.deepEqual(R.normalizeRearItems(null), []);
   assert.deepEqual(R.normalizeRearItems({ rearItems: 'x' }), []);

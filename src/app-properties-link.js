@@ -111,7 +111,7 @@ function _vlanPills(vlans){
         const nome = store.state.vlanNames?.[v] || '';
         return `<span data-tip="${escapeHTML(nome ? `VLAN ${v} — ${nome}` : `VLAN ${v}`)}" data-tip-pos="bottom"
             style="display:inline-flex;align-items:center;gap:6px;padding:3px 11px;border-radius:var(--radius-md);
-                   font-size:1.12rem;font-weight:700;background:${escapeHTML(col)}2e;color:${escapeHTML(col)}">
+                   font-size:var(--fs-title);font-weight:700;background:${escapeHTML(col)}2e;color:${escapeHTML(col)}">
             <span style="width:11px;height:11px;border-radius:50%;background:${escapeHTML(col)};flex-shrink:0"></span>${Number(v)}</span>`;
     }).join('');
     return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:3px 0 10px">${pills}</div>`;
@@ -146,7 +146,7 @@ export function _renderLinkProps(panel){
         const srcNode=getNodeByPortId(l.src), dstNode=getNodeByPortId(l.dst);
         const srcLbl=(srcNode?.name||'?')+' · '+_cablePortDesc(l.src);
         const dstLbl=(dstNode?.name||'?')+' · '+_cablePortDesc(l.dst);
-        const rstBtn=l.colorOvr?`<button class="prst" style="font-size:0.85rem" data-tip="${t('pnl.gen.resetAutoColor')}" data-act="link-color-reset" data-lid="${escapeHTML(l.id)}">↺</button>`:'';
+        const rstBtn=l.colorOvr?`<button class="prst" style="font-size:var(--fs-sm)" data-tip="${t('pnl.gen.resetAutoColor')}" data-act="link-color-reset" data-lid="${escapeHTML(l.id)}">↺</button>`:'';
         const colorResetBtn = isAuto ? '' : rstBtn;
         // Stato esplicito link (lib/linkwin.state.js): 'ambiguous' = dedotto con
         // confidence < 0.80 (MAC/ARP/FDB). Va proposto all'utente per verifica.
@@ -164,7 +164,7 @@ export function _renderLinkProps(panel){
                     <button class="toolbar-btn danger" data-act="link-del" data-lid="${escapeHTML(l.id)}"><i class="fas fa-trash"></i> ${t('common.delete')}</button>
                 </div>
             </div>` : '';
-        const autoEditBar = (isAuto && !_isAmbiguous) ? `<div style="margin-top:8px;padding:8px 10px;background:rgba(9,105,218,.06);border:1px solid rgba(9,105,218,.20);border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:0.78rem">
+        const autoEditBar = (isAuto && !_isAmbiguous) ? `<div style="margin-top:8px;padding:8px 10px;background:rgba(9,105,218,.06);border:1px solid rgba(9,105,218,.20);border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-sm)">
                 <span style="color:var(--text-muted)">${t('cable.autoEditMsg')}</span>
                 <button class="toolbar-btn primary" data-act="link-promote" data-lid="${escapeHTML(l.id)}"><i class="fas fa-pen"></i> ${t('common.edit')}</button>
             </div>` : '';
@@ -231,8 +231,8 @@ export function _renderLinkProps(panel){
                             placeholder="${escapeHTML(_vlMostrata)}" ${lockAttr} style="flex:1"
                             data-change="link-native-vlan" data-lid="${escapeHTML(l.id)}" data-tip="${t('cable.accessVlanTip')}">
                    </div>
-                   ${vlanName?`<div style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-tag" style="font-size:0.6rem;margin-right:3px"></i>${vlanName}</div>`:''}`
-            : `<div style="padding:4px 0;font-size:0.83rem;color:var(--text-main)">${vlanBadge}</div>`;
+                   ${vlanName?`<div style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-tag" style="font-size:var(--fs-2xs);margin-right:3px"></i>${vlanName}</div>`:''}`
+            : `<div style="padding:4px 0;font-size:var(--fs-sm);color:var(--text-main)">${vlanBadge}</div>`;
         const _vlanCorpo = isTrunk ? '' : _vlanLettura;
         const _vlanProv = _paint ? `<div style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:var(--fs-2xs);color:var(--text-muted)"
                      data-tip="${escapeHTML(_paint.tip || '')}" data-tip-pos="bottom">
@@ -352,7 +352,7 @@ export function _renderLinkProps(panel){
                      style="width:100%"
                      ${lockAttr}
                      data-change="link-label" data-lid="${escapeHTML(l.id)}">
-              ${hasManualLbl?`<div style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-arrow-right-arrow-left" style="font-size:0.6rem;margin-right:3px"></i>${escapeHTML(autoLbl)}</div>`:''}
+              ${hasManualLbl?`<div style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-arrow-right-arrow-left" style="font-size:var(--fs-2xs);margin-right:3px"></i>${escapeHTML(autoLbl)}</div>`:''}
             </div>
             ${verifyBanner}
             ${autoEditBar}${miscabledBanner}${portConflictBanner}
@@ -367,7 +367,7 @@ export function _renderLinkProps(panel){
               <div style="display:flex;gap:6px;margin-top:4px">
                 <button class="toolbar-btn${!isTrunk?' soft':''}" style="flex:1;padding:5px" ${lockAttr}
                   data-act="link-mode" data-lid="${escapeHTML(l.id)}" data-mode="access">
-                  <i class="fas fa-circle" style="font-size:0.6rem"></i> Access
+                  <i class="fas fa-circle" style="font-size:var(--fs-2xs)"></i> Access
                 </button>
                 <button class="toolbar-btn${isTrunk?' soft':''}" style="flex:1;padding:5px" ${lockAttr}
                   data-act="link-mode" data-lid="${escapeHTML(l.id)}" data-mode="trunk">
@@ -383,7 +383,7 @@ export function _renderLinkProps(panel){
                 ? `<input type="number" min="1" max="4094" value="${tk.native}" ${lockAttr}
                      data-change="link-native-vlan" data-lid="${escapeHTML(l.id)}"
                      data-tip="${t('cable.trunkNativeTip')}">`
-                : `<div style="padding:4px 0;font-size:0.8rem;color:var(--text-muted)">VLAN ${tk.native} <span style="font-size:var(--fs-2xs)">· ${t('cable.trunkNativeUpstream')}</span></div>`}
+                : `<div style="padding:4px 0;font-size:var(--fs-sm);color:var(--text-muted)">VLAN ${tk.native} <span style="font-size:var(--fs-2xs)">· ${t('cable.trunkNativeUpstream')}</span></div>`}
             </div>
             <div class="prop-group" id="trunk-vlans-group">
               <label style="display:flex;align-items:center;gap:5px">
@@ -467,7 +467,7 @@ export function _renderLinkProps(panel){
                 const _chainWarnHtml = (!_chainCheck.ok && _chainCheck.warnings.length)
                     ? `<div class="prop-group" style="margin-top:10px;padding:8px 10px;border:1px solid #b8860b;border-radius:8px;background:rgba(245,197,24,.08)">
                          <div style="font-size:var(--fs-sm);font-weight:700;color:#f5c518;margin-bottom:4px"><i class="fas fa-triangle-exclamation"></i> ${t('cable.chainAnomaly')}</div>
-                         <ul style="margin:0;padding-left:18px;font-size:.8rem;color:var(--text-muted);line-height:1.45">
+                         <ul style="margin:0;padding-left:18px;font-size:var(--fs-sm);color:var(--text-muted);line-height:1.45">
                            ${chainWarnTexts(_chainCheck.warnings).map(m => `<li>${escapeHTML(m)}</li>`).join('')}
                          </ul>
                        </div>`
@@ -513,9 +513,9 @@ export function _renderLinkProps(panel){
                         const removable = isMid &&
                             typeof _routeHopRemovable === 'function' && _routeHopRemovable(h.pid);
                         const rm = removable
-                            ? `<button class="toolbar-btn danger" style="padding:0 5px;margin:0 0 0 3px;font-size:.62rem;line-height:1.4;vertical-align:1px"
+                            ? `<button class="toolbar-btn danger" style="padding:0 5px;margin:0 0 0 3px;font-size:var(--fs-2xs);line-height:1.4;vertical-align:1px"
                                  data-tip="${t('pnl.gen.removeHopTip')}"
-                                 data-act="link-remove-hop" data-pid="${escapeHTML(h.pid)}"><i class="fas fa-times"></i></button>`
+                                 data-act="link-remove-hop" data-pid="${escapeHTML(h.pid)}"><i class="fas fa-trash-alt"></i></button>`
                             : '';
                         return `<span style="white-space:nowrap">${h.label}${rm}</span>`;
                       }).join(' <span style="color:var(--active-color)">→</span> ')
@@ -529,7 +529,7 @@ export function _renderLinkProps(panel){
                     const _segLen = Number(s.length ?? s.lengthM);
                     if(Number.isFinite(_segLen) && _segLen > 0) _segBits.push(`${String(_segLen).replace(/\\.0$/,'')} m`);
                     _segBits.push((s.isPermanent===true || s.permanent===true) ? 'Permanent link' : (s.isPermanent===false || s.permanent===false) ? 'Patch cord' : t('common.unspecifiedM'));
-                    const _selBadge = s.isSelected ? `<span style="font-size:.64rem;color:var(--active-color);font-weight:700">${t('cable.selected')}</span>` : '';
+                    const _selBadge = s.isSelected ? `<span style="font-size:var(--fs-2xs);color:var(--active-color);font-weight:700">${t('cable.selected')}</span>` : '';
                     // Segmento selezionato: verde "OK" ben visibile sul fondo scuro
                     // (bordo verde pieno + sfondo verde tenue).
                     const _segBorder = s.isSelected ? 'var(--active-color)' : 'var(--panel-border)';
@@ -544,19 +544,19 @@ export function _renderLinkProps(panel){
                     return `<div class="prop-group seg-pick${s.isSelected?' sel':''}"${_segClick} data-tip="${t('cable.segPickTip')}" style="margin-bottom:8px;padding:8px 10px;border:1px solid ${_segBorder};border-radius:8px;background:${_segBg}${s.linkId?';cursor:pointer':''}">
                         <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px">
                           <div style="font-size:var(--fs-md);font-weight:700;color:var(--text-main)">${s.isSelected?'<i class="fas fa-caret-right" style="color:var(--active-color);margin-right:4px"></i>':''}${t('cable.segmentN',{n:idx+1})}</div>
-                          <div style="display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text-muted)">${_selBadge}<span>${_segBits.join(' · ')}</span></div>
+                          <div style="display:flex;align-items:center;gap:8px;font-size:var(--fs-sm);color:var(--text-muted)">${_selBadge}<span>${_segBits.join(' · ')}</span></div>
                         </div>
-                        <div style="font-size:.88rem;color:var(--text-main);line-height:1.4">${_from} <span style="color:var(--active-color)">→</span> ${_to}</div>
+                        <div style="font-size:var(--fs-sm);color:var(--text-main);line-height:1.4">${_from} <span style="color:var(--active-color)">→</span> ${_to}</div>
                       </div>`;
                 }).join('') : `
-                    <div style="font-size:.88rem;color:var(--text-muted);line-height:1.45">
+                    <div style="font-size:var(--fs-sm);color:var(--text-muted);line-height:1.45">
                       ${t('cable.directLinkDesc')}
                     </div>`;
                 return `<details class="props-collapsible props-secondary" ${_propsSectionIsOpen('link-physical-path')?'open':''} data-toggle="props-section" data-section="link-physical-path" style="margin-top:14px">
                   <summary class="props-collapsible-head"><span><i class="fas fa-route"></i> ${t('cable.physicalPath')}</span>${_chainWarnBadge}${_pathPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
                   <div class="props-collapsible-body">
                     <div class="prop-group" style="padding:10px 12px;border:1px solid var(--panel-border);border-radius:8px;background:rgba(255,255,255,.02)">
-                      <div style="font-size:.86rem;font-weight:700;color:var(--text-main);margin-bottom:6px">${t('cable.path')}</div>
+                      <div style="font-size:var(--fs-sm);font-weight:700;color:var(--text-main);margin-bottom:6px">${t('cable.path')}</div>
                       <div style="font-size:var(--fs-md);color:var(--text-main);line-height:1.45">${_pathText}</div>
                       <div style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:8px">${_summaryBits.join(' · ')}</div>
                     </div>
@@ -700,7 +700,7 @@ export function _renderLinkProps(panel){
                     '802.3at':'802.3at — 30 W','802.3bt':'802.3bt — 90 W'}[_snmpPoeDet] || null;
                 // Badge: visibile solo se SNMP ha un valore e l'utente non ha ancora impostato un override manuale
                 const _snmpBadge=(lbl,key)=>lbl&&!l[key]
-                    ?`<div style="font-size:var(--fs-2xs);color:#5ba3f5;margin-top:2px"><i class="fas fa-satellite-dish" style="font-size:0.6rem;margin-right:3px"></i>SNMP: <b>${escapeHTML(String(lbl))}</b></div>`:'';
+                    ?`<div style="font-size:var(--fs-2xs);color:#5ba3f5;margin-top:2px"><i class="fas fa-satellite-dish" style="font-size:var(--fs-2xs);margin-right:3px"></i>SNMP: <b>${escapeHTML(String(lbl))}</b></div>`:'';
                 // -------------------------------------------------------------------
 
                 const catLabel = l.medium==='fiber' ? t('cable.fiberType') : t('cable.category');

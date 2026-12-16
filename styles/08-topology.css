@@ -24,7 +24,7 @@
             display: none; position: fixed; z-index: 450;
             background: var(--panel-bg); border: 1px solid var(--panel-border);
             border-radius: var(--radius-xl); padding: 13px 15px;
-            font-size: 13px; color: var(--text-main);
+            font-size: var(--fs-sm); color: var(--text-main);
             box-shadow: 0 6px 22px rgba(0,0,0,.5);
             max-width: 360px; min-width: 280px;
             pointer-events: auto;
@@ -42,8 +42,8 @@
         .topotip-port { font-family: var(--font-ui); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); font-weight: 600; color: var(--text-muted); }
         .topotip-link { font-family: var(--font-ui); font-variant-numeric: tabular-nums; font-size: var(--fs-xs); padding: 2px 0; }
         .topotip-link span { color: var(--text-muted); }
-        .topotip-more { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
-        .topotip-hint { font-size: 14px; color: var(--text-muted); margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+        .topotip-more { font-size: var(--fs-2xs); color: var(--text-muted); margin-top: 2px; }
+        .topotip-hint { font-size: var(--fs-sm); color: var(--text-muted); margin-top: 8px; display: flex; align-items: center; gap: 6px; }
         .topotip-hint i { color: var(--accent); }
         .seg-pick { transition: border-color .12s, background .12s; }
         .seg-pick:not(.sel):hover { border-color: var(--accent) !important; background: rgba(0,212,255,.06) !important; }
@@ -87,7 +87,7 @@
         }
         /* Il logo del sistema operativo (se dichiarato) PRIMA del nome, sulla stessa riga:
            il colore e' quello ufficiale del brand, messo inline da lib/os-icon.js. */
-        .ftip-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-lg); }
+        .ftip-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-title); }
         .ftip-name { min-width: 0; overflow-wrap: anywhere; }
         .ftip-os { display: inline-flex; flex: none; }
         .ftip-os .os-ico { vertical-align: 0; }
@@ -176,7 +176,7 @@
            perché _setTopoBtn riscrive className/innerHTML del bottone (niente
            classi proprie affidabili). */
         #map-view-bar #btn-topology {
-            padding: 5px 11px; font-size: 12.5px; font-weight: 700;
+            padding: 5px 11px; font-size: var(--fs-sm); font-weight: 700;
             gap: 6px; letter-spacing: .3px; box-shadow: none;
             border-radius: var(--radius-md); border-width: 1.5px;
             flex-shrink: 0; white-space: nowrap;
@@ -357,12 +357,12 @@
             z-index:700; align-items:center; gap:12px; max-width:min(720px,92vw);
             background:var(--panel-bg); border:1px solid var(--accent);
             border-radius: var(--radius-xl); padding:10px 16px; box-shadow:0 6px 20px rgba(0,0,0,.4);
-            font-size:.86rem; color:var(--text-main);
+            font-size:var(--fs-sm); color:var(--text-main);
         }
-        #routing-hint i.fa-route { color:var(--accent); font-size:1.1rem; }
+        #routing-hint i.fa-route { color:var(--accent); font-size:var(--fs-sm); }
         #routing-hint kbd {
             background:var(--panel-border); border-radius: var(--radius-sm); padding:1px 6px;
-            font-family: var(--font-mono); font-size:.78rem; border:1px solid rgba(255,255,255,.12);
+            font-family: var(--font-mono); font-size:var(--fs-sm); border:1px solid rgba(255,255,255,.12);
         }
         #routing-hint button {
             margin-left:4px; background:none; border:none; color:var(--text-muted);

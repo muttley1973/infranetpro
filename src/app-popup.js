@@ -366,7 +366,7 @@ ${(()=>{
         if(gid){
             const gname=escapeHTML(store.state.lagGroups&&store.state.lagGroups[gid]?store.state.lagGroups[gid]:'LAG');
             return `<div style="border-top:1px solid #30363d;margin-top:6px;padding-top:6px;display:flex;align-items:center;gap:6px">
-              <span style="color:#00d4ff;font-size:0.76rem;font-weight:600">⛓ ${gname}</span>
+              <span style="color:#00d4ff;font-size:var(--fs-xs);font-weight:600">⛓ ${gname}</span>
               <button class="toolbar-btn danger" style="padding:2px 7px;font-size:var(--fs-2xs);margin:0" data-act="port-lag-remove-close" data-pid="${pid}">${t('pnl.misc.remove')}</button>
             </div>`;
         } else {

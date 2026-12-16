@@ -62,7 +62,7 @@ function previewCsv(){
     tbl.innerHTML = `<thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>`
         + rows.slice(0,10).map(r=>{
             const bg = r._err ? 'background:rgba(248,81,73,.08)' : '';
-            return `<tr style="${bg}">${cols.map(c=>`<td style="font-size:0.73rem;padding:3px 6px">${escapeHTML(r[c]||'')}</td>`).join('')}</tr>`;
+            return `<tr style="${bg}">${cols.map(c=>`<td style="font-size:var(--fs-xs);padding:3px 6px">${escapeHTML(r[c]||'')}</td>`).join('')}</tr>`;
         }).join('') + '</tbody>';
     prevDiv.style.display = '';
 }

@@ -511,10 +511,15 @@ lib/                   Shared browser + test modules (the heart of the app)
                     (also) `quietEndpointIps` — the addresses worth pinging WHILE the switches are read: leaf endpoints with a MAC and an
                     address and no link on any of their ports (a radio link counts; a declared radio takes them out)
                     (also) `walkRun` / `outletVerdict` / `outletFinding`: which outlet a port serves (its description,
-                    `presa | testo` of lib/port-descriptions.js, checked against the drawing: disagreement = `conflict`, nothing
+                    `presa | testo` or `p=panel; w=outlet | text` of lib/port-descriptions.js, checked against the drawing: disagreement = `conflict`, nothing
                     moves) and whether an endpoint is somewhere else than drawn (Verify bucket `outletMoved`, applied by
                     `_applyOutletMove`; History actions `outlet-move` / `outlet-seen` / `outlet-back`, the last two saved at once
-                    because they are readings). A `PORT-DESC` cable is the run drawn from a description only: the walk ignores it.
+                    because they are readings). A `PORT-DESC` cable is a piece drawn from a description only — the walk ignores it: the patch
+                    cord switch port ↔ panel port (the end of the drawn wall run, else the one `p=` names), the wall run when `p=`
+                    names a port that has none, or port → outlet when there is no panel (`_addDescribedRun`, only when an
+                    endpoint is seen on the port; `_dropStaleDescribedRuns` removes it when no description names it any more).
+                    A keyed line the hand-drawn cabling contradicts (`_chainClash`), or that names something the project does not
+                    have, is a row of kind `chain` in the same bucket (`_chainRows`: needs no device), and nothing is drawn
                     An endpoint announced over LLDP/CDP goes to the outlet like a MAC-learned one, and is not held back by
                     other devices learned on the port; a run already ending on the neighbour suppresses the direct cable
                     (`_joinedByPassiveRun`, switch-to-switch included)
@@ -571,7 +576,8 @@ lib/                   Shared browser + test modules (the heart of the app)
                     «jack | text» format, where the text comes from (typed by a person: `desc`,
                     always wins; or read from the device: `alias`, i.e. ifAlias), and — when the
                     caller passes the jacks the PROJECT documents — whether the jack named in the
-                    text EXISTS: `known` / `unknown` / `ambiguous`, by KEY (`jackKey`: lower
+                    text EXISTS: `known` / `unknown` / `ambiguous`. The keyed form `p=…; w=…` (`matchJacks`: `p=` finds only panel
+                    ports, `w=` only wall outlets) is read as well. By KEY (`jackKey`: lower
                     case, every run of spaces, dots, underscores and dashes becomes ONE dash;
                     separators are kept, so «PP11-4» is not «PP1-14»). A project with no jacks
                     documented gives NO verdict (`jackEvaluable: false`), not «unknown» for all.
@@ -798,23 +804,29 @@ src/app-ping.js        The single Ping: the button next to the IP, its result li
                        measurement of that moment, never saved in the project.
 src/app-nettools.js    The other tools: the result CARD (Ping, Ping ×10, Traceroute — one card for all, placed beside the tested tile and
                        re-placed when the content changes size) and the lines under the Hostname (DNS) and MAC (Who answers) fields.
+src/app-props-tiles.js The properties panel as a summary of TILES: after a panel is rendered its sections are MOVED (not re-rendered) into
+                       one area per tile (`applyPropsTiles` for devices, `applyFloorTiles` for rooms and floors, `applyPanelTiles` for
+                       the others); a tile opens its area with a back button, groups inside an area are rows that open. The open area is
+                       view state (`store._propsTiles`), never saved; `showPropsSection` / `revealInTiles` open the area that holds a target.
 lib/shelf.js           The rack SHELF: which floor-plan devices sit on it. A shelf is a passive rack element (`type: 'shelf'`, any height up to
                        the rack's) and holds REFERENCES, not copies: the device stays the floor node with its own addresses, ports and
                        cables, and says where it sits with ONE field, `node.shelfId`. A `shelfId` that leads to no shelf (deleted) reads as
                        «on no shelf». `canSitOnShelf` is «anything that is not rack-mounted and not a structure (room, storey, shelf)»;
                        `rackGuests` follows the rear layer of a cabinet to its front, `guestSpot` is where a device is put when it is
-                       added (right of the rack, three to a row), `frameRect` the box around the rack and its guests (pure).
-src/app-shelf.js       The shelf in the page: the face in the rack (a line — the units it takes stay empty above it — and one tile per device,
-                       with the floor icon's class so it takes the same colour), the panel section (a row per device: type, address, brand,
-                       MAC, the cable) and the «on shelf X» line in a guest's panel, and the FRAME on the floor plan. ⚠️ The frame is measured
-                       from the elements as DRAWN (`getBoundingClientRect` over the layer, divided by the scale you can see): floor tiles and
-                       rack icons are anchored at their centre by a CSS transform, so `x`/`y` are not the corner. It is rebuilt after the
-                       icons at every floor render (`buildShelfFrames`, both renderers), kept behind the items, and the rack's
-                       `shelfClosed` folds it (the guests get `.shelf-hidden`). Moving the rack moves its guests by the same delta
-                       (`moveShelfGuests`). A floor tile dropped on the shelf (rack view, its panel section, or the rack icon) goes through
-                       `dropOnShelf` — the drop target lights up while dragging, like the VM drop zone — and the tile's origin is restored
-                       first, so Undo puts it back where it was. A rack tile is not clickable by `data-act`: `app-pointer` reads one click
-                       (select) and two (open the properties) itself, because a pointerdown on a rack device is default-prevented.
+                       added (right of the rack, three to a row) — `freeGuestSpot` takes the first spot no tile holds, so that it comes back there (pure).
+src/app-shelf.js       The shelf in the page: the panel section (a row per device: type, address, brand, MAC, the cable), the «on
+                       shelf X» line in a guest's panel, the green «+N» under the rack icon's total on the floor plan (`buildShelfCounts`,
+                       rebuilt after the icons at every floor render; a click opens that rack) and the face in the rack (`shelfFaceHtml`:
+                       the units it takes stay empty above the line, one card per device). The card itself is drawn by app-render-core
+                       (`_shelfCardHtml`), which draws the floor tiles, so icon, label, ports, presence and alarm states are the same.
+                       What sits on the shelf of a placed rack is NOT drawn beside it, in either view (`isShelfHidden`, class `.shelf-hidden`):
+                       its cables end on the rack (`app.js` treats its ports as in-rack, `isInRackPort`), and port anchors resolve to the
+                       card (`PORT_ANCHOR_SEL`). In Topology it counts as a device of that rack (`model.insideRack` in `lib/topo-lines.js`). Moving the rack moves
+                       its guests by the same delta (`moveShelfGuests`). A floor tile dropped on the shelf (rack view or the panel
+                       section) goes through `dropOnShelf` — the target lights up while dragging, like the VM drop zone — and the tile's
+                       origin is restored first, so Undo puts it back where it was. A card is not clickable by `data-act`: `app-pointer`
+                       reads one click (select) and two (open the properties) itself, because a pointerdown on a rack device is
+                       default-prevented.
 src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state — `_rackFace`, never saved — as opposed to the F | R switch of the two layers of a cabinet), each device's declared power inlets, console / USB
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE

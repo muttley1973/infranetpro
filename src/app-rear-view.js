@@ -19,7 +19,7 @@ import { normalizeInlets, powerCables, outletsAway } from '../lib/power-inlets.j
 import { pduOutletSource } from '../lib/pdu-layout.js';
 import { inletPos, powerConnectorSvg, powerConnectorMm, pixelsPerMm } from '../lib/power-connector.js';
 import { rearModuleSvg, rearModuleInletAnchor } from '../lib/rear-modules.js';
-import { rearItemsIndexed, rearItemPositions, rearItemMm, rearItemSvg, rearInletMm } from '../lib/rear-items.js';
+import { rearItemsIndexed, rearPortOwners, rearItemPositions, rearItemMm, rearItemSvg, rearInletMm } from '../lib/rear-items.js';
 import { normalizeChassis } from '../lib/chassis.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -109,8 +109,10 @@ function _itemName(item, nth){
  * Console, USB e ventole di un apparato visti da dietro, ciascuno al suo posto (quello trascinato, o quello di partenza calcolato
  * in millimetri fra gli ingressi: lib/rear-items.js). Stessa scala degli ingressi. Vuoto se non ne ha dichiarati.
  * `data-pitem="id:i"`: `i` è il posto nell'elenco SCRITTO (`node.rearItems`), perché chi trascina scrive lì.
+ * `portInfo(chiave)` (lo dà il renderer, v. `rearPortInfo`): un elemento di rete che È una porta vera ne prende stato, numero e suggerimento.
+ * Non porta `data-pid`: i cavi e i gesti di cablaggio restano sul LED del frontale.
  */
-export function rearItemsHtml(n, ruPx, sizeU, band, face){
+export function rearItemsHtml(n, ruPx, sizeU, band, face, portInfo){
     const f = face === 'front' ? 'front' : 'rear';
     const list = rearItemsIndexed(n).filter(r => faceOf(r.item) === f && !(band && _isCardModule(r.item)));   // con gli slot dichiarati le schede non si ripetono qui
     if(!list.length) return '';
@@ -118,6 +120,7 @@ export function rearItemsHtml(n, ruPx, sizeU, band, face){
     if(band) list.forEach((r, i) => { if(!(_isNum(r.item.x) && _isNum(r.item.y))) pos[i] = { x: pos[i].x, y: band.y }; });
     const k = pixelsPerMm(ruPx);
     const nth = { console: 0, usb: 0, net: 0, fan: 0, module: 0, other: 0 };
+    const owners = rearPortOwners(n);
     return list.map((r, i) => {
         const item = r.item;
         nth[item.kind]++;
@@ -125,9 +128,14 @@ export function rearItemsHtml(n, ruPx, sizeU, band, face){
         const px = { w: Math.round(mm.w * k * 10) / 10, h: Math.round(mm.h * k * 10) / 10 };
         const typeName = item.type ? t('rit.type.' + item.type) : t('rit.typeNone');
         const sel = _isRearSel('item', n.id, r.index);
-        const title = item.kind === 'other' ? _itemName(item, nth[item.kind]) : [_itemName(item, nth[item.kind]), typeName].concat(item.mgmt ? [t('rit.mgmtTag')] : []).join(' · ');   // «altra porta»: la descrizione basta, il tipo è sempre «non indicato»
+        const port = item.port && portInfo && owners.get(item.port) === r.index ? portInfo(item.port) : null;
+        const base = item.kind === 'other' ? _itemName(item, nth[item.kind]) : [_itemName(item, nth[item.kind]), typeName].concat(item.mgmt ? [t('rit.mgmtTag')] : []).join(' · ');   // «altra porta»: la descrizione basta, il tipo è sempre «non indicato»
+        const title = port ? base + ' · ' + port.tip : base;
+        const linked = port ? ' linked ' + port.cls : '';
+        const pidAttr = port ? ` data-rport="${escapeHTML(port.pid)}"` : '';
+        const num = port ? `<span class="rear-port-num">${escapeHTML(port.label)}</span>` : '';
         // Il disegno è una costante di lib/rear-connector.js o rear-modules.js (tavole congelate): nessun dato del progetto ci entra.
-        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : (item.kind === 'module' ? 'module' : 'console'))}${item.mgmt ? ' rear-item-mgmt' : ''}${sel ? ' selected' : ''}" data-pitem="${escapeHTML(n.id + ':' + r.index)}" style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearItemSvg(item)}</div>`;
+        return `<div class="rear-item rear-item-${item.kind === 'fan' ? 'fan' : (item.kind === 'usb' ? 'usb' : (item.kind === 'module' ? 'module' : 'console'))}${item.mgmt ? ' rear-item-mgmt' : ''}${sel ? ' selected' : ''}${escapeHTML(linked)}" data-pitem="${escapeHTML(n.id + ':' + r.index)}"${pidAttr} style="left:${escapeHTML(String(pos[i].x * 100))}%;top:${escapeHTML(String(pos[i].y * 100))}%;--pc-w:${escapeHTML(String(px.w))}px;--pc-h:${escapeHTML(String(px.h))}px" title="${escapeHTML(title)}" aria-label="${escapeHTML(title)}">${rearItemSvg(item)}${num}</div>`;
     }).join('');
 }
 

@@ -16,6 +16,7 @@
 // mutano, qui si legge.
 
 import { expose, t } from './_bridge.js';
+import { applyFloorTiles, showFloorSection } from './app-props-tiles.js';   // le sezioni diventano riquadri e aree
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, normalizeNumber } from './app-util.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';   // ASSE B: handler del pannello floor via event delegation (ex on* inline)
@@ -43,11 +44,14 @@ import { isContainerPrefix } from '../lib/ipam-audit.js';   // la spunta mostra 
 // moduli proprietari. I 3 bottoni espandi/comprimi/ripristina dell'header e le
 // fisarmoniche (data-toggle) sono azioni CONDIVISE registrate in app-properties.js.
 const _vid = (el) => +el.dataset.vid;   // il vid nel template e' numerico → ripristina il tipo
+// Le VLAN col dettaglio aperto (stato di sola vista, come le righe di «Reti»).
+const _vlanOpen = new Set();
 registerClickActions({
     // Adotta i «solo DHCP» di UNA rete: la chiave e' il prefisso, non la VLAN —
     // l'occupazione e' del prefisso, e una rete senza VLAN non aveva candidati.
     'adopt-from-leases':  (el) => openAdoptFromPrefix(el.dataset.key),
     'vlan-clear-all':     () => clearAllVlans(),
+    'vlan-expand':        (el) => { const v = _vid(el); if(!_vlanOpen.delete(v)) _vlanOpen.add(v); renderProps(); },
     'nets-clear-all':     () => clearAllNetworks(),
     'net-goto':           (el) => openNetInNets(el.dataset.key),
     'vlan-guest-toggle':  (el) => toggleGuestVlan(_vid(el)),
@@ -56,7 +60,8 @@ registerClickActions({
     'vlan-voice-toggle':  (el) => toggleVoiceVlan(_vid(el)),
     'vlan-voice-assign':  (el) => _openVoiceAssignDialog(_vid(el)),
     'vlan-delete':        (el) => deleteVlanColor(_vid(el)),
-    'vlan-add':           () => addVlanColor(),
+    // La VLAN appena aggiunta nasce aperta: la prima cosa che si fa e' darle un nome.
+    'vlan-add':           () => { const v = parseInt(document.getElementById('new-vlan-id')?.value, 10); if(v) _vlanOpen.add(v); addVlanColor(); },
     // Le reti: le stesse tre azioni valgono dentro una VLAN e nella sezione senza
     // VLAN — cambia solo `data-vid`, assente = nessuna VLAN. Due nomi per la stessa
     // operazione sarebbero due definizioni destinate a divergere.
@@ -142,6 +147,7 @@ function _ipamOccHtml(u, vid, key){
 export function openNetInNets(key){
     if(!key) return;
     setPropsSectionState('floor-nets', true);
+    showFloorSection('floor-nets');
     store._prefixOpen.add(key);
     renderProps();
     // Query SCOPED al pannello appena riscritto (mai una nuda sul documento).
@@ -159,11 +165,35 @@ export function openVlanInFloor(vid){
     const v = parseInt(vid, 10);
     if(!(v >= 1 && v <= 4094)) return;
     setPropsSectionState('floor-vlan', true);
+    showFloorSection('floor-vlan');
+    _vlanOpen.add(v);
     renderProps();
     const panel = document.getElementById('props-panel');
     const card = (panel && typeof panel.querySelector === 'function')
         ? panel.querySelector(`.vlan-ipam-card[data-vid="${v}"]`) : null;
     if(card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
+}
+
+// ── La riga di una VLAN ─────────────────────────────────────────────────────
+// Chiusa dice l'essenziale: numero, nome, rete e le icone dei SOLI tipi attivi. Il resto (nome da scrivere, colore, tipi, reti, instradamento)
+// sta nel dettaglio, che si apre con un clic come le righe di «Reti».
+function _vlanRowHtml({ vid, color, name, prefixes, open, orphan, roles }){
+    const first = prefixes[0] ? String(prefixes[0].cidr || '') : '';
+    const more = prefixes.length > 1 ? ` +${Number(prefixes.length - 1)}` : '';
+    const net = first ? `${escapeHTML(first)}${more}` : '';
+    let icons = '';
+    for(const [on, icon, key] of [[roles.guest, 'fa-user-group', 'floor.roleGuest'], [roles.mgmt, 'fa-screwdriver-wrench', 'floor.roleMgmt'],
+        [roles.native, 'fa-house', 'floor.roleNative'], [roles.voice, 'fa-phone', 'floor.roleVoice']]){
+        if(on) icons += `<i class="fas ${escapeHTML(icon)}" data-tip="${escapeHTML(t(key))}" role="img" aria-label="${escapeHTML(t(key))}"></i>`;
+    }
+    return `<div class="net-pline">
+                    <button type="button" class="net-prow vlan-prow${open?' sel':''}" data-act="vlan-expand" data-vid="${Number(vid)}" aria-expanded="${open?'true':'false'}">
+                      <span class="net-chip-vlan"><i class="vlan-dot" style="background:${escapeHTML(color)}"></i>VLAN ${Number(vid)}</span>
+                      <span class="vlan-prow-main">${name || (!net && !orphan) ? `<span class="vlan-prow-name">${name || '—'}</span>` : ''}${net || orphan ? `<span class="vlan-prow-net">${orphan?'<i class="fas fa-triangle-exclamation"></i> ':''}${net}</span>` : ''}</span>
+                      <span class="vlan-prow-roles">${icons}</span>
+                    </button>
+                    <button type="button" class="net-prow-del toolbar-btn" data-act="vlan-delete" data-vid="${Number(vid)}" data-tip="${escapeHTML(t('floor.vlanDelete'))}" aria-label="${escapeHTML(t('floor.vlanDelete'))}"><i class="fas fa-trash-alt"></i></button>
+                  </div>`;
 }
 
 // ── Card VLAN: le reti che la CITANO, in sola lettura ───────────────────────
@@ -353,7 +383,7 @@ function _netDetailHtml(p, usage){
                       ${gw ? `<div class="net-chipfield">
                           <span class="net-chip${usage.gatewayOk?'':' bad'}">
                             <span class="net-chip-cidr">${escapeHTML(gw)}</span>
-                            <button type="button" class="net-chip-x" data-act="prefix-clear" data-key="${escapeHTML(key)}" data-field="gateway" data-tip="${t('floor.netGwClear')}"><i class="fas fa-times"></i></button>
+                            <button type="button" class="net-chip-x" data-act="prefix-clear" data-key="${escapeHTML(key)}" data-field="gateway" data-tip="${t('floor.netGwClear')}"><i class="fas fa-trash-alt"></i></button>
                           </span>
                         </div>
                         ${usage.gatewayOk?'':`<div class="vlan-ipam-hint warn">${gwHome ? t('floor.gwInOther',{ip:`<b>${escapeHTML(gw)}</b>`,cidr:`<b>${escapeHTML(gwHome.cidr)}</b>`}) : t('floor.gwInNone',{ip:`<b>${escapeHTML(gw)}</b>`})}</div>`}
@@ -396,7 +426,7 @@ function _netPlanHtml(rows, usageByKey, overlaps){
     // Header e righe condividono la stessa griglia `1fr auto`: nell'header, al posto
     // della X, un pulsante-fantasma INVISIBILE riserva la stessa larghezza → le colonne
     // restano allineate senza numeri magici.
-    const _ghostDel = `<button type="button" class="net-prow-del toolbar-btn" style="visibility:hidden" tabindex="-1" aria-hidden="true"><i class="fas fa-times"></i></button>`;
+    const _ghostDel = `<button type="button" class="net-prow-del toolbar-btn" style="visibility:hidden" tabindex="-1" aria-hidden="true"><i class="fas fa-trash-alt"></i></button>`;
     const out = [`<div class="net-pline net-phead-line">
                     <div class="net-phead">
                       <span data-tip="${t('floor.netsPlanHint')}" data-tip-wrap>${t('floor.netsColNet')}</span>
@@ -420,7 +450,7 @@ function _netPlanHtml(rows, usageByKey, overlaps){
                       ${vid!=null?_vlanBadgeHtml(vid):`<span class="net-prow-novlan">—</span>`}
                       ${_netOccCellHtml(u)}
                     </button>
-                    <button type="button" class="net-prow-del toolbar-btn" data-act="prefix-del" data-key="${escapeHTML(key)}" data-tip="${t('floor.netDelete')}"><i class="fas fa-times"></i></button>
+                    <button type="button" class="net-prow-del toolbar-btn" data-act="prefix-del" data-key="${escapeHTML(key)}" data-tip="${t('floor.netDelete')}"><i class="fas fa-trash-alt"></i></button>
                   </div>`);
         for(const o of (noteAfter.get(key) || [])){
             out.push(`<div class="net-clashnote">⚠ ${t(o.identical?'l3.overlapRowSame':'l3.overlapRow',{sa:`<b>${escapeHTML(o.a.cidr)}</b>`, sb:`<b>${escapeHTML(o.b.cidr)}</b>`})}</div>`);
@@ -445,7 +475,7 @@ function _netsSectionHtml(state){
               <summary class="props-collapsible-head"><span><i class="fas fa-diagram-project"></i> ${t('floor.netsSection')}</span><span class="props-collapsible-preview${overlaps.length?' warn':''}">${preview}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
               <div class="props-collapsible-body">
                 ${rows.length?`<div style="display:flex;justify-content:flex-end;margin-bottom:6px">
-                  <button class="toolbar-btn" style="padding:4px 10px;margin:0;font-size:0.74rem;background:var(--accent-soft);border-color:var(--accent);color:var(--text-main)" data-tip="${t('floor.clearAllNetsTip')}" data-act="nets-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px;color:var(--fault-color)"></i>${t('floor.clearAllNets')}</button>
+                  <button class="toolbar-btn" style="margin:0" data-bar-action data-tip="${t('floor.clearAllNetsTip')}" data-act="nets-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllNets')}</button>
                 </div>`:''}
                 ${rows.length?`<div class="net-plan">
                   ${_netPlanHtml(rows, usageByKey, overlaps)}
@@ -491,9 +521,10 @@ export function _renderFloorProps(panel){
               <summary class="props-collapsible-head"><span><i class="fas fa-network-wired"></i> VLAN</span>${_vlanPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
               <div class="props-collapsible-body">
                 <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
-                  <button class="toolbar-btn" style="padding:4px 10px;margin:0;font-size:0.74rem;background:var(--accent-soft);border-color:var(--accent);color:var(--text-main)" data-tip="${t('floor.clearAllVlansTip')}" data-act="vlan-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px;color:var(--fault-color)"></i>${t('floor.clearAllVlans')}</button>
+                  <button class="toolbar-btn" style="margin:0" data-bar-action data-tip="${t('floor.clearAllVlansTip')}" data-act="vlan-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllVlans')}</button>
                 </div>
-                <div style="max-height:640px;overflow-y:auto;padding-right:4px">`;
+                <div class="vlan-list">
+                  <div class="net-pline net-phead-line"><div class="net-phead vlan-prow"><span>VLAN</span><span>${t('floor.vlanColName')} · ${t('floor.netsColNet')}</span><span></span></div><button type="button" class="net-prow-del toolbar-btn" style="visibility:hidden" tabindex="-1" aria-hidden="true"><i class="fas fa-trash-alt"></i></button></div>`;
         // F6: memo IPAM per-frame — _l3Compute, OGNI chip di OGNI card VLAN e OGNI rete
         // di «Reti» chiamano _ipamUsageForPrefix, e ciascuna ri-scandisce tutti i nodi
         // + lease. Le accentro in
@@ -521,9 +552,12 @@ export function _renderFloorProps(panel){
             // questa riga sparirebbe dalla vista pur restando nel file.
             const _orphanGw=(!_vlanPrefixes.length && (ipam?.gateway||ipam?.dns))
                 ? [ipam.gateway, ipam.dns].filter(Boolean).join(' · ') : '';
+            const _open=_vlanOpen.has(vid);
+            const _roles={ guest:(Array.isArray(state.guestVlans)&&state.guestVlans.map(Number).includes(vid)), mgmt:(Array.isArray(state.mgmtVlans)&&state.mgmtVlans.map(Number).includes(vid)), native:_isNative, voice:(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid)) };
             _vlanHtml+=`<div class="vlan-ipam-card" data-vid="${escapeHTML(vid)}">
+                  ${_vlanRowHtml({ vid, color: state.vlanColors[v]||'#8b949e', name: vname, prefixes: _vlanPrefixes, open: _open, orphan: !!_orphanGw, roles: _roles })}
+                  <div class="vlan-detail"${_open?'':' hidden'}>
                   <div class="vlan-ipam-row">
-                    <label style="margin:0;font-size:0.96rem;flex-shrink:0;white-space:nowrap;font-weight:700;text-align:left;color:${escapeHTML(state.vlanColors[v]||'#8b949e')}">VLAN ${vid}</label>
                     <input type="text" value="${vname}" placeholder="${t('vlan.namePlaceholder')}"
                            style="flex:1;min-width:0;max-width:400px;padding:5px 7px;font-size:var(--fs-lg);background:var(--bg-color);border:1px solid var(--panel-border);border-radius:4px;color:var(--text-main)"
                            data-change="vlan-name" data-vid="${vid}">
@@ -533,20 +567,20 @@ export function _renderFloorProps(panel){
                     <button class="toolbar-btn${_isNative?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${_isNative?t('vlan.nativeUnmark'):t('vlan.nativeMark')}" data-act="vlan-native-toggle" data-vid="${vid}"><i class="fas fa-house"></i></button>
                     <button class="toolbar-btn${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?t('voice.unmark'):t('voice.mark')}" data-act="vlan-voice-toggle" data-vid="${vid}"><i class="fas fa-phone"></i></button>
                     ${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?`<button class="toolbar-btn" style="padding:3px 6px;margin:0" data-tip="${t('voice.assignTip')}" data-act="vlan-voice-assign" data-vid="${vid}"><i class="fas fa-arrow-right-to-bracket"></i></button>`:''}
-                    <button class="toolbar-btn" style="padding:3px 6px;margin:0" data-act="vlan-delete" data-vid="${vid}"><i class="fas fa-times"></i></button>
                   </div>
                   ${ipam?.group ? `<div class="vlan-ipam-hint">${t('floor.vlanGroup')}: <span>${escapeHTML(ipam.group)}</span></div>` : ''}${_vlanNetsHtml(vid, _vlanPrefixes)}
                   ${_orphanGw ? `<div class="vlan-ipam-hint warn">${t('floor.gwNoNet')} <span>${escapeHTML(_orphanGw)}</span></div>` : ''}
                   <div class="vlan-ipam-fields">
                     ${(typeof _l3GatewayBindingHtml==='function') ? _l3GatewayBindingHtml(vid, _l3rows[vid]) : ''}
                   </div>
+                  </div>
                 </div>`;
         });
         _vlanHtml+=`</div>
-                <div style="display:flex;gap:5px;margin-top:12px;border-top:1px solid var(--panel-border);padding-top:10px">
-                  <input type="number" id="new-vlan-id" placeholder="ID" style="width:55px">
-                  <input type="color" id="new-vlan-color" value="#00d4ff" style="flex:1">
-                  <button class="toolbar-btn primary" style="padding:4px 9px;margin:0" data-act="vlan-add">${t('common.add')}</button>
+                <div class="vlan-addrow">
+                  <input type="number" id="new-vlan-id" placeholder="ID">
+                  <input type="color" id="new-vlan-color" value="#00d4ff">
+                  <button class="toolbar-btn primary" style="margin:0" data-act="vlan-add">${t('common.add')}</button>
                 </div>
               </div>
             </details>`;
@@ -581,7 +615,7 @@ export function _renderFloorProps(panel){
                            style="flex:1;accent-color:var(--accent)"
                            data-input="bg-scale">
                     <button class="zoom-btn" style="background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:4px;padding:4px 9px" data-act="bg-scale-step" data-delta="0.05"><i class="fas fa-plus"></i></button>
-                    <span id="bg-scale-lbl" style="font-size:0.78rem;min-width:42px;text-align:right">${Math.round((state.bgImageScale||1)*100)}%</span>
+                    <span id="bg-scale-lbl" style="font-size:var(--fs-sm);min-width:42px;text-align:right">${Math.round((state.bgImageScale||1)*100)}%</span>
                   </div>
                   <button class="toolbar-btn" style="width:100%;margin-top:6px;font-size:var(--fs-xs)" data-act="bg-scale-reset"><i class="fas fa-undo" style="margin-right:4px"></i>${t('floor.reset100')}</button>
                 </div>
@@ -595,12 +629,12 @@ export function _renderFloorProps(panel){
                 <div class="prop-group" style="margin-bottom:10px">
                   <label>${t('floor.mapOpacity')}</label>
                   <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
-                    <i class="fas fa-circle-half-stroke" style="color:var(--text-muted);font-size:0.8rem"></i>
+                    <i class="fas fa-circle-half-stroke" style="color:var(--text-muted);font-size:var(--fs-sm)"></i>
                     <input id="bg-opacity-slider" type="range" min="0.05" max="1" step="0.05"
                            value="${(state.bgImageOpacity ?? 0.4).toFixed(2)}"
                            style="flex:1;accent-color:var(--accent)"
                            data-input="bg-opacity">
-                    <span id="bg-opacity-lbl" style="font-size:0.78rem;min-width:42px;text-align:right">${Math.round((state.bgImageOpacity ?? 0.4) * 100)}%</span>
+                    <span id="bg-opacity-lbl" style="font-size:var(--fs-sm);min-width:42px;text-align:right">${Math.round((state.bgImageOpacity ?? 0.4) * 100)}%</span>
                   </div>
                 </div>
                 <div style="display:flex;gap:6px">
@@ -629,6 +663,7 @@ export function _renderFloorProps(panel){
             </details>`;
         panel.innerHTML=h;
         _enableManualValueInProps(panel);
+        applyFloorTiles(panel);
         _clearPropsTab();
 }
 

@@ -26,6 +26,7 @@ import { _updateFloorToolbarVisibility } from './app-search-zoom-rack.js';   // 
 import { _renderNodeProps } from './app-properties-node.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _renderPortProps, _renderPduOutletProps } from './app-properties-port.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _renderLinkProps } from './app-properties-link.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
+import { applyPanelTiles } from './app-props-tiles.js';
 import { _renderFloorProps } from './app-properties-floor.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _renderVmProps } from './app-properties-vm.js';   // 5o scope: scheda macchina virtuale (selType==='vm')
 import { _deviceHasWifi, _isWifiCapable, toggleNodeLock } from './app.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*) + (ASSE B coda) lucchetto manual-first
@@ -178,7 +179,7 @@ registerClickActions({
 function _lockBtn(field, locked, kind){
     const _k = kind === 'id' ? (locked?'lock.idLocked':'lock.idUnlocked')
         : kind ? (locked?'lock.declLocked':'lock.declUnlocked') : (locked?'lock.locked':'lock.unlocked');
-    return `<button type="button" class="toolbar-btn" style="padding:2px 7px;margin:0;font-size:0.78rem;line-height:1${locked?';color:var(--accent);border-color:var(--accent)':''}" data-tip="${t(_k)}" aria-label="${t(_k)}" aria-pressed="${locked?'true':'false'}" data-act="node-lock" data-field="${field}"><i class="fas fa-lock${locked?'':'-open'}"></i></button>`;
+    return `<button type="button" class="toolbar-btn" style="padding:2px 7px;margin:0;font-size:var(--fs-sm);line-height:1${locked?';color:var(--accent);border-color:var(--accent)':''}" data-tip="${t(_k)}" aria-label="${t(_k)}" aria-pressed="${locked?'true':'false'}" data-act="node-lock" data-field="${field}"><i class="fas fa-lock${locked?'':'-open'}"></i></button>`;
 }
 
 /** Il segno di provenienza di un campo in cui il DICHIARATO e il LETTO vivono in
@@ -332,7 +333,7 @@ function _buildIdentityStaleHtml(n){
  *      che nessuna schermata mostrava).
  *  Niente riga per i campi che il DCIM non dichiara: un vuoto stampato si legge
  *  come un dato. Se il blocco non ha righe, non esiste. */
-function _buildDcimSourceHtml(n){
+export function _buildDcimSourceHtml(n){
     const rows = (typeof sourceRows === 'function') ? sourceRows(n) : [];
     if(!rows.length) return '';
     const items = rows.map(r =>
@@ -478,7 +479,7 @@ export function _buildNetAccessHtml(n, d, opts){
         ${_stackHint}
         <div class="prop-group"><label>Hostname</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.hostname||'')}" placeholder="${escapeHTML(d.brand||'')}" ${_ro} data-change="node-field-manual" data-field="hostname">${_ro?'':_lockBtn('hostname',!!n.hostnameManual)}${_ro?'':nettoolButtonHtml(n,'dns')}</div>${_ro?'':nettoolResultHtml(n,'dns')}</div>
         <div class="prop-group"><label>${t('net.ip')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip||'')}" placeholder="${escapeHTML(ipPlaceholder)}" ${_ro} data-change="node-field-manual" data-field="ip">${_ro?'':_lockBtn('ip',!!n.ipManual)}${pingButtonHtml(n)}</div>${pingResultHtml(n)}</div>
-        <div class="prop-group"><label>${t('net.ip6')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip6||'')}" placeholder="2001:db8::1" ${_ro} data-change="node-ip6">${_ro?'':_lockBtn('ip6',!!n.ip6Manual)}</div>${n.ip6Real?`<div style="font-size:0.78rem;color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('net.ip6.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('net.ip6.drift'))}: <span style="font-family:monospace">${escapeHTML(n.ip6Real)}</span></div>`:''}</div>
+        <div class="prop-group"><label>${t('net.ip6')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(n.ip6||'')}" placeholder="2001:db8::1" ${_ro} data-change="node-ip6">${_ro?'':_lockBtn('ip6',!!n.ip6Manual)}</div>${n.ip6Real?`<div style="font-size:var(--fs-sm);color:#e3b341;margin-top:3px" data-tip="${escapeHTML(t('net.ip6.driftTip'))}"><i class="fas fa-triangle-exclamation"></i> ${escapeHTML(t('net.ip6.drift'))}: <span style="font-family:monospace">${escapeHTML(n.ip6Real)}</span></div>`:''}</div>
         ${_mgmtRow(n.mgmtUrl||'', n.ip||'', n.id)}
         ${showMac ? `<div class="prop-group"><label>${escapeHTML(macLabel)}${_ctyMark(n.mac||'', n.mac||'', fieldSource(n, 'mac') === 'measured')}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1" value="${escapeHTML(macVal)}"${macDerived?` title="${escapeHTML(t('mac.fromPort'))}"`:''} placeholder="${escapeHTML(macPlaceholder)}" ${_ro} data-change="node-field" data-field="mac">${_ro?'':nettoolButtonHtml(n,'who')}</div>${_ro?'':nettoolResultHtml(n,'who')}</div>` : ''}
         ${_autoLinkBtn}
@@ -574,6 +575,11 @@ export function renderProps(){
     else { _renderFloorProps(panel); }
     // Campi mascherati del pannello (es. credenziali SNMPv3): occhio "mostra password".
     if(typeof enhancePwFields === 'function') enhancePwFields(panel);
+    // Gli altri pannelli (cavo, porta, VM, presa PDU, stanza e piano) a schede come apparati e progetto (src/app-props-tiles.js).
+    const _scope = store.selType;
+    if(_scope==='port' || _scope==='link' || _scope==='pdu-outlet' || _scope==='vm' || (_scope==='node' && TYPES[(store.state.nodes || []).find((n) => n.id === store.selId)?.type]?.isStructural)){
+        applyPanelTiles(panel, _scope, _scope==='vm' ? store.selId+':'+store.selVmId : String(store.selId));
+    }
     // Guardando il PASSATO (Time Machine) il pannello mostra anche cosa e' cambiato dell'elemento scelto: src/app-time-changes.js ascolta.
     if(store._timeTravel) document.dispatchEvent(new CustomEvent('inp:props-rendered'));
 }

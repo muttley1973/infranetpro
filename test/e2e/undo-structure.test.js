@@ -70,7 +70,6 @@ test('Annulla riporta com\'era: ingresso, voce del retro, gruppo di prese, numer
       ['gruppo di UNA presa', '<select data-change="pdu-outlet-group" data-nid="pdu" data-pindex="3"><option value="B">B</option></select>', 'select', 'change', 'B'],
       ['tipo e gruppo su un intervallo di prese',
         '<div class="pdu-type-bulk"><input data-bulk="from" value="3"><input data-bulk="to" value="5"><select data-bulk="type"><option value="iec-60320-c13">C13</option></select><select data-bulk="group"><option value="B">B</option></select><button data-act="pdu-outlet-type-apply" data-nid="pdu" data-count="8"></button></div>', 'button', 'click'],
-      ['mensola aperta/chiusa', '<button data-act="shelf-toggle" data-rack="r1"></button>', 'button', 'click'],
     ];
 
     const cadute = [];

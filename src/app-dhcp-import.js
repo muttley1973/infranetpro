@@ -264,9 +264,9 @@ function renderDhcpSources() {
             <td style="padding:3px 6px;font-family:monospace;white-space:nowrap">${esc(l.mac)}</td>
             <td style="padding:3px 6px;white-space:nowrap">${esc(l.ip)}</td>
             <td style="padding:3px 6px;color:var(--text-muted)">${esc(l.hostname || '')}</td>
-            <td style="padding:3px 6px;text-align:right"><button title="${esc(t('dhcp.delLease'))}" data-act="dhcp-lease-del" data-mac="${esc(l.mac)}" style="background:none;border:none;color:var(--text-muted);cursor:pointer"><i class="fas fa-xmark"></i></button></td></tr>`).join('');
+            <td style="padding:3px 6px;text-align:right"><button title="${esc(t('dhcp.delLease'))}" data-act="dhcp-lease-del" data-mac="${esc(l.mac)}" style="background:none;border:none;color:var(--text-muted);cursor:pointer"><i class="fas fa-trash-alt"></i></button></td></tr>`).join('');
         return `<details style="border:1px solid var(--panel-border);border-radius:5px;margin-bottom:6px">
-          <summary style="display:flex;align-items:center;gap:8px;padding:7px 9px;cursor:pointer;font-size:0.78rem">
+          <summary style="display:flex;align-items:center;gap:8px;padding:7px 9px;cursor:pointer;font-size:var(--fs-sm)">
             <i class="fas ${icon}" style="color:var(--accent-color)"></i>
             <span style="font-weight:600">${esc(s.label)}</span>
             <span style="color:var(--text-muted);font-weight:500">· ${esc(String(s.count))} · ${esc(t('dhcp.importedAt', { when: _fmtWhen(s.importedAt) }))}</span>

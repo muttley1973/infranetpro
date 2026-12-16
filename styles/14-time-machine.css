@@ -162,15 +162,15 @@ body.viewer-mode #tm-div, body.viewer-mode #time-machine { display:none !importa
    tolto dopo = rosso · modificato dopo = ambra (gli aggiunti dopo non esistono nella fotografia: sono i fantasmi verdi sulla pianta). */
 .tt-banner .toolbar-btn.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
 .tt-dim { opacity:.2; filter:grayscale(.85); }
-.floor-node.tt-chg-removed, .rack-device.tt-chg-removed { outline:2px solid var(--fault-color); outline-offset:2px; }
-.floor-node.tt-chg-mod, .rack-device.tt-chg-mod { outline:2px solid var(--idle-color); outline-offset:2px; }
+.floor-node.tt-chg-removed, .rack-device.tt-chg-removed, .shelf-dev.tt-chg-removed { outline:2px solid var(--fault-color); outline-offset:2px; }
+.floor-node.tt-chg-mod, .rack-device.tt-chg-mod, .shelf-dev.tt-chg-mod { outline:2px solid var(--idle-color); outline-offset:2px; }
 path.cable.tt-dim { opacity:.12; filter:none; }
 path.cable.tt-chg-removed, path.cable.tt-chg-mod { stroke-width:4px; stroke-dasharray:none; }
 path.cable.tt-chg-removed { filter:drop-shadow(0 0 4px var(--fault-color)); }
 path.cable.tt-chg-mod { filter:drop-shadow(0 0 4px var(--idle-color)); }
 
 /* ── «completato dal Sync»: cio' che una lettura ha solo RIEMPITO. Si evidenzia piano (stesso ambra, piu' tenue) solo se lo si chiede. */
-.floor-node.tt-chg-learned, .rack-device.tt-chg-learned { outline:2px solid color-mix(in srgb, var(--idle-color) 45%, transparent); outline-offset:2px; }
+.floor-node.tt-chg-learned, .rack-device.tt-chg-learned, .shelf-dev.tt-chg-learned { outline:2px solid color-mix(in srgb, var(--idle-color) 45%, transparent); outline-offset:2px; }
 
 /* ── l'ELENCO dei cambiamenti: un pannello che si apre SOPRA la striscia (src/app-time-changes.js) ── */
 .tt-changes { box-sizing:border-box; display:flex; flex-direction:column; min-height:100%; color:var(--text-main); font-size:var(--fs-xs); }

@@ -93,8 +93,9 @@
             --fs-2xs: 0.7rem;   /* ~11 px — pastiglie minuscole, note a margine, contatori */
             --fs-xs:  0.75rem;  /* ~12 px — hint, helper text, badge minuscoli, footer */
             --fs-sm:  0.82rem;  /* ~13 px — label uppercase, controlli compatti, secondari */
-            --fs-md:  0.9rem;   /* ~14.5 px — body UI: bottoni, input, popup, properties */
-            --fs-lg:  1rem;     /* 16 px — titoli accordion, h3 modali */
+            --fs-md:  var(--fs-sm); /* 13 px — un solo corpo per testi, campi e pulsanti (16/12: prima 14,4) */
+            --fs-lg:  var(--fs-sm); /* 13 px — idem (prima 16): i NOMI usano --fs-title */
+            --fs-title: 1rem;   /* 16 px — il nome di un pannello, di una finestra, dell’app */
             --fs-xl:  1.15rem;  /* ~18 px — header app, titoli sezione */
             --fs-2xl: 1.4rem;   /* ~22 px — logo, titoli grandi */
 

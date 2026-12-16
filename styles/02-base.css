@@ -12,7 +12,9 @@
            vuole il monospazio (log, token, textarea di configurazione) lo chiede
            con una classe, che batte questo selettore di elemento. */
         input, textarea, select, button { font-family: inherit; }
-        body { margin: 0; font-family: var(--font-ui); background: var(--bg-color); color: var(--text-main); overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
+        /* Il corpo di partenza è quello dei testi: ciò che non ne dichiara uno (16px del browser, 13,3 dei campi) non fa storia a sé. */
+        button, input, select, textarea { font-size: var(--fs-sm); }
+        body { margin: 0; font-size: var(--fs-sm); font-family: var(--font-ui); background: var(--bg-color); color: var(--text-main); overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 
         /* ---- COME SI SCRIVE UN INDIRIZZO ----
            IP, CIDR, MAC e gateway sono TESTO DELL'INTERFACCIA, non codice: si
@@ -44,7 +46,7 @@
            spingere questo cluster al bordo destro. Un auto qui mangerebbe lo spazio PRIMA
            del grow (precedenza dei margini auto) e la ricerca non crescerebbe. */
         .header-right { display:flex; align-items:center; gap:8px; flex-shrink:0; }
-        .header-title { font-weight: bold; font-size:var(--fs-xl); display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
+        .header-title { font-weight: bold; font-size:var(--fs-title); display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0; }
         .header-title i { color: var(--accent); }
         /* Il logo: il riquadro a sinistra e, a destra, il NOME e sotto la VERSIONE (col link alla storia delle
            modifiche), dentro lo stesso rettangolo del riquadro: l'altezza la da' il riquadro, 34px
@@ -123,6 +125,10 @@
         .toolbar-btn:active { transform: translateY(1px); box-shadow: var(--shadow-sm); }
         .toolbar-btn:hover { background: var(--panel-border); }
         .toolbar-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+        /* Il cestino è SEMPRE rosso (16/12, a richiesta): dove si elimina si riconosce a colpo d'occhio. Solo sul rosso pieno resta chiaro. */
+        .fa-trash, .fa-trash-alt, .fa-trash-can { color: var(--fault-color); }
+        button .fa-trash, button .fa-trash-alt, button .fa-trash-can { color: var(--fault-color) !important; }
+        .um-btn.danger i, .um-btn.err i { color: inherit !important; }
         .toolbar-btn.danger { color: var(--fault-color); }
         .toolbar-btn.danger:hover { background: rgba(248,81,73,0.12); }
         /* Azione distruttiva in una barra PERMANENTE (oggi: elimina progetto). `.danger`
@@ -131,7 +137,8 @@
            che sta acceso tre giorni smette di allarmare. Qui il rosso arriva al contatto
            (hover/focus) e nella conferma; a riposo il bottone pesa come i suoi fratelli.
            ⚠️ `.danger` NON è cambiata: nei pannelli e nei popup è rara e contestuale,
-           che è esattamente il caso in cui il rosso serve. */
+           che è esattamente il caso in cui il rosso serve.
+           16/12: l'utente ha chiesto il cestino rosso dappertutto, anche qui: resta quieto il FONDO, non l'icona. */
         .toolbar-btn.danger-quiet:hover,
         .toolbar-btn.danger-quiet:focus-visible { color: var(--fault-color); background: var(--danger-soft); }
         .toolbar-btn.primary { background: var(--accent); color: #000; font-weight: 600; border-color: var(--accent); }

@@ -3,7 +3,7 @@
   "manual": "2.19.0",
   "pages": {
     "it": 89,
-    "en": 90
+    "en": 93
   },
   "chapters": {
     "installazione": {
@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "3627defe50",
+      "stamp": "d024d12500",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -50,7 +50,7 @@
     },
     "dispositivi": {
       "num": 4,
-      "stamp": "80d6aa4c78",
+      "stamp": "4c08d0a86c",
       "it": {
         "title": "Tipi di dispositivi",
         "desc": "Oltre 30 tipi pronti, divisi tra apparati da rack ed endpoint da planimetria.",
@@ -64,7 +64,7 @@
     },
     "planimetria": {
       "num": 5,
-      "stamp": "d70396a005",
+      "stamp": "7afff0f16e",
       "it": {
         "title": "La planimetria (floor plan)",
         "desc": "Posa la scena fisica: importa la piantina, posiziona gli apparati, crea le stanze.",
@@ -78,7 +78,7 @@
     },
     "rack": {
       "num": 6,
-      "stamp": "0d156526ea",
+      "stamp": "e3e3baa336",
       "it": {
         "title": "Il rack",
         "desc": "Il fronte realistico dell'armadio 19″: unità, porte, capacità disponibile, gateway.",
@@ -87,12 +87,12 @@
       "en": {
         "title": "The rack",
         "desc": "The realistic 19″ cabinet front: units, ports, available capacity, gateway.",
-        "page": 21
+        "page": 22
       }
     },
     "cavi": {
       "num": 7,
-      "stamp": "d5b52a6617",
+      "stamp": "931b8c4168",
       "it": {
         "title": "Cavi, connessioni e wireless",
         "desc": "Collegamenti chiari a colpo d'occhio, l'editor del cavo, il percorso fisico completo e le associazioni Wi-Fi “a onda”.",
@@ -101,12 +101,12 @@
       "en": {
         "title": "Cables, connections and wireless",
         "desc": "Clear connections at a glance, the cable editor, the complete physical path and Wi-Fi \"wave\" associations.",
-        "page": 25
+        "page": 27
       }
     },
     "vlan": {
       "num": 8,
-      "stamp": "4410594619",
+      "stamp": "781abbdd2e",
       "it": {
         "title": "Reti, VLAN e colori",
         "desc": "Ogni VLAN un colore: i cavi si tingono da soli e la rete si legge a vista.",
@@ -115,12 +115,12 @@
       "en": {
         "title": "Networks, VLANs and colours",
         "desc": "One colour per VLAN: cables colour themselves automatically and the network is readable at a glance.",
-        "page": 31
+        "page": 34
       }
     },
     "stato-porte": {
       "num": 9,
-      "stamp": "25aceeb58f",
+      "stamp": "4975bfeae9",
       "it": {
         "title": "Stato porte e presenza",
         "desc": "I LED, la tacca SNMP e l'attenuazione dei device spariti dalla rete.",
@@ -129,12 +129,12 @@
       "en": {
         "title": "Port states and presence",
         "desc": "LEDs, the SNMP stripe and the dimming of devices that have disappeared from the network.",
-        "page": 35
+        "page": 38
       }
     },
     "snmp": {
       "num": 10,
-      "stamp": "4c502800ab",
+      "stamp": "e686b2fd27",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -143,7 +143,7 @@
       "en": {
         "title": "SNMP: discovery and synchronisation",
         "desc": "Letting the network speak for itself — with SNMP v1, v2c and v3, even without credentials on the first pass.",
-        "page": 39
+        "page": 42
       }
     },
     "topologia": {
@@ -157,7 +157,7 @@
       "en": {
         "title": "Automatic topology",
         "desc": "The L1/L2 cross-check: the app draws discovered neighbours and proposes cables to create.",
-        "page": 48
+        "page": 51
       }
     },
     "flusso": {
@@ -171,7 +171,7 @@
       "en": {
         "title": "The workflow",
         "desc": "Not a straight line, but a maintenance loop : discover, document, verify.",
-        "page": 50
+        "page": 53
       }
     },
     "assistente": {
@@ -185,12 +185,12 @@
       "en": {
         "title": "AI assistant (advisory)",
         "desc": "Query your documented network in plain language — your data stays yours.",
-        "page": 52
+        "page": 55
       }
     },
     "verifica": {
       "num": 14,
-      "stamp": "080d31770f",
+      "stamp": "9d9a502074",
       "it": {
         "title": "Verifica documentazione (Drift)",
         "desc": "Smetti di sperare che la doc sia giusta: l'app ti dice esattamente dove non lo è.",
@@ -199,12 +199,12 @@
       "en": {
         "title": "Documentation check (Drift)",
         "desc": "Stop hoping the doc is right: the app tells you exactly where it is not.",
-        "page": 55
+        "page": 58
       }
     },
     "dashboard": {
       "num": 15,
-      "stamp": "9e28324c7c",
+      "stamp": "44229c4a36",
       "it": {
         "title": "Dashboard (vista di sintesi)",
         "desc": "Tre domande, una schermata: cosa manca, cosa non corrisponde più, quanto puoi ancora crescere.",
@@ -213,12 +213,12 @@
       "en": {
         "title": "Dashboard (summary view)",
         "desc": "Three questions, one screen: what's missing, what no longer matches, how much room is left.",
-        "page": 59
+        "page": 62
       }
     },
     "api": {
       "num": 16,
-      "stamp": "c14af64cb2",
+      "stamp": "e0e5d39908",
       "it": {
         "title": "API REST e automazione (Ansible)",
         "desc": "Far leggere la tua documentazione ad altri strumenti — in sola lettura, con un token.",
@@ -227,12 +227,12 @@
       "en": {
         "title": "REST API and automation (Ansible)",
         "desc": "Let other tools read your documentation — read-only, with a token.",
-        "page": 66
+        "page": 69
       }
     },
     "storia": {
       "num": 17,
-      "stamp": "49b9f20af0",
+      "stamp": "cffd98452f",
       "it": {
         "title": "Storia modifiche",
         "desc": "Chi ha cambiato cosa, e quando. Un diario in sola aggiunta che sopravvive all'Annulla.",
@@ -241,7 +241,7 @@
       "en": {
         "title": "Change history",
         "desc": "Who changed what, and when. An append-only log that survives Undo.",
-        "page": 68
+        "page": 71
       }
     },
     "time-machine": {
@@ -255,7 +255,7 @@
       "en": {
         "title": "Time Machine: how the network was",
         "desc": "Scroll through time and see the project as it was: a snapshot on every Save, the differences field by field, and a way back to now that loses nothing.",
-        "page": 70
+        "page": 73
       }
     },
     "export": {
@@ -269,12 +269,12 @@
       "en": {
         "title": "Export, labels and Dossier",
         "desc": "Getting documentation out of the app: SVG floor plan, cable labels, handover dossier.",
-        "page": 73
+        "page": 76
       }
     },
     "netbox": {
       "num": 20,
-      "stamp": "712bf105fc",
+      "stamp": "4f2556eb45",
       "it": {
         "title": "Importazione DCIM/IPAM (NetBox)",
         "desc": "Costruire un nuovo progetto InfraNet a partire da un NetBox già esistente, in sola lettura e senza sorprese.",
@@ -283,12 +283,12 @@
       "en": {
         "title": "DCIM / IPAM import (NetBox)",
         "desc": "Build a new InfraNet project from an existing NetBox — read-only, and with no surprises.",
-        "page": 77
+        "page": 80
       }
     },
     "catalogo": {
       "num": 21,
-      "stamp": "12d111463d",
+      "stamp": "53a61178c8",
       "it": {
         "title": "Catalogo hardware, PDU e porte combo",
         "desc": "Dare a ogni apparato le sue porte reali — comprese le prese di corrente della PDU — senza inventarle.",
@@ -297,7 +297,7 @@
       "en": {
         "title": "Hardware catalog, PDU and combo ports",
         "desc": "Give every device its real ports — power outlets included — without inventing them.",
-        "page": 83
+        "page": 86
       }
     },
     "multisito": {
@@ -311,7 +311,7 @@
       "en": {
         "title": "Sites and links (multi-site)",
         "desc": "The floor above the project: the company's sites, their WAN lines and the links that hold them together.",
-        "page": 86
+        "page": 89
       }
     },
     "bilingue": {
@@ -325,7 +325,7 @@
       "en": {
         "title": "Bilingual IT / EN",
         "desc": "Interface in Italian or English, with networking terms always kept in their original form.",
-        "page": 90
+        "page": 93
       }
     }
   }

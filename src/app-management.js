@@ -138,7 +138,7 @@ export function _mgmtRow(url, autoIp, nodeId){
            class="mgmt-open-btn"
            style="${canOpen?'':'opacity:.35;pointer-events:none'}"
            data-tip="${openTip}">
-          <i class="fas fa-external-link-alt" style="font-size:0.65rem;margin-right:3px"></i>${openText}
+          <i class="fas fa-external-link-alt" style="font-size:var(--fs-2xs);margin-right:3px"></i>${openText}
         </a>
       </label>
       <div class="mgmt-row-main">

@@ -194,7 +194,7 @@ function _appliedTraceHtml(node, currentTemplate, stale) {
     const drawn = (frontPanel, ports) => _frontPanelState({ type: node.type, frontPanel }, ports);
     const changed = record.ports !== undefined && changedSinceApplied(node, record, drawn);
     return `<div class="devtype-trace"><i class="fas fa-book"></i><span>${escapeHTML(t('devtype.fromCatalog', { model: record.name }))}${changed
-        ? ` · <span class="devtype-trace-changed" data-tip="${escapeHTML(t('devtype.changedSinceTip'))}">${escapeHTML(t('devtype.changedSince'))}</span>` : ''}</span><button type="button" class="devtype-detach" data-act="detach-device-type" data-name="${escapeHTML(record.name)}" title="${escapeHTML(t('devtype.detach'))}" aria-label="${escapeHTML(t('devtype.detach'))}"><i class="fas fa-xmark"></i></button></div>`;
+        ? ` · <span class="devtype-trace-changed" data-tip="${escapeHTML(t('devtype.changedSinceTip'))}">${escapeHTML(t('devtype.changedSince'))}</span>` : ''}</span><button type="button" class="devtype-detach" data-act="detach-device-type" data-name="${escapeHTML(record.name)}" title="${escapeHTML(t('devtype.detach'))}" aria-label="${escapeHTML(t('devtype.detach'))}"><i class="fas fa-trash-alt"></i></button></div>`;
 }
 
 export function _deviceTypeApplyHtml(node) {

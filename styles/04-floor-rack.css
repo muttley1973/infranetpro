@@ -104,7 +104,7 @@
         #ai-panel-wrap.active { display:flex; }
         #ai-panel { flex:1; display:flex; flex-direction:column; padding:13px; min-height:0; }
         .ai-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--panel-border); flex-shrink:0; }
-        .ai-head-title { font-size:var(--fs-lg); font-weight:700; color:var(--accent); display:flex; align-items:center; gap:7px; }
+        .ai-head-title { font-size:var(--fs-title); font-weight:700; color:var(--accent); display:flex; align-items:center; gap:7px; }
         .ai-chip { font-size:var(--fs-xs); font-weight:600; padding:2px 8px; border-radius:var(--radius-lg); display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
         .ai-chip-off { background:var(--surface-2); color:var(--text-muted); border:1px solid var(--panel-border); }
         .ai-head-actions { display:flex; align-items:center; gap:7px; }
@@ -203,7 +203,7 @@
         .ai-composer textarea { flex:1; resize:none; background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:var(--radius-md); color:var(--text-main); font-size:var(--ai-fs); font-family:var(--ai-font); line-height:var(--ai-lh); padding:7px 10px; outline:none; }
         .ai-composer textarea:focus { border-color:var(--accent); }
         .ai-composer .toolbar-btn { flex-shrink:0; align-self:stretch; }
-        .props-selected-title { font-size:var(--fs-lg); font-weight:700; color:var(--accent); margin:0 0 10px; padding:0 0 8px; border-bottom:1px solid var(--panel-border); word-break:break-word; display:flex; align-items:flex-start; gap:8px; }
+        .props-selected-title { font-size:var(--fs-title); font-weight:700; color:var(--accent); margin:0 0 10px; padding:0 0 8px; border-bottom:1px solid var(--panel-border); word-break:break-word; display:flex; align-items:flex-start; gap:8px; }
         .props-selected-title > span:first-child { flex:1; min-width:0; }
         .props-selected-main { display:flex; align-items:center; gap:9px; flex:1; min-width:0; }
         .props-selected-icon { color:var(--accent); width:24px; text-align:center; font-size:var(--fs-2xl); line-height:1; flex-shrink:0; display:flex; align-items:center; justify-content:center; min-height:calc(1.02rem + 0.74rem + 4px); }
@@ -406,6 +406,7 @@
            avere la stessa forma, altrimenti sembrano due decorazioni scorrelate
            invece di due valori della stessa notizia. Cambia il colore, che è la
            notizia: arancione «non risponde all'interrogazione» ≠ rosso «non c'è». */
+        .shelf-dev.node-unverified { opacity:0.45; filter:grayscale(0.9); }
         .floor-node.snmp-fault { box-shadow:0 0 0 1px var(--probe-warn), 0 0 9px rgba(240,136,62,.55); }
         .floor-node.node-unverified { opacity:0.4; filter:grayscale(0.9); }
         .floor-node.node-unverified.selected { opacity:0.72; }
@@ -855,12 +856,12 @@
         .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell).admin-down, .rack-port-unit .port-led.sfp-slot.sfp-slot.admin-down, .rack-port-unit .port-led.mgmt-slot.mgmt-slot.admin-down,
         .rack-port-unit .port-led.mgmt-slot.mgmt-slot, .rack-port-unit.shared-media-slot .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit.shared-media-slot .port-led.sfp-slot.sfp-slot { --cav:var(--ink); }   /* i colori propri: MGMT ciano, combo ambra */
         .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell) { background:var(--conn-rj-frame) center/100% 100% no-repeat !important; }
-        .rack-port-unit .port-led.sfp-slot.sfp-slot { background:var(--conn-sfp-frame) center/contain no-repeat !important; }
+        .rack-port-unit .port-led.sfp-slot.sfp-slot { background:var(--conn-sfp-frame) center/100% 100% no-repeat !important; }
         .rack-port-unit .port-led.mgmt-slot.mgmt-slot { background:var(--conn-rj-frame) center/contain no-repeat !important; }
         .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell)::before, .rack-port-unit .port-led.sfp-slot.sfp-slot::before, .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { content:''; position:absolute; pointer-events:none; }
         .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell)::before { inset:0; background:var(--conn-rj-pins) center/100% 100% no-repeat, var(--cav); -webkit-mask:var(--conn-rj-cav) center/100% 100% no-repeat; mask:var(--conn-rj-cav) center/100% 100% no-repeat; }
         .rack-port-unit .port-led.sfp-slot.sfp-slot::before, .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { inset:0; }   /* il disegno ha la SUA proporzione dentro lo slot (contain, come la cornice): non si deforma */
-        .rack-port-unit .port-led.sfp-slot.sfp-slot::before { background:var(--conn-sfp-inner) center/contain no-repeat, var(--cav); -webkit-mask:var(--conn-sfp-cav) center/contain no-repeat; mask:var(--conn-sfp-cav) center/contain no-repeat; }
+        .rack-port-unit .port-led.sfp-slot.sfp-slot::before { background:var(--conn-sfp-inner) center/100% 100% no-repeat, var(--cav); -webkit-mask:var(--conn-sfp-cav) center/100% 100% no-repeat; mask:var(--conn-sfp-cav) center/100% 100% no-repeat; }
         .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { background:var(--conn-rj-pins) center/contain no-repeat, var(--cav); -webkit-mask:var(--conn-rj-cav) center/contain no-repeat; mask:var(--conn-rj-cav) center/contain no-repeat; }
         /* L'alone: segue la forma. Stati vivi si; «spenta a mano» e «senza link» no. */
         :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).active:not(.admin-down):not(.no-link) { filter:drop-shadow(0 0 3px var(--ink)); }
@@ -877,7 +878,7 @@
            dalla sagoma piena del connettore: non esce mai. Un segno, non un colore di stato. Sostituisce la barra ruotata di 1,4px qui sopra. */
         :is(.rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell), .rack-port-unit .port-led.sfp-slot.sfp-slot, .rack-port-unit .port-led.mgmt-slot.mgmt-slot).stp-blocked::after { content:''; position:absolute; inset:0; width:auto; height:auto; transform:none; pointer-events:none;
             background:var(--conn-rj-stp) center/100% 100% no-repeat; -webkit-mask:var(--conn-rj-full) center/100% 100% no-repeat; mask:var(--conn-rj-full) center/100% 100% no-repeat; }
-        .rack-port-unit .port-led.sfp-slot.sfp-slot.stp-blocked::after { background:var(--conn-sfp-stp) center/contain no-repeat; -webkit-mask:var(--conn-sfp-full) center/contain no-repeat; mask:var(--conn-sfp-full) center/contain no-repeat; }
+        .rack-port-unit .port-led.sfp-slot.sfp-slot.stp-blocked::after { background:var(--conn-sfp-stp) center/100% 100% no-repeat; -webkit-mask:var(--conn-sfp-full) center/100% 100% no-repeat; mask:var(--conn-sfp-full) center/100% 100% no-repeat; }
         .rack-port-unit .port-led.mgmt-slot.mgmt-slot.stp-blocked::after { background:var(--conn-rj-stp) center/contain no-repeat; -webkit-mask:var(--conn-rj-full) center/contain no-repeat; mask:var(--conn-rj-full) center/contain no-repeat; }
         /* ═══ LA DIMENSIONE DELLA PORTA ══════════════════════════════════════════════════════════════════════
            La porta non ha piu' una misura per classe di apparato: prende la PIU' GRANDE che ci sta nel SUO apparato (.fit-ports, messa dal renderer
@@ -898,10 +899,26 @@
         .rack-ports.fit-ports .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell) { width:calc(var(--rack-port-cell) - 1px) !important; height:calc(var(--rack-port-cell) - 1px) !important; }
         /* L'«ultra denso» (≥8 SFP, o file molto lunghe con SFP) non ha l'aria di 1 px dentro la cella: il LED e' grande quanto la cella, come prima — ma MAI piu' del massimo (la cella massima meno 1): la porta non e' piu' grande qui che altrove. */
         .rack-ports.fit-ports.dense-xxl .rack-port-unit .port-led:not(.sfp-slot):not(.mgmt-slot):not(.fo-slot):not(.fo-cell) { width:min(var(--rack-port-cell), calc(var(--cap, 9px) - 1px)) !important; height:min(var(--rack-port-cell), calc(var(--cap, 9px) - 1px)) !important; }
-        .rack-ports.fit-ports.rack-ports-sfp-layout .rack-sfp-side { row-gap:max(0px, calc(var(--rack-port-cell) - 3px)); }
-        .rack-ports.fit-ports.rack-ports-sfp-layout.compact-1u .rack-sfp-side { row-gap:max(0px, calc(var(--rack-port-cell) - 6px)); }
-        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl .rack-sfp-side { row-gap:max(0px, calc(min(var(--rack-port-cell), var(--cap, 9px) - 1px) - 3px)); }
-        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl.compact-1u.dense-xl .rack-sfp-side { row-gap:max(0px, calc(min(var(--rack-port-cell), var(--cap, 9px) - 1px) - 4px)); }
+        /* L'SFP sta in proporzione alla RJ-45 che gli sta accanto, con le misure vere dei disegni (lib/rear-connector.js): RJ-45 16 x 13,5 mm, gabbia
+           SFP 15,6 x 10,5 mm. La RJ-45 e' un quadrato di lato --rack-led, quindi l'SFP e' largo 0,975 volte (15,6/16) e alto 0,778 (10,5/13,5): prima
+           era un riquadro fisso (6x4 px negli apparati densi, accanto a porte da 7) e sembrava piccolo. */
+        .rack-ports.fit-ports > * { --rack-led:calc(var(--rack-port-cell) - 1px); --sfp-w:calc(var(--rack-led) * .975); --sfp-h:calc(var(--rack-led) * .778); }
+        .rack-ports.fit-ports.dense-xxl > * { --rack-led:min(var(--rack-port-cell), calc(var(--cap, 9px) - 1px)); }
+        .rack-ports.fit-ports .rack-port-unit .port-led.sfp-slot.sfp-slot { box-sizing:border-box; width:var(--sfp-w) !important; height:var(--sfp-h) !important; }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl .rack-port-unit.sfp-slot { width:var(--rack-led); min-width:var(--rack-led); max-width:var(--rack-led); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl .rack-sfp-side { grid-auto-columns:var(--rack-led); }
+        /* La MGMT E' una RJ-45: stesso quadrato --rack-led e stesso disegno che riempie il riquadro delle altre (prima stava in 8 x 5 px, o 6 x 4). */
+        .rack-ports.fit-ports .rack-port-unit .port-led.mgmt-slot.mgmt-slot { box-sizing:border-box; width:var(--rack-led) !important; height:var(--rack-led) !important; background-size:100% 100% !important; }
+        .rack-ports.fit-ports .rack-port-unit .port-led.mgmt-slot.mgmt-slot::before { background-size:100% 100%, auto; -webkit-mask-size:100% 100%; mask-size:100% 100%; }
+        .rack-ports.fit-ports .rack-port-unit .port-led.mgmt-slot.mgmt-slot.stp-blocked::after { background-size:100% 100%; -webkit-mask-size:100% 100%; mask-size:100% 100%; }
+        /* …e con due o piu' MGMT le loro righe seguono il passo delle righe rame. */
+        .rack-ports.fit-ports.rack-ports-sfp-layout.compact-1u:not(.dense-xl) .rack-mgmt-grid { row-gap:1px; }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl .rack-mgmt-grid { row-gap:0; }
+        /* Il passo delle due righe SFP resta quello delle righe rame: l'aria fra le righe e' quanto l'SFP e' piu' basso della RJ-45. */
+        .rack-ports.fit-ports.rack-ports-sfp-layout .rack-sfp-side { row-gap:max(0px, calc(var(--rack-port-cell) + 2px - var(--sfp-h))); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.compact-1u .rack-sfp-side { row-gap:max(0px, calc(var(--rack-port-cell) - 1px - var(--sfp-h))); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl .rack-sfp-side { row-gap:max(0px, calc(var(--rack-led) + 1px - var(--sfp-h))); }
+        .rack-ports.fit-ports.rack-ports-sfp-layout.dense-xxl.compact-1u.dense-xl .rack-sfp-side { row-gap:max(0px, calc(var(--rack-led) - var(--sfp-h))); }
         .rack-ports.pdu-power-ports {
             flex:1 1 auto;
             min-width:0;
@@ -1000,6 +1017,23 @@
         .pc-unknown .pc-body { stroke-dasharray:2 2; }
         .pc-body.pc-ind-blue { fill:#1f4f8f; stroke:#6ea8f0; }   /* IEC 60309 monofase 230 V: il blu della norma */
         .pc-body.pc-ind-red { fill:#8f1f1f; stroke:#f07a7a; }   /* IEC 60309 trifase 400 V: il rosso della norma */
+        /* Le INTERFACCE (rete, console, USB; anche dentro un modulo) parlano come le porte del frontale (v. «IL CONNETTORE»): cornice grigio chiaro,
+           bocca grigio scuro, contatti grigi. Alimentazione, ventole e il corpo dei moduli restano come sono. `pc-solid` = un contatto su una
+           linguetta chiara (USB A): li' si disegna scuro. */
+        .pc-port .pc-body { fill:#8b949e; }
+        .pc-port .pc-hole { fill:#2b2b2b; }
+        .pc-port .pc-pin, .pc-port .pc-fill { fill:#8b949e; }
+        .pc-port .pc-solid { fill:#2b2b2b; }
+        /* Un elemento di rete che È una porta vera (`.linked`, v. `rearPortInfo`): la bocca prende il colore di stato, come il LED del frontale.
+           L'ordine conta: la MGMT è ciano in ogni stato tranne guasta e spenta a mano. */
+        .rear-item.linked.active .pc-port .pc-hole { fill:var(--active-color); }
+        .rear-item.linked.lag-member .pc-port .pc-hole { fill:var(--accent); }
+        .rear-item.linked.linked-mgmt .pc-port .pc-hole { fill:#00d4ff; }
+        .rear-item.linked.fault .pc-port .pc-hole { fill:var(--fault-color); }
+        .rear-item.linked.admin-down .pc-port .pc-hole { fill:var(--shut-color); }
+        .rear-item.linked.stp-blocked::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(to top right, transparent calc(50% - .4px), #0a0d11 calc(50% - .4px), #0a0d11 calc(50% + .4px), transparent calc(50% + .4px)); }
+        .rear-port-num { position:absolute; left:50%; top:100%; transform:translateX(-50%); margin-top:.5px; font:4px/1 var(--font-mono); color:#7a8a9e; white-space:nowrap; pointer-events:none; user-select:none; }
+        .rear-item.linked.linked-mgmt .rear-port-num { color:var(--accent); }
         .pdu-input { flex:0 0 auto; display:flex; align-items:center; margin:0 7px 0 3px; line-height:0; }   /* il cavo d'ingresso di una PDU, a un capo della barra */
         .pdu-input .pc-svg { display:block; width:var(--pc-w, 18px); height:var(--pc-h, 13px); overflow:visible; }
         .rear-inlet.external .pc-body { stroke:var(--accent); }
@@ -1270,24 +1304,43 @@
 /* Il ripiano e' una LINEA: niente frontale da apparato, le U che occupa restano vuote sopra di lei. */
 .rack-device.type-shelf{background:transparent!important;border:0;border-bottom:5px solid #3a3d42;padding:0 6px;align-items:flex-end;box-shadow:none}
 /* Le tessere si accumulano: la prima riga poggia sulla linea, le altre salgono nelle U libere sopra (un ripiano alto 2U ne tiene due file, uno da 4U quattro). */
-.shelf-face{display:flex;flex-wrap:wrap-reverse;align-content:flex-start;align-items:center;align-self:stretch;gap:4px;flex:1;min-width:0;overflow:hidden;padding-bottom:1px}
+.shelf-face{display:flex;flex-wrap:wrap-reverse;align-content:flex-start;align-items:center;align-self:stretch;gap:2px 3px;flex:1;min-width:0;overflow:hidden;padding-bottom:1px}
 .rack-device.type-shelf{position:relative}
 .rack-device.type-shelf > .shelf-more{position:absolute;top:2px;right:6px;padding:1px 6px;border-radius:9px;background:var(--accent);color:#0d1117;font-size:var(--fs-2xs);font-weight:700;pointer-events:auto}
 .shelf-tile{display:inline-flex;align-items:center;gap:4px;max-width:110px;height:20px;padding:0 6px;border:1px solid var(--panel-border);border-radius:4px;background:#3a3d42;color:#e6e8eb;font:inherit;font-size:var(--fs-2xs);cursor:pointer}
 .shelf-tile span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf-tile:hover{border-color:var(--accent)}
-.floor-shelf-frame{position:absolute;border:1px dashed var(--accent);border-radius:10px;pointer-events:none;box-sizing:border-box}
-.floor-shelf-frame .floor-shelf-toggle{position:absolute;top:2px;left:auto;right:6px;pointer-events:auto;background:transparent;border:0;color:var(--accent);cursor:pointer;font:inherit;font-size:var(--fs-2xs);padding:2px 4px}
 .floor-node.shelf-hidden{display:none}
+/* Le schede sul ripiano: gli apparati si vedono come in planimetria (icona, nome, indirizzo, porte, allarmi), non come targhette. Basse, perché su
+   un ripiano da 2U devono starne DUE file: icona (che è la porta, se è una sola), nome e indirizzo, e le porte in colonna a destra. */
+.shelf-tile.shelf-dev{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:3px;align-items:center;flex:1 1 auto;min-width:0;max-width:150px;height:25px;padding:0 3px;line-height:11.5px;background:var(--surface-2);color:var(--text-main);text-align:left;cursor:pointer}
+.shelf-dev > i.icon{grid-column:1;justify-self:center}
+.shelf-dev-label{grid-column:2;display:flex;flex-direction:column;min-width:0;font-size:.82em;line-height:10.5px;pointer-events:none}
+.shelf-dev-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shelf-dev-label .nl-addr{font-size:.9em;color:var(--text-muted);font-variant-numeric:tabular-nums}   /* nome 9 px e indirizzo 8: scritte piccole, chieste per recuperare spazio */
+.shelf-dev-ports{grid-column:3;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,11px)}
+.shelf-dev-ports .port{width:11px;height:11px;font-size:var(--fs-2xs)}
+.shelf-dev.vlan-dim{opacity:.18;pointer-events:none}
+/* Sulla scheda del ripiano gli anelli di stato stanno DENTRO (due pixel: il bordo più una riga interna): un alone fuori dalla scheda viene tagliato dal
+   ripiano. Stessi colori degli altri stati. */
+.shelf-tile.shelf-dev.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),inset 0 0 6px rgba(0,212,255,.45)}
+.shelf-tile.shelf-dev.node-absent{border-color:var(--fault-color);box-shadow:inset 0 0 0 1px var(--fault-color),inset 0 0 7px rgba(248,81,73,.6)}
+.shelf-tile.shelf-dev.snmp-fault{border-color:var(--probe-warn);box-shadow:inset 0 0 0 1px var(--probe-warn),inset 0 0 7px rgba(240,136,62,.6)}
+.shelf-tile.shelf-dev.node-absent-expected{border-color:var(--inactive-color);box-shadow:inset 0 0 0 1px var(--inactive-color);opacity:.7}
+.shelf-tile.shelf-dev.node-status-conflict{border-color:var(--idle-color);box-shadow:inset 0 0 0 1px var(--idle-color),inset 0 0 7px rgba(245,166,35,.5)}
+/* Selezionata con uno stato: fuori il colore della selezione, dentro resta quello dello stato. */
+.shelf-tile.shelf-dev.selected{border-color:var(--accent)}
+.shelf-tile.shelf-dev.selected.node-absent-expected{opacity:1}
+/* E i segni della Time Machine, per lo stesso motivo, verso l'interno. */
+.shelf-tile.shelf-dev.tt-chg-removed,.shelf-tile.shelf-dev.tt-chg-mod,.shelf-tile.shelf-dev.tt-chg-learned{outline-offset:-2px}
 .shelf-section .shelf-row{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}
 .shelf-where{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;font-size:var(--fs-xs);color:var(--text-muted)}
 .shelf-tile i.icon{font-size:var(--fs-xs)}
 .shelf-tile i.icon.fault{color:var(--fault-color)}
 .shelf-tile i.icon.no-link{color:var(--inactive-color)}
 .rack-device.type-shelf.shelf-drop,.shelf-section.shelf-drop{outline:1px dashed var(--accent);outline-offset:-1px;background:rgba(0,212,255,.18)!important}
-.floor-rack.shelf-drop{outline:2px dashed var(--accent);outline-offset:3px}
 .shelf-section .shelf-card{flex:1;min-width:0;max-width:none;height:auto;display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(255,255,255,.04);color:var(--text-main);text-align:left}
-.shelf-section .shelf-card i.icon{font-size:24px;width:28px;text-align:center}
+.shelf-section .shelf-card i.icon{font-size:var(--fs-title);width:28px;text-align:center}
 .shelf-card-text{display:flex;flex-direction:column;gap:1px;min-width:0}
 .shelf-card-text strong{font-size:var(--fs-lg);font-weight:600}
 .shelf-card-text small{font-size:var(--fs-sm);color:var(--text-muted);white-space:normal;overflow-wrap:anywhere}

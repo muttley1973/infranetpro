@@ -44,12 +44,13 @@ export function isReadOnly() {
 
 const NOTE_ATTR = 'data-viewer-note';
 const _consentite = new Set(PANEL_READONLY_ACTS);
+// Navigazione / aspetto: resta viva. `data-panel-nav` = i pulsanti dei riquadri (app-props-tiles): spostano la vista, non scrivono.
+const _soloVista = (el) => el.hasAttribute('data-panel-nav') || _consentite.has(el.getAttribute('data-act'));
 // Tutto ciò che può scrivere: campi, bottoni, e qualunque elemento che porti un'azione delegata.
 const _SEL = 'input, select, textarea, button, [data-act], [data-change], [data-input], [data-blur], [data-keydown], [data-dragstart]';
 
 function _blocca(el) {
-    const act = el.getAttribute('data-act');
-    if (act && _consentite.has(act)) return;             // navigazione / aspetto: resta viva
+    if (_soloVista(el)) return;
     const kind = fieldLockKind(el.tagName, el.type);
     if (kind === 'readonly') {
         el.readOnly = true;
@@ -132,8 +133,7 @@ let _passatoOn = false;
 const _osservatoriPassato = [];
 
 function _bloccaPassato(el) {
-    const act = el.getAttribute('data-act');
-    if (act && _consentite.has(act)) return;
+    if (_soloVista(el)) return;
     if (el.hasAttribute(PAST_ATTR)) return;
     const kind = fieldLockKind(el.tagName, el.type);
     if (kind === 'readonly') {

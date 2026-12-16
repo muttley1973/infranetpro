@@ -10,6 +10,7 @@
 // OFF di default (richiede Chrome + spawn del server): si attiva con RUN_E2E=1.
 //   RUN_E2E=1 npm run e2e        oppure        RUN_E2E=1 node --test test/e2e
 // ============================================================
+const { apriSezione, apriRetro } = require('./helpers/props.js');
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
@@ -1284,7 +1285,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         _currentUser = null;
         _clearDirty();
       }, con);
-      const apri = (pid) => page.evaluate((p) => { selType = 'port'; selId = p; renderProps(); }, pid);
+      const apri = (pid) => page.evaluate((p) => { selType = 'port'; selId = p; renderProps(); document.querySelector('#props-panel .ptile[data-area="port-live"]')?.click(); }, pid);   // la scheda sta nel suo riquadro
       const card = () => page.evaluate(() => {
         const d = document.querySelector('details[data-section="port-live"]');
         if (!d) return null;
@@ -1317,24 +1318,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.ok(ordine.lag > 0 && ordine.lag < ordine.desc, 'prima «Aggiungi a LAG», poi la descrizione: ' + JSON.stringify(ordine));
         assert.ok(ordine.desc < ordine.vlan, 'poi la fisarmonica VLAN: ' + JSON.stringify(ordine));
         assert.ok(ordine.vlan < ordine.live, 'e per ultima la lettura dal vivo: ' + JSON.stringify(ordine));
-        assert.ok(ordine.vlanAperta, 'la fisarmonica VLAN e\' aperta di default come le altre');
+        assert.deepEqual(await page.$$eval('#props-panel .ptile', (els) => els.map((e) => e.dataset.area)), ['port', 'port-vlan', 'port-live'], 'e i riquadri stanno nello stesso ordine');
         assert.match(ordine.vlanTit, /^VLAN/, 'il titolo dice VLAN');
-        // Gli chevron dell'intestazione, come in ogni altro pannello: espandi tutto / comprimi tutto / ripristina.
-        const chevron = await page.evaluate(() => {
-          const p = document.getElementById('props-panel');
-          const bt = (a) => p.querySelector(`.props-selected-title [data-act="${a}"]`);
-          const aperte = () => Array.from(p.querySelectorAll('details.props-collapsible')).filter(d => d.open).length;
-          const tot = p.querySelectorAll('details.props-collapsible').length;
-          const presenti = !!bt('props-expand-all') && !!bt('props-collapse-all') && !!bt('props-reset-sections');
-          const prima = aperte();
-          bt('props-collapse-all').click(); const chiuse = aperte();
-          bt('props-expand-all').click(); const riaperte = aperte();
-          return { presenti, tot, prima, chiuse, riaperte };
-        });
-        assert.ok(chevron.presenti, 'l\'intestazione della porta ha i tre bottoni espandi/comprimi/ripristina');
-        assert.equal(chevron.tot, 2, 'le fisarmoniche della porta: VLAN e lettura dal vivo');
-        assert.equal(chevron.chiuse, 0, '«comprimi tutto» chiude tutte le fisarmoniche');
-        assert.equal(chevron.riaperte, chevron.tot, '«espandi tutto» le riapre tutte');
         assert.match(c.testo, /↓\s*[\d,.]+\s*kbit\/s/, 'velocita\' in ingresso dalla differenza fra le due letture');
         assert.match(c.testo, /↑\s*[\d,.]+\s*Mbit\/s/, 'velocita\' in uscita');
         assert.match(c.testo, /1 Gbit\/s/, 'velocita\' del link');
@@ -1497,25 +1482,21 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         setPropsSectionState('network-access', true);
         const openAfterSet = _propsSectionIsOpen('network-access') === true;
 
-        // 5) ASSE B — DELEGATION della fisarmonica: le sezioni passano lo stato via
-        //    data-toggle="props-section" (event delegation in CATTURA, `toggle` non
-        //    fa bubbling), non piu' via ontoggle inline. Rendo il nodo, prendo una
-        //    <details data-toggle>, ne cambio `open` e dispatcho un vero 'toggle':
-        //    il listener delegato deve chiamare setPropsSectionState e lo stato
-        //    module-private deve riflettere il cambio.
+        // 5) A riquadri l'apertura la decide la vista: le sezioni del pannello NON portano data-toggle (non salvano preferenze). La delega
+        //    in cattura (ASSE B, mai ontoggle inline) resta per un <details> che lo porta: la provo su uno aggiunto apposta.
         selType = 'node'; selId = 'sv'; renderProps();
-        let delegatedToggle = false, foundDataToggle = false, noInlineOntoggle = false;
-        const det = panel.querySelector('details[data-toggle="props-section"][data-section]');
-        if (det) {
-          foundDataToggle = true;
-          noInlineOntoggle = panel.innerHTML.indexOf('ontoggle') < 0;
-          const sec = det.dataset.section;
-          const before = _propsSectionIsOpen(sec);
-          det.open = !before;
-          det.dispatchEvent(new Event('toggle'));          // non-bubbling → cattura
-          delegatedToggle = _propsSectionIsOpen(sec) === !before;
-          det.open = before; det.dispatchEvent(new Event('toggle'));   // ripristino
-        }
+        const sezioni = [...panel.querySelectorAll('details[data-section]')];
+        const foundDataToggle = sezioni.length > 0 && sezioni.every((d) => !d.hasAttribute('data-toggle'));
+        const noInlineOntoggle = panel.innerHTML.indexOf('ontoggle') < 0;
+        const det = document.createElement('details');
+        det.dataset.toggle = 'props-section'; det.dataset.section = 'network-access';
+        panel.appendChild(det);
+        const before = _propsSectionIsOpen('network-access');
+        det.open = !before;
+        det.dispatchEvent(new Event('toggle'));          // non-bubbling → cattura
+        const delegatedToggle = _propsSectionIsOpen('network-access') === !before;
+        det.open = before; det.dispatchEvent(new Event('toggle'));   // ripristino
+        det.remove();
 
         selType = null; selId = null;
         return {
@@ -1532,7 +1513,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(r.headerOk, '_buildPropsHeader produce l’header con icona/sottotitolo');
       assert.ok(r.netHasIp, '_buildNetAccessHtml mostra IP/campi di rete');
       assert.ok(r.sectionRoundTrip, 'setPropsSectionState↔_propsSectionIsOpen round-trip (stato module-private)');
-      assert.ok(r.foundDataToggle, 'le fisarmoniche del pannello portano data-toggle="props-section"');
+      assert.ok(r.foundDataToggle, 'a riquadri le sezioni non salvano la preferenza di apertura');
       assert.ok(r.noInlineOntoggle, 'nessun ontoggle="" inline residuo nel pannello proprietà (ASSE B)');
       assert.ok(r.delegatedToggle, 'un toggle delegato (in cattura) chiama setPropsSectionState e persiste lo stato');
     });
@@ -5020,6 +5001,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal((await nodo('srv1')).rearItems, undefined, 'aprire la scheda non scrive niente nel documento');
 
         // dichiarare: una console, due ventole (una da 40 e una da 60 mm), ognuna col suo tipo
+        await apriRetro(p);
         await p.click('[data-act="rear-item-add"][data-kind="console"]'); await p.waitForTimeout(150);
         await p.evaluate(() => { document.querySelector('[data-section="power-inlets"]').open = true; });
         await p.click('[data-act="rear-item-add"][data-kind="fan"]'); await p.waitForTimeout(150);
@@ -5369,6 +5351,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.locator('input[data-ifield="module"] >> nth=0').check(); await p.waitForTimeout(250);
         assert.equal((await nodo('srv1')).powerInlets[0].module, true, 'rimessa');
         await p.evaluate(() => { const d = document.querySelector('[data-section="power-inlets"]'); if (d) d.open = true; });
+        await apriRetro(p);
         await p.click('[data-act="rear-item-add"][data-kind="module"]'); await p.waitForTimeout(250);
         items = (await nodo('srv1')).rearItems;
         assert.deepEqual([items[2].kind, items[2].type], ['module', ''], 'dalla scheda nasce un modulo non indicato');
@@ -5559,7 +5542,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 15000 });
         await p.waitForTimeout(800);
         const idOf = await p.evaluate(() => Object.fromEntries(state.nodes.map((n) => [n.name, n.id])));   // i nodi si rinominano al caricamento: si cercano per nome
-        const campo = (pid) => p.evaluate((x) => { selType = 'port'; selId = x; window._propsExplicit = true; switchRightTab('props'); renderProps(); return !!document.querySelector('select[data-change="port-transceiver"]'); }, pid);
+        const campo = (pid) => p.evaluate((x) => { selType = 'port'; selId = x; window._propsExplicit = true; switchRightTab('props'); renderProps(); const s = document.querySelector('select[data-change="port-transceiver"]'); const a = s && s.closest('.ptile-area'); if (a && a.hidden) document.querySelector('#props-panel .ptile[data-area="' + a.dataset.area + '"]').click(); return !!s; }, pid);
         const porteCon = async (nid, quante) => { const o = []; for (let i = 1; i <= quante; i++) if (await campo(nid + '-' + i)) o.push(i); return o; };
         const scegli = async (pid, v) => { await campo(pid); await p.selectOption('select[data-change="port-transceiver"]', v); await p.waitForTimeout(250); };
         const porta = (pid) => p.evaluate((x) => JSON.parse(JSON.stringify(state.ports[x] || {})), pid);
@@ -5666,6 +5649,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           return { ports: n.ports, ifs: Object.keys(state.ports).filter((k) => /^sw3-\d+$/.test(k)).sort((a, b) => +a.slice(4) - +b.slice(4)).map((k) => state.ports[k].ifName),
             roles: n.ifaceRoles || null, servizio: (n.serviceInterfaces || []).map((s) => s.name + ':' + s.role) }; });
         // ① il riquadro elenca le due, FUORI dalle porte (che sono 4)
+        await apriSezione(p, 'layout-ports');
         const box = p.locator('.svcif-box');
         await box.waitFor({ state: 'visible', timeout: 5000 });
         const testo = await box.innerText();
@@ -5720,6 +5704,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           _invalidateIdx(); renderAll(); selType = 'node'; selId = 'swr'; window._propsExplicit = true; switchRightTab('props'); renderProps();
         });
         await p.waitForTimeout(400);
+        await apriSezione(p, 'layout-ports');
         const campo = p.locator('input[data-nfield="ports"]').first();
         await campo.scrollIntoViewIfNeeded();
         const box = await campo.boundingBox();
@@ -7695,7 +7680,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(r.dblOpens, 'con intent esplicito (= doppio click) le proprietà del device floor si aprono (VM-Web)');
     });
 
-    await t.test('Scheda VM: frecce «espandi/comprimi tutto» e riassunto a sezione chiusa, come nel pannello dell\'host', async () => {
+    await t.test('Scheda VM: le sei sezioni sono riquadri, e ognuna riassume che cosa contiene', async () => {
       // Il pannello dell'host ha in testata le frecce che aprono/chiudono tutte le sezioni in un colpo, e ogni
       // sezione chiusa riassume a destra cosa contiene. La scheda VM aveva solo sezioni sempre aperte, che non
       // ricordavano nemmeno lo stato: chiusa una sezione, al primo campo scritto si riapriva da sola.
@@ -7720,48 +7705,33 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
               text: p ? p.textContent.replace(/\s+/g, ' ').trim() : null, muted: !!(p && p.classList.contains('muted')),
               shown: p ? getComputedStyle(p).display !== 'none' : false, imgInside: !!(p && p.querySelector('img')) };
           });
-          const click = (sel) => { const b = document.querySelector(sel); if (!b) return false; b.click(); return true; };
-          const all = (list, k, v) => list.length > 0 && list.every(x => x[k] === v);
 
           // La scheda «Proprieta'» deve essere quella ATTIVA: con un altro pannello davanti, #props-panel e' nascosto e
           // getBoundingClientRect() da' tutto zero — e la prova sui pulsanti «fuori dal bordo» passava senza misurare niente.
           if (typeof switchRightTab === 'function') switchRightTab('props');
           openVmProps('lab', 'v1');
           const head = document.querySelector('#props-panel .props-selected-title');
-          const hasExpand = !!(head && head.querySelector('[data-act="props-expand-all"]'));
-          const hasCollapse = !!(head && head.querySelector('[data-act="props-collapse-all"]'));
-          const tips = head ? [...head.querySelectorAll('.props-toggle-btn')].map(b => b.getAttribute('data-tip') || '') : [];
           const stillChip = !!(head && head.querySelector('.vm-state-sw input[data-change="vm-state-sw"]')), stillBack = !!(head && head.querySelector('[data-act="vm-back"]'));
-          const opened0 = prev();                      // di partenza: tutto aperto, e il riassunto non si vede
-
-          click('#props-panel [data-act="props-collapse-all"]');
+          const tiles = [...document.querySelectorAll('#props-panel .ptile')].map(b => b.dataset.area);
           const closed = prev();
-          click('#props-panel [data-act="props-expand-all"]');
-          const reopened = prev();
-
-          // lo stato RESTA: chiusa ogni sezione, scrivere un campo (che ridisegna la scheda) non le riapre
-          click('#props-panel [data-act="props-collapse-all"]');
+          // si apre un riquadro, si scrive un campo (che ridisegna la scheda): si resta lì
+          document.querySelector('#props-panel .ptile[data-area="vm-identity"]').click();
           updateVm('lab', 'v1', 'role', 'Router lab');
           const afterEdit = prev();
-          click('#props-panel [data-act="props-expand-all"]');
+          const stayed = [...document.querySelectorAll('#props-panel .ptile-area')].filter(x => !x.hidden).map(x => x.dataset.area);
 
           // VM vuota: ogni riassunto è «vuoto», spento, e dice di non avere un indirizzo dove serve
           openVmProps('lab', 'v2');
-          click('#props-panel [data-act="props-collapse-all"]');
           const empty = prev();
-          click('#props-panel [data-act="props-expand-all"]');
 
           // i dati dell'utente nel riassunto sono testo, non markup
           openVmProps('lab', 'v3');
-          click('#props-panel [data-act="props-collapse-all"]');
           const hostile = prev();
           const hostileFired = window.__vmx === 1;
-          click('#props-panel [data-act="props-expand-all"]');
 
           // l'esito SNMP del riassunto è quello MISURATO: mai letta = solo il driver, errore = errore
-          openVmProps('lab', 'v4'); click('#props-panel [data-act="props-collapse-all"]'); const neverRead = prev();
-          click('#props-panel [data-act="props-expand-all"]');
-          openVmProps('lab', 'v5'); click('#props-panel [data-act="props-collapse-all"]'); const failed = prev();
+          openVmProps('lab', 'v4'); const neverRead = prev();
+          openVmProps('lab', 'v5'); const failed = prev();
           // l'intestazione non esce dal bordo: nessun elemento oltre il suo lato destro (a capo, non tagliato)
           const hd = document.querySelector('#props-panel .props-selected-title'); const hr = hd.getBoundingClientRect();
           const outside = [...hd.querySelectorAll('*')].filter(e => e.getBoundingClientRect().right > hr.right + 0.5).length;
@@ -7773,23 +7743,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           const outsideNarrow = [...hd2.querySelectorAll('button')].filter(b => b.getBoundingClientRect().right > hr2.right + 0.5).map(b => b.getAttribute('data-act'));
           const narrowW = hr2.width;
           pn.style.width = '';
-          click('#props-panel [data-act="props-expand-all"]');
-          return { ok: true, hasExpand, hasCollapse, tips, stillChip, stillBack, opened0, closed, reopened, afterEdit, empty, hostile, hostileFired, neverRead, failed, outside, headVisible, outsideNarrow, narrowW,
-            allOpenAtEnd: all(prev(), 'open', true), n: closed.length, tipsOk: tips.length === 2 && tips.every(Boolean), allClosed: all(closed, 'open', false),
-            allOpened0: all(opened0, 'open', true), allHidden0: all(opened0, 'shown', false), allReopened: all(reopened, 'open', true), allHiddenAgain: all(reopened, 'shown', false),
-            allKeptClosed: all(afterEdit, 'open', false) };
+          return { ok: true, tiles, stayed, stillChip, stillBack, closed, afterEdit, empty, hostile, hostileFired, neverRead, failed, outside, headVisible, outsideNarrow, narrowW };
         } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
       });
       assert.ok(r.ok, 'nessun errore: ' + r.err);
-      assert.ok(r.hasExpand && r.hasCollapse, 'in testata della scheda VM ci sono le due frecce (espandi tutto / comprimi tutto)');
-      assert.ok(r.tipsOk, 'e portano il loro suggerimento');
       assert.ok(r.stillChip && r.stillBack, 'l\'interruttore dello stato e il ritorno all\'host restano dov\'erano');
-      assert.equal(r.n, 6, 'la scheda ha sei sezioni');
-      assert.ok(r.allOpened0 && r.allHidden0, 'di partenza è tutto aperto e il riassunto non si vede (come nel pannello host)');
-      assert.ok(r.allClosed, '«comprimi tutto» chiude tutte le sezioni in un colpo');
-      assert.ok(r.closed.every(x => x.shown), 'e da chiuse ognuna mostra il suo riassunto a destra');
-      assert.ok(r.allReopened && r.allHiddenAgain, '«espandi tutto» le riapre tutte, e i riassunti spariscono');
-      assert.ok(r.closed.every(x => x.toggle === 'props-section' && /^vm-/.test(x.sec || '')), 'ogni sezione ricorda il suo stato (data-toggle="props-section")');
+      assert.deepEqual(r.tiles, ['vm-identity', 'vm-resources', 'vm-network', 'vm-nics', 'vm-integration', 'vm-handover'], 'un riquadro per sezione');
       const by = (list, sec) => (list.find(x => x.sec === sec) || {}).text || '';
       assert.match(by(r.closed, 'vm-identity'), /Lab EVE/, 'Identità: il ruolo');
       assert.match(by(r.closed, 'vm-identity'), /Linux/, 'Identità: il sistema operativo, col nome dell\'elenco');
@@ -7798,10 +7757,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.match(by(r.closed, 'vm-nics'), /192\.168\.1\.234.*50:23:5F:00:2B:00/i, 'vNIC: indirizzo e MAC della scheda');
       assert.match(by(r.closed, 'vm-integration'), /SNMPv2c.*OK/, 'Integrazione: il driver e l\'esito, come nel pannello host');
       assert.match(by(r.closed, 'vm-handover'), /Mario Rossi.*(Alta|High)/, 'Consegna: il responsabile e la criticità');
-      assert.ok(r.allKeptClosed, 'scrivere un campo NON riapre le sezioni chiuse: lo stato resta');
+      assert.deepEqual(r.stayed, ['vm-identity'], 'scrivere un campo NON riporta al riepilogo: si resta nel riquadro');
       assert.match(by(r.afterEdit, 'vm-identity'), /Router lab/, 'e il riassunto segue il valore appena scritto');
       assert.equal(r.empty.filter(x => x.muted).length, 6, 'una VM vuota: tutti e sei i riassunti sono spenti (in corsivo), mai un valore inventato');
-      assert.ok(r.empty.every(x => x.shown), 'ma si vedono, perché dicono «vuoto»');
       assert.match(by(r.empty, 'vm-integration'), /indirizzo|address/i, 'e senza indirizzo l\'integrazione lo dice');
       assert.ok(!r.hostile.some(x => x.imgInside) && !r.hostileFired, 'un ruolo con markup resta testo nel riassunto: nessun elemento, nessun codice eseguito');
       assert.match(by(r.hostile, 'vm-identity'), /<img/, 'si legge com\'è stato scritto');
@@ -7811,48 +7769,35 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.equal(r.outside, 0, 'l\'intestazione non spinge nessun pulsante fuori dal bordo del pannello');
       assert.ok(r.narrowW > 0 && r.narrowW < 235, 'setup: il pannello e\' stato stretto sotto il contenuto delle azioni (' + r.narrowW + 'px)');
       assert.deepEqual(r.outsideNarrow, [], 'a pannello stretto i pulsanti vanno a capo, non escono dal bordo: ' + r.outsideNarrow.join(','));
-      assert.ok(r.allOpenAtEnd, 'a fine prova tutto riaperto (lo stato è persistito: non lo si lascia sporco agli altri test)');
     });
 
-    await t.test('Scheda VM: una VM appena aggiunta si apre con TUTTE le sezioni, e disegnare la scheda non scrive in localStorage', async () => {
-      // Lo stato aperto/chiuso e' CONDIVISO da tutte le VM: chiusa «Identita'» su una, una VM nuova si apriva col campo Nome
-      // nascosto. E ogni disegno della scheda (sei <details> aperti = sei eventi toggle) scriveva sei volte in localStorage.
-      const KEYS = ['vm-identity', 'vm-resources', 'vm-network', 'vm-nics', 'vm-integration', 'vm-handover'];
+    await t.test('Scheda VM: una VM appena aggiunta parte dal riepilogo, e disegnare la scheda non scrive in localStorage', async () => {
+      // Lo stato aperto/chiuso era CONDIVISO da tutte le VM (una VM nuova si apriva col Nome nascosto) e ogni disegno della scheda scriveva sei
+      // volte in localStorage. A riquadri la vista non si salva: ogni VM parte dal riepilogo, e il Nome è a un clic.
       await ripartiDa([{ id: 'lab', type: 'homelab', name: 'NUC-01', x: 400, y: 150, ports: 1 }]);
-      const r = await page.evaluate(async (KEYS) => {
+      const r = await page.evaluate(async () => {
         if (typeof switchRightTab === 'function') switchRightTab('props');
-        KEYS.forEach((k) => setPropsSectionState(k, true));
-        addVm('lab');                                                                    // la prima VM
-        document.querySelector('#props-panel [data-act="props-collapse-all"]').click();   // l'utente chiude tutte le sezioni
-        const secs = () => [...document.querySelectorAll('#props-panel details.props-collapsible')].map((d) => ({ sec: d.getAttribute('data-section'), open: d.open }));
-        const chiuse = secs();
-        const id2 = addVm('lab');                                                        // una VM NUOVA
-        const nuove = secs();
-        const nome = document.querySelector('#props-panel [data-vm-field="name"]');
-        const nomeVisibile = !!(nome && nome.getBoundingClientRect().height > 0);
-        // si parte da tutte aperte, e si ridisegna: niente scritture
-        document.querySelector('#props-panel [data-act="props-expand-all"]').click();
-        await new Promise((res) => setTimeout(res, 100));
-        const orig = Storage.prototype.setItem;
-        const conta = async (fn) => {
-          const calls = [];
-          Storage.prototype.setItem = function (k, v) { if (k === 'infranet.props.sections.v1') calls.push(v); return orig.apply(this, arguments); };
-          try { await fn(); await new Promise((res) => setTimeout(res, 150)); } finally { Storage.prototype.setItem = orig; }
-          return calls.length;
-        };
-        const aDisegno = await conta(() => { renderProps(); updateVm('lab', id2, 'name', 'nuova'); });
-        // un cambio vero SI ricorda, e una volta sola
-        const cambioVero = await conta(() => { const d = document.querySelector('#props-panel details[data-section="vm-resources"]'); d.open = false; d.dispatchEvent(new Event('toggle')); d.dispatchEvent(new Event('toggle')); });
-        KEYS.forEach((k) => setPropsSectionState(k, true));                              // non si lascia lo stato sporco agli altri test
-        return { chiuse, nuove, nomeVisibile, aDisegno, cambioVero };
-      }, KEYS);
-      assert.equal(r.aDisegno, 0, 'ridisegnare la scheda e scrivere un campo non scrive in localStorage (prima: sei scritture a disegno)');
-      assert.equal(r.cambioVero, 1, 'un cambio vero si ricorda, una volta sola');
-      assert.equal(r.chiuse.length, 6);
-      assert.ok(r.chiuse.every((x) => !x.open), 'setup: l\'utente ha chiuso tutte le sezioni');
-      assert.equal(r.nuove.length, 6);
-      assert.ok(r.nuove.every((x) => x.open), 'una VM NUOVA si apre con tutte le sezioni: ' + JSON.stringify(r.nuove));
-      assert.ok(r.nomeVisibile, 'e il campo Nome si vede');
+        const orig = Storage.prototype.setItem, calls = [];
+        Storage.prototype.setItem = function (k, v) { if (k === 'infranet.props.sections.v1') calls.push(v); return orig.apply(this, arguments); };
+        let tiles, aperte, nomeVisibile;
+        try {
+          addVm('lab');
+          document.querySelector('#props-panel .ptile[data-area="vm-identity"]').click();
+          const id2 = addVm('lab');                                                      // una VM NUOVA
+          tiles = [...document.querySelectorAll('#props-panel .ptile')].map((b) => b.dataset.area);
+          aperte = [...document.querySelectorAll('#props-panel .ptile-area')].filter((x) => !x.hidden);
+          document.querySelector('#props-panel .ptile[data-area="vm-identity"]').click();
+          const nome = document.querySelector('#props-panel [data-vm-field="name"]');
+          nomeVisibile = !!(nome && nome.getBoundingClientRect().height > 0);
+          renderProps(); updateVm('lab', id2, 'name', 'nuova');
+          await new Promise((res) => setTimeout(res, 150));
+        } finally { Storage.prototype.setItem = orig; }
+        return { tiles: tiles.length, aperte: aperte.length, nomeVisibile, scritture: calls.length };
+      });
+      assert.equal(r.scritture, 0, 'aprire, disegnare e scrivere non scrive preferenze in localStorage');
+      assert.equal(r.tiles, 6);
+      assert.equal(r.aperte, 0, 'una VM nuova parte dal riepilogo');
+      assert.ok(r.nomeVisibile, 'e il campo Nome è a un clic');
     });
 
     await t.test('Pannelli Proprietà: le frecce «espandi/comprimi» sono UN costruttore (type e aria-label ovunque), e il riassunto della scheda VM dice le cose giuste', async () => {
@@ -7934,7 +7879,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         openVmProps('hvt', 'v1');
       });
       const misure = [];
-      for (const sel of ['.vm-state-sw', '.vm-state-ico', '[data-act="vm-back"]', '[data-act="props-expand-all"]']) {
+      for (const sel of ['.vm-state-sw', '.vm-state-ico', '[data-act="vm-back"]']) {
         await page.hover('#props-panel ' + sel);
         await page.waitForTimeout(800);   // ritardo di 0,3 s + transizione di 0,15 s
         misure.push(await page.evaluate((sel) => {
@@ -12164,6 +12109,32 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.notEqual(giu.pavimento, 'none', 'la planimetria è tornata');
         assert.match(giu.tip, /sedi e ai collegamenti/, 'e il bottone torna a dire «su»');
         assert.deepEqual(orgErrors, [], 'nessun errore JS: ' + orgErrors.join(' | '));
+      } finally {
+        await orgPage.close();
+      }
+    });
+
+    // Il progetto può finire di caricarsi DOPO che hai aperto Multisito (rete lenta, progetto grande): la vista deve restare quella.
+    await t.test('«Multisito» aperto mentre il progetto sta ancora caricando: l’app non se ne dimentica', async () => {
+      const orgPage = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      try {
+        await orgPage.goto(srv.baseURL, { waitUntil: 'load' });
+        await orgPage.waitForFunction(() => typeof renderAll === 'function' && window.currentProjectId != null, null, { timeout: 15000 });
+        await orgPage.waitForLoadState('networkidle');
+        let molla;
+        const trattenuto = new Promise((r) => { molla = r; });
+        await orgPage.route(/\/api\/projects\/\d+(\?.*)?$/, async (route) => { if (route.request().method() === 'GET') await trattenuto; await route.continue(); });
+        await orgPage.reload({ waitUntil: 'domcontentloaded' });
+        const chiesto = orgPage.waitForResponse((r) => /\/api\/projects\/\d+(\?.*)?$/.test(r.url()) && r.request().method() === 'GET', { timeout: 20000 });
+        await orgPage.waitForSelector('#btn-org', { state: 'visible' });
+        await orgPage.waitForFunction(() => window._viewMode === 'map');   // l'app è su, il progetto no
+        await orgPage.click('#btn-org');
+        await orgPage.waitForSelector('body.view-multisite');
+        molla();
+        await chiesto;
+        await orgPage.waitForLoadState('networkidle');
+        assert.equal(await orgPage.evaluate(() => window._viewMode), 'multisite', 'il progetto arrivato non riporta a «map»');
+        assert.equal(await orgPage.evaluate(() => document.body.classList.contains('view-multisite')), true);
       } finally {
         await orgPage.close();
       }
