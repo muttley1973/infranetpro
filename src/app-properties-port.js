@@ -14,6 +14,7 @@
 
 import { expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
+import { vlanRanges } from '../lib/vlan-trunk.js';
 import { escapeHTML, normalizePortStatus, hasPortStatus, hasPortVlan } from './app-util.js';
 import { DOWN_STREAK_N, portShade, portStatusSource, stpBlockedState } from '../lib/port-state.js';   // lib pura importata ESM: la stessa misura che colora il LED
 import { nodeById, getNodeByPortId, getPortNodeId, _isRadioPid, _enableManualValueInProps } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
@@ -515,7 +516,7 @@ export function _renderPortProps(panel){
                     : ((typeof _portEffTrunk==='function') ? _portEffTrunk(pi) : (pi.mode==='trunk'));
                 const _tvArr   = _parseTrunkVlans(pi.trunkVlans||[]);
                 const _tagged  = _tvArr.filter(v=>v!==effVlan);
-                const _tvStr   = Array.isArray(pi.trunkVlans) ? pi.trunkVlans.join(',') : (pi.trunkVlans || '');
+                const _tvStr   = Array.isArray(pi.trunkVlans) ? vlanRanges(pi.trunkVlans) : (pi.trunkVlans || '');
                 const _fromSnmp= _isTrunk && pi.mode!=='trunk' && pi.isTrunk;
                 const _color   = state.vlanColors[effVlan] || '#6e7681';
                 const _vlanName= state.vlanNames?.[effVlan] ? escapeHTML(state.vlanNames[effVlan]) : '';

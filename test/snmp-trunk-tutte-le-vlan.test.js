@@ -53,3 +53,17 @@ test('senza l\'elenco, un trunk con poche VLAN dichiarate le tiene', () => {
   const d = switchConTrunk(bitmap(10, 20), null);
   assert.deepEqual(d.interfaces[0].trunkVlans, [10, 20]);
 });
+
+test('le VLAN sopra la 1023 (colonne 2k, 3k, 4k) entrano nel trunk', () => {
+  const v = {
+    [`${OID.sysName}.0`]: B('SW'),
+    [`${OID.ifDescr}.1`]: B('Gi1/0/1'), [`${OID.ifType}.1`]: 6,
+    [`${OID.vlanTrunkPortDynState}.1`]: 1,
+    [`${OID.vlanTrunkPortVlans}.1`]: bitmap(10),
+    [`${OID.vlanTrunkPortVlans2k}.1`]: bitmap(2000 - 1024),
+    [`${OID.vlanTrunkPortVlans3k}.1`]: bitmap(3000 - 2048),
+    [`${OID.vlanTrunkPortVlans4k}.1`]: bitmap(4000 - 3072),
+  };
+  for (const vid of [1, 10, 2000, 3000, 4000]) v[`${OID.vtpVlanState}.1.${vid}`] = 1;
+  assert.deepEqual(extractData(v).interfaces[0].trunkVlans, [10, 2000, 3000, 4000]);
+});

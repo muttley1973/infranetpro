@@ -1049,6 +1049,14 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                                     if(_pl.singleMember) _bits.push(t('lag.warnSingle'));
                                     if(_pl.crossChassis) _bits.push(t('lag.warnCrossChassis',{n:_pl.nodes.length}));
                                 }
+                                // Un membro senza link: il bundle resta su e non si nota.
+                                if(typeof lagDownMembers==='function'){
+                                    const _d=lagDownMembers(_lagMap[gid].map(m=>{
+                                        const _pi=(state.ports&&state.ports[m.pid])||{};
+                                        return { nodeId:getPortNodeId(m.pid), name:_pi.ifName||`P${m.num}`, operUp:_pi.operUp, adminDown:_pi.adminDown };
+                                    }));
+                                    if(_d) _bits.push(t(_d.down.length===1?'lag.warnDownOne':'lag.warnDown',{d:_d.down.length,t:_d.total,list:_d.down.join(', ')}));
+                                }
                                 if(_curMode && typeof checkLagPair==='function'){
                                     const _peerMode=_lagPeerMode(_lagMap[gid]);
                                     const _pair=_peerMode?checkLagPair(_curMode,_peerMode):null;

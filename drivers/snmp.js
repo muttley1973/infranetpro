@@ -361,6 +361,10 @@ const OID = {
   vlanTrunkPortDynState:'1.3.6.1.4.1.9.9.46.1.6.1.1.13', // Cisco vlanTrunkPortDynamicState (col .13): stato CONFIGURATO del trunk (1=on, 2=off/access, 3=desirable, 4=auto, 5=onNoNegotiate)
   vlanTrunkPortStatus:  '1.3.6.1.4.1.9.9.46.1.6.1.1.14', // Cisco vlanTrunkPortDynamicStatus (col .14): stato OPERATIVO trunking (1=trunking, 2=notTrunking) — ATTENZIONE: su IOS virtuale può essere 1 anche su porte access
   vlanTrunkPortVlans:   '1.3.6.1.4.1.9.9.46.1.6.1.1.4',  // Cisco: bitmap VLAN 0-1023 abilitate sul trunk per ifIndex — senza @vlan community
+  // le VLAN 1024-4095 dello stesso trunk stanno in altre tre colonne (.17-.19), 1024 per colonna
+  vlanTrunkPortVlans2k: '1.3.6.1.4.1.9.9.46.1.6.1.1.17',
+  vlanTrunkPortVlans3k: '1.3.6.1.4.1.9.9.46.1.6.1.1.18',
+  vlanTrunkPortVlans4k: '1.3.6.1.4.1.9.9.46.1.6.1.1.19',
   // vlanTrunkPortNativeVlan (col .5): la NATIVA (untagged) di un trunk Cisco. Su IOS
   // non passa da dot1qPvid e vmVlan copre solo le porte access, quindi senza questa
   // colonna la nativa di OGNI trunk risultava 1 — vero per default, sbagliato ovunque
@@ -399,6 +403,8 @@ const OID = {
 };
 
 const BASE_OIDS = Object.values(OID);
+// Le quattro colonne delle VLAN permesse su un trunk Cisco, con la prima VLAN di ciascuna.
+const TRUNK_VLAN_BLOCKS = [[OID.vlanTrunkPortVlans, 0], [OID.vlanTrunkPortVlans2k, 1024], [OID.vlanTrunkPortVlans3k, 2048], [OID.vlanTrunkPortVlans4k, 3072]];
 const CISCO_ALL_VLANS = 500;   // oltre, un elenco di VLAN permesse su un trunk e' «tutte», non una scelta
 // ifName (IF-MIB ifXTable, colonna 1): il nome dell'interfaccia dove `ifDescr` e' VUOTO (un FortiGate lo lascia
 // a «» e mette «port1»…: senza, le porte uscivano come `if1…if4`, un nome inventato dal driver). ⚠️ NON sta in
@@ -1915,13 +1921,14 @@ function extractData(vbs, opts) {
     // vlanTrunkPortVlansEnabled — Cisco: bitmap 128 byte delle VLAN 0-1023 abilitate per ifIndex.
     // MSB del byte 0 = VLAN 0 (mai usata); bit successivo = VLAN 1 ecc.
     // Con decodePortList: decoded è 1-based con offset VLAN0 → vlanId = decoded - 1.
-    if (oid.startsWith(OID.vlanTrunkPortVlans + '.')) {
+    const _blk = TRUNK_VLAN_BLOCKS.find(([base]) => oid.startsWith(base + '.'));
+    if (_blk) {
       const ifIdx = lastIdx(oid);
       const bits  = decodePortList(Buffer.isBuffer(val) ? val : Buffer.alloc(0));
       if (!ciscoTrunkVlans[ifIdx]) ciscoTrunkVlans[ifIdx] = new Set();
       for (const b of bits) {
-        const vId = b - 1; // offset: decoded=1→VLAN0, decoded=2→VLAN1, ...
-        if (vId >= 1 && vId <= 1023) ciscoTrunkVlans[ifIdx].add(vId);
+        const vId = _blk[1] + b - 1; // offset: decoded=1 → la prima VLAN del blocco (0, 1024, 2048, 3072)
+        if (vId >= 1 && vId <= 4094) ciscoTrunkVlans[ifIdx].add(vId);
       }
       continue;
     }
@@ -3679,6 +3686,10 @@ async function _probeIdentity(cfg) {
     // (lib/host-merge.js): due IP che rispondono con lo STESSO serial = un box solo.
     // Un GET in piu'; assente -> varbind-error ignorato, nessuna fusione inventata.
     '1.3.6.1.2.1.47.1.1.1.1.11.1',
+    // Instrada o fa da ponte: ipForwarding (IP-MIB, 1 = instrada, 2 = no) e dot1dBaseNumPorts (BRIDGE-MIB). Uno switch
+    // ha porte di ponte, un router no: lo dice la classificazione, che prima leggeva il banner.
+    '1.3.6.1.2.1.4.1.0',
+    '1.3.6.1.2.1.17.1.2.0',
   ];
 
   // Ogni probe ritorna un handle { promise, close }. close() interrompe SUBITO
@@ -3729,6 +3740,8 @@ async function _probeIdentity(cfg) {
             hostname: bufToStr(vbs[1]?.value || ''),
             objectId: String(vbs[2]?.value  || ''),
             sysServices: bufToInt(vbs[3]?.value || 0),
+            ipForwarding: (vbs[6] && !snmp.isVarbindError(vbs[6])) ? bufToInt(vbs[6].value || 0) : 0,
+            bridgePorts: (vbs[7] && !snmp.isVarbindError(vbs[7])) ? bufToInt(vbs[7].value || 0) : 0,
             // ENTITY-MIB model (opzionale): solo se il varbind non e' un errore.
             model: (vbs[4] && !snmp.isVarbindError(vbs[4])) ? bufToStr(vbs[4].value || '') : '',
             // matricola del chassis: chiave same-chassis (host-merge). Vuota se il

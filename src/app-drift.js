@@ -28,7 +28,8 @@ import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funz
 import { renderAutomationMenu, _updateAutoPollBadge } from './app-vlan-autopoll.js';   // popover Automazioni + badge del monitoraggio (ciclo benigno: solo a runtime)
 import { effAutoConfig, clampMonitorInterval, createMonitorScheduler, reachabilityBudgetMs } from '../lib/auto-monitor.js';   // config PURA del monitoraggio unificato (schema nuovo + migrazione legacy) + la macchina dello scheduler
 import { prefixesOf } from '../lib/ipam-model.js';   // l'autorità sulle reti dichiarate (prefix-first)
-import { adoptIdentityFromRead } from '../lib/identity-reconcile.js';   // «Adotta» l'identità misurata: copia + provenienza
+import { adoptIdentityFromRead, acceptDeviceMacs } from '../lib/identity-reconcile.js';
+import { unreadVlanOfLink } from '../lib/proof.js';   // il cavo verso una VLAN di cui lo switch non ha dato la tabella MAC   // «Adotta» l'identità misurata: copia + provenienza
 import { radioLabelForPid } from '../lib/radio.js';   // il nome di una radio sta sul modello, non nel pid
 import { ensureNodeRackVisible, focusNode, selectAndFocusNode } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { trace } from './app-pointer.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
@@ -36,6 +37,7 @@ import { reconcileMiscabling, _outletDriftRows, _applyOutletMove } from './app-a
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: pannello Drift (template dinamico) via event delegation
 import { aiExplainDrift } from './app-ai.js';   // ASSE B: bottone «Spiega» del Drift (delegato qui, definito in app-ai)
 import { hasSnmpTarget } from '../lib/snmp-target.js';   // «si interroga con SNMP?»: la definizione sta in un posto solo
+import { vlanRanges } from '../lib/vlan-trunk.js';
 import { macKey } from '../lib/mac-class.js';   // la chiave MAC del progetto: una definizione sola
 import { vmSweepIps, applyPresence, methodOfVia } from '../lib/vm-presence.js';   // «la VM si vede in rete?»: prova accanto al dichiarato, e «via» → metodo
 
@@ -59,6 +61,9 @@ function _driftPortLabel(pid){
     // Radio: nome dal modello (lib/radio.js), senza la "P" delle porte fisiche.
     const rl = radioLabelForPid(n, pid);
     if(rl) return `${nm} / ${rl}`;
+    // Il nome che dice l'apparato («Ethernet0/2») si ritrova sull'apparato; «P3» no.
+    const ifName = String((store.state.ports[pid] || {}).ifName || '').trim();
+    if(ifName) return `${nm} / ${ifName}`;
     const num = String(pid).slice(String(pid).lastIndexOf('-') + 1);
     const pn = (n && typeof _frontPanelPortLabel === 'function') ? _frontPanelPortLabel(n, num, n.ports || 0) : num;
     return `${nm} / P${pn}`;
@@ -174,6 +179,7 @@ export function _driftBuildSnmpSnapshot(docSnap, reachable, arpTable){
         // La stessa lista va a deriveProjectNetworks/annotateNetworksVerification,
         // che confrontano le loro righe con queste chiavi.
         prefixes: prefixesOf(state),
+        nodeLabel: n => getNodeDisplayName(n) || n.name || n.id,
         fdb, vlanCache,
         reachable, arpTable, snmpArp, snmpNd,
         // Lease DHCP: fonte MAC→IP cross-VLAN (transitorio, store._dhcpLeases).
@@ -295,6 +301,9 @@ function _driftWriteProofState(sweep, snmpPolled){
     for(const l of (store.state.links || [])){
         if(!l || l.id == null) continue;
         if(ghostIds.has(l.id)) l.portDown = true; else if(l.portDown) delete l.portDown;
+        // …e la VLAN non letta: il cavo dedotto verso quella porta d'accesso non si giudica (lib/proof.js).
+        const blind = l.autoLinked ? unreadVlanOfLink(l, store.state.ports, pid => nodeById(getPortNodeId(pid))) : null;
+        if(blind) l.unreadVlan = blind; else if(l.unreadVlan) delete l.unreadVlan;
         // …e l.portShut dal bucket shutCable (cavi DICHIARATI con un estremo in
         // `shutdown`): UNA fonte sola anche qui, così «ignora» su quella riga vale
         // pure per il badge del cavo, invece di farlo riapparire da un'altra strada.
@@ -651,6 +660,7 @@ function driftApplyIdentity(key){
     if(!n) return;
     pushHistory();
     adoptIdentityFromRead(n, row.patch);   // copia dalla misura E registra la provenienza (il segno dice «Misurato»)
+    if(row.patch.portMacs) acceptDeviceMacs(n);   // gli indirizzi nuovi diventano quelli dell'apparato
     if(typeof logAudit === 'function') logAudit('drift-identity', { target: row.label || n.name || n.id, summary: (row.diffs || []).map(d => `${d.field}→${d.real}`).join(', ') });
     markDirty(); renderAll();
     _driftDropRow(key);
@@ -780,6 +790,19 @@ function _closeDriftReport(){ const ov = document.getElementById('drift-overlay'
 // Esportata (B3): la Panoramica «Vero» riusa QUESTA stessa riga+azioni nel suo
 // drill-down inline — nessuna logica d'azione duplicata, i data-act restano quelli
 // delegati globalmente (funzionano da qualunque punto del documento).
+// «Port-channel1: 1 membro su 2 giù (Ethernet0/2)» per la porta di un LAG con un membro senza link; '' altrimenti.
+function _driftLagNote(pid){
+    const ports = store.state.ports || {};
+    const gid = (ports[pid] || {}).lagGroup;
+    if(!gid || typeof lagDownMembers !== 'function') return '';
+    const nodeId = getPortNodeId(pid);
+    const d = lagDownMembers(Object.keys(ports)
+        .filter(k => ports[k] && ports[k].lagGroup === gid && getPortNodeId(k) === nodeId)
+        .map(k => ({ nodeId, name: ports[k].ifName || k, operUp: ports[k].operUp, adminDown: ports[k].adminDown })));
+    if(!d) return '';
+    const name = (store.state.lagGroups && store.state.lagGroups[gid]) || 'LAG';
+    return `${typeof name === 'string' ? name : (name.name || 'LAG')}: ${t(d.down.length === 1 ? 'lag.warnDownOne' : 'lag.warnDown', { d: d.down.length, t: d.total, list: d.down.join(', ') })}`;
+}
 export function _driftRowHtml(cat, r){
     const esc = s => escapeHTML(String(s == null ? '' : s));
     let main, actions = '';   // main lo scrive OGNI ramo (l'ultimo è un else); actions resta vuota per le righe consistenti
@@ -788,11 +811,13 @@ export function _driftRowHtml(cat, r){
     // L4: «Spiega» con l'Assistente AI (semina la domanda sul caso → loop Verifica→capisci→agisci).
     const explBtn = `<button class="drift-act" data-act="drift-explain" data-cat="${esc(cat)}" data-key="${esc(r.key)}" data-tip="${t('assistant.explain')}"><i class="fas fa-robot"></i></button>`;
     if(cat === 'stateDrift'){
-        const diffs = (r.diffs || []).map(d => `${esc(d.field)}: <s>${esc(d.doc)}</s> → <b>${esc(d.real)}</b>`).join(' · ');
-        main = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${diffs}</span>`;
+        const _val = (f, v) => f === 'trunkVlans' ? vlanRanges(v) : v;   // le VLAN di un trunk a intervalli, non una per una
+        const diffs = (r.diffs || []).map(d => `${esc(d.field)}: <s>${esc(_val(d.field, d.doc))}</s> → <b>${esc(_val(d.field, d.real))}</b>`).join(' · ');
+        const _lagNote = _driftLagNote(r.pid);
+        main = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${diffs}${_lagNote ? ` · ${esc(_lagNote)}` : ''}</span>`;
         actions = `<button class="drift-act apply" data-act="drift-apply-doc" data-key="${esc(r.key)}" data-tip="${t('drift.tipApply')}"><i class="fas fa-arrows-rotate"></i></button>${ignBtn}${invBtn}`;
     } else if(cat === 'identityDrift'){
-        const FLD = { serialNumber: t('drift.idSerial'), model: t('drift.idModel'), firmwareVer: t('drift.idFirmware') };
+        const FLD = { serialNumber: t('drift.idSerial'), model: t('drift.idModel'), firmwareVer: t('drift.idFirmware'), portMacs: t('drift.idMacs'), sysName: t('drift.idName') };
         // serial/model in evidenza; firmware attenuato (versione, non identità).
         const diffs = (r.diffs || []).map(d => {
             const cls = d.kind === 'firmware' ? ' drift-id-fw' : '';

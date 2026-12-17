@@ -264,6 +264,13 @@ export function _nodeByMacMap(){
 
 // Shared segment (porta multi-MAC: _macRowsForPort/_sharedSegment*/_createSharedSegmentNode): lib/app-shared-segment.js (R9)
 
+// Le VLAN la cui tabella MAC questo switch non ha dato (Cisco, lettura VLAN per VLAN): «non letto» non e' «vuoto», e un cavo
+// verso una porta di quelle VLAN non va declassato (lib/proof.js). Una lettura che le da' tutte le toglie.
+function _noteUnreadVlans(n, data){
+    const u = Array.isArray(data && data.fdbVlansUnread) ? data.fdbVlansUnread.map(Number).filter(v => v > 0) : [];
+    if(u.length) n.fdbVlansUnread = u; else delete n.fdbVlansUnread;
+}
+
 // Raccoglie/aggiorna la cache FDB interrogando gli switch SNMP del progetto.
 // Serve per l'auto-link endpoint quando la cache non è ancora stata popolata.
 async function _refreshTopoFdbCache(force=false){
@@ -305,6 +312,7 @@ async function _refreshTopoFdbCache(force=false){
             refreshed++;
             const norm = win._normalizeFdbTable(data.fdbTable || {});
             store._topoFdbCache[n.id] = norm;
+            _noteUnreadVlans(n, data);
             store._topoFdbVlanCache[n.id] = win.normalizeFdbVlan(data.fdbVlan || {}, win._normMacKey);
             if(Object.keys(norm).length) withFdb++;
         }catch(_){}
@@ -1647,6 +1655,7 @@ async function _autoDiscoverLinks(nodeIds, opts){
 
         const fdbTable = win._normalizeFdbTable(data.fdbTable || {});
         store._topoFdbCache[n.id] = fdbTable; // cache per auto-link endpoint on-demand (senza ri-poll)
+        _noteUnreadVlans(n, data);
         store._topoFdbVlanCache[n.id] = win.normalizeFdbVlan(data.fdbVlan || {}, win._normMacKey); // VLAN-per-MAC (Drift guest)
         store._topoWifiIfsCache[n.id] = Array.isArray(data.wifiIfs) ? data.wifiIfs.slice() : []; // ifName wireless (Layer 4c: assoc. da FDB su radio)
         store._topoWifiNbrCache[n.id] = Array.isArray(data.wifiNeighborMacs) ? data.wifiNeighborMacs.map(m => _normMacKey(m)).filter(Boolean) : []; // MAC-vicini su radio (Layer 4c L3)

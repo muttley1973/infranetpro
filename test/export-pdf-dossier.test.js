@@ -9,7 +9,7 @@
 //   ① il dossier (copertina in testa, storia modifiche in coda) è la CORNICE di
 //      ogni PDF: nel dialogo è una riga accesa e BLOCCATA, e `exportPDF` lo
 //      rimette comunque sopra a qualunque cosa riceva;
-//   ② le SEZIONI partono tutte spente (il vecchio dossier = «Seleziona tutto»);
+//   ② le SEZIONI partono tutte accese (17/12: con tutte spente usciva la sola copertina);
 //   ③ nel menù non c'è più la voce, né un handler o una frase che la serva.
 // Le prove sono sul sorgente (la forma) e sulla rotta (il fatto: una cornice
 // da sola è un PDF valido). Il flusso nel browser vero sta in
@@ -104,16 +104,16 @@ test('① la cornice (copertina + storia modifiche) è sempre nelle opzioni di e
   assert.doesNotMatch(letto, /pdfopt-dossier|includeCover|includeChangelog/);
 });
 
-// ── ② Le sezioni partono spente ─────────────────────────────────────────────
-test('② ogni sezione parte SPENTA: nei default e nelle caselle del dialogo', () => {
+// ── ② Le sezioni partono accese ─────────────────────────────────────────────
+test('② ogni sezione parte ACCESA: nei default e nelle caselle del dialogo', () => {
   const def = costante('PDF_EXPORT_DEFAULTS');
   assert.ok(Object.keys(def).length >= 15, 'tutte le sezioni sono nei default');
-  const accese = Object.entries(def).filter(([, v]) => v !== false).map(([k]) => k);
-  assert.deepEqual(accese, [], 'nessuna sezione è accesa di partenza');
+  const spente = Object.entries(def).filter(([, v]) => v !== true).map(([k]) => k);
+  assert.deepEqual(spente, [], 'nessuna sezione è spenta di partenza');
 
   const c = caselle();
-  const accesePagina = Object.entries(c).filter(([id, v]) => id !== 'pdfopt-dossier' && v.checked).map(([id]) => id);
-  assert.deepEqual(accesePagina, [], 'nessuna casella del dialogo ha `checked` nell\'HTML');
+  const spentePagina = Object.entries(c).filter(([, v]) => !v.checked).map(([id]) => id);
+  assert.deepEqual(spentePagina, [], 'ogni casella del dialogo ha `checked` nell\'HTML');
   assert.ok(Object.keys(c).length >= 16, 'le caselle sono quelle vere (15 sezioni + il dossier)');
 });
 
@@ -192,9 +192,10 @@ test('⭐ la sola cornice (tutte le sezioni spente) è un PDF valido con coperti
     cableCount: 2, vlanCount: 1, vmCount: 0,
     auditLog: [{ ts: '2026-10-18T09:00:00Z', user: 'mario', action: 'link.add', target: 'SW-1 -> AP-1', summary: 'VOCE-DI-STORIA-77' }],
   });
-  // Esattamente ciò che il dialogo manda quando non si spunta NIENTE: i default
-  // (tutte spente) + la cornice che `exportPDF` aggiunge sempre.
-  const reportOptions = Object.assign({}, costante('PDF_EXPORT_DEFAULTS'), costante('PDF_DOSSIER'));
+  // Esattamente ciò che il dialogo manda quando si toglie OGNI spunta: le sezioni
+  // tutte spente + la cornice che `exportPDF` aggiunge sempre.
+  const spente = Object.fromEntries(Object.keys(costante('PDF_EXPORT_DEFAULTS')).map((k) => [k, false]));
+  const reportOptions = Object.assign(spente, costante('PDF_DOSSIER'));
   const r = await fetch(`${base}/api/export-pdf`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ projectName: 'Rete Prova', lang: 'it', svg: '<svg viewBox="0 0 10 10"/>', reportData: { handoff }, reportOptions }),

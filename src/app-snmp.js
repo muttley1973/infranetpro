@@ -24,7 +24,7 @@ import { describeSnmpSync } from '../lib/snmp-sync-audit.js';   // la riga di St
 import { markFromRead, fillFromRead, writeFromRead, confirmFromRead } from '../lib/field-provenance.js';   // la regola: chi scrive per conto di una lettura ne registra la provenienza
 import { macKey } from '../lib/mac-class.js';   // la chiave MAC del progetto: una definizione sola
 import { answeredByHaPartner, partnerResidue } from '../lib/ha-failover.js'; // la lettura fatta a un indirizzo di cluster e' di un'ALTRA unita'? Allora il suo nome e il suo IPv6 non sono di questo nodo
-import { reconcileInventory, fillIdentityFromRead } from '../lib/identity-reconcile.js'; // identità hardware misurata: riconferma o «ultimo noto», e la copia nei campi vuoti con la sua provenienza (lib pura)
+import { reconcileInventory, fillIdentityFromRead, noteDeviceMacs } from '../lib/identity-reconcile.js'; // identità hardware misurata: riconferma o «ultimo noto», e la copia nei campi vuoti con la sua provenienza (lib pura)
 import { adoptedDescription } from '../lib/port-descriptions.js';   // l'ifAlias letto diventa la Descrizione della porta (adozione AUTOMATICA, mai sopra a una persona)
 import { forgetPortMeasure } from '../lib/port-state.js';   // scadenza delle misure di porta (lib pura): una lettura che questo giro non c'è stata non vale più
 import { _driftBuildDocSnapshot, _driftComputeFromDoc } from './app-drift.js';   // presenza→grigio: ricalcolo Drift dopo il Sync
@@ -822,6 +822,21 @@ export function applyPollResult(nodeId, data, opts={}){
     // la prova; il resto del risultato non cambia.
     const _otherUnit = answeredByHaPartner(n, store.state.nodes, x => (x && (x.name || x.hostname || x.id)) || '',
         { inventory: data.inventory, cluster: data.cluster });
+    // I MAC delle porte: «e' ancora lui?» (lib/identity-reconcile.js). PRIMA di scrivere nome e porte: confronta con cio' che il
+    // documento aveva. Un compagno HA che risponde al suo posto non conta, ne' una lettura a meta'.
+    if(!_otherUnit && !_incompleta){
+        const _macsOfNode = id => Object.keys(store.state.ports || {})
+            .filter(pid => getPortNodeId(pid) === id && store.state.ports[pid] && store.state.ports[pid].ifName)
+            .map(pid => store.state.ports[pid].mac);
+        const _peerId = (n.spec && n.spec.haPeer) || n.haPeer || null;
+        const _peer = _peerId ? nodeById(_peerId) : null;
+        noteDeviceMacs(n, {
+            before: _macsOfNode(nodeId),
+            read: (data.interfaces || []).map(i => i && i.mac),
+            name: data.hostname && data.hostname.trim(), wasName: n.hostname,
+            partner: _peer ? [...(_peer.ifMacs || []), ..._macsOfNode(_peerId)] : [],
+        });
+    }
     // Hostname: aggiorna solo se l'utente non ha impostato un valore manuale.
     if(!_otherUnit && data.hostname && data.hostname.trim() && !n.hostnameManual) n.hostname=data.hostname.trim();
     // …e cio' che dell'altra unita' era GIA' scritto su questo nodo si corregge (lib/ha-failover.js, `partnerResidue`): il nome qui, i MAC delle
@@ -1012,6 +1027,7 @@ export function applyPollResult(nodeId, data, opts={}){
     // ricevono lo stesso identificatore di gruppo → LED blu + visualizzazione LAG in props.
     // Non sovrascrive lagGroup impostati manualmente su porte che l'SNMP NON ha marcato come LAG.
     const _snmpLagMap = {};
+    const _leftLag = [];   // porte che non si dicono piu' in un LAG
     const _lagNameById = {};
     for(const lag of (data.lags||[])){
         const logical = _snmpLagToUi(lag.lagId || lag.index, 0);
@@ -1035,10 +1051,17 @@ export function applyPollResult(nodeId, data, opts={}){
                     store.state.lagGroups[_snmpLagMap[lid]] = _lagNameById[lid];
             }
         } else if(store.state.ports[pid]?.lagGroup?.startsWith('snmp-lag-')){
-            // SNMP dice che questa porta non è più in LAG → rimuovi il gruppo auto
-            delete store.state.ports[pid].lagGroup;
+            // SNMP dice che questa porta non è più in LAG → rimuovi il gruppo auto (dopo il giro, v. sotto)
+            _leftLag.push({ pid, up: iface.operStatus === 1 });
         }
     });
+    // Un membro SENZA LINK non puo' stare aggregato, e certi apparati (appartenenza letta da LACP) smettono di dichiararlo: non e'
+    // uscito dal bundle, e' giu'. Resta nel gruppo finche' il gruppo esiste ancora, cosi' il LAG zoppo si vede (lib/lag-audit.js).
+    for(const { pid, up } of _leftLag){
+        const gid = store.state.ports[pid].lagGroup;
+        if(!up && Object.values(_snmpLagMap).includes(gid)) continue;
+        delete store.state.ports[pid].lagGroup;
+    }
     // Auto-registra le VLAN SNMP nella palette colori:
     // 1) PVID di ogni interfaccia (access VLAN)
     (data.interfaces||[]).forEach(iface=>_ensureVlanColor(parseInt(iface.vlan)||1));

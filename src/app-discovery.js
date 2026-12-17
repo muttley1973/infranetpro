@@ -6,6 +6,7 @@ import { recognizeModel } from './app-device-types.js';   // riconoscimento mode
 import { markDirty, pushHistory, takeSnapshot, recordSnapshot, renderCables, _showToast, _nextNodeId, _vlanIpam, logAudit, getNodeDisplayName } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { _ensureVlanColor, updateVlanIpam } from './app-vlan-autopoll.js';   // associazione VLAN↔subnet dallo scan (declare-first)
 import { prefixesOf } from '../lib/ipam-model.js';   // le VLAN note includono quelle citate da un prefisso
+import { segmentKey, _parseCidrInfo, _ipInCidr } from '../lib/cidr.js';   // la rete di un indirizzo: una definizione sola
 import { markFromRead, fillFromRead, confirmFromRead, markFilledFromRead } from '../lib/field-provenance.js';   // la regola: chi scrive per conto di una lettura ne registra la provenienza
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { TYPES, typeName, typeShort } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
@@ -1250,9 +1251,21 @@ function _discReconcileInfo(d, type){
 // in UNA, con le NIC in piu' su _foldedRows (reversibile). Chiave AUTOREVOLE via
 // lib/host-merge.js (own-ip / serial / engineID / mDNS-UUID); MAI nome o MAC.
 // Vendor-neutral (campi MIB standard). Se la lib non e' caricata: no-op.
+// Quale indirizzo preferire per un apparato che ne risponde con piu' d'uno (lib/host-merge.js `_pickPrimary`):
+// le reti DICHIARATE dicono dove sta la gestione e quali sono i punto-punto.
+function _discAddressPreference(){
+    const prefixes = prefixesOf(store.state || {});
+    const mgmt = new Set((store.state.mgmtVlans || []).map(Number));
+    const inside = (ip, p) => { const info = p && p.cidr && _parseCidrInfo(p.cidr); return !!(info && _ipInCidr(ip, info)); };
+    return {
+        segmentOf: ip => segmentKey(ip, prefixes),
+        isMgmt: ip => prefixes.some(p => p.vlan != null && mgmt.has(Number(p.vlan)) && inside(ip, p)),
+        isPointToPoint: ip => prefixes.some(p => { const info = p.cidr && _parseCidrInfo(p.cidr); return !!(info && info.family === 4 && info.prefix >= 30 && _ipInCidr(ip, info)); }),
+    };
+}
 function _discApplySameChassisFold(rows){
     if(typeof foldScanRows !== 'function') return rows;
-    try { return foldScanRows(rows).rows; } catch(_) { return rows; }
+    try { return foldScanRows(rows, _discAddressPreference()).rows; } catch(_) { return rows; }
 }
 function _discFoldKeyLabel(k){
     switch(k){
@@ -1582,6 +1595,9 @@ async function _runCrawlPhase(seeds, driver, community, timeout, scanCidr){
                     _discApplyEdges(evt.edges);
                     _locatedN = Object.keys(evt.edges).length;
                     _discRenderTable(); _hb();
+                } else if(evt.type==='arpmac' && evt.macs){
+                    _discApplyArpMacs(evt.macs);
+                    _discRenderTable(); _hb();
                 } else if(evt.type==='nd' && evt.nd6){
                     // ND-SNMP: il server ha trovato l'IPv6 (ipNetToPhysicalTable) dei MAC.
                     _discApplyNd6(evt.nd6);
@@ -1608,6 +1624,17 @@ async function _runCrawlPhase(seeds, driver, community, timeout, scanCidr){
     }finally{
         window._discCrawlAbort = null;
     }
+}
+
+// Il MAC di chi sta dietro un router, dall'ARP SNMP (lib/correlate `arpMacByIp`): solo sulle righe che non l'hanno.
+function _discApplyArpMacs(macs){
+    if(!macs || typeof macs !== 'object') return 0;
+    let n = 0;
+    for(const d of (store._discResults || [])){
+        const mac = d && !d.mac ? macs[String(d.ip || '').trim()] : '';
+        if(mac){ d.mac = mac; d.macFrom = 'arp'; n++; }
+    }
+    return n;
 }
 
 function discSelectAll(val){

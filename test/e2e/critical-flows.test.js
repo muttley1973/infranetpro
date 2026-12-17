@@ -678,44 +678,42 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await page.click('#btn-export-pdf');
         await page.waitForSelector('#pdf-export-overlay.open', { timeout: 5000 });
 
-        // ── Il dialogo: dossier acceso e bloccato, tutto il resto spento ──
+        // ── Il dialogo: dossier acceso e bloccato, ogni sezione accesa ──
         let c = await caselle();
         assert.deepEqual(c['pdfopt-dossier'], { checked: true, disabled: true }, 'il dossier è sempre dentro e non si spegne');
-        const accese = Object.entries(c).filter(([id, v]) => id !== 'pdfopt-dossier' && v.checked).map(([id]) => id);
-        assert.deepEqual(accese, [], 'ogni sezione parte spenta');
+        const spente = () => Object.entries(c).filter(([, v]) => !v.checked).map(([id]) => id);
+        const accese = () => Object.entries(c).filter(([id, v]) => id !== 'pdfopt-dossier' && v.checked).map(([id]) => id);
+        assert.deepEqual(spente(), [], 'ogni sezione parte accesa');
         assert.ok(Object.keys(c).length >= 16, 'le caselle sono quelle vere');
-        assert.equal(c['pdfopt-bg'].disabled, true, 'lo sfondo segue la planimetria: spenta lei, bloccato lui');
+        assert.equal(c['pdfopt-bg'].disabled, false, 'lo sfondo segue la planimetria: accesa lei, libero lui');
 
-        // ── Esporta senza spuntare niente: parte la sola cornice ──
+        // ── Esporta senza toccare niente: parte il documento intero ──
         await page.click('#pdf-export-overlay .toolbar-btn.primary');
         let opz = await attendiRichiesta(1);
         assert.equal(opz.includeCover, true, 'copertina sempre');
         assert.equal(opz.includeChangelog, true, 'storia modifiche sempre');
-        const sezioniAccese = Object.entries(opz).filter(([k, v]) => !/^include(Cover|Changelog)$/.test(k) && v);
-        assert.deepEqual(sezioniAccese, [], 'nessuna sezione accesa da sola: ' + JSON.stringify(sezioniAccese));
+        assert.deepEqual(Object.entries(opz).filter(([k, v]) => /^include/.test(k) && !v).map(([k]) => k), [], 'tutte le sezioni viaggiano');
 
-        // ── «Seleziona tutto» = il vecchio dossier; «Deseleziona tutto» svuota davvero ──
+        // ── «Deseleziona tutto» svuota davvero; «Seleziona tutto» le riaccende ──
         await page.evaluate(() => openPdfExportOptions());
-        await page.click('#pdf-export-overlay button[onclick="setPdfExportAll(true)"]');
-        c = await caselle();
-        assert.deepEqual(Object.entries(c).filter(([id, v]) => id !== 'pdfopt-dossier' && !v.checked).map(([id]) => id), [],
-          '«Seleziona tutto» accende ogni sezione');
-        assert.deepEqual(c['pdfopt-dossier'], { checked: true, disabled: true }, 'e il dossier resta com\'è');
         await page.click('#pdf-export-overlay button[onclick="setPdfExportAll(false)"]');
         c = await caselle();
-        assert.deepEqual(Object.entries(c).filter(([id, v]) => id !== 'pdfopt-dossier' && v.checked).map(([id]) => id), [],
-          '«Deseleziona tutto» non lascia accesa nemmeno la planimetria');
+        assert.deepEqual(accese(), [], '«Deseleziona tutto» non lascia accesa nemmeno la planimetria');
+        assert.equal(c['pdfopt-bg'].disabled, true, 'spenta la planimetria, lo sfondo si blocca');
+        assert.deepEqual(c['pdfopt-dossier'], { checked: true, disabled: true }, 'e il dossier resta com\'è');
+        await page.click('#pdf-export-overlay button[onclick="setPdfExportAll(true)"]');
+        c = await caselle();
+        assert.deepEqual(spente(), [], '«Seleziona tutto» accende ogni sezione');
 
-        // ── Una sezione spuntata si aggiunge alla cornice; riaprendo, il dialogo riparte spento ──
-        await page.check('#pdfopt-vlans');
+        // ── Una spunta tolta non viaggia; riaprendo, il dialogo riparte pieno ──
+        await page.uncheck('#pdfopt-vlans');
         await page.click('#pdf-export-overlay .toolbar-btn.primary');
         opz = await attendiRichiesta(2);
-        assert.equal(opz.includeVlans, true, 'la sezione spuntata viaggia');
-        assert.equal(opz.includeCover && opz.includeChangelog, true, 'insieme alla cornice');
-        assert.equal(opz.includePorts, false, 'e le altre restano spente');
+        assert.equal(opz.includeVlans, false, 'la sezione tolta non viaggia');
+        assert.equal(opz.includeCover && opz.includeChangelog && opz.includePorts, true, 'le altre sì');
         await page.evaluate(() => openPdfExportOptions());
         c = await caselle();
-        assert.equal(c['pdfopt-vlans'].checked, false, 'nessuna preferenza ricordata: a ogni apertura il dialogo riparte spento');
+        assert.equal(c['pdfopt-vlans'].checked, true, 'nessuna preferenza ricordata: a ogni apertura il dialogo riparte pieno');
         await page.evaluate(() => closePdfExportOptions());
 
         // ── La cornice non si spegne nemmeno per chi chiama exportPDF a mano ──

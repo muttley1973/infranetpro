@@ -41,6 +41,19 @@
 ### Fixed
 
 - **A factory VLAN name is not a conflict.** *VLAN0010*, *Vlan10* or *default* on VLAN 1 mean the device has no name for it, and no longer contradict a declared *DATA*.
+- **A switch is no longer typed as a router because of its banner.** Discover now reads two standard values, IP forwarding and the number of bridge ports: a device that bridges many ports is a switch, whatever its `sysDescr` or its address (.1) suggest. The Cisco catalogue's answer for a model it does not know («router») counts as a guess and gives way to that reading.
+- **A host behind a router gets its MAC.** Discover read the routers' ARP tables only to add addresses it had not found: a host that answered ping from another subnet stayed without a MAC, and could not be cabled. With *Follow the links between switches*, a row without a MAC now takes it from the ARP table, when the tables give exactly one for that address and it is not shared by several addresses or a VRRP/HSRP virtual one.
+- **Every section of «Export PDF» starts ticked**; with all of them off, the file was the cover alone.
+- **A replaced device is noticed without a serial number.** When not one port address is the same as before, Verify
+  says «Device replaced», with the old and new addresses and names.
+- **A LAG with a member down says so**, in the Dashboard row, on the switch card and on the port's Verify row, which
+  now names the interface instead of «P3». A member whose link is down stays in the group.
+- **A new device with several addresses gets its management one**: the declared management VLAN, then an address off a
+  declared point-to-point link, then the network where most other devices answer.
+- **A cable is not turned into a ghost for a VLAN whose MAC table was not read**; its card says it was not re-checked.
+- **Cisco trunk VLANs above 1023 are read.**
+- **Long VLAN lists are written as ranges.** The Verify row for a trunk whose VLANs changed, and the port and cable panels, listed every number one by one; they now read «1,10-12,20».
+- **«LAN networks» counts every address of a device.** A core switch with an address in several networks covered only the one of its main address, and the others read «no reachable SNMP switch».
 - **A Cisco trunk that allows every VLAN no longer adds 1,023 VLANs to the project.** The allowed list says what may cross a trunk, not which VLANs exist: a trunk configured without a list put all of them in the project, and the full PDF did not finish. A trunk now keeps only the VLANs the switch has (`vtpVlanState`); when the switch does not publish that list, an allowed list over 500 VLANs is not recorded. Projects that already hold the extra VLANs are not cleaned automatically.
 - **Cisco switches: the MAC table of every VLAN, not only VLAN 1.** A plain SNMP community answers for VLAN 1 only, so hosts in any other VLAN were invisible. The Sync and the crawl now ask VLAN by VLAN (`community@vlan`, or the `vlan-N` context with SNMPv3, which the switch must allow for the group). Only devices that publish the Cisco VLAN list are asked. VLANs that do not answer are returned as *not read* (`fdbVlansUnread`, in the server log; not yet shown in the app), and a switch that answers none costs a few seconds more. Tried on a Catalyst 9000v (IOS XE 17.15); the Cisco IOL and vIOS lab images do not answer per VLAN.
 - **Discover no longer proposes a documented device's second address as a new device, nor renames it to an IP.** Addresses the Sync had read on the device's ports are now part of how it is recognised, so a scan that could not read SNMP does not offer a duplicate. A read without a hostname no longer replaces a real name with the address, and the main address stays when it still answers among the rows folded into the same device.

@@ -1191,7 +1191,7 @@
       <!-- Il dossier di consegna (copertina in testa, storia modifiche in coda) è SEMPRE
            nel PDF: la casella è accesa e bloccata, e export.js lo rimette comunque nelle
            opzioni anche se qualcuno chiamasse exportPDF() senza. Tutto il resto parte
-           spento (PDF_EXPORT_DEFAULTS) e lo accende chi lo vuole. -->
+           acceso (PDF_EXPORT_DEFAULTS) e lo spegne chi non lo vuole. -->
       <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;padding:8px 10px;border:1px solid var(--panel-border);border-radius:6px">
         <input type="checkbox" id="pdfopt-dossier" checked disabled style="margin-top:3px">
         <span>
@@ -1204,23 +1204,23 @@
         <button class="toolbar-btn" style="padding:3px 8px;font-size:var(--fs-xs)" onclick="setPdfExportAll(false)" data-i18n="common.deselectAll">Deseleziona tutto</button>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px">
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-plan" onchange="syncPdfExportUi()"> <span data-i18n="pdf.plan">Planimetria (pagina 1)</span></label>
-        <label style="display:flex;align-items:center;gap:8px;padding-left:22px;opacity:.95"><input type="checkbox" id="pdfopt-bg"> <span data-i18n="pdf.bg">Include immagine di sfondo planimetria</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-overview"> <span data-i18n="pdf.overview">Dashboard (sintesi in testa)</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-inventory"> <span data-i18n="pdf.inventory">Inventario cavi</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-asbuilt"> <span data-i18n="pdf.asbuilt">Tracciato cablaggio (As-Built)</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-racks"> <span data-i18n="pdf.racks">Vista rack</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-ports"> <span data-i18n="pdf.ports">Assegnazione porte</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-vlans"> <span data-i18n="pdf.vlans">Sommario VLAN</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-topology"> <span data-i18n="pdf.topology">Topologia LLDP/CDP</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-vms"> <span data-i18n="pdf.vms">Macchine virtuali (per host)</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-pdu"> <span data-i18n="pdf.pdu">Alimentazione: PDU e prese</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-spare"> <span data-i18n="pdf.spare">Porte libere (capacità per rack)</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-assets"> <span data-i18n="pdf.assets">Registro asset (inventario dispositivi + note)</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-recovery"> <span data-i18n="pdf.recovery">Ripristinabilità (backup · identità · posizione)</span></label>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-wan"> <span data-i18n="pdf.wan">WAN: mappa delle sedi e ripristino dei collegamenti</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-plan" checked onchange="syncPdfExportUi()"> <span data-i18n="pdf.plan">Planimetria (pagina 1)</span></label>
+        <label style="display:flex;align-items:center;gap:8px;padding-left:22px;opacity:.95"><input type="checkbox" id="pdfopt-bg" checked> <span data-i18n="pdf.bg">Include immagine di sfondo planimetria</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-overview" checked> <span data-i18n="pdf.overview">Dashboard (sintesi in testa)</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-inventory" checked> <span data-i18n="pdf.inventory">Inventario cavi</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-asbuilt" checked> <span data-i18n="pdf.asbuilt">Tracciato cablaggio (As-Built)</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-racks" checked> <span data-i18n="pdf.racks">Vista rack</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-ports" checked> <span data-i18n="pdf.ports">Assegnazione porte</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-vlans" checked> <span data-i18n="pdf.vlans">Sommario VLAN</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-topology" checked> <span data-i18n="pdf.topology">Topologia LLDP/CDP</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-vms" checked> <span data-i18n="pdf.vms">Macchine virtuali (per host)</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-pdu" checked> <span data-i18n="pdf.pdu">Alimentazione: PDU e prese</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-spare" checked> <span data-i18n="pdf.spare">Porte libere (capacità per rack)</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-assets" checked> <span data-i18n="pdf.assets">Registro asset (inventario dispositivi + note)</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-recovery" checked> <span data-i18n="pdf.recovery">Ripristinabilità (backup · identità · posizione)</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-wan" checked> <span data-i18n="pdf.wan">WAN: mappa delle sedi e ripristino dei collegamenti</span></label>
       </div>
-      <div id="pdfopt-hint" data-i18n="impexp.pickSections" style="margin-top:12px;font-size:0.76rem;color:var(--text-muted)">Seleziona le sezioni che vuoi includere nel PDF.</div>
+      <div id="pdfopt-hint" data-i18n="impexp.pickSections" style="margin-top:12px;font-size:0.76rem;color:var(--text-muted)">Togli la spunta alle sezioni che non vuoi nel PDF.</div>
     </div>
     <div class="tool-modal-footer">
       <button class="toolbar-btn" onclick="closePdfExportOptions()" data-i18n="common.cancel">Annulla</button>

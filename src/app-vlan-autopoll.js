@@ -22,7 +22,7 @@ import { _invalidateLinkColor } from './app-link-color.js';   // le cache del co
 import { vlanPaletteColor } from '../lib/link-vlan-color.js';   // la tavolozza delle VLAN, la stessa dell'import DCIM
 import { authoritativeVlan } from '../lib/vlan-authority.js';   // chi ha TITOLO per dire la VLAN: unica definizione, condivisa col colore del cavo
 import { containerDeclarationFor } from '../lib/ipam-audit.js';   // che cosa salvare quando dichiari un contenitore: la regola sta con l'audit che la legge
-import { effLinkVlans, carriedVlans, parseVlanList } from '../lib/vlan-trunk.js';   // il motore PURO del trunk, per import invece che da window: un modulo importato o c'è o il bundle non parte, e sparisce il ripiego «se il motore non c'è rispondo io»
+import { effLinkVlans, carriedVlans, parseVlanList, vlanRanges } from '../lib/vlan-trunk.js';   // il motore PURO del trunk, per import invece che da window: un modulo importato o c'è o il bundle non parte, e sparisce il ripiego «se il motore non c'è rispondo io»
 import { _deviceAccessVlanPid } from './app-properties-node-devices.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { applyUiColors } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: modale «Membership VLAN» + popover Automazioni + modale VLAN voce via event delegation
@@ -1262,14 +1262,7 @@ export function _parseTrunkVlans(raw){
  * Es. [1,10,11,12,20,100,101] → "1,10-12,20,100-101"
  */
 export function _vlansToRangeStr(sorted){
-    if(!sorted||!sorted.length) return '';
-    const ranges=[];
-    let s=sorted[0], e=sorted[0];
-    for(let i=1;i<=sorted.length;i++){
-        if(i<sorted.length && sorted[i]===e+1){ e=sorted[i]; }
-        else{ ranges.push(s===e?`${s}`:`${s}-${e}`); if(i<sorted.length){s=sorted[i];e=sorted[i];} }
-    }
-    return ranges.join(',');
+    return vlanRanges(sorted);   // lib/vlan-trunk.js: una definizione sola
 }
 
 function updateUiColor(k,c){if(!store.state.uiColors)store.state.uiColors={};store.state.uiColors[k]=c;applyUiColors();markDirty();}

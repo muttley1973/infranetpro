@@ -214,8 +214,15 @@ class FusionScorer {
       if (evidence) evidences.push({ ...evidence, type, points });
     };
 
+    // Il ponte, MISURATO (BRIDGE-MIB): uno switch ha le sue porte di ponte, un router nessuna. `ipForwarding` 1 = instrada,
+    // 2 = no, 0 = non letto. Con questa misura non dicono piu' «router» l'indirizzo .1, la parola «ios» e l'ipotesi di un
+    // catalogo che non conosce il modello: sono indizi, questa e' una lettura.
+    const bridgePorts = parseInt(row?.bridgePorts, 10) || 0;
+    const forwarding = parseInt(row?.ipForwarding, 10) || 0;
+    const bridging = (bridgePorts >= 5 && forwarding === 2) || (bridgePorts >= 8 && forwarding === 1);
+
     // sysObjectID + OS fingerprint + OUI plugin → strong upstream signals
-    if (sysObjectInfo?.deviceType) {
+    if (sysObjectInfo?.deviceType && !(bridging && sysObjectInfo.infranet?.guessed && sysObjectInfo.deviceType === 'router')) {
       const conf = _safeIntMax(sysObjectInfo.confidence, 75, 98, 85);
       bump(sysObjectInfo.deviceType, conf, 'sysobject-plugin',
         { source: 'sysobject', label: [sysObjectInfo.vendor, sysObjectInfo.family].filter(Boolean).join(' / ') });
@@ -311,7 +318,7 @@ class FusionScorer {
     if (DOORCTRL_RE.test(fullText))   bump('doorctrl', 85, 'regex-doorctrl');
 
     if (routerWords && !switchWords)            bump('router', 80, 'word-router');
-    if (networkVendorGateway && !switchWords)    bump('router', 75, 'gateway-ip-vendor');
+    if (networkVendorGateway && !switchWords && !bridging) bump('router', 75, 'gateway-ip-vendor');
     if (ROUTER_VENDOR_RE.test(fullText))         bump('router', 82, 'regex-router-vendor');
     if (switchWords || (SWITCH_VENDOR_RE.test(fullText) && !notNetSwitch)) bump('switch', 78, 'regex-switch-vendor');
     if (SRX_FIREWALL_RE.test(fullText))          bump('firewall', 86, 'regex-srx-firewall');
@@ -326,7 +333,7 @@ class FusionScorer {
     // sysServices che misura solo L2 usciva ROUTER. Ora sta sotto la misura — con
     // una misura concorde la somma classifica lo stesso, senza misura il testo
     // classifica ancora ma a confidenza onesta. Vale per ogni OS-nel-testo.
-    if (/\bios\b/.test(fullText) && !/switch|catalyst/.test(fullText)) bump('router', 40, 'cisco-ios-text');
+    if (/\bios\b/.test(fullText) && !/switch|catalyst/.test(fullText) && !bridging) bump('router', 40, 'cisco-ios-text');
     if (HYPERVISOR_RE.test(fullText))           bump('hypervisor', 90, 'regex-hypervisor');
     if (SERVER_VIRT_RE.test(fullText))          bump('server', 90, 'regex-server-virt');
     if (BMC_RE.test(fullText))                  bump('server', 90, 'regex-bmc');
@@ -437,6 +444,11 @@ class FusionScorer {
     if (svc.l2 && svc.l3)                         { bump('switch', 35, 'sysservices-l2-l3'); bump('router', 25, 'sysservices-l2-l3'); }
     if (svc.l4 && svc.l7 && !svc.l2 && !svc.l3 && !/printer|officejet|laserjet|camera|nas|ups|pdu|ap|iot|keil/.test(fullText)) {
       bump('server', 30, 'sysservices-l4-l7');
+    }
+
+    // Fa da ponte su molte porte: e' uno switch, salvo che sia gia' detto firewall, access point o controller.
+    if (bridging && !score.firewall && !score.ap && !score.wlanctrl) {
+      bump('switch', forwarding === 2 ? 60 : 45, forwarding === 2 ? 'bridge-no-routing' : 'bridge-and-routing');
     }
 
     // PC fallback chain when no SNMP and no network-device evidence

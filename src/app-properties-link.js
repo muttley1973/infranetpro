@@ -4,6 +4,7 @@
 // cable-validate/cabling) via win.*; _wifiAssocHtml esposto da app-wifi; t dal
 // ponte. Gli handler del pannello sono data-act/data-change/data-blur (event
 // delegation, registrati sopra). Nessun cambio logica.
+import { vlanRanges } from '../lib/vlan-trunk.js';
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
@@ -287,6 +288,11 @@ export function _renderLinkProps(panel){
                 <div class="link-verify-msg"><i class="fas fa-triangle-exclamation" style="color:#cf222e"></i>
                     <span>${t('cable.miscabledMsg', { obs: escapeHTML(_misL.obs), decl: escapeHTML(_misL.decl) })}</span>
                 </div></div>` : '';
+        // VLAN non letta: il cavo non e' stato ricontrollato, e si dice perche' (stesso riquadro degli altri avvisi, senza rosso).
+        const unreadBanner = l.unreadVlan ? `<div class="link-verify-banner">
+                <div class="link-verify-msg"><i class="fas fa-circle-info"></i>
+                    <span>${t('cable.vlanUnread', { v: escapeHTML(l.unreadVlan) })}</span>
+                </div></div>` : '';
         // Conflitto di porta: una porta fisica (non passante) con >=2 cavi — il segnale
         // a MONTE del miscablaggio, strutturale, visibile senza alcuna Verifica.
         const _ptPass = new Set((store.state.nodes || []).filter(n => n && TYPES[n.type] && TYPES[n.type].passThrough).map(n => n.id));
@@ -355,7 +361,7 @@ export function _renderLinkProps(panel){
               ${hasManualLbl?`<div style="font-size:var(--fs-2xs);color:var(--text-muted);margin-top:3px"><i class="fas fa-arrow-right-arrow-left" style="font-size:var(--fs-2xs);margin-right:3px"></i>${escapeHTML(autoLbl)}</div>`:''}
             </div>
             ${verifyBanner}
-            ${autoEditBar}${miscabledBanner}${portConflictBanner}
+            ${autoEditBar}${miscabledBanner}${portConflictBanner}${unreadBanner}
 
             <details class="props-collapsible props-primary" ${_propsSectionIsOpen('link-vlan')?'open':''} data-toggle="props-section" data-section="link-vlan" style="margin-top:14px">
               <summary class="props-collapsible-head"><span><i class="fas fa-network-wired"></i> VLAN</span>${_vlanPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
@@ -392,9 +398,9 @@ export function _renderLinkProps(panel){
               </label>
               ${_vlanPills(tk.vlans)}
               ${tk.derived ? `
-              <div class="trunk-derived"><i class="fas fa-wand-magic-sparkles"></i> ${t('cable.trunkAuto')}: <b>${escapeHTML(tk.vlans.join(', '))}</b></div>
+              <div class="trunk-derived"><i class="fas fa-wand-magic-sparkles"></i> ${t('cable.trunkAuto')}: <b>${escapeHTML(vlanRanges(tk.vlans))}</b></div>
               <div style="font-size:var(--fs-2xs);color:var(--text-muted);margin:4px 0 6px">${t('cable.trunkAutoNote')}</div>
-              <input type="text" value="" placeholder="${escapeHTML(tk.vlans.join(','))}"
+              <input type="text" value="" placeholder="${escapeHTML(vlanRanges(tk.vlans))}"
                 style="width:100%" ${lockAttr}
                 data-change="link-trunk-vlans" data-lid="${escapeHTML(l.id)}"
                 data-blur="link-trunk-vlans">` : `

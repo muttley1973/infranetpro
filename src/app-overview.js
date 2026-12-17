@@ -110,6 +110,23 @@ function _overviewDelta(pid, o, syncAt) {
     return delta;
 }
 
+// Per ogni gruppo, il lato messo peggio se ha membri senza link (lib/lag-audit.js).
+function _lagDown(st) {
+    const by = {};
+    for (const [pid, p] of Object.entries((st && st.ports) || {})) {
+        const g = String((p && p.lagGroup) || '').trim();
+        const n = g ? getNodeByPortId(pid) : null;
+        if (!n || n.id == null) continue;
+        (by[g] ??= []).push({ nodeId: n.id, name: p.ifName || pid, operUp: p.operUp, adminDown: p.adminDown });
+    }
+    const out = {};
+    for (const g of Object.keys(by)) {
+        const d = typeof lagDownMembers === 'function' ? lagDownMembers(by[g]) : null;
+        if (d) out[g] = d;
+    }
+    return out;
+}
+
 // ── Modello per la lib ───────────────────────────────────────────────────────
 // I CAPI di un gruppo LAG sono i nodi che possiedono una porta in quel gruppo, e
 // quello e' l'unico posto in cui sono un FATTO: la chiave del gruppo e' una targa,
@@ -358,7 +375,7 @@ function _buildModel() {
         vlanIdsInUse, vlanNames: st.vlanNames || {}, measuredVlanNames,
         spare: buildSpareReport(spareDevices), sfpTotal, rackFill, networks, ipamAudit,
         caps, fleet: computeFleetCapabilities(caps.map((x) => x.caps)), liveHealth,
-        topoCache: st.topoCache || {}, lagGroups: st.lagGroups || {}, lagMembers: _lagMembers(st),
+        topoCache: st.topoCache || {}, lagGroups: st.lagGroups || {}, lagMembers: _lagMembers(st), lagDown: _lagDown(st),
         lastSyncAt: st.lastSnmpSyncAt || 0, lastSyncResult: st.lastSnmpSyncResult || {},
         lastVerify: st.lastVerify || null,   // Fase 2: l'ultima Verifica come stato (riga «Vero»)
         // B3: le righe-categoria navigabili della «Vero» escono dal report VIVO, ma
@@ -619,6 +636,7 @@ function _tileStatus(r) {
         case 'neighbors':    return { w: t('ov.neighborsFrom', { n: e.fromDevices || 0 }), tone: 'info' };
         case 'lags':         return r.prov === 'none'
             ? { w: t('ov.st.none'), tone: 'none' }
+            : e.crippled ? { w: t('ov.lagDown', { n: e.crippled }), tone: 'warn' }
             : { w: t('ov.lagSplit', { m: e.measured, d: e.derived, u: e.declared || 0 }), tone: 'info' };
         case 'verify': {
             // ⚠️ Una Verifica MAI girata porta `unread` («non risulta»), non `none`: il motore le
@@ -936,7 +954,8 @@ function _itemLi(it) {
         ? t('ov.hl.m.' + it.metric, { v: it.metric === 'date' ? _fmtDate(it.value)
                                        : it.metric === 'speedClass' ? _speedTxt(it.value)
                                        : (it.value != null ? it.value : ''), l: it.label || '' }).replace(/\s+/g, ' ').trim()
-        : (it.addr || (it.meta != null ? String(it.meta) : ''));
+        : (it.addr || (it.meta != null ? String(it.meta) : ''))
+          + (it.down ? ` · ${t(it.down.down.length === 1 ? 'lag.warnDownOne' : 'lag.warnDown', { d: it.down.down.length, t: it.down.total, list: it.down.down.join(', ') })}` : '');
     if (metaTxt || it.of != null) {
         const m = _el('span', 'ov-meta');
         if (metaTxt) m.appendChild(_el('span', null, metaTxt));

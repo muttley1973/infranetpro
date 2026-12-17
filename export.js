@@ -29,26 +29,26 @@ const PDF_DOSSIER = {
     includeChangelog: true,
 };
 
-// Le SEZIONI invece partono tutte spente: chi apre il dialogo sceglie cosa aggiungere
-// alla cornice (il vecchio «Dossier di consegna» era il preset «tutte accese»: ora è
-// «Seleziona tutto»). Nessuna preferenza persistita le riaccende: a ogni apertura il
-// dialogo riparte da qui.
+// Le SEZIONI partono tutte ACCESE (17/12): chi esporta senza toccare niente ha il
+// documento intero, e toglie la spunta a ciò che non vuole. Con tutte spente usciva la
+// sola copertina, e sembrava che il PDF non funzionasse. Nessuna preferenza persistita:
+// a ogni apertura il dialogo riparte da qui.
 const PDF_EXPORT_DEFAULTS = {
-    includePlanimetria: false,
-    includeBackground:  false,
-    includeOverview:    false,  // Panoramica: la sintesi esecutiva in testa al dossier
-    includeInventory:   false,
-    includeAsBuilt:     false,
-    includeRacks:       false,
-    includePorts:       false,
-    includeVlans:       false,
-    includeTopology:    false,
-    includeVms:         false,  // capitolo "Macchine virtuali": catalogo delle VM per host
-    includePdu:         false,  // capitolo "Alimentazione": riepilogo PDU + dettaglio prese
-    includeSpare:       false,
-    includeAssets:      false,  // registro asset per-device (NIS2/ISO): server-side da nodeToDevice
-    includeRecovery:    false,  // sezione Ripristinabilità (DR): backup pointer + serial/firmware + posizione
-    includeWan:         false,  // capitolo "WAN": mappa inter-sede + schede per rifare linee e collegamenti
+    includePlanimetria: true,
+    includeBackground:  true,
+    includeOverview:    true,   // Panoramica: la sintesi esecutiva in testa al dossier
+    includeInventory:   true,
+    includeAsBuilt:     true,
+    includeRacks:       true,
+    includePorts:       true,
+    includeVlans:       true,
+    includeTopology:    true,
+    includeVms:         true,   // capitolo "Macchine virtuali": catalogo delle VM per host
+    includePdu:         true,   // capitolo "Alimentazione": riepilogo PDU + dettaglio prese
+    includeSpare:       true,
+    includeAssets:      true,   // registro asset per-device (NIS2/ISO): server-side da nodeToDevice
+    includeRecovery:    true,   // sezione Ripristinabilità (DR): backup pointer + serial/firmware + posizione
+    includeWan:         true,   // capitolo "WAN": mappa inter-sede + schede per rifare linee e collegamenti
 };
 
 // 🔒 Il file che si scarica passa SEMPRE dalla redazione delle credenziali

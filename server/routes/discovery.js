@@ -8,7 +8,7 @@ const dns = require('dns').promises;
 const os  = require('os');
 const auth = require('../../auth');
 const { DRIVERS } = require('../drivers');
-const { buildNeighborCandidates, buildPortIndex, buildMacIndex, buildPortMacIndex, buildFdbCandidates, buildArpCandidates, buildNdCandidates, locateMacsOnEdge } = require('../../lib/correlate');
+const { buildNeighborCandidates, buildPortIndex, buildMacIndex, buildPortMacIndex, buildFdbCandidates, buildArpCandidates, buildNdCandidates, locateMacsOnEdge, arpMacByIp } = require('../../lib/correlate');
 const { expandSubnet, _execFileAsync, _pingHost, _pingHostRetry, _stealthDelayMs, _normMac, _parseArpTable, _readArpMap, _demoteStaleArpDup, _readLocalInterfaceMap, _readLocalCidrs, _extractTitle, _httpProbe, _tcpProbe, PRESENCE_TCP_PORTS, _deepScanHost, _parseNetbiosOutput, _netbiosProbe, _parseNetViewOutput, _smbSharesProbe, _deepIdentityScanHost, _mdnsSsdpSweep, _shuffled, resetToolWarnings, toolWarnings } = require('../netscan');
 const { _cleanHostname, _penFromObjectId, _vendorByObjectId, _decodeSysServices, _classifyDiscoveredDevice, _buildDiscoveryMeta, _decorateDiscoveryRow } = require('../classify');
 const { OuiEngine } = require('../../engine');
@@ -603,6 +603,8 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
                   row.descr = sn.descr || row.descr;
                   row.objectId = sn.objectId || row.objectId;
                   row.sysServices = parseInt(sn.sysServices || 0, 10) || 0;
+                  row.ipForwarding = sn.ipForwarding || 0;
+                  row.bridgePorts = sn.bridgePorts || 0;
                   if (sn.model) row.snmpModel = String(sn.model).trim();   // ENTITY-MIB modello esatto
                   if (sn.functions) row.functions = sn.functions;          // MIB standard di funzione (stampa, UPS)
                   row.snmpDriver = sn.driverUsed || row.snmpDriver;
@@ -1058,6 +1060,15 @@ router.post('/api/discover/topology', auth.requireAdmin, async (req, res) => {
     for (const device of arpOut.rows) results.push(device);
     console.log(`  [CRAWL] ARP-SNMP: ${total} candidati off-segment in ${scanCidr}${truncated ? ` (mostrati i primi ${CAP})` : ''} · ${arpOut.answered} hanno risposto SNMP`);
     if (truncated) send({ type: 'warn', message: `ARP: ${total} host visti, mostrati i primi ${CAP}` });
+  }
+
+  // Chi ha risposto da dietro un router non ha il MAC: lo ha l'ARP di quel router.
+  // Il browser ha le sue righe (quelle trovate col ping non passano di qui): gli si mandano le coppie.
+  if (arpTables.length && !aborted) {
+    const macs = arpMacByIp(arpTables);
+    for (const r of results) { if (r && !r.mac && macs[r.ip]) { r.mac = macs[r.ip]; r.macFrom = 'arp'; } }
+    const inScope = Object.fromEntries(Object.entries(macs).filter(([ip]) => !scanSet || scanSet.has(ip)));
+    if (Object.keys(inScope).length) send({ type: 'arpmac', macs: inScope });
   }
 
   // --- ND-SNMP: arricchisci i device col loro IPv6 (ipNetToPhysicalTable) --------

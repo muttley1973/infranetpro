@@ -178,3 +178,19 @@ test('D2: produttore e consumatore devono usare la stessa lista (altrimenti due 
   }).networks[0];
   assert.equal(giusto.observed, true, 'stesse chiavi da entrambi i lati → il join funziona');
 });
+
+test('un apparato con piu\' indirizzi copre tutte le sue reti, non solo la principale', () => {
+  // Misurato sul lab il 17/12/2026: il core aveva un indirizzo in 10.10.10 e 10.10.20, e la sezione diceva
+  // «nessuno switch SNMP raggiungibile» per tutte e due.
+  const { networks } = deriveProjectNetworks({ nodes: [
+    { id: 'core', type: 'switch', ip: '10.99.0.2', snmpStatus: 'ok', integration: { driver: 'snmp-v2c', host: '10.99.0.2' },
+      ownIps: ['10.99.0.2', '10.10.10.1', '10.10.20.1'], ownIpsDeclared: ['10.10.30.1', 'fe80::1', '10.10.20.1'] },
+  ] });
+  const per = Object.fromEntries(networks.map((n) => [n.net, n]));
+  assert.deepEqual(Object.keys(per).sort(), ['10.10.10', '10.10.20', '10.10.30', '10.99.0'], 'l\'IPv6 non fa una riga');
+  for (const net of Object.keys(per)) {
+    assert.equal(per[net].status, 'covered', net);
+    assert.equal(per[net].deviceCount, 1, net + ': lo stesso apparato conta una volta');
+  }
+  assert.equal(per['10.10.20'].snmpSources[0].ip, '10.10.20.1', 'la riga dice l\'indirizzo che l\'apparato ha in quella rete');
+});
