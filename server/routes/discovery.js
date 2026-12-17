@@ -595,6 +595,10 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
                   // Matricola del chassis: chiave AUTOREVOLE per fondere le NIC di
                   // uno stesso apparato fisico (host-merge). Vuota se non esposta.
                   if (sn.serialNumber) row.serialNumber = String(sn.serialNumber).trim();
+                  // Motore SNMPv3 (anche senza credenziali) + nome dichiarato dall'apparato:
+                  // host-merge ci riconosce lo stesso agente su piu' indirizzi.
+                  if (sn.engine) Object.assign(row, sn.engine);
+                  if (sn.hostname) row.sysName = _cleanHostname(sn.hostname) || '';
                   // IP PROPRI del device (own-ip, host-merge): fondono anche una NIC
                   // rimasta MUTA allo scan (golden A1). Walk leggero, solo sui responder
                   // e non in FURTIVA (footprint SNMP minimo). >1 IP = puo' fondere; <=1

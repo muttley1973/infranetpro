@@ -184,9 +184,28 @@ function _discExistingIndexes(){
     return _discIdxCache;
 }
 
+// Quelli letti (`ownIps`) e quelli che ha dichiarato la persona (`ownIpsDeclared`).
+function _discRememberedAddresses(n){
+    return [...(Array.isArray(n?.ownIps) ? n.ownIps : []), ...(Array.isArray(n?.ownIpsDeclared) ? n.ownIpsDeclared : [])];
+}
+
+// Gli indirizzi ricordati sul nodo, oltre al principale. Un indirizzo che due nodi dicono loro non identifica
+// nessuno dei due: resta segnato `null` e non si usa.
+function _discIndexOwnAddresses(idx, n){
+    for(const a of _discRememberedAddresses(n)){
+        const k = _discNorm(a);
+        if(!k) continue;
+        const held = idx.byOwnIp.get(k);
+        if(held === undefined) idx.byOwnIp.set(k, n);
+        else if(held !== n) idx.byOwnIp.set(k, null);
+    }
+    if(n.snmpEngine?.id) idx.engines.add(n);
+}
+
 export function _discBuildExistingIndexes(){
-    const idx = { byMac:new Map(), byIp:new Map(), byHost:new Map() };
+    const idx = { byMac:new Map(), byIp:new Map(), byHost:new Map(), byOwnIp:new Map(), engines:new Set() };
     (store.state.nodes || []).forEach(n => {
+        _discIndexOwnAddresses(idx, n);
         const mac = _discNodeMac(n);
         const ip = _discNorm(n.ip || n.integration?.host);
         const hosts = [
@@ -225,6 +244,7 @@ export function _discIndexNode(idx, n){
     if(mac) idx.byMac.set(mac, n);
     if(ip) idx.byIp.set(ip, n);
     hosts.forEach(h => idx.byHost.set(h, n));
+    _discIndexOwnAddresses(idx, n);
     // Indicizza anche i MAC delle interfacce del nodo (coerente con _discBuildExistingIndexes)
     const _pfx = String(n.id || '') + '-';
     for(const pid in (store.state.ports || {})){
@@ -294,6 +314,64 @@ export function _discMacIsNextHop(rawMac, idx){
            (idx.gatewayMacs instanceof Set && idx.gatewayMacs.has(m));
 }
 
+// Due cose che la riga e il nodo dicono di se' e non possono essere dello stesso apparato.
+function _discContradicts(node, row){
+    const differ = (a, b) => { const x = _discNorm(a), y = _discNorm(b); return !!x && !!y && x !== y; };
+    return differ(node.serialNumber, row?.serialNumber) || differ(node.snmpEngine?.id, row?.engineId);
+}
+
+function _discFindByOwnAddress(row, mac, idx){
+    if(typeof rowAddresses !== 'function') return null;
+    const hits = new Set();
+    for(const a of rowAddresses(row)){
+        const held = idx.byOwnIp?.get(a);
+        if(held === null) return null;                    // lo dicono in due: nessuno dei due
+        if(held) hits.add(held);
+        if(idx.byIp.has(a)) hits.add(idx.byIp.get(a));    // il principale di un nodo e' fra quelli che la riga dice suoi
+    }
+    if(hits.size !== 1) return null;
+    const node = [...hits][0];
+    if(_discContradicts(node, row)) return null;
+    // Un indirizzo passato di mano: la riga non ha letto niente di se' e il suo MAC non e' del nodo.
+    // Quello che ha dichiarato la persona vale comunque.
+    const macs = _discNodeMacs(node);
+    const declared = (node.ownIpsDeclared || []).some(a => _discNorm(a) === _discNorm(row?.ip));
+    if(!declared && !row?.snmpReachable && mac && macs.size > 0 && !macs.has(mac)) return null;
+    return { node, matchedBy:'own-ip' };
+}
+
+function _discFindByEngine(row, idx){
+    if(typeof sameEngineLater !== 'function' || !row?.engineId) return null;
+    const now = Math.round(Date.now() / 1000);
+    const hits = [...(idx.engines || [])].filter(n => sameEngineLater(n.snmpEngine, row, now));
+    if(hits.length !== 1 || _discContradicts(hits[0], row)) return null;
+    return { node:hits[0], matchedBy:'engine-id' };
+}
+
+// Che cosa resta sul nodo dopo l'import: tutti i suoi indirizzi e il motore SNMP letto. Un elenco letto
+// dall'apparato SOSTITUISCE il ricordo (un indirizzo tolto se ne va); senza elenco si puo' solo aggiungere.
+export function _discRememberAddresses(node, row, matchedBy=''){
+    if(!node || !row || row._apart || typeof rowAddresses !== 'function') return;
+    const byHand = (row._foldedRows || []).filter(r => r._manual);
+    if(byHand.length){
+        const declared = new Set([...(node.ownIpsDeclared || []), ...rowAddresses({ ip:row.ip }), ...byHand.flatMap(r => rowAddresses(r))]);
+        node.ownIpsDeclared = [...declared].slice(0, 64);
+    }
+    const seen = rowAddresses(row);
+    const before = Array.isArray(node.ownIps) ? node.ownIps : [];
+    const table = rowHasAddressTable(row);
+    let next = null;
+    if(table) next = seen;
+    else if(matchedBy === 'engine-id') next = [...new Set([...before, _discNorm(node.ip), ...seen])].filter(Boolean);
+    else if(seen.length > 1) next = [...new Set([...before, ...seen])];
+    if(next){
+        if(next.length > 1) node.ownIps = next.slice(0, 64);
+        else delete node.ownIps;
+    }
+    if(row.engineId) node.snmpEngine = { id:String(row.engineId), boots:Number(row.engineBoots) || 0,
+        bootAt:Number(row.engineBootAt) || 0, seenAt:Math.round(Date.now() / 1000), name:String(row.sysName || '') };
+}
+
 export function _discFindExistingDevice(row, idx = _discExistingIndexes()){
     const rawMac = normalizeMacAddress(row?.mac || '');
     const ip = _discNorm(row?.ip);
@@ -349,6 +427,12 @@ export function _discFindExistingDevice(row, idx = _discExistingIndexes()){
         return { node, matchedBy:'ip' };
     }
 
+    // Un apparato con piu' indirizzi (un core con un gateway per VLAN) si ripresenta da uno diverso dal
+    // principale: lo riconoscono gli indirizzi che ha dichiarato suoi, poi il motore SNMP.
+    // Una riga che la persona ha appena DIVISO non si ricongiunge da sola per questa strada.
+    const _remembered = row?._apart ? null : (_discFindByOwnAddress(row, mac, idx) || _discFindByEngine(row, idx));
+    if(_remembered) return _remembered;
+
     // Nessun nodo: per nome o per IP puo' essere una VM (con la stessa clausola dei nodi: il MAC non la smentisce).
     const _vmHit = _vmIdx ? findVmForRow(_vmIdx, _vmRow) : null;
     if(_vmHit) return _asVm(_vmHit);
@@ -388,9 +472,17 @@ export function _discTouchNodeIdentity(node, row, _matchedBy='', idx=null){
     const seenMac = normalizeMacAddress(row?.mac || '');
     const oldIp = String(node.ip || node.integration?.host || '').trim();
 
+    // Visto da un ALTRO dei suoi indirizzi: l'apparato non si e' spostato, il principale resta quello che c'e'.
+    let otherAddress = false;
+    if(oldIp && seenIp && oldIp !== seenIp){
+        const mine = new Set(typeof rowHasAddressTable === 'function' && rowHasAddressTable(row)
+            ? [...rowAddresses(row), ...(node.ownIpsDeclared || [])] : _discRememberedAddresses(node));
+        otherAddress = _matchedBy === 'engine-id' || (mine.has(_discNorm(oldIp)) && mine.has(_discNorm(seenIp)));
+    }
+
     node.firstSeen = node.firstSeen || now;
     node.lastSeen = now;
-    node.currentIp = seenIp || node.currentIp || oldIp || '';
+    node.currentIp = otherAddress ? oldIp : (seenIp || node.currentIp || oldIp || '');
     // NIENTE `lastDiscoveryMatch`: era una briciola di diagnostica che si rileggeva
     // solo da se' stessa, persistita su ogni nodo scoperto. Il «da dove viene questa
     // identita'» che l'interfaccia mostra davvero e' `identitySource`.
@@ -414,20 +506,21 @@ export function _discTouchNodeIdentity(node, row, _matchedBy='', idx=null){
         rec.count = (rec.count || 0) + 1;
         if(node.ipHistory.length > 20) node.ipHistory.splice(0, node.ipHistory.length - 20);
 
-        if(oldIp && oldIp !== seenIp && !node.previousIps?.includes(oldIp)){
+        if(!otherAddress && oldIp && oldIp !== seenIp && !node.previousIps?.includes(oldIp)){
             node.previousIps = Array.isArray(node.previousIps) ? node.previousIps : [];
             node.previousIps.push(oldIp);
             if(node.previousIps.length > 20) node.previousIps.splice(0, node.previousIps.length - 20);
         }
 
         // IP principale: aggiorna solo se non impostato manualmente dall'utente.
-        if(!node.ipManual) node.ip = seenIp;
+        if(!node.ipManual && !otherAddress) node.ip = seenIp;
         if(!node.integration) node.integration = {};
         const ih = String(node.integration.host || '').trim();
         // Host SNMP override: aggiorna solo se non impostato manualmente e se era auto.
-        if(!node.integration.hostManual && (!ih || ih === oldIp || _isIpv4Address(ih)))
+        if(!otherAddress && !node.integration.hostManual && (!ih || ih === oldIp || _isIpv4Address(ih)))
             node.integration.host = seenIp;
     }
+    return otherAddress;
 }
 
 export function _discIdentitySource(row){
@@ -675,7 +768,7 @@ expose({
     _discVendorFromMac, _discRememberVendor, _discRememberClassHint, _discInvalidateExistingIndexes,
     _discBuildExistingIndexes, _discIndexNode, _discFindExistingDevice, _discFindVm, _discGatewayMacs,
     _discAttachMergeGuards, _discMacIsNextHop,
-    _discMarkIpMacConflict, _discTouchNodeIdentity, _discIdentitySource,
+    _discMarkIpMacConflict, _discTouchNodeIdentity, _discRememberAddresses, _discIdentitySource,
     _discIdentityLabel, _discSanitizeDeviceClass, _discConfidenceScore,
     _discHasStrongIdentity, _discCanAutoRetype, _loadDeepScanPref,
     _guessType,

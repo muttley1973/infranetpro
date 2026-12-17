@@ -1,4 +1,5 @@
 import { win, expose } from './_bridge.js';
+import { showConfirm } from './app-core.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, uid, normalizeMacAddress } from './app-util.js';
 import { recognizeModel } from './app-device-types.js';   // riconoscimento modello a scansione (proposta)
@@ -11,7 +12,7 @@ import { TYPES, typeName, typeShort } from './app-types.js';   // ritiro ponte f
 import { nodeLabelParts } from '../lib/node-label.js';   // etichetta leggibile quando il nome sarebbe l'IP (che ha già la sua colonna)
 import { focusNode, switchRack } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { _isLeafEndpoint, _autoLinkEndpoint, _recordDiscoveryObservation, _persistObservations } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
-import { _discIndexNode, _discVendorFromMac, _discRememberVendor, _discIdentitySource, _discIdentityServices, _discFindExistingDevice, _discBuildExistingIndexes, _discTouchNodeIdentity, _discMacIsNextHop, _loadDeepScanPref, _saveDeepScanPref, _discSanitizeDeviceClass, _discRememberClassHint, _discHasStrongIdentity, _discCanAutoRetype, _discInvalidateExistingIndexes, _discMarkIpMacConflict, _discConfidenceScore } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { _discIndexNode, _discVendorFromMac, _discRememberVendor, _discIdentitySource, _discIdentityServices, _discFindExistingDevice, _discBuildExistingIndexes, _discTouchNodeIdentity, _discRememberAddresses, _discMacIsNextHop, _loadDeepScanPref, _saveDeepScanPref, _discSanitizeDeviceClass, _discRememberClassHint, _discHasStrongIdentity, _discCanAutoRetype, _discInvalidateExistingIndexes, _discMarkIpMacConflict, _discConfidenceScore } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _findFreeU } from './app-topology-crawl.js';   // ritiro ponte: funzioni getter/label/props/disc (ex win.*)
 import { registerChangeActions, registerClickActions, registerInputActions } from './app-delegation.js';   // ASSE B: checkbox "seleziona tutti" Scopri via data-change; bottone "Nuova ricerca" via data-act; il campo delle reti via data-input
 import { splitScanTargets, hasScanTarget, toggleScanTarget } from '../lib/scan-ranges.js';   // la lista di intervalli: la STESSA lettura che il server usa per il piano
@@ -324,6 +325,7 @@ function _discShowSetupPhase(){
     document.getElementById('disc-scan-btn').style.display='';
     const nb=document.getElementById('disc-new-search'); if(nb) nb.style.display='none';
     const ib=document.getElementById('disc-import-btn'); if(ib) ib.style.display='none';
+    const mb=document.getElementById('disc-merge-btn'); if(mb) mb.style.display='none';
 }
 function _discShowResultsPhase(){
     const ov = document.getElementById('disc-overlay');
@@ -884,11 +886,54 @@ function _discCaptureUiState(){
     });
 }
 
+// «Sono lo stesso apparato»: le righe spuntate diventano una. Per i casi che nessuna lettura puo' decidere
+// (un apparato senza matricola ne' SNMP su piu' indirizzi). Si divide col solito segno «+N NIC».
+function _discCheckedRows(){
+    return [...document.querySelectorAll('.disc-chk:checked')]
+        .map(c => store._discResults[parseInt(c.dataset.idx, 10)]).filter(Boolean);
+}
+// Chi resta: la riga di un apparato gia' documentato, poi una che risponde SNMP, poi la prima.
+function _discMergePrimary(rows){
+    return rows.find(d => _discFindExistingDevice(d).node) || rows.find(d => d.snmpReachable) || rows[0];
+}
+export function _discMergeRows(rows, primary){
+    const others = rows.filter(d => d !== primary);
+    if(!primary || !others.length) return;
+    const own = Array.isArray(primary._foldedRows) ? primary._foldedRows : [];
+    const added = [];
+    for(const d of others){
+        added.push(d, ...(Array.isArray(d._foldedRows) ? d._foldedRows : []));
+        delete d._foldedRows; delete d._mergeKey;
+    }
+    for(const r of added){ r._manual = true; delete r._apart; }
+    delete primary._apart;
+    primary._foldedRows = [...own, ...added];
+    primary._mergeKey = 'manual';
+    store._discResults = store._discResults.filter(d => !others.includes(d));
+    const key = _discKey(primary);
+    if(key) store._discSelMap[key] = true;
+}
+function _discAskMerge(){
+    const rows = _discCheckedRows();
+    if(rows.length < 2 || store._discRunning || store._discImporting) return;
+    const primary = _discMergePrimary(rows);
+    const list = rows.map(d => d.ip).join(', ');
+    let msg = _dt('disc.merge.ask','Questi {n} indirizzi sono un solo apparato? {ips}. Resta una riga sola ({primary}).',
+        { n: rows.length, ips: list, primary: primary.ip });
+    const serials = new Set(rows.map(d => String(d.serialNumber || '').trim().toLowerCase()).filter(Boolean));
+    if(serials.size > 1) msg += ' ' + _dt('disc.merge.serials','Attenzione: hanno matricole diverse.');
+    const nodes = new Set(rows.map(d => _discFindExistingDevice(d).node).filter(Boolean));
+    if(nodes.size > 1) msg += ' ' + _dt('disc.merge.twoNodes','Attenzione: nel progetto sono già {n} apparati diversi; si aggiorna solo uno, gli altri restano come sono.', { n: nodes.size });
+    showConfirm(msg, () => { _discMergeRows(rows, primary); _discRenderTable(); });
+}
+
 function _discUpdateImportBtn(){
     const ibtn = document.getElementById('disc-import-btn');
     if(!ibtn) return;
     const selected = document.querySelectorAll('.disc-chk:checked').length;
     ibtn.disabled = selected===0 || store._discRunning || store._discImporting;
+    const mbtn = document.getElementById('disc-merge-btn');
+    if(mbtn) mbtn.style.display = (selected >= 2 && !store._discRunning && !store._discImporting) ? '' : 'none';
 }
 
 function _discOnRowToggle(chk){
@@ -1214,6 +1259,7 @@ function _discFoldKeyLabel(k){
         case 'serial':    return _dt('disc.foldKey.serial','matricola');
         case 'engine-id': return _dt('disc.foldKey.engine','SNMP engine-ID');
         case 'mdns-uuid': return _dt('disc.foldKey.mdns','UUID mDNS');
+        case 'manual':    return _dt('disc.foldKey.manual','scelto da te');
         default:          return k || '';
     }
 }
@@ -1233,6 +1279,9 @@ function _discFoldSplit(el){
     const folded = d && Array.isArray(d._foldedRows) ? d._foldedRows.slice() : null;
     if(!folded || !folded.length) return;
     delete d._foldedRows; delete d._mergeKey;
+    // Divise a mano: l'import non le ricongiunge per indirizzi ricordati o motore.
+    d._apart = true;
+    for(const r of folded){ r._apart = true; delete r._manual; }
     store._discResults.splice(idx + 1, 0, ...folded);
     _discRenderTable();
 }
@@ -1476,6 +1525,8 @@ async function _runCrawlPhase(seeds, driver, community, timeout, scanCidr){
     const targetMacs = [];
     for(const d of (store._discResults || [])){
         if(d && d.ip) knownIps.add(String(d.ip).trim());
+        // anche quelli fusi in lei o letti dalla sua tabella IP: sono lo stesso apparato
+        if(d && typeof rowAddresses === 'function') for(const a of rowAddresses(d)) knownIps.add(a);
         const m = String((d && d.mac) || '').trim().toLowerCase();
         if(m) targetMacs.push(m);
     }
@@ -1691,7 +1742,8 @@ async function importDiscovered(){
                     (!typePinned && _discCanAutoRetype(foundExisting.type, d.type))
                 );
 
-                _discTouchNodeIdentity(foundExisting, d, match.matchedBy, existingIdx);
+                const otherAddress = _discTouchNodeIdentity(foundExisting, d, match.matchedBy, existingIdx);
+                _discRememberAddresses(foundExisting, d, match.matchedBy);
                 foundExisting.vendorHint = d.vendorHint || _discVendorFromMac(d.mac) || foundExisting.vendorHint || '';
                 foundExisting.identitySource = _discIdentitySource(d);
                 const _svc = _discIdentityServices(d);   // dice quello che si è visto ORA: se non c'è niente, la voce se ne va
@@ -1773,7 +1825,7 @@ async function importDiscovered(){
                         autoName === String(TYPES[foundExisting.type]?.name || '').trim().toLowerCase()
                     )
                 ){
-                    foundExisting.name = d.hostname || d.ip || foundExisting.name;
+                    foundExisting.name = d.hostname || (otherAddress ? '' : d.ip) || foundExisting.name;
                 }
                 if(!foundExisting.integration) foundExisting.integration = {};
                 const hasDriverChoice = Object.prototype.hasOwnProperty.call(foundExisting.integration,'driver');
@@ -1848,11 +1900,12 @@ async function importDiscovered(){
                     sourceSlug: d._modelMatch.sourceSlug || null, source: d._modelMatch.source || '',
                     catalogVersion: d._modelMatch.catalogVersion || null };
             }
-            // NB: le NIC fuse (d._foldedRows) NON diventano un campo parallelo sul nodo.
-            // L'apparato le dichiara da se' come interfacce (ifTable/ipAddrTable): al primo
-            // Sync ogni NIC torna come PORTA col suo IP, agganciata per ifIndex (app-snmp.js).
-            // Un modello solo, la porta CORRETTA — niente doppioni ne' porte indovinate.
+            // NB: le NIC fuse (d._foldedRows) NON diventano porte: l'apparato le dichiara da se'
+            // (ifTable/ipAddrTable) e al primo Sync ogni NIC torna come PORTA col suo IP, agganciata
+            // per ifIndex (app-snmp.js). Sul nodo restano solo gli INDIRIZZI (`ownIps`), per
+            // riconoscerlo alla prossima scansione da uno qualunque di essi.
             _discTouchNodeIdentity(n, d, match.matchedBy || 'new', existingIdx);
+            _discRememberAddresses(n, d);
             if(match.conflict?.existing){
                 n.discoveryConflicts = [{
                     type:'ip-mac',
@@ -1929,7 +1982,7 @@ expose({
     openDiscovery, closeDiscovery, _closeDiscoveryOverlayClick, runDiscovery,
     importDiscovered,
     _discExistingNode, _discDocumentedDriver, _discRenderTable, _discCrawlRow, _discArpRow, _discVendorLabel,
-    _discApplyEdges, _discDisplayName,
+    _discApplyEdges, _discDisplayName, _discMergeRows,
 });
 
 // ASSE B — superficie DINAMICA tabella Scopri (righe rese da _discRenderTable):
@@ -1982,6 +2035,7 @@ registerClickActions({
     'disc-run':       () => runDiscovery(),
     'disc-import':    () => importDiscovered(),
     'disc-fold-split':(el) => _discFoldSplit(el),
+    'disc-merge':     () => _discAskMerge(),
     // «Usa la loro community»: la propone un dato che il progetto ha gia'; si usa SOLO con questo clic, e il valore va nel campo mascherato
     // della rete (mai in un attributo o in un testo).
     'disc-comm-use': (el) => {

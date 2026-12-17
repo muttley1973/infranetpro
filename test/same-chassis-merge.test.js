@@ -27,7 +27,8 @@
 //   1 own-ip     B.ip is in A's ipAddressTable (RFC 4293 / RFC 1213)
 //   2 serial     same non-empty entPhysicalSerialNum  (field: serialNumber,
 //                compared trim + case-insensitive, per lib/identity-reconcile.js)
-//   3 engine-id  same non-empty snmpEngineID
+//   3 engine-id  same snmpEngineID AND same engine boots AND same boot instant
+//                (+/-10 s), as the unauthenticated v3 discovery states them
 //   4 mdns-uuid  same non-empty mDNS/SSDP UUID (usn)
 //
 // HISTORY-DRIVEN CORRECTIONS baked in:
@@ -48,6 +49,8 @@ const { mergeSameChassis } = require('../lib/host-merge');
 const r = (ip, extra) => Object.assign(
   { ip, mac: '', hostname: '', snmpReachable: false, objectId: '', serialNumber: '', engineId: '', usn: '', ownIps: [] },
   extra);
+
+const eng = (ip, boots, bootAt, sysName) => r(ip, { snmpReachable: true, engineId: '80001f8880aabbcc', engineBoots: boots, engineBootAt: bootAt, sysName: sysName || '' });
 
 const SCENARIOS = [
   // ── AUTHORITATIVE merges (RED until implemented) ─────────────────────────
@@ -78,8 +81,8 @@ const SCENARIOS = [
   {
     id: 'A3 same snmpEngineID',
     rows: [
-      r('10.0.0.20', { snmpReachable: true, engineId: '80:00:1f:88:aa' }),
-      r('10.0.0.21', { snmpReachable: true, engineId: '80:00:1f:88:aa' }),
+      r('10.0.0.20', { snmpReachable: true, engineId: '80:00:1f:88:aa', engineBoots: 55, engineBootAt: 1000000 }),
+      r('10.0.0.21', { snmpReachable: true, engineId: '80:00:1f:88:aa', engineBoots: 55, engineBootAt: 1000003 }),
     ],
     merged: { members: ['10.0.0.20', '10.0.0.21'], primary: '10.0.0.20', key: 'engine-id' },
   },
@@ -154,10 +157,37 @@ const SCENARIOS = [
     id: 'G6 transitive contradiction (own-ip A-B, engine-id B-C, serials A!=C) -> all separate',
     rows: [
       r('10.0.0.90', { snmpReachable: true, serialNumber: 'SER-A', ownIps: ['10.0.0.90', '10.0.0.91'] }),
-      r('10.0.0.91', { snmpReachable: true, engineId: '80:00:00:11' }),
-      r('10.0.0.92', { snmpReachable: true, engineId: '80:00:00:11', serialNumber: 'SER-C' }),
+      r('10.0.0.91', { snmpReachable: true, engineId: '80:00:00:11', engineBoots: 3, engineBootAt: 5000 }),
+      r('10.0.0.92', { snmpReachable: true, engineId: '80:00:00:11', engineBoots: 3, engineBootAt: 5000, serialNumber: 'SER-C' }),
     ],
     separate: true,
+  },
+
+  // ── engine-id: the ID alone is not enough (some boxes ship with the same one) ─
+  {
+    id: 'G7 same engine ID, different boot count -> two boxes',
+    rows: [ eng('10.0.1.1', 3, 5000), eng('10.0.1.2', 4, 5000) ],
+    separate: true,
+  },
+  {
+    id: 'G8 same engine ID and boots, started 11 s apart -> two boxes',
+    rows: [ eng('10.0.1.1', 3, 5000), eng('10.0.1.2', 3, 5011) ],
+    separate: true,
+  },
+  {
+    id: 'G9 same engine ID, boots/time never read -> no merge',
+    rows: [ eng('10.0.1.1', 0, 0), eng('10.0.1.2', 0, 0) ],
+    separate: true,
+  },
+  {
+    id: 'G10 same engine facts but two different declared names -> two boxes, also by ricochet',
+    rows: [ eng('10.0.1.1', 3, 5000, 'sw-a'), eng('10.0.1.2', 3, 5000), eng('10.0.1.3', 3, 5000, 'sw-b') ],
+    separate: true,
+  },
+  {
+    id: 'A6 four gateway addresses answering only the v3 discovery -> one box',
+    rows: [ eng('10.0.1.1', 55, 5000), eng('10.0.2.1', 55, 5001), eng('10.0.3.1', 55, 5000), eng('10.0.4.1', 55, 4999) ],
+    merged: { members: ['10.0.1.1', '10.0.2.1', '10.0.3.1', '10.0.4.1'], primary: '10.0.1.1', key: 'engine-id' },
   },
 
   // ── Singleton sanity (GREEN) ─────────────────────────────────────────────

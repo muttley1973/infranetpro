@@ -3479,6 +3479,29 @@ function _v3RemoteEngineDiscovered(session) {
   } catch (_) { return false; }
 }
 
+// Il motore SNMPv3 dell'agente, come lo dichiara nella scoperta (RFC 3414, senza credenziali):
+// engineID, quante volte e' ripartito e da quanti secondi gira. Da qui l'ISTANTE di accensione
+// (ora della sonda − engineTime): due indirizzi con lo stesso engineID, lo stesso numero di riavvii
+// e lo stesso istante sono un agente solo (host-merge). L'engineID da solo non basta: ci sono
+// apparati che escono di fabbrica con lo stesso. Vuoto, troppo corto, tutto zeri, contatori a zero
+// o bloccati al massimo => null, nessuna identita' inventata.
+function _v3EngineFacts(params, localEngineId, nowMs) {
+  try {
+    const raw = params && params.msgAuthoritativeEngineID;
+    if (!raw || raw.length < 5) return null;
+    const hex = Buffer.from(raw).toString('hex');
+    if (/^0+$/.test(hex)) return null;
+    if (localEngineId && localEngineId.length && hex === Buffer.from(localEngineId).toString('hex')) return null;
+    const boots = Number(params.msgAuthoritativeEngineBoots);
+    const time = Number(params.msgAuthoritativeEngineTime);
+    if (!(boots > 0 && boots < 2147483647 && time > 0)) return null;
+    return { engineId: hex, engineBoots: boots, engineBootAt: Math.round(nowMs / 1000) - time };
+  } catch (_) { return null; }
+}
+function _sessionEngineFacts(session) {
+  return _v3EngineFacts(session && session.msgSecurityParameters, session && session.engine && session.engine.engineID, Date.now());
+}
+
 // Che cosa l'apparato dichiara di SAPER FARE, dalle MIB standard che pubblica: un GETNEXT sui due sottoalberi, e la
 // risposta conta solo se resta dentro (altrimenti e' il primo OID di quello che viene dopo).
 // Per l'UPS conta la sezione BATTERIA: un router pubblica righe dell'UPS-MIB (linee in ingresso e fasi in uscita)
@@ -3575,18 +3598,19 @@ async function _probeIdentity(cfg) {
             // Un errore != timeout da solo NON basta: un host non-SNMP risponde
             // con ResponseInvalidError (ICMP port-unreachable) senza engine remoto.
             if (v3detect && !(err instanceof snmp.RequestTimedOutError) && _v3RemoteEngineDiscovered(session))
-              return done({ reachable: true, driverUsed: 'snmp-v3', needsCredentials: true });
+              return done({ reachable: true, driverUsed: 'snmp-v3', needsCredentials: true, engine: _sessionEngineFacts(session) });
             return done({ reachable: false, error: err.message });
           }
           const hasData = Array.isArray(vbs) && vbs.some(vb => !snmp.isVarbindError(vb));
           if (!hasData) {
             // v3 detect: ha risposto ma senza dati leggibili (noAuthNoPriv) → v3 da
             // configurare, ma SOLO se l'engine remoto e' stato davvero scoperto.
-            if (v3detect && _v3RemoteEngineDiscovered(session)) return done({ reachable: true, driverUsed: 'snmp-v3', needsCredentials: true });
+            if (v3detect && _v3RemoteEngineDiscovered(session)) return done({ reachable: true, driverUsed: 'snmp-v3', needsCredentials: true, engine: _sessionEngineFacts(session) });
             return done({ reachable: false, error: 'No data' });
           }
           done({
             reachable: true, driverUsed: v3detect ? 'snmp-v3' : drv,
+            engine: v3detect ? _sessionEngineFacts(session) : null,
             descr:    bufToStr(vbs[0]?.value || ''),
             hostname: bufToStr(vbs[1]?.value || ''),
             objectId: String(vbs[2]?.value  || ''),
@@ -3636,7 +3660,9 @@ async function _probeIdentity(cfg) {
       handles.forEach(h => h.close());   // chiude probe ancora aperti (no socket leak)
       const r = dataResult || best;
       const vers = versionsOf();
-      resolve({ ...r, snmpVersions: vers.length ? vers : (r.driverUsed ? [r.driverUsed] : []) });
+      // Il motore lo dichiara la sonda v3 anche quando i DATI sono arrivati da v2c: si porta con se'.
+      const engine = (seen.find(x => x && x.engine) || {}).engine || null;
+      resolve({ ...r, engine, snmpVersions: vers.length ? vers : (r.driverUsed ? [r.driverUsed] : []) });
     };
     handles.forEach(h => h.promise.then(r => {
       seen.push(r);
@@ -4081,7 +4107,7 @@ module.exports._internals = {
   logicalLagIdFromName, lastIdx, extractData, extractEntityInventory,
   extractSystem, extractStp, extractStpMode, extractStpVendor, _stpModeBases, CISCO_STPX_TYPE, CISCO_STP_PORT_ROLE, CISCO_STP_INCONSISTENT, CISCO_STP_MST_INCONSISTENT, CISCO_STP_ROOT_INCONSISTENT, CISCO_STP_LOOP_INCONSISTENT, ARUBA_RPVST, IEEE_CIST_PORT_ROLE, extractCluster, _formatUptime, extractPrinter, _supplyColorKey,
   extractHostResources, _isPathPrefix, OID, PRT_OID, HR_OID, _oidGt, _basePen, _baseApplies, _enterpriseOf,
-  _v3RemoteEngineDiscovered, _runWalks, FDB_RETRY_BASES, _walkDeadline,
+  _v3RemoteEngineDiscovered, _v3EngineFacts, _runWalks, FDB_RETRY_BASES, _walkDeadline,
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,
   walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing, _ifDescrRepeated, _vlanMembershipSilent, _needsPortAlias, _entityPortIfIndexes,
   walkNeighbors, NEIGHBOR_OIDS, EVIDENCE_LLDP, EVIDENCE_CDP,

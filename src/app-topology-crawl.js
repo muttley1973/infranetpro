@@ -18,7 +18,7 @@ import { markDirty, takeSnapshot, recordSnapshot, renderCables, _showToast, _nex
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { TYPES, typeName } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
 import { switchRack } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
-import { _discIndexNode, _discFindExistingDevice, _discBuildExistingIndexes, _discAttachMergeGuards, _discTouchNodeIdentity, _discMarkIpMacConflict } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { _discIndexNode, _discFindExistingDevice, _discBuildExistingIndexes, _discAttachMergeGuards, _discTouchNodeIdentity, _discRememberAddresses, _discMarkIpMacConflict } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { registerChangeActions, registerClickActions } from './app-delegation.js';   // ASSE B: checkbox "seleziona tutti" + bottoni modale via data-change/data-act
 import { hasSnmpDriver } from '../lib/snmp-target.js';   // «ha un driver SNMP?»: la definizione sta in un posto solo
 
@@ -287,6 +287,7 @@ function importTopoCrawl(){
             // sul percorso crawl: senza, un MAC di gateway/proxy-ARP/VRRP poteva diventare
             // l'identità del nodo. Lo stesso guard è già attivo nel percorso Discovery.
             _discTouchNodeIdentity(existing, d, match.matchedBy, existingIdx);
+            _discRememberAddresses(existing, d, match.matchedBy);
             existing.hostname = existing.hostname || d.hostname || '';
             existing.mac = existing.mac || normalizeMacAddress(d.mac || '');
             // Manual-first: un nome fissato a mano (`nameManual`) non si sovrascrive con la
@@ -340,6 +341,7 @@ function importTopoCrawl(){
         }
         markFilledFromRead(n, ['mac', 'brand']);   // nato da una lettura: MAC e marca li ha scritti la lettura, non una persona
         _discTouchNodeIdentity(n, d, match.matchedBy || 'new', existingIdx);
+        _discRememberAddresses(n, d);
         if(match.conflict?.existing){
             n.discoveryConflicts = [{
                 type:'ip-mac',
