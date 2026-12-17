@@ -650,7 +650,8 @@ async function runDiscovery(){
             window._discScanAbort = scanAbort;
             // Furtiva = serializzata + pause: molto piu' lenta → timeout client generoso (10 min)
             // altrimenti abortirebbe su subnet non piccole.
-            scanTimeout = setTimeout(()=>scanAbort.abort(), stealth ? 600000 : (deepScan ? 180000 : 90000));
+            // Il server sonda anche le porte TCP di chi tace al ping: una /22 vuota costa quasi 80 s, il tetto sta largo.
+            scanTimeout = setTimeout(()=>scanAbort.abort(), stealth ? 600000 : (deepScan ? 240000 : 150000));
             let data;
             try{
                 const r = await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -659,7 +660,7 @@ async function runDiscovery(){
                 data = await r.json();
             }catch(e){
                 if(ranges.length === 1 || !store._discRunning) throw e;   // una rete sola (o dialogo chiuso): come sempre, il messaggio sta nel catch qui sotto
-                failed.push({ range: ranges[i], error: e.name==='AbortError' ? _dt('disc.aborted','Scansione interrotta: il server non ha risposto entro 90 secondi.') : e.message });
+                failed.push({ range: ranges[i], error: e.name==='AbortError' ? _dt('disc.aborted','Scansione interrotta: il server non ha risposto in tempo.') : e.message });
                 continue;
             }finally{
                 clearTimeout(scanTimeout);
@@ -726,7 +727,7 @@ async function runDiscovery(){
 
     }catch(e){
         if(e.name==='AbortError'){
-            document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.aborted','Scansione interrotta: il server non ha risposto entro 90 secondi.')}</span>`;
+            document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.aborted','Scansione interrotta: il server non ha risposto in tempo.')}</span>`;
         } else {
             document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.error','Errore')}: ${escapeHTML(e.message)}</span>`;
         }
