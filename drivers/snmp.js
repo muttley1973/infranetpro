@@ -355,6 +355,9 @@ const OID = {
   // fabric. Misurato sul banco: la .4 su SW-CORE risponde default/DATA/VOIP/SERVER/MGMT.
   // Stesso errore già visto sul trunk (SNMP-A2: .14/.15 → .13/.14).
   vtpVlanName:          '1.3.6.1.4.1.9.9.46.1.3.1.1.4',
+  // vtpVlanState — una riga per ogni VLAN che lo switch HA (indice {domainIdx}.{vlanId}): serve a non scambiare per
+  // esistenti le VLAN che un trunk si limita a permettere.
+  vtpVlanState:         '1.3.6.1.4.1.9.9.46.1.3.1.1.2',
   vlanTrunkPortDynState:'1.3.6.1.4.1.9.9.46.1.6.1.1.13', // Cisco vlanTrunkPortDynamicState (col .13): stato CONFIGURATO del trunk (1=on, 2=off/access, 3=desirable, 4=auto, 5=onNoNegotiate)
   vlanTrunkPortStatus:  '1.3.6.1.4.1.9.9.46.1.6.1.1.14', // Cisco vlanTrunkPortDynamicStatus (col .14): stato OPERATIVO trunking (1=trunking, 2=notTrunking) — ATTENZIONE: su IOS virtuale può essere 1 anche su porte access
   vlanTrunkPortVlans:   '1.3.6.1.4.1.9.9.46.1.6.1.1.4',  // Cisco: bitmap VLAN 0-1023 abilitate sul trunk per ifIndex — senza @vlan community
@@ -396,6 +399,7 @@ const OID = {
 };
 
 const BASE_OIDS = Object.values(OID);
+const CISCO_ALL_VLANS = 500;   // oltre, un elenco di VLAN permesse su un trunk e' «tutte», non una scelta
 // ifName (IF-MIB ifXTable, colonna 1): il nome dell'interfaccia dove `ifDescr` e' VUOTO (un FortiGate lo lascia
 // a «» e mette «port1»…: senza, le porte uscivano come `if1…if4`, un nome inventato dal driver). ⚠️ NON sta in
 // `OID`: tutto cio' che e' in `OID` lo cammina OGNI apparato, e aggiungere una subtree sposta il raggruppamento
@@ -1708,6 +1712,7 @@ function extractData(vbs, opts) {
   // Tutti gli ID VLAN definiti sullo switch (da OID key dot1qVlanEgressPorts.{vlanId})
   // — include anche VLAN senza porte assegnate (bitmap vuota)
   const allVlanIds = new Set();
+  const vtpExisting = new Set();   // le VLAN che uno switch Cisco dice di avere (vtpVlanState)
   // Cisco VTP trunk port table (fallback per Q-BRIDGE vuoto senza @vlan community)
   const ciscoDynState    = {}; // ifIdx → number: 1=on, 2=off/access, 3=desirable, 4=auto, 5=onNoNeg
   const ciscoTrunkActive = {}; // ifIdx → boolean: true=trunking (operativo) — su IOS virtuale può essere true anche per porte access!
@@ -1859,6 +1864,12 @@ function extractData(vbs, opts) {
       // Catturiamo il NOME (non l'ID): filtrato dopo alle sole VLAN reali (vlansOut).
       const vid = lastIdx(oid), nm = bufToStr(val).trim();
       if (vid >= 1 && vid <= 4094 && nm && vlanNameByVid[vid] == null) vlanNameByVid[vid] = nm;
+      continue;
+    }
+
+    if (oid.startsWith(OID.vtpVlanState + '.')) {
+      const vid = lastIdx(oid);
+      if (vid >= 1 && vid <= 4094 && (vid < 1002 || vid > 1005)) vtpExisting.add(vid);
       continue;
     }
 
@@ -2536,11 +2547,15 @@ function extractData(vbs, opts) {
       // A: porta configurata esplicitamente come trunk
       dynState === 1 || dynState === 5 ||
       // B: DTP dinamico che ha negoziato trunk + VLAN set specifico (non bitmap "all")
-      ((dynState === 3 || dynState === 4) && dynStatus && vlCount >= 2 && vlCount <= 500);
+      ((dynState === 3 || dynState === 4) && dynStatus && vlCount >= 2 && vlCount <= CISCO_ALL_VLANS);
 
     if (isCiscoTrunk) {
       p.isTrunk    = true;
-      p.trunkVlans = vlSet ? [...vlSet].filter(v => v >= 1).sort((a, b) => a - b) : [];
+      // La bitmap dice cio' che PUO' passare: un trunk configurato senza elenco le permette tutte, e registrarle ne metteva
+      // 1023 nel progetto. Restano quelle che lo switch ha; se non dice quali ha, un elenco cosi' lungo non si registra.
+      const allowed = vlSet ? [...vlSet].filter(v => v >= 1).sort((a, b) => a - b) : [];
+      p.trunkVlans = vtpExisting.size ? allowed.filter(v => vtpExisting.has(v))
+        : (allowed.length > CISCO_ALL_VLANS ? [] : allowed);
       if (p.trunkVlans.length) p.trunkVlans.forEach(v => allVlanIds.add(v));
       // La nativa di un trunk È il PVID di quella porta. Su IOS non passa da
       // dot1qPvid, quindi finché non la si leggeva restava il default: giusto per
@@ -3473,7 +3488,7 @@ function extractNeighbors(vbs, vlanFdb = null) {
 // semplice, i due PC delle VLAN 10 e 20 solo cosi'. Le immagini IOL e vIOS non rispondono alle community per VLAN.
 // L'elenco delle VLAN viene dalla CISCO-VTP-MIB: come ogni MIB di un fornitore si legge solo dove l'apparato dice di essere
 // suo (v. `_baseApplies`). Una VLAN senza risposta resta «non letta», che non vuol dire vuota.
-const VTP_VLAN_STATE = '1.3.6.1.4.1.9.9.46.1.3.1.1.2';   // vtpVlanState: .<dominio>.<vlan>, 1 = operational
+const VTP_VLAN_STATE = OID.vtpVlanState;   // .<dominio>.<vlan>, 1 = operational
 const VLAN_FDB_BASES = [N_OID.bridgePortIf, N_OID.fdbPort, N_OID.fdbStatus];
 const VLAN_FDB_GIVE_UP = 2;          // VLAN mute di fila, senza che nessuna abbia mai risposto: l'agente non sa farlo
 const VLAN_FDB_MAX_TIMEOUT = 2000;   // chi non sa farlo costa al piu' 2 VLAN x (2 s + un ritentativo) = 8 s
