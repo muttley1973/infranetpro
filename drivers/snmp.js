@@ -3007,7 +3007,7 @@ async function walkNeighbors(session, opts = {}) {
   return result;
 }
 
-function extractNeighbors(vbs) {
+function extractNeighbors(vbs, vlanFdb = null) {
   const neighbors = [];
 
   // --- sysName ---
@@ -3322,6 +3322,35 @@ function extractNeighbors(vbs) {
     }
   }
 
+  // Step 3c – FDB lette VLAN per VLAN (v. `_collectVlanFdb`). Cio' che era gia' in tabella viene dalla community semplice,
+  // cioe' dalla VLAN 1. La VLAN di un MAC si dichiara solo se e' una: il MAC di un trunk sta in piu' VLAN.
+  if (vlanFdb && vlanFdb.tables.length) {
+    const seenIn = {};
+    for (const mac of Object.keys(fdbTable)) seenIn[mac] = new Set([1]);
+    for (const [vlan, table] of vlanFdb.tables) {
+      const portIf = {}, status = {};
+      for (const [oid, val] of Object.entries(table)) {
+        if (oid.startsWith(N_OID.bridgePortIf + '.')) portIf[lastIdx(oid)] = bufToInt(val);
+        else if (oid.startsWith(N_OID.fdbStatus + '.')) status[oid.slice(N_OID.fdbStatus.length + 1)] = bufToInt(val);
+      }
+      for (const [oid, val] of Object.entries(table)) {
+        if (!oid.startsWith(N_OID.fdbPort + '.')) continue;
+        const key = oid.slice(N_OID.fdbPort.length + 1), suffix = key.split('.');
+        if (suffix.length !== 6 || status[key] !== 3) continue;
+        const bpNum = bufToInt(val);
+        const ifIdx = portIf[bpNum] !== undefined ? portIf[bpNum] : resolveIfIdxFromFdbPort(bpNum);
+        if (ifIdx === undefined || !ifName[ifIdx]) continue;
+        const mac = suffix.map(b => parseInt(b, 10).toString(16).padStart(2, '0')).join(':');
+        if (!fdbTable[mac]) fdbTable[mac] = ifName[ifIdx];
+        (seenIn[mac] || (seenIn[mac] = new Set())).add(vlan);
+      }
+    }
+    for (const [mac, vlans] of Object.entries(seenIn)) {
+      const [vlan] = vlans;
+      if (vlans.size === 1 && vlan !== 1) fdbVlan[mac] = vlan;
+    }
+  }
+
   // ---- ARP table (Layer 3 fallback: MAC → IP) -------------------------------
   // ipNetToMediaEntry index: { ifIndex, ipAddress }.
   // Usiamo sia l'IP dal valore (arpIp) sia, come fallback, dall'indice OID.
@@ -3434,7 +3463,76 @@ function extractNeighbors(vbs) {
   }
   const wifiIfs = wirelessIfNames(ifTypeByName);
 
-  return { hostname, neighbors, fdbTable, fdbVlan, arpTable, ndTable, wifiIfs, wifiNeighborMacs: Array.from(wifiNbr), wifiStations: readStations(vbs) };
+  return { hostname, neighbors, fdbTable, fdbVlan, arpTable, ndTable, wifiIfs, wifiNeighborMacs: Array.from(wifiNbr), wifiStations: readStations(vbs),
+    ...(vlanFdb && vlanFdb.unread.length ? { fdbVlansUnread: vlanFdb.unread } : {}) };
+}
+
+// ---- La tabella MAC, VLAN per VLAN ------------------------------------------
+// Sugli switch Cisco la BRIDGE-MIB e' una per VLAN: la community semplice mostra la sola VLAN 1, le altre si chiedono con
+// `community@vlan` (in SNMPv3 col contesto `vlan-N`). Misurato il 17/12/2026 su un Catalyst 9000v: 1 MAC con la community
+// semplice, i due PC delle VLAN 10 e 20 solo cosi'. Le immagini IOL e vIOS non rispondono alle community per VLAN.
+// L'elenco delle VLAN viene dalla CISCO-VTP-MIB: come ogni MIB di un fornitore si legge solo dove l'apparato dice di essere
+// suo (v. `_baseApplies`). Una VLAN senza risposta resta «non letta», che non vuol dire vuota.
+const VTP_VLAN_STATE = '1.3.6.1.4.1.9.9.46.1.3.1.1.2';   // vtpVlanState: .<dominio>.<vlan>, 1 = operational
+const VLAN_FDB_BASES = [N_OID.bridgePortIf, N_OID.fdbPort, N_OID.fdbStatus];
+const VLAN_FDB_GIVE_UP = 2;          // VLAN mute di fila, senza che nessuna abbia mai risposto: l'agente non sa farlo
+const VLAN_FDB_MAX_TIMEOUT = 2000;   // chi non sa farlo costa al piu' 2 VLAN x (2 s + un ritentativo) = 8 s
+
+// Le VLAN da chiedere: operative, senza la 1 (la porta la community semplice) e senza le 1002-1005 (FDDI e Token Ring).
+function _vlansToIndex(vbs) {
+  const out = new Set();
+  for (const [oid, val] of Object.entries(vbs)) {
+    if (!oid.startsWith(VTP_VLAN_STATE + '.') || bufToInt(val) !== 1) continue;
+    const vlan = lastIdx(oid);
+    if (vlan > 1 && vlan <= 4094 && (vlan < 1002 || vlan > 1005)) out.add(vlan);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+// La configurazione che interroga UNA VLAN, o `null` se l'utente ha gia' scelto lui community indicizzata o contesto.
+function _vlanSessionCfg(driver, cfg, vlan) {
+  if (driver === 'snmp-v3') return cfg.v3context ? null : { ...cfg, v3context: `vlan-${vlan}` };
+  const community = cfg.community || 'public';
+  return community.includes('@') ? null : { ...cfg, community: `${community}@${vlan}` };
+}
+
+// Legge le VLAN una alla volta. `openSession(vlan)` apre la sessione indicizzata. Ritorna `{ tables: [[vlan, vbs]], unread }`.
+async function _readVlanFdb(vlans, openSession, opts = {}) {
+  const tables = [], unread = [];
+  let silent = 0;
+  for (let i = 0; i < vlans.length; i++) {
+    const vlan = vlans[i];
+    if ((opts.deadline && Date.now() >= opts.deadline) || (!tables.length && silent >= VLAN_FDB_GIVE_UP)) { unread.push(...vlans.slice(i)); break; }
+    let session = null;
+    const vbs = {}, failed = new Set();
+    try {
+      session = openSession(vlan);
+      for (const base of VLAN_FDB_BASES) {
+        await _runWalks(session, [base], vbs, 'SNMP-VLAN', 1, { failed, retryBases: new Set(), deadline: opts.deadline });
+        if (failed.size) break;   // muta sulla prima tabella: le altre non si chiedono
+      }
+    } catch (_) { failed.add('session'); }
+    finally { try { session?.close(); } catch (_) { /* ignore */ } }
+    if (failed.size) { unread.push(vlan); silent++; }
+    else tables.push([vlan, vbs]);
+  }
+  return { tables, unread };
+}
+
+// `null` = non c'e' niente da chiedere VLAN per VLAN.
+async function _collectVlanFdb(session, vbs, { driver, host, port, timeout, cfg }) {
+  const under = base => Object.keys(vbs).some(oid => oid.startsWith(base + '.'));
+  if (!under(N_OID.sysName) || under(N_OID.qfdbPort)) return null;   // apparato giu', o le VLAN sono gia' arrivate con la Q-BRIDGE
+  if (!_baseApplies(VTP_VLAN_STATE, _basePen(String(vbs[`${N_OID.sysObjectId}.0`] || '')))) return null;
+  const deadline = _walkDeadline(timeout, 6, 30000);
+  const state = {};
+  await _runWalks(session, [VTP_VLAN_STATE], state, 'SNMP-VLAN', 1, { retryBases: new Set(), deadline });
+  const vlans = _vlansToIndex(state);
+  if (!vlans.length || !_vlanSessionCfg(driver, cfg, vlans[0])) return null;
+  const each = Math.min(timeout, VLAN_FDB_MAX_TIMEOUT);
+  const out = await _readVlanFdb(vlans, vlan => _createSnmpSession(driver, host, port, each, _vlanSessionCfg(driver, cfg, vlan)), { deadline });
+  if (out.unread.length) snmpWarn(`  [SNMP-VLAN] ${host}: tabella MAC non letta per ${out.unread.length} VLAN su ${vlans.length} (${out.unread.slice(0, 12).join(', ')}${out.unread.length > 12 ? ', …' : ''})`);
+  return out;
 }
 
 // ---- public API: neighbour discovery ----------------------------------------
@@ -3454,7 +3552,8 @@ async function pollNeighbors(cfg) {
     // pavimento 15s. Cappa il caso "firewall che risponde solo a sysName" a ~15s
     // invece dei ~70s misurati dal vivo (timeout su ogni subtree × #subtree).
     const vbs = await walkNeighbors(session, { deadline: _walkDeadline(timeout, 3, 15000) });
-    return extractNeighbors(vbs);
+    const vlanFdb = await _collectVlanFdb(session, vbs, { driver, host, port, timeout, cfg });
+    return extractNeighbors(vbs, vlanFdb);
   } finally {
     try { session?.close(); } catch (_) { /* ignore */ }
   }
@@ -4111,6 +4210,7 @@ module.exports._internals = {
   _ownIp4FromVbs, _ipv4FromAddrOid, _isUsableOwnIp4, _createSnmpSession,
   walkSession, ENTITY_BASES, LAG_BASES, _ifDescrMissing, _ifDescrRepeated, _vlanMembershipSilent, _needsPortAlias, _entityPortIfIndexes,
   walkNeighbors, NEIGHBOR_OIDS, EVIDENCE_LLDP, EVIDENCE_CDP,
+  _vlansToIndex, _vlanSessionCfg, _readVlanFdb, VTP_VLAN_STATE, VLAN_FDB_GIVE_UP,
   PORT_POLL_BUDGET_MS, _findIfIndex, _readPortSample, _subtreeMap, _seqAgents, _isSeqAgent, _markSeqAgent, _agentAlive, SEQ_AGENT_TTL_MS, SEQ_WAIT_TRIES,
   extractHealthIf, _readHealth, _readSensors, extractEntitySensors, extractVendorTable, extractVendorScalars,
 };
