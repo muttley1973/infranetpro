@@ -9,7 +9,7 @@ const os  = require('os');
 const auth = require('../../auth');
 const { DRIVERS } = require('../drivers');
 const { buildNeighborCandidates, buildPortIndex, buildMacIndex, buildPortMacIndex, buildFdbCandidates, buildArpCandidates, buildNdCandidates, locateMacsOnEdge } = require('../../lib/correlate');
-const { expandSubnet, _execFileAsync, _pingHost, _pingHostRetry, _stealthDelayMs, _normMac, _parseArpTable, _readArpMap, _demoteStaleArpDup, _readLocalInterfaceMap, _readLocalCidrs, _extractTitle, _httpProbe, _tcpProbe, _deepScanHost, _parseNetbiosOutput, _netbiosProbe, _parseNetViewOutput, _smbSharesProbe, _deepIdentityScanHost, _mdnsSsdpSweep, _shuffled, resetToolWarnings, toolWarnings } = require('../netscan');
+const { expandSubnet, _execFileAsync, _pingHost, _pingHostRetry, _stealthDelayMs, _normMac, _parseArpTable, _readArpMap, _demoteStaleArpDup, _readLocalInterfaceMap, _readLocalCidrs, _extractTitle, _httpProbe, _tcpProbe, PRESENCE_TCP_PORTS, _deepScanHost, _parseNetbiosOutput, _netbiosProbe, _parseNetViewOutput, _smbSharesProbe, _deepIdentityScanHost, _mdnsSsdpSweep, _shuffled, resetToolWarnings, toolWarnings } = require('../netscan');
 const { _cleanHostname, _penFromObjectId, _vendorByObjectId, _decodeSysServices, _classifyDiscoveredDevice, _buildDiscoveryMeta, _decorateDiscoveryRow } = require('../classify');
 const { OuiEngine } = require('../../engine');
 const { publicMdns } = require('../../lib/discovery-mdns');
@@ -246,8 +246,6 @@ router.post('/api/reachability', auth.requireAdmin, async (req, res) => {
 
     const pingMs = Math.max(300, Math.min((parseInt(timeout, 10) || 1) * 1000, 2000));
     const arp = await _readArpMap().catch(() => new Map());   // ip -> mac (comunicazioni recenti)
-    const TCP_PORTS = [{ port: 80, service: 'http' }, { port: 443, service: 'https' },
-                       { port: 22, service: 'ssh' }, { port: 23, service: 'telnet' }];
 
     const checkOne = async (ip) => {
       try {
@@ -268,7 +266,7 @@ router.post('/api/reachability', auth.requireAdmin, async (req, res) => {
         // Ritenta: un device flaky che perde il 1° ICMP non deve risultare "assente".
         { const _pr = await _pingHostRetry(ip, pingMs, 2); if (_pr.alive) return { ip, alive: true, via: 'ping', ms: _pr.rttMs, msLess: !!_pr.rttLess }; }
         // 3) Fallback TCP: device che bloccano ICMP ma hanno web/mgmt aperto
-        for (const def of TCP_PORTS) {
+        for (const def of PRESENCE_TCP_PORTS) {
           const t0 = Date.now();   // senza ICMP il tempo e' quello di CONNESSIONE alla porta: si dice anche nell'etichetta («via tcp:443»)
           if (await _tcpProbe(ip, def, Math.min(pingMs, 800))) return { ip, alive: true, via: 'tcp:' + def.port, ms: Date.now() - t0, msLess: false };
         }
@@ -526,6 +524,24 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
         }
         if (mdnsN) console.log(`  [DISCOVER] ${subnet}: mDNS/SSDP ha annunciato ${mdnsN} device`);
       } catch (e) { console.warn(`  [DISCOVER] mDNS/SSDP: ${e.message}`); }
+    }
+
+    // 2c) Secondo segnale per chi ha taciuto al ping: TCP. Un percorso che limita il ritmo dell'ICMP
+    // (router, firewall, CoPP) lascia passare i primi ping di un giro e scarta gli altri: con decine di
+    // sonde insieme restavano fuori host accesi (misurato: di ogni raffica passavano i primi 6).
+    // Sul segmento del server non serve: li' decide l'ARP (passo 2), che quel limite non tocca.
+    // «Furtiva» e «Solo ping» chiedono meno rumore: per loro nessuna connessione in piu'.
+    if (detectSnmp && !stealth) {
+      const localNets = arpMap.size ? _localIpv4Networks() : [];   // senza tabella ARP quella prova non c'e'
+      const silent = rows.filter(r => !r.alive && !r.mac && !_ipInLocalNets(r.ip, localNets));
+      for (let i = 0; i < silent.length; i += sweepConc) {
+        await Promise.all(silent.slice(i, i + sweepConc).map(async row => {
+          try {
+            const open = (await Promise.all(PRESENCE_TCP_PORTS.map(def => _tcpProbe(row.ip, def, pingTimeoutMs)))).filter(Boolean);
+            if (open.length) { row.services = open; row.alive = true; row.status = 'On'; }   // `pingReachable` resta false
+          } catch (_) {}   // una sonda che rigetta (EMFILE/ENOBUFS) non deve far cadere la scansione
+        }));
+      }
     }
 
     // 3) Enrichment solo sui candidati: ping OK o MAC visto in ARP.

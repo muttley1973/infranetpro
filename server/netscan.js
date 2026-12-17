@@ -506,6 +506,13 @@ const DEEP_TCP_PORTS = [
   { port: 9100, service: 'jetdirect', banner: false },
 ];
 
+// Le porte che dicono «qui c'e' qualcuno» quando il ping tace: una definizione sola per
+// /api/discover e /api/reachability.
+const PRESENCE_TCP_PORTS = [
+  { port: 80, service: 'http' }, { port: 443, service: 'https' },
+  { port: 22, service: 'ssh' }, { port: 23, service: 'telnet' },
+];
+
 function _tcpProbe(ip, def, timeoutMs) {
   return new Promise(resolve => {
     const sock = new net.Socket();
@@ -940,4 +947,4 @@ async function _mdnsSsdpSweep(opts = {}) {
   return aggregateSweep(messages);
 }
 
-module.exports = { expandSubnet, _execFileAsync, _pingHost, _pingResultIsAlive, _pingHostRetry, _stealthDelayMs, _normMac, _parseArpTable, _parseNeighbors, _readArpMap, _ipToNum, _demoteStaleArpDup, _readLocalInterfaceMap, _readLocalCidrs, _extractTitle, _httpProbe, DEEP_TCP_PORTS, _tcpProbe, _deepScanHost, _castProbe, _parseNetbiosOutput, _netbiosProbe, _parseNetViewOutput, _smbSharesProbe, _deepIdentityScanHost, _mdnsSsdpSweep, _fetchUpnpXml, _shuffled, _buildNbstatQuery, _parseNbstatResponse, _nbstatUdp, resetToolWarnings, toolWarnings, _parseProcNetArp, _parseIpNeigh };
+module.exports = { PRESENCE_TCP_PORTS, expandSubnet, _execFileAsync, _pingHost, _pingResultIsAlive, _pingHostRetry, _stealthDelayMs, _normMac, _parseArpTable, _parseNeighbors, _readArpMap, _ipToNum, _demoteStaleArpDup, _readLocalInterfaceMap, _readLocalCidrs, _extractTitle, _httpProbe, DEEP_TCP_PORTS, _tcpProbe, _deepScanHost, _castProbe, _parseNetbiosOutput, _netbiosProbe, _parseNetViewOutput, _smbSharesProbe, _deepIdentityScanHost, _mdnsSsdpSweep, _fetchUpnpXml, _shuffled, _buildNbstatQuery, _parseNbstatResponse, _nbstatUdp, resetToolWarnings, toolWarnings, _parseProcNetArp, _parseIpNeigh };
