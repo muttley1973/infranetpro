@@ -151,7 +151,10 @@ test('Proprietà a riquadri: aree, pillole in testata e trascinamento sul ripian
       assert.match(await tile('nets').innerText(), /VLAN 10 · \d+\/254/);
       assert.match(await tile('vlan').innerText(), /VLAN 10 · Uffici\s+192\.0\.2\.0\/24/, 'e quali VLAN, col nome e la rete');
       assert.equal(await tile('vlan').locator('[aria-label="VLAN di management"]').count(), 1);
-      assert.equal(await tile('vlan').locator('.ptile-row').count(), await page.evaluate(() => Object.keys(state.vlanColors).length + 1), 'tutte, più il conteggio');
+      const quante = await page.evaluate(() => Object.keys(state.vlanColors).length);
+      assert.equal(await tile('vlan').locator('.ptile-row').count(), quante, 'una riga per VLAN');
+      assert.equal(await tile('vlan').locator('.ptile-title .ptile-count').innerText(), String(quante), 'il conteggio sta nel titolo');
+      assert.equal(await tile('nets').locator('.ptile-title .ptile-count').innerText(), '1');
       await tile('vlan').click();
       assert.deepEqual(await visibleSections(), ['floor-vlan']);
       assert.equal(await page.locator('#props-panel .props-selected-title .ptile-back').isVisible(), true);

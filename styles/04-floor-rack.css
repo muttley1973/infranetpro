@@ -222,6 +222,10 @@
         .props-toggle-btn:hover { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, transparent); transform:scale(1.05); }
         .props-toggle-btn.danger { color:var(--fault-color); }
         .props-toggle-btn.danger:hover { color:var(--fault-color); border-color:rgba(248,81,73,.5); background:rgba(248,81,73,.12); }
+        /* Il cestino nelle Proprietà è grande quanto si mira: in testa al pannello un pulsante alto quanto i campi
+           (32 px), e ovunque l'icona della misura dei nomi (17/12, a richiesta). */
+        #props-panel .props-toggle-btn.danger, #props-panel .vm-head-actions .toolbar-btn:has(.fa-trash-alt) { width:40px; height:32px; padding:0; }
+        #props-panel .fa-trash, #props-panel .fa-trash-alt, #props-panel .fa-trash-can { font-size:var(--fs-title); }
         .rack-size-control { display:flex; align-items:center; gap:4px; color:var(--text-muted); font-size:var(--fs-sm); white-space:nowrap; }
         .rack-size-control input { width:50px; background:var(--bg-color); color:#fff; border:1px solid var(--panel-border); padding:4px; border-radius: var(--radius-sm); font-family:inherit; }
         /* Navigazione SOLO pan (drag) + zoom (rotella), come il floor: overflow

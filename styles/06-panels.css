@@ -814,6 +814,8 @@
 .ptile-head { display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
 .ptile-head > i { color:var(--accent); width:16px; text-align:center; }
 .ptile-title { flex:1; }
+.ptile-count { margin-left:8px; color:var(--text-muted); font-weight:600; letter-spacing:0; text-transform:none; }
+.ptile-count.warn { color:var(--idle-color); }
 .ptile-flag { color:var(--idle-color); font-size:var(--fs-xs); font-weight:600; letter-spacing:0; text-transform:none; }
 .ptile-row { display:flex; justify-content:space-between; gap:10px; margin-top:3px; font-size:var(--fs-sm); }
 .ptile-k { color:var(--text-muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

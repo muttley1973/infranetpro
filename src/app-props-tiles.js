@@ -139,7 +139,9 @@ function _buildTile(a, rows, flag, onPick, dropHost) {
     const b = _nav('ptile');
     b.dataset.area = a.key;
     const head = _el('span', 'ptile-head');
-    head.append(_icon(a.icon), _el('span', 'ptile-title', _title(a)));
+    const title = _el('span', 'ptile-title', _title(a));
+    if (rows.count) title.append(_el('span', 'ptile-count' + (rows.count.warn ? ' warn' : ''), rows.count.text));
+    head.append(_icon(a.icon), title);
     if (flag) head.append(_el('span', 'ptile-flag', t('ptile.check')));
     head.append(_icon('fa-chevron-right'));
     b.append(head);
@@ -401,10 +403,16 @@ function _floorRows(key, area, sections) {
         }
         return rows;
     }
-    // il conteggio (o il riassunto delle soglie) sta in testa: e' l'anteprima della sezione
+    // l'anteprima della sezione: il NUMERO di reti e di VLAN sta nel titolo del riquadro (con gli eventuali conflitti, senza la
+    // parola che il titolo dice gia'); il riassunto delle soglie resta la prima riga
     for (const d of sections) {
         const prev = d.querySelector(':scope > summary .props-collapsible-preview');
-        if (prev && _clean(prev.textContent)) rows.unshift([_clean(prev.textContent), '', prev.classList.contains('warn') ? 'warn' : '']);
+        const text = prev ? _clean(prev.textContent) : '';
+        if (!text) continue;
+        const warn = prev.classList.contains('warn');
+        const n = (key === 'nets' || key === 'vlan') && /^(\d+)[^·]*(·.*)?$/.exec(text);
+        if (n) rows.count = { text: n[2] ? n[1] + ' ' + n[2] : n[1], warn };
+        else rows.unshift([text, '', warn ? 'warn' : '']);
     }
     return rows;
 }
