@@ -824,6 +824,8 @@
 .ptile-v { min-width:0; text-align:right; overflow-wrap:anywhere; }
 .ptile-v.warn, .ptile-k.warn { color:var(--idle-color); font-weight:600; }
 .ptile-v.crit { color:var(--fault-color); font-weight:600; }
+.ptile-v.clip { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ptile-row:has(> .ptile-v.clip) > .ptile-k { flex:none; }
 #props-panel > .props-selected-title.ptile-in { position:sticky; top:-13px; z-index:4; align-items:center; gap:10px; margin:0 -13px 10px; padding:8px 13px; background:var(--panel-bg); }
 #props-panel > .props-selected-title.ptile-in:first-child { margin-top:-13px; padding-top:13px; }
 .ptile-bar { display:flex; align-items:center; gap:8px; min-height:32px; margin:0 0 8px; padding:0 0 6px; border-bottom:1px solid var(--panel-border); }

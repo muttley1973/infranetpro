@@ -16,9 +16,9 @@ const MOD = require('../lib/rear-modules.js');
 const leggi = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const KINDS = L.REAR_LIBRARY_GROUPS.map((g) => g.kind);
 
-test('i gruppi sono sette, nell\'ordine: alimentazione, alimentatori a modulo, console, USB, rete, ventole, moduli', () => {
-  assert.deepEqual(KINDS, ['power', 'psu', 'console', 'usb', 'net', 'fan', 'module']);
-  assert.equal(new Set(L.REAR_LIBRARY_GROUPS.map((g) => g.key)).size, 7, 'ogni gruppo ha la sua chiave (le preferenze di apertura si ricordano per chiave)');
+test('i gruppi sono otto, nell\'ordine: alimentazione, prese d\'uscita, alimentatori a modulo, console, USB, rete, ventole, moduli', () => {
+  assert.deepEqual(KINDS, ['power', 'outlet', 'psu', 'console', 'usb', 'net', 'fan', 'module']);
+  assert.equal(new Set(L.REAR_LIBRARY_GROUPS.map((g) => g.key)).size, 8, 'ogni gruppo ha la sua chiave (le preferenze di apertura si ricordano per chiave)');
   for (const g of L.REAR_LIBRARY_GROUPS) assert.ok(g.types.length > 0, g.key + ' non è vuoto');
 });
 

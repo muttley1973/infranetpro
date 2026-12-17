@@ -186,6 +186,9 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     'modelManual', 'serialNumberManual', 'firmwareVerManual',
     // Il testo libero scritto a mano per il campo posizione dell'apparato (15/12/2026): esiste solo dopo che una persona lo scrive.
     'locationNote',
+    // Fase e corrente di una PDU (17/12): esistono solo dopo che una persona le sceglie nel pannello. Trovata la prima dal guard sui
+    // progetti veri. `document`. Campi veri, non finti.
+    'pduPhase', 'pduCurrentA',
     // Il cavo contraddetto (17/10): lo scrive la Verifica quando il vicino osservato su una porta non e` quello
     // dichiarato dal cavo, e lo toglie quando tornano a combaciare. Esiste solo in un progetto SALVATO dopo una
     // Verifica su una rete con un cavo spostato — il censimento del 28/08 non poteva contenerlo — e l'ha trovato il

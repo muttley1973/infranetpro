@@ -209,7 +209,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
-- Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups.
+- Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups. Outlets are dragged: move one with its cable, drop a new one from the library (17 connector types), remove it with Del.
 - A declared life-cycle status (planned, in service, out of service…) that changes how silence is read: a planned device that stays quiet is expected, not a fault.
 - **VMs under their host** — hypervisor, home lab, storage array or NAS: a VM list plus a VM card (identity, network, resources, handover), several vNICs, optional SNMP polling kept apart from what you declared. The Verify run records beside the state you declared whether the network sees the VM (an answer is proof, silence is not), and a yellow icon says when the two disagree; an optional switch lets the run set the state, never over one you set by hand. A VM can declare its life cycle (planned, staged, failed, decommissioning), and the Verify run does not accuse one of vanishing from the network. Drag a discovered tile onto its host to absorb it; a machine is documented once.
 - Operating-system logos, only from an authoritative source; nothing when the OS is unknown.
@@ -570,7 +570,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **829** of them.
+- `npm run check` parses every JS source of the product — **832** of them.
 - `npm test` runs the full regression suite (currently **6,437 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 

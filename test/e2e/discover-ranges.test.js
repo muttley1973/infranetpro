@@ -149,8 +149,9 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
       document.getElementById('disc-expand-topology').checked = !!espandi;
       const p = document.getElementById('disc-progress');
       const visti = [];
-      const obs = new MutationObserver(() => visti.push(p.textContent.replace(/\s+/g, ' ')));
-      obs.observe(p, { childList: true, subtree: true, characterData: true });
+      const b = document.getElementById('disc-scan-btn');   // il «quale di quante» sta nel pulsante, l'indirizzo sulla riga
+      const obs = new MutationObserver(() => visti.push((b.textContent.trim() + ' · ' + p.textContent.trim()).replace(/\s+/g, ' ')));
+      for (const el of [b, p]) obs.observe(el, { childList: true, subtree: true, characterData: true });
       await runDiscovery();
       obs.disconnect();
       return { visti, nAvvisi: p.querySelectorAll('div.tm-err').length, finale: p.textContent.replace(/\s+/g, ' '), righe: Array.from(document.querySelectorAll('#disc-tbody tr')).map((tr) => tr.textContent.replace(/\s+/g, ' ')) };
@@ -161,6 +162,8 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     assert.strictEqual(maxInFlight, 1, 'una dopo l\'altra: mai due richieste di scansione insieme (la base sweep non si parallelizza: anti-IDS)');
     assert.ok(r.visti.some((s) => /Rete 1 di 2 · 10\.20\.30\.0\/24/.test(s)), 'dice a che rete e\' arrivata');
     assert.ok(r.visti.some((s) => /Rete 2 di 2 · 192\.168\.77\.0\/24/.test(s)));
+    assert.ok(!r.visti.some((s) => /Rete \d di \d.*Rete \d di \d/.test(s)), 'il numero si dice in un posto solo');
+    assert.strictEqual(await page.evaluate(() => document.getElementById('disc-scan-btn').textContent.trim()), 'Scansiona', 'finita la scansione il pulsante torna com era');
     assert.strictEqual(r.righe.length, 4, 'cinque risultati meno un doppione: 10.20.30.10 compare una volta sola (4 non 5)');
     assert.strictEqual(r.righe.filter((t) => /10\.20\.30\.10/.test(t)).length, 1, 'l\'indirizzo che due reti riportano e\' una riga');
     assert.match(r.finale, /10\.20\.30\.10-20 è già compresa in 10\.20\.30\.0\/24/, 'si dice cosa non e\' stato rifatto');

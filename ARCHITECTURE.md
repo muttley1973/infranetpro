@@ -808,6 +808,10 @@ src/app-props-tiles.js The properties panel as a summary of TILES: after a panel
                        one area per tile (`applyPropsTiles` for devices, `applyFloorTiles` for rooms and floors, `applyPanelTiles` for
                        the others); a tile opens its area with a back button, groups inside an area are rows that open. The open area is
                        view state (`store._propsTiles`), never saved; `showPropsSection` / `revealInTiles` open the area that holds a target.
+src/app-pdu-outlets.js  The outlets of a PDU or UPS dragged in the rack: move one (pointer), drop a library tile (`rear:outlet:<type>`,
+                       HTML5 drag), Del on the chosen one (refused while it feeds a device). The list rules are pure, in lib/power-outlet.js
+                       (`moveOutlet` moves the OBJECT, so cable, type and group follow; only automatic `P<n>` names are renumbered).
+                       A click that does not move still opens the outlet's card — on release, so the rack is not hidden under the drag.
 lib/shelf.js           The rack SHELF: which floor-plan devices sit on it. A shelf is a passive rack element (`type: 'shelf'`, any height up to
                        the rack's) and holds REFERENCES, not copies: the device stays the floor node with its own addresses, ports and
                        cables, and says where it sits with ONE field, `node.shelfId`. A `shelfId` that leads to no shelf (deleted) reads as

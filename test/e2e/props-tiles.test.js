@@ -75,6 +75,18 @@ test('Proprietà a riquadri: aree, pillole in testata e trascinamento sul ripian
       await page.click('#props-panel .ptile-back');
     });
 
+    await t.test('la riga delle Note dice la nota, su una riga, non quanti caratteri ha', async () => {
+      const nota = 'Alimentatore cambiato a marzo, il ricambio e nel cassetto in basso dell armadio di destra';
+      await page.evaluate((nota) => { nodeById('sw').notes = nota; }, nota);
+      await select('sw');
+      const riga = page.locator('#props-panel .ptile[data-area="notes"] .ptile-v.clip');
+      assert.equal(await riga.textContent(), nota);
+      assert.equal(await riga.getAttribute('title'), nota, 'intera nel suggerimento');
+      const m = await riga.evaluate((e) => ({ alta: e.getBoundingClientRect().height, tagliata: e.scrollWidth > e.clientWidth, fuori: e.getBoundingClientRect().right > e.closest('.ptile').getBoundingClientRect().right }));
+      assert.ok(m.alta < 30 && m.tagliata && !m.fuori, 'una riga sola, tagliata dentro il riquadro: ' + JSON.stringify(m));
+      await page.evaluate(() => { nodeById('sw').notes = ''; });
+    });
+
     await t.test('pillole sotto il nome', async () => {
       await select('sw');
       const pills = await page.$$eval('#props-panel .ptile-pills > *', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));

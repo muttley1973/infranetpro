@@ -126,7 +126,7 @@ function _tileRows(key, area, sections) {
             const prev = sum && sum.querySelector('.props-collapsible-preview, .props-count-badge');
             if (!prev || !_clean(prev.textContent)) continue;
             const c = sum.querySelector(':scope > span:first-child');
-            const warn = prev.classList.contains('pl-warn') || prev.classList.contains('warn') ? 'warn' : (prev.classList.contains('pl-crit') ? 'crit' : '');
+            const warn = prev.classList.contains('pl-warn') || prev.classList.contains('warn') ? 'warn' : (prev.classList.contains('pl-crit') ? 'crit' : (prev.classList.contains('clip') ? 'clip' : ''));   // clip: un testo libero, su una riga
             rows.push([_clean(c ? c.textContent : ''), _clean(prev.textContent), warn]);
         }
     }
@@ -148,6 +148,7 @@ function _buildTile(a, rows, flag, onPick, dropHost) {
     for (const [label, value, tone, icons] of rows) {
         const r = _el('span', 'ptile-row');
         const v = _el('span', 'ptile-v' + (tone ? ' ' + tone : ''), value);
+        if (tone === 'clip') v.title = value;
         for (const [cls, name] of icons || []) { const i = _el('i', cls); i.setAttribute('role', 'img'); i.setAttribute('aria-label', name); i.title = name; v.append(i); }
         r.append(_el('span', 'ptile-k' + (tone && !value ? ' ' + tone : ''), label), v);   // una riga senza valore (il conteggio) porta lei il colore
         b.append(r);

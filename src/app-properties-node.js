@@ -1365,9 +1365,10 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             // Chi ha i campi d'inventario propri (PC, AP, telecamera, patch panel…) non passa dal blocco comune: quello che dichiara il DCIM
             // si aggiunge qui, una volta sola.
             if(!h.includes('class="dcim-src"')){ const _dcim = _buildDcimSourceHtml(n); if(_dcim) h += `<div class="dcim-box">${_dcim}</div>`; }
-            const _notesLen = (n.notes||'').trim().length;
-            const _notesPreview = _notesLen
-                ? `<span class="props-collapsible-preview">${t('notes.chars',{n:_notesLen})}</span>`
+            // La riga chiusa mostra la NOTA, non quanto e' lunga: su una riga sola, tagliata dallo stile.
+            const _notesText = String(n.notes||'').replace(/\s+/g, ' ').trim();
+            const _notesPreview = _notesText
+                ? `<span class="props-collapsible-preview clip" title="${escapeHTML(_notesText)}">${escapeHTML(_notesText)}</span>`
                 : `<span class="props-collapsible-preview muted">${t('common.empty')}</span>`;
             h+=`<details class="props-collapsible props-secondary" ${_propsSectionIsOpen('notes')?'open':''} data-toggle="props-section" data-section="notes"><summary class="props-collapsible-head"><span><i class="fas fa-sticky-note"></i> ${t('common.notes')}</span>${_notesPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                 <div class="prop-group">

@@ -19,6 +19,7 @@ import { nodeById, _showToast } from './app.js';
 import { rackUPx, renderAll } from './app-render-core.js';
 import { rackFace } from './app-rear-view.js';
 import { addRearElement } from './app-properties-node-devices.js';
+import { outletTileOver, dropOutletTile, hideOutletMark } from './app-pdu-outlets.js';
 import { pixelsPerMm } from '../lib/power-connector.js';
 import { REAR_LIBRARY_GROUPS, parseRearToken, rearToken, rearTileSizePx } from '../lib/rear-library.js';
 
@@ -89,13 +90,14 @@ export function initRearLibrary(){
         const clear = () => document.querySelectorAll('.rack-device.rear-drop').forEach(d => d.classList.remove('rear-drop'));
         document.addEventListener('dragover', (e) => {
             if(!String(store._paletteDragType || '').startsWith('rear:')) return;
+            if(String(store._paletteDragType).startsWith('rear:outlet:')) outletTileOver(e.clientX, e.clientY);
             const dev = e.target && e.target.closest ? e.target.closest('.rack-device') : null;
             if(dev && dev.classList.contains('rear-drop')) return;
             clear();
             if(dev) dev.classList.add('rear-drop');
         });
         document.addEventListener('drop', clear, true);
-        document.addEventListener('dragend', clear, true);
+        document.addEventListener('dragend', () => { clear(); hideOutletMark(); }, true);
     }
 }
 
@@ -112,6 +114,7 @@ export function rearLibraryDrop(e, token){
     if(!tk) return false;
     store._paletteDragType = '';
     if(isReadOnly()) return true;
+    if(tk.kind === 'outlet'){ dropOutletTile(e.clientX, e.clientY, tk.type); return true; }   // una presa d'uscita: s'infila fra quelle della PDU
     const over = document.elementFromPoint(e.clientX, e.clientY);
     const dev = over && over.closest ? over.closest('.rack-device') : null;
     const node = dev ? nodeById(dev.dataset.id) : null;

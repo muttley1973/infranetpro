@@ -13,6 +13,7 @@ import { propagateVlans, setVlanFilter } from './app-vlan-autopoll.js';   // rit
 import { renderTopoOverlay } from './app-topology-overlay.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { seedPortActive } from '../lib/port-state.js';   // il cavo semina «attiva», mai sopra a una misura
 import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
+import { armOutletDrag } from './app-pdu-outlets.js';   // le prese di una PDU si trascinano
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { registerDragstartActions } from './app-delegation.js';   // ASSE B: palette drag via event delegation
 import { renderAll, rackUPx, isRackPort, getRackCablePath, getCablePath, renderScope } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -165,8 +166,6 @@ function _openPduOutletProps(selection){
     renderProps();
 }
 
-let _pduOutletDblSelection = null;
-let _pduOutletDblTime = 0;
 
 // ── Import VM: trascina un tile sulla drop-zone del pannello host ─────
 // Il bersaglio NON è un tile sul floor ma una "zona di rilascio" nel pannello
@@ -476,15 +475,8 @@ function handlePointerDown(e){
         if(!LMB) return;
         e.stopPropagation(); e.preventDefault();
         const selection=pduOutlet.dataset.pduSelection;
-        const now=Date.now();
-        if(selection && _pduOutletDblSelection===selection && (now-_pduOutletDblTime)<350){
-            _pduOutletDblSelection=null; _pduOutletDblTime=0;
-            _openPduOutletProps(selection);
-        } else {
-            _pduOutletDblSelection=selection || null; _pduOutletDblTime=now;
-            if(selection) _openPduOutletProps(selection);
-            else renderAll();
-        }
+        // Il clic apre la scheda della presa al RILASCIO: aprirla subito cambierebbe linguetta e toglierebbe il rack da sotto il dito.
+        armOutletDrag(e, pduOutlet, () => { if(selection) _openPduOutletProps(selection); else renderAll(); });
         return;
     }
 

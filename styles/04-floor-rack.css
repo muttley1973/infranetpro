@@ -1010,6 +1010,11 @@
         body.power-link-mode .rear-inlet, body.power-link-mode .rack-device { cursor:crosshair; }
         body.power-link-mode .rear-inlet.link-start { filter:drop-shadow(0 0 5px var(--idle-color)); }
         body.power-link-mode .pdu-power-outlet.power-target { box-shadow:0 0 0 2px var(--idle-color); }
+        /* Trascinare le prese: il segno di dove s'infila, e la presa in viaggio sbiadita. */
+        .pdu-drop-mark { position:fixed; width:3px; border-radius:2px; background:var(--accent); box-shadow:0 0 6px var(--accent); z-index:9999; pointer-events:none; }
+        .pdu-power-outlet.dragging { opacity:.35; }
+        body.pdu-dragging, body.pdu-dragging * { cursor:grabbing !important; }
+        body.pdu-dragging .pdu-power-outlet:hover { transform:none; box-shadow:none; }
         .pc-body { fill:#1c2128; stroke:#8b949e; stroke-width:1px; vector-effect:non-scaling-stroke; }   /* il contorno resta di 1 px a ogni scala */
         .pc-hole { fill:#0b0e12; }
         .pc-fill { fill:#1c2128; stroke:none; }

@@ -32,6 +32,7 @@ import { registerClickActions, registerChangeActions, initDelegation } from './a
 import { isReadOnly } from './app-viewer-lock.js';   // un visualizzatore (o chi guarda il PASSATO) non cancella, non salva con Ctrl+S
 import { clearSearch } from './app-search-zoom-rack.js';   // ramo Escape: era una chiamata bare a una fn module-local → ReferenceError
 import { closeTopToolModal, initModalA11y } from './app-modal-a11y.js';   // M9: a11y dei tool-modal (Esc chiude, focus-trap)
+import { removeSelectedOutlet } from './app-pdu-outlets.js';
 // ============================================================
 // InfraNet Pro — app.js (core bootstrap + stato + eventi)
 // Catalogo TYPES e node-spec: src/app-types.js (R1)
@@ -714,6 +715,7 @@ export function bindEventsOnce() {
             return;
         }
         if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); if(!isReadOnly()) saveProject(); return; }
+        if (e.key==='Delete' && !inInput && selId && selType==='pdu-outlet') { removeSelectedOutlet(); return; }
         if (e.key==='Delete' && !inInput && selId && selType==='node') { deleteNode(); return; }
         if (e.key==='Delete' && !inInput && selId && selType==='link') { deleteLink(selId); return; }
         if (e.code==='Space' && !inInput && !e.repeat) {

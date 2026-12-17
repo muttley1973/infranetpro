@@ -639,7 +639,11 @@ async function runDiscovery(){
             dhcpLeases: Array.isArray(store._dhcpLeases) ? store._dhcpLeases : [] };
         for(let i = 0; i < ranges.length; i++){
             if(!store._discRunning) break;   // dialogo chiuso: le altre reti non partono
-            if(ranges.length > 1) document.getElementById('disc-progress').innerHTML = _dt('disc.planOf','Rete {i} di {n} · {range}',{ i:i+1, n:ranges.length, range:escapeHTML(ranges[i]) });
+            if(ranges.length > 1){
+                // Il «quale di quante» sta nel pulsante con la rotella; sulla riga resta l'indirizzo della rete in corso.
+                btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${_dt('disc.netOf','Rete {i} di {n}',{ i:i+1, n:ranges.length })}`;
+                document.getElementById('disc-progress').innerHTML = escapeHTML(ranges[i]);
+            }
             const scanAbort = new AbortController();
             window._discScanAbort = scanAbort;
             // Furtiva = serializzata + pause: molto piu' lenta → timeout client generoso (10 min)

@@ -5144,7 +5144,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.ok(await visibili('#sidebar-left .equip-item[data-type="server"]') >= 1, 'e i dispositivi restano trascinabili');
         await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
         assert.equal(await visibili('#sidebar-left .palette-group:not(.rear-lib)'), 0, 'sulla scheda Retro i dispositivi si nascondono');
-        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_net', 'rear_fan', 'rear_module']);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_outlet', 'rear_psu', 'rear_console', 'rear_usb', 'rear_net', 'rear_fan', 'rear_module']);
         const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
         for (const g of ['rear:power:iec-60320-c20', 'rear:console:rj-45', 'rear:console:de-9', 'rear:usb:usb-c', 'rear:fan:fan-40', 'rear:fan:fan-80']) assert.ok(gettoni.includes(g), 'tessera ' + g);
         assert.equal(gettoni.includes('rear:fan:other'), false, '«non indicato» non è una tessera');
@@ -5278,7 +5278,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
         // LA LIBRERIA: sei gruppi; i moduli e i vassoi hanno le loro tessere
         await p.click('.lib-tab[data-tab="rear"]'); await p.waitForTimeout(200);
-        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_psu', 'rear_console', 'rear_usb', 'rear_net', 'rear_fan', 'rear_module']);
+        assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .palette-group.rear-lib')].filter((g) => g.offsetParent).map((g) => g.dataset.paletteGroup)), ['rear_power', 'rear_outlet', 'rear_psu', 'rear_console', 'rear_usb', 'rear_net', 'rear_fan', 'rear_module']);
         const gettoni = await p.evaluate(() => [...document.querySelectorAll('#sidebar-left .rear-tile')].map((e) => e.dataset.type));
         for (const g of ['rear:psu:iec-60320-c14', 'rear:psu:dc-terminal', 'rear:fan:fan-tray-1u', 'rear:fan:fan-tray-2u', 'rear:module:blank-card', 'rear:module:line-card', 'rear:module:supervisor', 'rear:module:blank-psu']) assert.ok(gettoni.includes(g), 'tessera ' + g);
         assert.equal(gettoni.some((g) => /pcie/.test(g)), false, 'nessun modulo INTERNO: niente schede PCIe (solo cio che si monta e si vede dal retro)');
