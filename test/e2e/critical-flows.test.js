@@ -10948,7 +10948,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
     });
 
     await t.test('barra: le statistiche (Doc, Device, SNMP) sono ingrandite al 120% e ci stanno, anche alla larghezza minima con le etichette', async () => {
-      // 16/10, a richiesta («ingrandisci del 120%»): testo 12 → 14,4 px, numeri 12,5 → 15, pallino 8 → 10.
+      // 16/10, a richiesta («ingrandisci del 120%»): testo 12 → 14,4 px, numeri 12,5 → 15, pallino 8 → 10. 17/12: la scala sale di un punto, 15,6 e 16.
       // Si misura a schermo in un Chrome vero — il CSS letto a occhio non dice se ci sta — a 1920 e a 1210 px,
       // cioe' appena sopra il punto (1200) sotto cui le etichette-parola si nascondono: e' il caso piu' stretto
       // in cui le tre voci hanno testo, numero e pallino insieme.
@@ -10978,8 +10978,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           });
           const at = ' (a ' + width + ' px)';
           assert.equal(m.n, 3, 'le tre voci ci sono' + at);
-          assert.ok(Math.abs(m.label - 14.4) < 0.3, 'etichette a 14,4 px = 120% di 12: ' + m.label + at);
-          assert.ok(Math.abs(m.number - 15) < 0.3, 'numeri a 15 px: ' + m.number + at);
+          assert.ok(Math.abs(m.label - 15.6) < 0.3, 'etichette a 15,6 px = 120% di 13: ' + m.label + at);
+          assert.ok(Math.abs(m.number - 16) < 0.3, 'numeri a 16 px: ' + m.number + at);
           assert.equal(m.dot, 10, 'il pallino SNMP e\' 10 px' + at);
           assert.ok(m.tallest <= m.barH - 4, 'la voce piu\' alta (' + m.tallest + ' px) sta nella barra (' + m.barH + ' px)' + at);
           assert.ok(m.rightGap >= 10, 'il gruppo non esce dal bordo destro: ' + m.rightGap + at);

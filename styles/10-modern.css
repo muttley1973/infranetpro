@@ -120,7 +120,7 @@ header {
 
 /* Gruppi (fisarmoniche) */
 .palette-group { border-color: var(--hairline); border-radius: var(--radius-lg); background: transparent; }
-.palette-group-head { background: var(--surface-1); font-size: var(--fs-sm); letter-spacing: .06em; }
+.palette-group-head { background: var(--surface-1); font-size: var(--fs-sm); letter-spacing: .01em; }
 .palette-group-head:hover { background: var(--surface-hover); }
 .palette-group-body { background: transparent; }
 
@@ -497,12 +497,12 @@ header {
    "prossimo passo" che stava qui e' stato tolto il 2026-08-28. */
 
 /* ZONA DESTRA: statistiche progetto. Ingrandite al 120% (16/10, a richiesta: «ingrandisci del 120%»):
-   testo 12 → 14,4 px (= --fs-md, esattamente 1,2 × --fs-xs), numeri 12,5 → 15 px, icona 11,2 → ~13 px
+   testo 1,2 × --fs-xs (15,6 px dal 17/12, prima 14,4), numeri 16 px, icona 11,2 → ~13 px
    (--fs-sm), pallino 8 → 10 px, spazi 6 → 7 e 18 → 22 px. La barra e' alta 40 px: ci sta con margine. */
 #modern-subbar .msb-stats { flex:1 1 0; display:flex; align-items:center; justify-content:flex-end; gap:22px; }
-#modern-subbar .msb-stat { display:inline-flex; align-items:center; gap:7px; font-size:calc(var(--fs-xs) * 1.2); color:var(--text-muted); white-space:nowrap; }   /* 14,4 px: ingrandite al 120% a richiesta, fuori dalla scala di proposito */
+#modern-subbar .msb-stat { display:inline-flex; align-items:center; gap:7px; font-size:calc(var(--fs-xs) * 1.2); color:var(--text-muted); white-space:nowrap; }   /* 15,6 px: ingrandite al 120% a richiesta, fuori dalla scala di proposito */
 #modern-subbar .msb-stat > i { color:#5b6570; font-size:var(--fs-sm); }
-#modern-subbar .msb-stat b { color:var(--text-main); font-weight:700; font-size:15px; }
+#modern-subbar .msb-stat b { color:var(--text-main); font-weight:700; font-size:16px; }
 #modern-subbar .msb-stat-l { color:var(--text-muted); }
 #modern-subbar .msb-dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex-shrink:0; }
 #modern-subbar .msb-dot-ok   { background:#3fb950; box-shadow:0 0 6px rgba(63,185,80,.7); }

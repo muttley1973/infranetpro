@@ -333,7 +333,7 @@
         .floor-struct.selected .resize-handle { background:var(--accent); }
 
         /* Ports */
-        .port { width:14px; height:14px; color:#9aa4ad; background:transparent; border:0; cursor:crosshair; transition:.1s; position:relative; z-index:100; display:inline-flex; align-items:center; justify-content:center; font-size:14px; line-height:1; }
+        .port { --port-box:14px; width:var(--port-box); height:var(--port-box); color:#9aa4ad; background:transparent; border:0; cursor:crosshair; transition:.1s; position:relative; z-index:100; display:inline-flex; align-items:center; justify-content:center; font-size:var(--port-box); line-height:1; }
         .port:hover { transform:scale(1.35); color:var(--accent); z-index:101; }
         .port.selected {
             color:var(--accent);

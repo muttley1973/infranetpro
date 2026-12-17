@@ -1004,8 +1004,8 @@
         .org-node:hover .org-node-box, .org-node:focus .org-node-box { fill:var(--surface-hover); }
         .org-node:focus { outline:none; }
         .org-node:focus .org-node-box { stroke:var(--accent); stroke-width:2.5; }
-        .org-node-icon  { fill:var(--idle-color); font-size:14px; }
-        .org-node-name  { fill:var(--text-main);  font-size:14px; font-weight:700; }
+        .org-node-icon  { fill:var(--idle-color); font-size:var(--fs-sm); }
+        .org-node-name  { fill:var(--text-main);  font-size:var(--fs-sm); font-weight:700; }
         .org-node-wan   { fill:var(--text-main);  font-size:var(--fs-2xs); }
         .org-node-ip    { fill:var(--text-muted); font-size:10.5px; font-family:var(--font-mono); }
         .org-node-sub   { fill:var(--text-muted); font-size:var(--fs-2xs); }
