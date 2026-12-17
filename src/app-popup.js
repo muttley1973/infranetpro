@@ -371,7 +371,7 @@ ${(()=>{
             </div>`;
         } else {
             return `<div style="border-top:1px solid #30363d;margin-top:6px;padding-top:6px">
-              <button class="toolbar-btn" style="width:100%;font-size:var(--fs-xs);padding:4px 8px" data-act="port-lag-add" data-pid="${pid}">⛓ ${t('pnl.misc.addToLag')}</button>
+              <button class="toolbar-btn row-btn" data-act="port-lag-add" data-pid="${pid}"><i class="fas fa-link"></i> ${t('pnl.misc.addToLag')}</button>
             </div>`;
         }
     } else {

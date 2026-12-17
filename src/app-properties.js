@@ -444,7 +444,7 @@ export function _buildNetAccessHtml(n, d, opts){
         && typeof _isLeafEndpoint === 'function'
         && _isLeafEndpoint(n.type, n);
     const _autoLinkBtn = _showAutoLink
-        ? `<div class="prop-group" style="margin-top:8px"><button class="toolbar-btn" style="width:100%" data-act="autolink-endpoint" data-tip="${t('autolink.tip')}"><i class="fas fa-wand-magic-sparkles"></i> ${t('autolink.btn')}</button></div>`
+        ? `<div class="prop-group" style="margin-top:8px"><button class="toolbar-btn row-btn" data-act="autolink-endpoint" data-tip="${t('autolink.tip')}"><i class="fas fa-wand-magic-sparkles"></i> ${t('autolink.btn')}</button></div>`
         : '';
     // Wi-Fi: sui device capaci (AP/router/firewall) la spunta + la config Wi-Fi
     // vivono QUI, in fondo a "Rete & Accesso" (un solo punto per tutti i tipi:

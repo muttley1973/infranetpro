@@ -503,7 +503,7 @@ export function healthThresholdsSectionHtml(open) {
     if (showErr) fields.push(_tolFieldRowHtml('ifmin', t('tol.row.err'), t('tol.row.errSub'), t('tol.tip.err'), em, t('tol.unit.more'), { min: 2, max: 1000000000 }));
     const grp = fields.length ? `<div class="pl-grp tol-grp">${fields.join('')}</div>` : '';
     const exc = ownIds.length ? _tolExceptionsHtml(ownIds, byId, devs.length) : '';
-    const open2 = devs.length ? `<button type="button" class="toolbar-btn primary tol-open-btn" data-act="tol-open"><i class="fas fa-table-list"></i> ${escapeHTML(t('tol.openTable', { n: _num(devs.length) }))}</button>` : '';
+    const open2 = devs.length ? `<button type="button" class="toolbar-btn primary row-btn tol-open-btn" data-act="tol-open"><i class="fas fa-table-list"></i> ${escapeHTML(t('tol.openTable', { n: _num(devs.length) }))}</button>` : '';
     return `<details class="props-collapsible props-primary" ${open ? 'open' : ''} data-toggle="props-section" data-section="floor-health"><summary class="props-collapsible-head"><span><i class="fas fa-sliders"></i> ${escapeHTML(t('ifh.thr.title'))}</span><span class="props-collapsible-preview${bits.length ? '' : ' muted'}" data-ifh-prev="top">${escapeHTML(preview)}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body"><div class="pl-note">${escapeHTML(t('tol.intro'))}</div>${grp}${exc}${open2}</div></details>`;
 }
 

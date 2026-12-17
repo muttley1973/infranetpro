@@ -402,7 +402,7 @@ export function _renderNodeProps(panel){
                          data-change="update-n" data-nfield="fontSize" data-ncoerce="int-empty" data-ndef="${Math.round(_autoFs)}" data-nmin="6" data-nmax="200">
                 </div>
                 <div class="prop-group" style="margin-bottom:10px">
-                  <button class="toolbar-btn${_locked?' primary':''}" style="width:100%;justify-content:center;gap:8px"
+                  <button class="toolbar-btn${_locked?' primary':''} row-btn"
                           data-act="room-lock-toggle" data-nid="${n.id}">
                     <i class="fas ${_locked?'fa-lock':'fa-lock-open'}"></i>
                     ${_locked?t('pnl.node.roomLockedClickUnlock'):t('pnl.node.lockPosSize')}
@@ -693,8 +693,8 @@ ${mgmtCount > 0 ? `<div class="prop-row2" style="margin-top:4px">
   <div class="stack-hint-head"><i class="fas fa-magic-wand-sparkles"></i> ${t('pnl.node.detectedStackPre')} <strong>${_hint.memberIds.length}</strong> ${t('pnl.node.detectedStackPost',{fmt:escapeHTML(_hint.suggestedFormat||'pattern')})}</div>
   <div class="stack-hint-body">${t('pnl.node.membersFoundInPoll')} <strong>${escapeHTML(_hint.memberIds.join(', '))}</strong>.<br>${t('pnl.node.exampleLabel')} <code>${escapeHTML(_hint.sampleNames.slice(0,3).join(' · '))}</code></div>
   <div class="stack-hint-actions">
-    <button class="toolbar-btn" style="justify-content:center" data-act="stack-hint-accept"><i class="fas fa-layer-group"></i> ${t('pnl.node.promoteToMaster')}</button>
-    <button class="toolbar-btn" style="justify-content:center" data-act="stack-hint-dismiss">${t('pnl.node.ignore')}</button>
+    <button class="toolbar-btn row-btn" data-act="stack-hint-accept"><i class="fas fa-layer-group"></i> ${t('pnl.node.promoteToMaster')}</button>
+    <button class="toolbar-btn row-btn" data-act="stack-hint-dismiss">${t('pnl.node.ignore')}</button>
   </div>
 </div>` : '';
                     // Force-open la fisarmonica quando c'e' un hint da mostrare:
@@ -735,7 +735,7 @@ ${(function(){
 </div>
 <div class="stack-members-title">${t('pnl.node.currentMembers',{n:_members.length})}</div>
 ${_renderMembersList()}
-<button class="toolbar-btn danger" style="width:100%;margin-top:6px;justify-content:center" data-act="stack-remove"><i class="fas fa-unlink"></i> ${t('pnl.node.removeFromStack')}</button>` : ''}
+<button class="toolbar-btn danger row-btn" style="margin-top:6px" data-act="stack-remove"><i class="fas fa-unlink"></i> ${t('pnl.node.removeFromStack')}</button>` : ''}
 </div>
 </details>`;
                 }
@@ -841,7 +841,7 @@ ${_haClusterOn ? `<div class="prop-row2">
 </div>` : ''}
 ${_haOn ? `<div class="ha-partners-title">${t('pnl.node.peersMembers',{n:_haPartners.length})}</div>
 ${_renderHaPartnersList()}
-<button class="toolbar-btn danger" style="width:100%;margin-top:6px;justify-content:center" data-act="ha-remove"><i class="fas fa-unlink"></i> ${t('pnl.node.removeFromHa')}</button>` : ''}
+<button class="toolbar-btn danger row-btn" style="margin-top:6px" data-act="ha-remove"><i class="fas fa-unlink"></i> ${t('pnl.node.removeFromHa')}</button>` : ''}
 </div>
 </details>`;
                 }
@@ -928,7 +928,7 @@ ${showFiber ? _ppFiberFieldsHtml(conn, mode) : ''}
                     // I moduli (cassetto composto) al posto della tendina del connettore: le tessere, sotto le righe.
                     const _fdModulesBlock = _fdKeys ? _fdModulesHtml(fiberRuns(_fdKeys), _fdStats ? _fdStats.empty : 0) : '';
                     // «Componi slot»: serve un connettore dichiarato da cui partire (tutti gli slot uguali), o una composizione da modificare.
-                    const _fdComposeHtml = (_fdKeys || FIBER_MODULES.includes(_fdConn)) ? `<div class="fd-compose"><button type="button" class="toolbar-btn" data-act="fd-compose" data-nid="${escapeHTML(n.id)}" data-tip="${escapeHTML(t('pnl.fd.composeTip'))}"><i class="fas fa-table-cells"></i> ${t('pnl.fd.compose')}</button></div>` : '';
+                    const _fdComposeHtml = (_fdKeys || FIBER_MODULES.includes(_fdConn)) ? `<div class="fd-compose"><button type="button" class="toolbar-btn row-btn" data-act="fd-compose" data-nid="${escapeHTML(n.id)}" data-tip="${escapeHTML(t('pnl.fd.composeTip'))}"><i class="fas fa-table-cells"></i> ${t('pnl.fd.compose')}</button></div>` : '';
                     // Le righe: composto = classe | riepilogo; uniforme = connettore | classe, poi «una porta e'» | riepilogo.
                     // (`?` e `:` a fine riga: cosi' il cricchetto dell'escaping legge tutta l'espressione e prova ogni pezzo)
                     const _fdRow1Html = _fdKeys ?
@@ -1240,7 +1240,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                 const snmpIfHealthBlock = showSnmp ? ifHealthCardHtml(n, _propsSectionIsOpen('if-health')) + sensorsCardHtml(n, _propsSectionIsOpen('sensors-health')) : '';
                 // Sul rack le due schede vanno sopra Stacking (assemblaggio sotto); sui floor, che non hanno Stacking, restano in coda a Integrazione.
                 _healthHtml = d.isRack ? snmpIfHealthBlock : '';
-                const snmpImportBlock = showSnmp ? `<div style="margin-top:10px"><button class="toolbar-btn primary" style="width:100%;font-size:var(--fs-sm);padding:5px 6px" id="snmp-poll-btn" data-act="snmp-poll" data-nid="${n.id}"><i class="fas fa-network-wired"></i> ${t('snmp.import')}</button></div>` : '';
+                const snmpImportBlock = showSnmp ? `<div style="margin-top:10px"><button class="toolbar-btn primary row-btn" id="snmp-poll-btn" data-act="snmp-poll" data-nid="${n.id}"><i class="fas fa-network-wired"></i> ${t('snmp.import')}</button></div>` : '';
                 // Avviso: device SNMPv3 rilevato dalla discovery senza credenziali.
                 const snmpV3CredWarn = v3NeedsCreds ? `<div style="display:flex;align-items:center;gap:6px;margin-top:10px;padding:6px 8px;background:rgba(210,153,34,.10);border:1px solid rgba(210,153,34,.35);border-radius:5px;font-size:var(--fs-2xs)"><i class="fas fa-key" style="color:#d29922;flex-shrink:0"></i><span style="color:#d29922;font-weight:600">${t('intg.v3NeedsCreds')}</span></div>` : '';
                 const _intgPreview = (() => {

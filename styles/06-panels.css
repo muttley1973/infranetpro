@@ -193,7 +193,6 @@
         .fd-chip-n { font-variant-numeric:tabular-nums; white-space:nowrap; }
         .fd-chip .fd-chip-sw { width:16px; height:16px; border-width:1px; border-radius:4px; }   /* i colori sono quelli del compositore: .fdc-k-* */
         .fd-chip-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-        .fd-compose .toolbar-btn { width:100%; height:40px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:var(--space-4); }
 
         /* Layout-base thumbnail group: 3 radio button visuali (Lineare /
            Sequenziale / Alternata) in UNA singola riga di 3 colonne. Auto
@@ -349,7 +348,7 @@
         .tol-ex-main:hover b { color:var(--accent); }
         .tol-ex-reset { background:transparent; border:0; border-left:1px solid var(--hairline); color:var(--text-muted); padding:0 11px; cursor:pointer; }
         .tol-ex-reset:hover { color:var(--accent); }
-        .tol-open-btn { width:100%; justify-content:center; margin-top:10px; }
+        .tol-open-btn { margin-top:10px; }
         /* Il bottone «Tolleranza» in fondo alla riga che avvisa (temperatura, interfaccia) e il pannello che si apre sotto la riga: la lettura
            di adesso su una scala, i due campi, la portata (solo questo apparato / tutto il progetto) e l'effetto scritto prima di applicare. */
         .tol-btn { flex-shrink:0; margin-left:6px; width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--panel-border); border-radius:var(--radius-sm); background:var(--surface-1); color:var(--text-muted); cursor:pointer; font-size:var(--fs-xs); padding:0; align-self:center; }
@@ -849,6 +848,21 @@
 #props-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
 #props-panel select { height:32px; box-sizing:border-box; padding-top:4px; padding-bottom:4px; }
 #props-panel .toolbar-btn { min-height:32px; box-sizing:border-box; }
+
+/* ═══ IL TASTO A TUTTA RIGA (17/12, a richiesta): una forma sola, quella dei riquadri — testo al centro, icona azzurra; pieno se è
+   l'azione principale, rosso se toglie. La classe è `row-btn`, da sola o accanto a quella di base (`toolbar-btn`, `panel-skin-btn`). ═══ */
+.row-btn.row-btn, #props-panel .row-btn.row-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:36px; box-sizing:border-box; padding:6px 10px; border-radius:10px; font-family:var(--font-ui); font-size:var(--fs-sm); font-weight:600; line-height:1.35; text-align:center; white-space:normal; box-shadow:none; cursor:pointer; }
+.row-btn.row-btn:hover, .row-btn.row-btn:active { transform:none; box-shadow:none; }
+.row-btn.row-btn:not(.primary) { background:var(--surface-2); border:1px solid var(--panel-border); color:var(--text-main); }
+.row-btn.row-btn:not(.primary):hover { background:var(--surface-hover); border-color:var(--accent); }
+.row-btn.row-btn.primary { background:var(--accent); border:1px solid var(--accent); color:#000; }
+.row-btn.row-btn.primary:hover { background:#00bced; }
+.row-btn.row-btn > i { color:var(--accent); margin:0; }
+.row-btn.row-btn.primary > i { color:#000; }
+.row-btn.row-btn.danger, .row-btn.row-btn.danger > i { color:var(--fault-color); }
+.row-btn.row-btn.danger:hover { border-color:var(--fault-color); background:rgba(248,81,73,.12); }
+.row-pair { display:flex; gap:6px; }
+.row-pair > .row-btn.row-btn { flex:1; min-width:0; }
 .tool-modal-overlay input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
 .tool-modal-overlay select { min-height:32px; box-sizing:border-box; }
 #props-panel .vlan-ipam-row .toolbar-btn, #props-panel .vlan-ipam-row input[type="color"] { width:32px; height:32px; padding:0; justify-content:center; }

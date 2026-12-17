@@ -599,7 +599,7 @@ export function _renderFloorProps(panel){
               <summary class="props-collapsible-head"><span><i class="fas fa-map"></i> ${t('floor.imgSection')}</span>${_bgPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
               <div class="props-collapsible-body">
                 <div class="prop-group" style="margin-bottom:10px">
-                  <button class="panel-skin-btn primary" style="width:100%"
+                  <button class="panel-skin-btn primary row-btn"
                           data-act="map-upload">
                     <i class="fas fa-upload"></i>
                     ${state.bgImage?t('floor.replaceMap'):t('floor.importMap')}
@@ -617,10 +617,10 @@ export function _renderFloorProps(panel){
                     <button class="zoom-btn" style="background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:4px;padding:4px 9px" data-act="bg-scale-step" data-delta="0.05"><i class="fas fa-plus"></i></button>
                     <span id="bg-scale-lbl" style="font-size:var(--fs-sm);min-width:42px;text-align:right">${Math.round((state.bgImageScale||1)*100)}%</span>
                   </div>
-                  <button class="toolbar-btn" style="width:100%;margin-top:6px;font-size:var(--fs-xs)" data-act="bg-scale-reset"><i class="fas fa-undo" style="margin-right:4px"></i>${t('floor.reset100')}</button>
+                  <button class="toolbar-btn row-btn" style="margin-top:6px" data-act="bg-scale-reset"><i class="fas fa-undo"></i> ${t('floor.reset100')}</button>
                 </div>
                 <div class="prop-group" style="margin-bottom:10px">
-                  <button class="panel-skin-btn primary" style="width:100%"
+                  <button class="panel-skin-btn row-btn${state.bgImageLocked?' primary':''}"
                           data-act="bg-lock-toggle">
                     <i class="fas ${state.bgImageLocked?'fa-lock':'fa-lock-open'}"></i>
                     ${state.bgImageLocked?t('floor.mapLocked'):t('floor.lockScale')}
@@ -637,9 +637,9 @@ export function _renderFloorProps(panel){
                     <span id="bg-opacity-lbl" style="font-size:var(--fs-sm);min-width:42px;text-align:right">${Math.round((state.bgImageOpacity ?? 0.4) * 100)}%</span>
                   </div>
                 </div>
-                <div style="display:flex;gap:6px">
-                  <button class="toolbar-btn" style="flex:1" ${state.bgImageLocked?'disabled':''} data-act="bg-fit"><i class="fas fa-expand-arrows-alt"></i> ${t('floor.fitCanvas')}</button>
-                  <button class="toolbar-btn danger" style="flex:1" data-act="bg-clear"><i class="fas fa-trash"></i> ${t('floor.removeMap')}</button>
+                <div class="row-pair">
+                  <button class="toolbar-btn row-btn" ${state.bgImageLocked?'disabled':''} data-act="bg-fit"><i class="fas fa-expand-arrows-alt"></i> ${t('floor.fitCanvas')}</button>
+                  <button class="toolbar-btn danger row-btn" data-act="bg-clear"><i class="fas fa-trash"></i> ${t('floor.removeMap')}</button>
                 </div>`:''}
                 <div class="prop-group" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;border-top:1px solid var(--panel-border);padding-top:10px">
                   <label style="margin:0">${t('floor.grid')}</label>

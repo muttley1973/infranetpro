@@ -312,7 +312,7 @@ test('E2E compositore: cambiare quanti slot e il tetto delle U', { skip: SKIP },
 });
 
 // La sezione del pannello e' composta su una GABBIA a 12 colonne (design «B, due colonne»): la riga e le tessere dei moduli
-// dividono lo spazio a meta' e le due colonne partono dallo stesso x; campi da 40 px, tessere da 32, 8 px fra etichetta e
+// dividono lo spazio a meta' e le due colonne partono dallo stesso x; campi e tessere da 32 px, pulsante da 36, 8 px fra etichetta e
 // campo e fra tessere, 24 px fra i blocchi. A barra stretta le due meta' si impilano, sempre sulla stessa gabbia.
 test('E2E pannello del cassetto composto: la gabbia (colonne allineate, misure a 8 px) e l\'impilamento a barra stretta', { skip: SKIP }, async () => {
   const srv = await startServer();
@@ -356,7 +356,7 @@ test('E2E pannello del cassetto composto: la gabbia (colonne allineate, misure a
     assert.strictEqual(g.headToChips, 8, '8 px fra l\'etichetta «Moduli» e le tessere');
     assert.strictEqual(g.rowToHead, 24, '24 px fra i blocchi');
     assert.strictEqual(g.chipsToBtn, 24, '24 px fra i blocchi');
-    assert.strictEqual(g.btnH, 40, 'pulsante da 40 px');
+    assert.strictEqual(g.btnH, 36, 'pulsante da 36 px, come tutti i tasti a tutta riga (row-btn)');
     assert.ok(Math.abs(g.btnW - g.w) < 0.6, 'il pulsante e\' a tutta larghezza');
     // barra stretta: le due meta' una sopra l'altra, tutte sul bordo sinistro
     await page.evaluate(() => { const rv = document.getElementById('rack-view'); rv.style.width = rv.style.minWidth = rv.style.maxWidth = '340px'; });

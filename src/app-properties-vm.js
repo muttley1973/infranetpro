@@ -261,7 +261,7 @@ function _snmpSectionHtml(vm, ref){
     }
     const measured = seen
         ? `<div class="power-live">${rows.join('')}</div>`
-          + `<button type="button" class="toolbar-btn" style="width:100%;justify-content:center;margin-top:6px" ${ref} data-act="vm-snmp-apply">`
+          + `<button type="button" class="toolbar-btn row-btn" style="margin-top:6px" ${ref} data-act="vm-snmp-apply">`
           + `<i class="fas fa-arrow-down"></i> ${t('hv.vmSnmpApply')}</button>`
         : '';
     const err = vm.snmpError
@@ -295,7 +295,7 @@ function _snmpSectionHtml(vm, ref){
             // mascherata come nel pannello dell'apparato. In chiaro, uno screenshot
             // allegato a una segnalazione la pubblicava.
             : cfgField('community', 'Community', cfg.community, { ph: 'public', type: 'password' }))
-        + `<button type="button" class="toolbar-btn primary" style="width:100%;justify-content:center;margin-top:6px" ${ref} data-act="vm-snmp-read">`
+        + `<button type="button" class="toolbar-btn primary row-btn" style="margin-top:6px" ${ref} data-act="vm-snmp-read">`
         + `<i class="fas fa-satellite-dish"></i> ${t('hv.vmSnmpRead')}</button>`
         + err + measured,
         _preview([drvLbl, stHtml]), 'vm-integration');
@@ -438,7 +438,7 @@ export function _renderVmProps(panel){
     const vnics = _section('fa-ethernet', t('hv.vmSecNics'),
         // `vmNics` normalizza a un catalogo chiuso e lascia fuori la provenienza: la si rilegge dalla scheda vera, per id.
         shown.map((nic, i) => _nicCardHtml(nic, i, shown.length, ref, (Array.isArray(vm.nics) ? vm.nics : []).find(x => x && x.id === nic.id))).join('')
-        + `<button type="button" class="toolbar-btn" style="width:100%;justify-content:center;margin-top:4px" `
+        + `<button type="button" class="toolbar-btn row-btn" style="margin-top:4px" `
         + `${ref} data-act="vm-nic-add"><i class="fas fa-plus"></i> ${t('hv.vmNicAdd')}</button>`,
         // Riassunto: con piu' schede si dice QUANTE sono e l'indirizzo della prima; con una sola, indirizzo e MAC.
         _preview((() => {

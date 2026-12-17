@@ -160,13 +160,13 @@ export function _renderLinkProps(panel){
                     <span>${t('cable.verifyMsg')}</span>
                 </div>
                 <div class="link-verify-actions">
-                    <button class="toolbar-btn primary" data-act="link-promote" data-lid="${escapeHTML(l.id)}"><i class="fas fa-check"></i> ${t('common.confirm')}</button>
-                    <button class="toolbar-btn danger" data-act="link-del" data-lid="${escapeHTML(l.id)}"><i class="fas fa-trash"></i> ${t('common.delete')}</button>
+                    <button class="toolbar-btn primary row-btn" data-act="link-promote" data-lid="${escapeHTML(l.id)}"><i class="fas fa-check"></i> ${t('common.confirm')}</button>
+                    <button class="toolbar-btn danger row-btn" data-act="link-del" data-lid="${escapeHTML(l.id)}"><i class="fas fa-trash"></i> ${t('common.delete')}</button>
                 </div>
             </div>` : '';
         const autoEditBar = (isAuto && !_isAmbiguous) ? `<div style="margin-top:8px;padding:8px 10px;background:rgba(9,105,218,.06);border:1px solid rgba(9,105,218,.20);border-radius:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-sm)">
                 <span style="color:var(--text-muted)">${t('cable.autoEditMsg')}</span>
-                <button class="toolbar-btn primary" data-act="link-promote" data-lid="${escapeHTML(l.id)}"><i class="fas fa-pen"></i> ${t('common.edit')}</button>
+                <button class="toolbar-btn primary row-btn" data-act="link-promote" data-lid="${escapeHTML(l.id)}"><i class="fas fa-pen"></i> ${t('common.edit')}</button>
             </div>` : '';
         // Trunk EFFETTIVO (derivato dalle VLAN trasportate da voce/SSID, o manuale).
         const tk = (typeof _getLinkTrunk==='function') ? _getLinkTrunk(l)
@@ -562,7 +562,7 @@ export function _renderLinkProps(panel){
                     </div>
                     ${_chainWarnHtml}
                     <div class="prop-group" style="margin-top:10px">
-                      <button class="toolbar-btn soft" style="width:100%;justify-content:center;gap:8px"
+                      <button class="toolbar-btn row-btn"
                               data-tip="${t('cable.splitTip')}"
                               data-act="link-route" data-lid="${escapeHTML(l.id)}">
                         <i class="fas fa-route"></i> ${t('cable.routeThrough')}

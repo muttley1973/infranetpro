@@ -266,7 +266,7 @@ function _radioSsidsHtml(radio, nodeId, idx){
         <summary class="props-collapsible-head"><span><i class="fas fa-broadcast-tower"></i> ${esc(_t('radio.ssidList') || 'SSID trasmessi')}</span>${_preview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
         <div class="props-collapsible-body">
           ${rows || `<div class="radio-assoc-empty">${esc(_t('radio.noSsid') || 'Nessun SSID')}</div>`}
-          <button class="toolbar-btn" style="margin-top:7px" data-act="radio-add-bss" data-nid="${nodeId}" data-idx="${idx}"><i class="fas fa-plus"></i> ${esc(_t('radio.addSsid') || 'Aggiungi SSID')}</button>
+          <button class="toolbar-btn row-btn" style="margin-top:7px" data-act="radio-add-bss" data-nid="${nodeId}" data-idx="${idx}"><i class="fas fa-plus"></i> ${esc(_t('radio.addSsid') || 'Aggiungi SSID')}</button>
         </div></details>`;
 }
 

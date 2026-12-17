@@ -408,7 +408,7 @@ export function _vmSectionHtml(n){
             <div class="props-collapsible-body">
                 <div class="vm-import-dz"><i class="fas fa-arrow-down-to-bracket"></i> ${esc(t('hv.vmImportHint'))}</div>
                 ${vmRows}
-                <button type="button" class="toolbar-btn" style="width:100%;justify-content:center;margin-top:4px" data-act="hv-add-vm" data-nid="${n.id}"><i class="fas fa-plus"></i> ${t('hv.addVm')}</button>
+                <button type="button" class="toolbar-btn row-btn" style="margin-top:4px" data-act="hv-add-vm" data-nid="${n.id}"><i class="fas fa-plus"></i> ${t('hv.addVm')}</button>
             </div>
         </details>`;
 }

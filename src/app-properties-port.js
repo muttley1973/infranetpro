@@ -191,7 +191,7 @@ function _portInheritedLinkData(pid){
 // gia' membro, la membership e «Rimuovi» sono nell'intestazione (`_lagHead`).
 function _lagAddButtonHtml(pid, portNode){
     if(!portNode || !TYPES[portNode.type]?.isActive || (store.state.ports[pid]||{}).lagGroup) return '';
-    return `<div style="margin:0 0 10px"><button class="toolbar-btn" style="width:100%;padding:6px;font-size:var(--fs-sm)" data-act="port-lag-add" data-pid="${escapeHTML(pid)}">⛓ ${t('pnl.misc.addToLag')}</button></div>`;
+    return `<div style="margin:0 0 10px"><button class="toolbar-btn row-btn" data-act="port-lag-add" data-pid="${escapeHTML(pid)}"><i class="fas fa-link"></i> ${t('pnl.misc.addToLag')}</button></div>`;
 }
 
 // La sezione VLAN del pannello porta e' una fisarmonica come quella del pannello cavo (`link-vlan`): titolo, un
