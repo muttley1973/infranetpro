@@ -11,6 +11,7 @@
 //
 // Manual-first / no-invenzioni: la stanza si deduce dal rettangolo «Stanza» che contiene il rack e, se non c'è, non si scrive.
 import { t, getLang } from './_bridge.js';
+import { groupByVendor } from '../lib/node-label.js';   // lo stesso costruttore scritto in modi diversi = un gruppo
 import { store } from './store.js';
 import { escapeHTML, uid, postJsonWithDeadline } from './app-util.js';
 import { registerChangeActions, registerClickActions, registerInputActions, registerToggleActions } from './app-delegation.js';
@@ -170,17 +171,10 @@ const _SAYS = ['aligned', 'conflict', 'ignored', 'deviceOnly', 'blocked'];
 // Gli apparati raggruppati per costruttore (la marca scritta nel progetto; senza marca, un gruppo a parte). La chiave e' la marca in minuscolo.
 function _vendorGroups(ids) {
     const nodes = store.state.nodes || [];
-    const map = new Map();
-    for (const id of ids) {
+    return groupByVendor(ids.map((id) => {
         const n = nodes.find((x) => x && String(x.id) === String(id));
-        const raw = String((n && (n.brand || n.vendor)) || '').trim();
-        const key = raw.toLowerCase();
-        if (!map.has(key)) map.set(key, { key, label: raw, ids: [], names: [] });
-        const g = map.get(key);
-        g.ids.push(String(id));
-        g.names.push(String((n && (n.name || n.id)) || id));
-    }
-    return [...map.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+        return { id, brand: (n && (n.brand || n.vendor)) || '', name: (n && n.name) || id };
+    }));
 }
 const _bulkItems = () => _align().rows.filter((r) => (r.kind === 'projectOnly' || r.labelOnly) && r.write).map((r) => r.write);
 const _toFixIds = (rep) => rep.rows.filter((r) => r.kind === 'projectOnly' && r.unwritable).map((r) => r.nodeId);
@@ -249,8 +243,9 @@ function _windowHtml(rep) {
         : '';
 
     const pct = total ? Math.round((says / total) * 100) : 0;
-    const prog = `<div class="da-prog"><div class="da-prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${escapeHTML(String(total))}" aria-valuenow="${escapeHTML(String(says))}"><i style="width:${pct}%"></i></div><span>${escapeHTML(t('da.prog', { n: says, m: total }))}</span></div>`;
-    return s1 + s2 + s3 + prog;
+    // il conteggio PRIMA della barra, in cima: in fondo, con la scritta all'estremo destro, la barra sembrava una riga persa
+    const prog = `<div class="da-prog"><span>${escapeHTML(t('da.prog', { n: says, m: total }))}</span><div class="da-prog-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${escapeHTML(String(total))}" aria-valuenow="${escapeHTML(String(says))}"><i style="width:${pct}%"></i></div></div>`;
+    return prog + s1 + s2 + s3;
 }
 
 // Il pannello che sta DENTRO il dettaglio della riga «Posizione» della Dashboard (src/app-overview.js lo chiede dallo stato condiviso). Vuoto quando
@@ -473,7 +468,9 @@ function _famFor(nodeId) {
     if (!list.some((f) => f.id === id)) {
         if (list.length >= MAX_FAMILIES) { _showToast(t('da.ask.full', { n: MAX_FAMILIES }), 'warn'); return; }
         id = uid('fam').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24);
-        _setFamilies(list.concat([Object.assign({ id }, draftFamily(vendorIdentity(node), []))]));
+        const group = _vendorGroups(_toFixIds(_align())).find((g) => g.ids.includes(String(node.id)));
+        const identity = group && group.ids.length > 1 && group.label ? { brand: group.label } : vendorIdentity(node);
+        _setFamilies(list.concat([Object.assign({ id }, draftFamily(identity, []))]));
     }
     _sub.fams = true;
     _patchPanel();

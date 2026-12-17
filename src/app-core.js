@@ -6,7 +6,7 @@
 // ============================================================
 import { win, expose, t } from './_bridge.js';
 import { store, resetProjectRuntime } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
-import { _invalidateIdx, logAudit, _clearDirty, markDirty, dirtyEpoch, _migrateState, resetHistory, _buildDefaultState, bindEventsOnce, _loadDefaultLocal, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { _invalidateIdx, logAudit, _clearDirty, markDirty, dirtyEpoch, _migrateState, resetHistory, _buildDefaultState, _buildEmptyState, bindEventsOnce, _loadDefaultLocal, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderRackTabs, updateTransforms, _updateFloorToolbarVisibility, initPaletteUi, frameFloorOnOpen } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { initRearLibrary } from './app-rear-library.js';
@@ -196,7 +196,7 @@ export async function switchProject(id) {
 async function newProject() {
     showPrompt(t('pnl.seg.newProjectName'), t('pnl.seg.newProjectDefault'), async name => {
         if (!name || !name.trim()) return;
-        const defaultState = _buildDefaultState();
+        const defaultState = _buildEmptyState();
         const proj = await apiFetch(API, {
             method:'POST',
             body: JSON.stringify({name: name.trim(), state: defaultState}),

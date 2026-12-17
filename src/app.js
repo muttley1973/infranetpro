@@ -266,6 +266,12 @@ export function _buildDefaultState() {
     };
 }
 
+/** Il progetto NUOVO: vuoto. L'esempio qui sopra resta al primo avvio (progetto «Demo»); chi ne crea uno suo parte
+ *  dal solo rack, altrimenti Scopri mescolava gli apparati veri con quelli finti (il core vero nello «SW-Core»). */
+export function _buildEmptyState() {
+    return { ..._buildDefaultState(), vlanColors:{}, nodes:[], links:[], ports:{} };
+}
+
 // ── Modello link/segmenti (PURO) → ESTRATTO in lib/link-model.js ──────────────
 // _normalizeLinkMetadata · _normalizeLinkSegment · _normalizeLinkSegments ·
 // _createLinkSegmentRecord · _getLinkSegmentPairs · _getLinkPortIds ·
@@ -600,7 +606,9 @@ export function _migrateState(s, opts) {
     if (!s.uiColors)  s.uiColors  = {floorBg:'#0d1117',rackBg:'#ffffff'};
     // Migrazione: vecchi progetti con sfondo rack scuro → bianco
     if (s.uiColors.rackBg === '#0d1117') s.uiColors.rackBg = '#ffffff';
-    if (!s.vlanColors || !Object.keys(s.vlanColors).length)
+    // Only a project that never had the field gets the starting set: an empty one is a new project (or one whose
+    // VLANs were all deleted) and stays empty on reopening.
+    if (!s.vlanColors)
         s.vlanColors = {10:'#00d4ff',20:'#ff00d4',30:'#39d353',40:'#f1e05a',99:'#f85149'};
     // Sicurezza: i colori VLAN finiscono NUDI in `style="color:${c}"` (pannello VLAN,
     // cavi, topologia). Dalla UI vengono da <input type=color> (#rrggbb), ma un progetto
@@ -2414,7 +2422,7 @@ export { setNodeRadioCount };
 // e gli altri moduli del bundle le leggono via win.*). Nessuna collisione.
 // ============================================================
 expose({
-  _bindDraggablePanel, _buildDefaultState, _chainAmbiguousLinkIds, _chainVlanColors,
+  _bindDraggablePanel, _buildDefaultState, _buildEmptyState, _chainAmbiguousLinkIds, _chainVlanColors,
   _clampFloatingPanel, _createLinkRecord,
   _deviceHasWifi, _endPopupDrag, _expandLagMemberLinks,
   _getLinkPhysicalView, _getPassThroughMode, _getUiModeMeta,

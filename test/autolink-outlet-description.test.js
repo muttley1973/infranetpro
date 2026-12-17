@@ -345,3 +345,23 @@ test('the port description census reads the keyed form', () => {
   assert.equal(stato('p=PP-A-2; w=WA-02'), 'known');
   assert.equal(stato('p=PP-A-2; w=WA-09'), 'unknown');
 });
+
+// ── An outlet another device holds ──────────────────────────────────────────
+
+test('a device whose outlet is held by a hand-drawn cable gets a row instead of silence, and nothing moves', async () => {
+  const m = monta({ nodes: [...NODES, A, B], ports: porte('', 'WA-02 | b'), links: [mano('h', 'pcB-1', 'wa2-1')], table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(m.cavi('pcA-1'), [], 'not cabled: the outlet takes one device');
+  assert.deepEqual(m.cavi('wa2-1').includes('pcB-1 manual'), true, 'the hand-drawn cable stays');
+  const righe = m.righe().filter((r) => r.kind === 'taken');
+  assert.deepEqual(righe.map((r) => [r.nodeId, r.toName, r.occupantName, r.hand]), [['pcA', 'WA-02', 'PCB', true]]);
+  const r = buildDriftReport({ outletMoved: righe }, {}, []);
+  assert.equal(r.counts.outletMoved, 1);
+  assert.equal(buildDriftReport({ outletMoved: righe }, {}, [r.outletMoved[0].key]).counts.outletMoved, 0);
+});
+
+test('two devices on the same switch port are not «a taken outlet»', async () => {
+  const m = monta({ nodes: [...NODES, A, B], ports: porte('', 'WA-02 | b'), links: [mano('h', 'pcB-1', 'wa2-1')], table: su('Gi1/2', PA, PB) });
+  await m.sync();
+  assert.deepEqual(m.righe().filter((r) => r.kind === 'taken'), []);
+});

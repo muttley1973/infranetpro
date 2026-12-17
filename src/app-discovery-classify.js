@@ -189,16 +189,29 @@ function _discRememberedAddresses(n){
     return [...(Array.isArray(n?.ownIps) ? n.ownIps : []), ...(Array.isArray(n?.ownIpsDeclared) ? n.ownIpsDeclared : [])];
 }
 
-// Gli indirizzi ricordati sul nodo, oltre al principale. Un indirizzo che due nodi dicono loro non identifica
-// nessuno dei due: resta segnato `null` e non si usa.
-function _discIndexOwnAddresses(idx, n){
-    for(const a of _discRememberedAddresses(n)){
-        const k = _discNorm(a);
-        if(!k) continue;
+// Gli indirizzi che il Sync ha letto sulle porte del nodo (`ports[pid].ip`): sono suoi quanto il principale.
+function _discPortAddresses(n){
+    const pfx = String(n?.id || '') + '-';
+    const out = [];
+    for(const pid in (store.state.ports || {})){
+        if(pid.indexOf(pfx) === 0 && store.state.ports[pid]?.ip) out.push(store.state.ports[pid].ip);
+    }
+    return out;
+}
+
+// Un indirizzo in piu' di un nodo (ricordato, dichiarato o letto su una porta). Uno che due nodi dicono loro non
+// identifica nessuno dei due: resta segnato `null` e non si usa. Loopback e link-local non contano.
+function _discClaimAddress(idx, ip, n){
+    if(typeof rowAddresses !== 'function') return;
+    for(const k of rowAddresses({ ip })){
         const held = idx.byOwnIp.get(k);
         if(held === undefined) idx.byOwnIp.set(k, n);
         else if(held !== n) idx.byOwnIp.set(k, null);
     }
+}
+
+function _discIndexOwnAddresses(idx, n){
+    for(const a of _discRememberedAddresses(n)) _discClaimAddress(idx, a, n);
     if(n.snmpEngine?.id) idx.engines.add(n);
 }
 
@@ -221,11 +234,16 @@ export function _discBuildExistingIndexes(){
     // pollato ha i MAC nelle porte ma spesso `node.mac` vuoto. Senza questi un
     // cambio IP lo farebbe sembrare "Nuovo" nonostante il MAC sia già in mappa.
     // node.mac (sopra) ha precedenza; le porte riempiono i buchi.
+    // Lo stesso per gli INDIRIZZI letti sulle porte: un secondo indirizzo dell'apparato stava gia' li', e senza
+    // guardarlo la scansione lo proponeva come «Nuovo» (un doppione).
     for(const pid in (store.state.ports || {})){
         const pm = normalizeMacAddress(store.state.ports[pid]?.mac || '');
-        if(!pm || idx.byMac.has(pm)) continue;
+        const pip = store.state.ports[pid]?.ip;
+        if(!(pm && !idx.byMac.has(pm)) && !pip) continue;
         const owner = (typeof getNodeByPortId === 'function') ? getNodeByPortId(pid) : null;
-        if(owner) idx.byMac.set(pm, owner);
+        if(!owner) continue;
+        if(pm && !idx.byMac.has(pm)) idx.byMac.set(pm, owner);
+        if(pip) _discClaimAddress(idx, pip, owner);
     }
     // Le VM che hai messo sotto un host: una macchina già documentata lì NON e' «Nuova». Prima l'indice
     // guardava solo nodi e porte, e l'import le creava un tile accanto alla VM (lo stesso IP su due
@@ -252,6 +270,7 @@ export function _discIndexNode(idx, n){
         const pm = normalizeMacAddress(store.state.ports[pid]?.mac || '');
         if(pm && !idx.byMac.has(pm)) idx.byMac.set(pm, n);
     }
+    for(const a of _discPortAddresses(n)) _discClaimAddress(idx, a, n);
 }
 
 // MAC dei GATEWAY documentati (L3-lite: VLAN -> device che instrada, via
@@ -465,6 +484,19 @@ export function _discMarkIpMacConflict(existing, row){
     if(existing.discoveryConflicts.length > 20) existing.discoveryConflicts.splice(0, existing.discoveryConflicts.length - 20);
 }
 
+// Il nome dopo un import su un apparato gia' documentato (`before` = com'era PRIMA della lettura). Un nome fissato
+// a mano non si tocca; uno automatico si sostituisce solo con qualcosa di MEGLIO: l'hostname letto, oppure l'IP al
+// posto di un vuoto, del vecchio IP o del nome del tipo. Una lettura senza hostname (nessun SNMP) non trasforma mai
+// un nome vero in un indirizzo.
+export function _discImportedName(before, row, { otherAddress=false, typeName='' }={}){
+    const name = _discNorm(before?.name);
+    if(before?.nameManual) return before.name;
+    const placeholder = !name || name === _discNorm(before?.ip) || name === _discNorm(typeName);
+    if(!placeholder && name !== _discNorm(before?.hostname)) return before.name;
+    if(row?.hostname) return row.hostname;
+    return (placeholder && !otherAddress && row?.ip) ? row.ip : before.name;
+}
+
 export function _discTouchNodeIdentity(node, row, _matchedBy='', idx=null){
     if(!node) return;
     const now = new Date().toISOString();
@@ -475,9 +507,17 @@ export function _discTouchNodeIdentity(node, row, _matchedBy='', idx=null){
     // Visto da un ALTRO dei suoi indirizzi: l'apparato non si e' spostato, il principale resta quello che c'e'.
     let otherAddress = false;
     if(oldIp && seenIp && oldIp !== seenIp){
-        const mine = new Set(typeof rowHasAddressTable === 'function' && rowHasAddressTable(row)
-            ? [...rowAddresses(row), ...(node.ownIpsDeclared || [])] : _discRememberedAddresses(node));
-        otherAddress = _matchedBy === 'engine-id' || (mine.has(_discNorm(oldIp)) && mine.has(_discNorm(seenIp)));
+        const table = typeof rowHasAddressTable === 'function' && rowHasAddressTable(row);
+        const seenNow = new Set(typeof rowAddresses === 'function' ? rowAddresses(row) : []);
+        const known = new Set((table ? (node.ownIpsDeclared || [])
+            : [..._discRememberedAddresses(node), ..._discPortAddresses(node)]).map(_discNorm));
+        // Non e' un trasloco se: il motore SNMP dice che e' lo stesso agente; il principale risponde ancora fra gli
+        // indirizzi di QUESTA lettura (righe fuse, tabella IP); quello visto gli era gia' noto e non c'e' un elenco
+        // fresco; oppure la persona ha dichiarato entrambi.
+        otherAddress = _matchedBy === 'engine-id'
+            || seenNow.has(_discNorm(oldIp))
+            || (!table && known.has(_discNorm(seenIp)))
+            || (known.has(_discNorm(oldIp)) && known.has(_discNorm(seenIp)));
     }
 
     node.firstSeen = node.firstSeen || now;
@@ -768,7 +808,7 @@ expose({
     _discVendorFromMac, _discRememberVendor, _discRememberClassHint, _discInvalidateExistingIndexes,
     _discBuildExistingIndexes, _discIndexNode, _discFindExistingDevice, _discFindVm, _discGatewayMacs,
     _discAttachMergeGuards, _discMacIsNextHop,
-    _discMarkIpMacConflict, _discTouchNodeIdentity, _discRememberAddresses, _discIdentitySource,
+    _discMarkIpMacConflict, _discTouchNodeIdentity, _discRememberAddresses, _discImportedName, _discIdentitySource,
     _discIdentityLabel, _discSanitizeDeviceClass, _discConfidenceScore,
     _discHasStrongIdentity, _discCanAutoRetype, _loadDeepScanPref,
     _guessType,

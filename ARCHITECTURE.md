@@ -3157,6 +3157,23 @@ reading (not in a `dataOnly` round): every 2 s, for at most 3 minutes, it posts 
 without, 101 s with); the loop is stopped in the `finally` of the reading. A cable, once drawn, stays when the device falls silent —
 only an uplink or trunk verdict prunes an endpoint cable.
 
+### One device, several addresses
+
+A scan is one row per address; `lib/host-merge.js` folds the rows that are one box. Edges, in order: own IP table, chassis
+serial, **SNMPv3 engine**, mDNS UUID. The engine rule needs the same engine ID **and** the same boot count **and** the same boot
+instant (±10 s): `drivers/snmp.js` reads the three from the unauthenticated v3 discovery (`_v3EngineFacts`; short, all-zero or
+latched values give nothing), because some devices ship with identical IDs. Two different declared `sysName`s under one ID
+disable the rule for that ID. Across scans the node keeps `ownIps` and `snmpEngine` (measures) and `ownIpsDeclared` (the
+manual «They are the same device», document data that a reading never removes). Addresses the Sync read on the node's ports (`ports[pid].ip`) identify it too. An address still answering among the rows of the same box is never a move, and `_discImportedName` never turns a real name into an address for want of a hostname. `_discFindExistingDevice` matches on them after
+MAC, hostname and address, refuses an address two nodes claim, and `_discTouchNodeIdentity` does not treat another address of
+the same box as a move. Rows the person has just split (`_apart`) are not rejoined this way.
+
+### Silent to ping is not absent
+
+A path that rate-limits ICMP lets the first pings of a burst through and drops the rest. `/api/discover` therefore tries the
+addresses that stayed silent on `PRESENCE_TCP_PORTS` (`server/netscan.js`, the list `/api/reachability` uses), except on the
+server's own segment (ARP decides there), in Stealth and with SNMP off. A host found this way keeps `pingReachable:false`.
+
 ### The NetBox import: console ports, fibre panels, and what a scan saw
 
 Console ports of a device outside PDUs become `node.rearItems` (`_mapRearConsole`: `usb-*` is the USB family, anything outside the
@@ -3473,6 +3490,12 @@ so the rest of the app keeps thinking in terms of one pointer. Rules worth knowi
   real iPad** — the tests emulate touch in Chrome (`test/e2e/touch.test.js`).
 
 ---
+
+### A full-row button has one shape
+
+A button that fills a row of the side panel (or of the port popup) carries `row-btn` (`styles/06-panels.css`), alone or next to
+`toolbar-btn` / `panel-skin-btn`; two side by side sit in `row-pair`. The width is never written inline:
+`test/row-button.test.js` fails if it is.
 
 ## 10. Frontend evolution (ESM strangler **complete**, merged to `main`)
 

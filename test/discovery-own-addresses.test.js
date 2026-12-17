@@ -123,3 +123,44 @@ test('split rows are not joined again by remembered addresses or engine', () => 
   setState([CORE()]);
   assert.equal(find({ ip:'10.10.20.1', _apart:true }).node, null);
 });
+
+// ── Indirizzi delle porte e nome (difetti trovati sul lab il 17/12/2026) ──
+const setPorts = (nodes, ports) => run(APP.ctx, `window.state = { ports: ${JSON.stringify(ports)}, nodes: ${JSON.stringify(nodes)}, links: [] };
+window._discResults = []; _invalidateIdx(); _discInvalidateExistingIndexes();`);
+const FW = () => ({ id:'fw1', type:'firewall', name:'pfSense.lab', hostname:'pfSense.lab', ip:'10.10.40.1' });
+const PORTS = { 'fw1-1': { ip:'10.10.99.40' }, 'fw1-2': { ip:'10.10.40.1' } };
+
+test('an address the Sync read on a port finds the device: no duplicate', () => {
+  setPorts([FW()], PORTS);
+  assert.deepEqual(find({ ip:'10.10.99.40' }), { node:'fw1', matchedBy:'own-ip' });
+  const n = importRow({ ip:'10.10.99.40' });
+  assert.equal(n.ip, '10.10.40.1', 'the main address stays');
+  assert.ok(!n.previousIps);
+});
+
+test('loopback on a port identifies nobody, and an address on two devices neither', () => {
+  setPorts([FW(), { id:'fw2', type:'firewall', name:'b', ip:'10.0.0.2' }], { 'fw1-1': { ip:'127.0.0.1' }, 'fw1-2': { ip:'10.9.9.9' }, 'fw2-1': { ip:'10.9.9.9' } });
+  assert.equal(find({ ip:'127.0.0.1' }).node, null);
+  assert.equal(find({ ip:'10.9.9.9' }).node, null);
+});
+
+const named = (before, row, opts) => JSON.parse(run(APP.ctx, `JSON.stringify(_discImportedName(${JSON.stringify(before)}, ${JSON.stringify(row)}, ${JSON.stringify(opts || {})}))`));
+
+test('a read without a hostname never turns a real name into an address', () => {
+  assert.equal(named({ name:'pfSense.lab', hostname:'pfSense.lab', ip:'10.10.40.1' }, { ip:'10.10.40.1' }), 'pfSense.lab');
+  assert.equal(named({ name:'pfSense.lab', hostname:'pfSense.lab', ip:'10.10.40.1' }, { ip:'10.10.99.40' }), 'pfSense.lab');
+});
+
+test('an automatic name still gets something better, a hand-written one stays', () => {
+  assert.equal(named({ name:'10.0.0.5', ip:'10.0.0.5' }, { ip:'10.0.0.5', hostname:'nas' }), 'nas');
+  assert.equal(named({ name:'10.0.0.5', ip:'10.0.0.5' }, { ip:'10.0.0.9' }), '10.0.0.9');
+  assert.equal(named({ name:'old-host', hostname:'old-host', ip:'10.0.0.5' }, { ip:'10.0.0.5', hostname:'new-host' }), 'new-host');
+  assert.equal(named({ name:'Core', nameManual:true, ip:'10.0.0.5' }, { ip:'10.0.0.5', hostname:'x' }), 'Core');
+});
+
+test('rows folded together that still include the main address: it has not moved', () => {
+  setPorts([{ id:'sw1', type:'switch', name:'SW-CORE', ip:'10.10.99.1' }], {});
+  const n = importRow({ ip:'10.10.10.1', _foldedRows:[{ ip:'10.10.99.1' }, { ip:'10.10.20.1' }] });
+  assert.equal(n.ip, '10.10.99.1');
+  assert.ok(!n.previousIps);
+});

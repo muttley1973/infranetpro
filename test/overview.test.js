@@ -244,17 +244,30 @@ test('① Il conflitto NOMINA il dissenziente: mai due volte lo stesso nome', ()
   // Il difetto che questo test inchioda: la riga stampava «dichiarato ↔ PRIMO misurato»,
   // e quando a discordare erano gli apparati fra loro usciva «DATA ↔ DATA» — un'accusa
   // che chi legge non può né capire né chiudere. Il nome divergente esisteva solo in un
-  // commento. Misurato al banco il 23/08: SW-CORE/SW-ACC1 dicono DATA, l'Arista VLAN0010.
+  // commento.
   const vn = rowOf(buildOverview({
     types: TYPES, nodes: [],
     vlanIdsInUse: [10], vlanNames: { 10: 'DATA' },
     measuredVlanNames: { 10: { name: 'DATA', said: [
-      { node: 'SW-CORE', name: 'DATA' }, { node: 'SW-ACC1', name: 'DATA' }, { node: 'vEOS', name: 'VLAN0010' },
+      { node: 'SW-CORE', name: 'DATA' }, { node: 'SW-ACC1', name: 'DATA' }, { node: 'vEOS', name: 'UFFICI' },
     ] } },
   }).complete, 'vlanNames');
   assert.equal(vn.extra.conflict, 1);
-  assert.deepEqual(vn.items, [{ id: 'VLAN 10', meta: 'DATA (SW-CORE, SW-ACC1) ↔ VLAN0010 (vEOS)', vid: 10 }],
+  assert.deepEqual(vn.items, [{ id: 'VLAN 10', meta: 'DATA (SW-CORE, SW-ACC1) ↔ UFFICI (vEOS)', vid: 10 }],
     'si vede CHI dice cosa; il dichiarato non si ripete, perché due apparati lo confermano');
+});
+
+test('① Nomi VLAN: un nome di fabbrica non contraddice nessuno', () => {
+  // Misurato al banco: SW-CORE dice DATA, l'Arista VLAN0010 (generato dal numero: li' il nome non c'e'). Fino al 17/12 era un
+  // «conflitto», ed era un falso allarme. Il numero dev'essere il SUO: VLAN10 sulla VLAN 20 e' un nome scritto da qualcuno.
+  const riga = (vlanNames, said, vid) => rowOf(buildOverview({ types: TYPES, nodes: [], vlanIdsInUse: [vid], vlanNames,
+    measuredVlanNames: { [vid]: { name: said[0], said: said.map((name, i) => ({ node: 'sw' + i, name })) } } }).complete, 'vlanNames');
+  for (const nome of ['VLAN0010', 'Vlan10', 'VLAN_10', 'vlan-010', 'v10']) {
+    assert.equal(riga({ 10: 'DATA' }, ['DATA', nome], 10).extra.conflict, 0, nome);
+    assert.equal(riga({ 10: 'DATA' }, [nome], 10).extra.conflict, 0, nome + ' da solo');
+  }
+  assert.equal(riga({ 1: 'MGMT' }, ['default'], 1).extra.conflict, 0, 'il default della VLAN 1');
+  assert.equal(riga({ 20: 'VOIP' }, ['VOIP', 'VLAN10'], 20).extra.conflict, 1, 'il numero di un altro: e\' un nome');
 });
 
 test('① Nomi VLAN: la sola MAIUSCOLA non è una discordanza del fabric', () => {

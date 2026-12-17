@@ -2,7 +2,7 @@
   "version": 1,
   "manual": "2.19.0",
   "pages": {
-    "it": 89,
+    "it": 90,
     "en": 93
   },
   "chapters": {
@@ -78,7 +78,7 @@
     },
     "rack": {
       "num": 6,
-      "stamp": "e3e3baa336",
+      "stamp": "de8cc3ac1a",
       "it": {
         "title": "Il rack",
         "desc": "Il fronte realistico dell'armadio 19″: unità, porte, capacità disponibile, gateway.",
@@ -134,7 +134,7 @@
     },
     "snmp": {
       "num": 10,
-      "stamp": "e686b2fd27",
+      "stamp": "8199af332f",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -152,7 +152,7 @@
       "it": {
         "title": "Topologia automatica",
         "desc": "Il riscontro L1/L2: l'app disegna i vicini scoperti e propone i cavi da creare.",
-        "page": 48
+        "page": 49
       },
       "en": {
         "title": "Automatic topology",
@@ -166,7 +166,7 @@
       "it": {
         "title": "Il flusso di lavoro",
         "desc": "Non una linea retta, ma un loop di manutenzione : scopri, documenta, verifica.",
-        "page": 50
+        "page": 51
       },
       "en": {
         "title": "The workflow",
@@ -180,7 +180,7 @@
       "it": {
         "title": "Assistente AI (advisory)",
         "desc": "Interroga la tua rete documentata in linguaggio naturale — i dati restano tuoi.",
-        "page": 52
+        "page": 53
       },
       "en": {
         "title": "AI assistant (advisory)",
@@ -194,7 +194,7 @@
       "it": {
         "title": "Verifica documentazione (Drift)",
         "desc": "Smetti di sperare che la doc sia giusta: l'app ti dice esattamente dove non lo è.",
-        "page": 55
+        "page": 56
       },
       "en": {
         "title": "Documentation check (Drift)",
@@ -208,7 +208,7 @@
       "it": {
         "title": "Dashboard (vista di sintesi)",
         "desc": "Tre domande, una schermata: cosa manca, cosa non corrisponde più, quanto puoi ancora crescere.",
-        "page": 59
+        "page": 60
       },
       "en": {
         "title": "Dashboard (summary view)",
@@ -222,7 +222,7 @@
       "it": {
         "title": "API REST e automazione (Ansible)",
         "desc": "Far leggere la tua documentazione ad altri strumenti — in sola lettura, con un token.",
-        "page": 66
+        "page": 67
       },
       "en": {
         "title": "REST API and automation (Ansible)",
@@ -236,7 +236,7 @@
       "it": {
         "title": "Storia modifiche",
         "desc": "Chi ha cambiato cosa, e quando. Un diario in sola aggiunta che sopravvive all'Annulla.",
-        "page": 68
+        "page": 69
       },
       "en": {
         "title": "Change history",
@@ -250,7 +250,7 @@
       "it": {
         "title": "Time Machine: com'era la rete",
         "desc": "Scorri il tempo e guarda il progetto com'era: una fotografia a ogni Salva, le differenze campo per campo, il ritorno all'adesso senza perdere nulla.",
-        "page": 70
+        "page": 71
       },
       "en": {
         "title": "Time Machine: how the network was",
@@ -264,7 +264,7 @@
       "it": {
         "title": "Export, etichette e Dossier",
         "desc": "Far uscire la documentazione dall'app: planimetria SVG, etichette per i cavi, dossier di consegna.",
-        "page": 73
+        "page": 74
       },
       "en": {
         "title": "Export, labels and Dossier",
@@ -274,11 +274,11 @@
     },
     "netbox": {
       "num": 20,
-      "stamp": "4f2556eb45",
+      "stamp": "fd9d30ea66",
       "it": {
         "title": "Importazione DCIM/IPAM (NetBox)",
         "desc": "Costruire un nuovo progetto InfraNet a partire da un NetBox già esistente, in sola lettura e senza sorprese.",
-        "page": 76
+        "page": 77
       },
       "en": {
         "title": "DCIM / IPAM import (NetBox)",
@@ -288,11 +288,11 @@
     },
     "catalogo": {
       "num": 21,
-      "stamp": "53a61178c8",
+      "stamp": "3390e7b98e",
       "it": {
         "title": "Catalogo hardware, PDU e porte combo",
         "desc": "Dare a ogni apparato le sue porte reali — comprese le prese di corrente della PDU — senza inventarle.",
-        "page": 82
+        "page": 83
       },
       "en": {
         "title": "Hardware catalog, PDU and combo ports",
@@ -306,7 +306,7 @@
       "it": {
         "title": "Sedi e collegamenti (multisito)",
         "desc": "Il piano sopra il progetto: le sedi dell'azienda, le loro linee WAN e i collegamenti che le tengono insieme.",
-        "page": 85
+        "page": 86
       },
       "en": {
         "title": "Sites and links (multi-site)",
@@ -320,7 +320,7 @@
       "it": {
         "title": "Bilingue IT / EN",
         "desc": "Interfaccia in italiano o inglese, con i termini di rete che restano sempre in chiaro.",
-        "page": 89
+        "page": 90
       },
       "en": {
         "title": "Bilingual IT / EN",

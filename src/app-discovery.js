@@ -12,7 +12,7 @@ import { TYPES, typeName, typeShort } from './app-types.js';   // ritiro ponte f
 import { nodeLabelParts } from '../lib/node-label.js';   // etichetta leggibile quando il nome sarebbe l'IP (che ha già la sua colonna)
 import { focusNode, switchRack } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { _isLeafEndpoint, _autoLinkEndpoint, _recordDiscoveryObservation, _persistObservations } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
-import { _discIndexNode, _discVendorFromMac, _discRememberVendor, _discIdentitySource, _discIdentityServices, _discFindExistingDevice, _discBuildExistingIndexes, _discTouchNodeIdentity, _discRememberAddresses, _discMacIsNextHop, _loadDeepScanPref, _saveDeepScanPref, _discSanitizeDeviceClass, _discRememberClassHint, _discHasStrongIdentity, _discCanAutoRetype, _discInvalidateExistingIndexes, _discMarkIpMacConflict, _discConfidenceScore } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
+import { _discIndexNode, _discVendorFromMac, _discRememberVendor, _discIdentitySource, _discIdentityServices, _discFindExistingDevice, _discBuildExistingIndexes, _discTouchNodeIdentity, _discRememberAddresses, _discImportedName, _discMacIsNextHop, _loadDeepScanPref, _saveDeepScanPref, _discSanitizeDeviceClass, _discRememberClassHint, _discHasStrongIdentity, _discCanAutoRetype, _discInvalidateExistingIndexes, _discMarkIpMacConflict, _discConfidenceScore } from './app-discovery-classify.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _findFreeU } from './app-topology-crawl.js';   // ritiro ponte: funzioni getter/label/props/disc (ex win.*)
 import { registerChangeActions, registerClickActions, registerInputActions } from './app-delegation.js';   // ASSE B: checkbox "seleziona tutti" Scopri via data-change; bottone "Nuova ricerca" via data-act; il campo delle reti via data-input
 import { splitScanTargets, hasScanTarget, toggleScanTarget } from '../lib/scan-ranges.js';   // la lista di intervalli: la STESSA lettura che il server usa per il piano
@@ -1719,9 +1719,9 @@ async function importDiscovered(){
             if(foundExisting){
                 const strongIdentity = _discHasStrongIdentity(d);
                 const score = _discConfidenceScore(d);
-                const autoName = String(foundExisting.name || '').trim().toLowerCase();
-                const autoHost = String(foundExisting.hostname || '').trim().toLowerCase();
-                const autoIp = String(foundExisting.ip || foundExisting.currentIp || foundExisting.integration?.host || '').trim().toLowerCase();
+                // com'era PRIMA di questa lettura: e' su questo che si decide se il nome e' automatico
+                const before = { name: foundExisting.name, hostname: foundExisting.hostname, nameManual: foundExisting.nameManual,
+                    ip: foundExisting.ip || foundExisting.currentIp || foundExisting.integration?.host || '' };
                 const shouldRefreshIdentity = strongIdentity && (match.matchedBy === 'ip' || match.matchedBy === 'hostname');
                 // UN TIPO SCELTO A MANO NON E' UN INDIZIO DI SOSTITUZIONE.
                 // `typeManual` dice che il tipo di questo nodo l'ha DECISO una persona: e' una
@@ -1817,17 +1817,8 @@ async function importDiscovered(){
                 if(d._typeManual) foundExisting.typeManual = true;
                 // Nome manual-first come hostname/tipo: un nome pinnato a mano (nameManual)
                 // non viene mai rinominato dall'import, nemmeno se coincide con host/IP/tipo.
-                // Senza pin: sostituisci solo un nome vuoto o auto-generato (= host/IP/tipo).
-                if(
-                    !foundExisting.nameManual && (
-                        !foundExisting.name ||
-                        autoName === autoHost ||
-                        autoName === autoIp ||
-                        autoName === String(TYPES[foundExisting.type]?.name || '').trim().toLowerCase()
-                    )
-                ){
-                    foundExisting.name = d.hostname || (otherAddress ? '' : d.ip) || foundExisting.name;
-                }
+                // Senza pin: sostituisci solo un nome vuoto o auto-generato (= host/IP/tipo), e solo con qualcosa di meglio.
+                foundExisting.name = _discImportedName(before, d, { otherAddress, typeName: TYPES[foundExisting.type]?.name });
                 if(!foundExisting.integration) foundExisting.integration = {};
                 const hasDriverChoice = Object.prototype.hasOwnProperty.call(foundExisting.integration,'driver');
                 // Solo se il device ha risposto a SNMP (importDriver valorizzato) e il nodo

@@ -852,6 +852,10 @@ export function _driftRowHtml(cat, r){
         const sub = t({ drawn:'drift.chainSub', unknown:'drift.chainUnknownSub', ambiguous:'drift.chainAmbiguousSub' }[r.reason] || 'drift.chainSub', { said: `<b>${esc(r.said)}</b>`, drawn: `<b>${esc(r.drawn)}</b>` });
         main = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${sub}</span>`;
         actions = `${ignBtn}${invBtn}`;
+    } else if(cat === 'outletMoved' && r.kind === 'taken'){
+        const sub = t(r.hand ? 'drift.outletTakenHandSub' : 'drift.outletTakenSub', { outlet: `<b>${esc(r.toName)}</b>`, sw: esc(r.swName), other: `<b>${esc(r.occupantName)}</b>` });
+        main = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${esc(r.nodeMac)} · ${sub}</span>`;
+        actions = `${ignBtn}${invBtn}`;
     } else if(cat === 'outletMoved'){
         const who = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${esc(r.nodeMac)} · `;
         if(r.kind === 'conflict') main = `${who}${t(r.fed ? 'drift.outletFedSub' : 'drift.outletConflictSub', { sw: esc(r.swName), described: `<b>${esc(r.describedName)}</b>`, drawn: `<b>${esc(r.drawnName)}</b>` })}</span>`;

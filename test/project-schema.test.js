@@ -91,7 +91,9 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
   // quindi il censimento non poteva vederlo: non è un campo finto, è un campo
   // che il campione non conteneva. Si aggiunge qui invece che al censimento,
   // che è una misura e non si riscrive.
-  const attesi = new Set(['proof', 'modelMatch', 'portsMeasured', 'osTypeMeasured', 'portsReal',
+  // La coppia / cluster HA in `spec` (pannello HA): nessun progetto del campione ne aveva una dichiarata.
+  const attesi = new Set(['haPeer', 'haRole', 'haMode', 'haSync', 'haGroupId',
+    'proof', 'modelMatch', 'portsMeasured', 'osTypeMeasured', 'portsReal',
     // Le soglie di salute che l'UTENTE scrive nel progetto (sensori, 25/11): una dichiarazione che compare solo dopo che qualcuno
     // l'ha scritta, quindi nessun progetto del campione puo' averla. `document`, perche' la scrive una persona (lib/health-store.js).
     'healthThresholds',

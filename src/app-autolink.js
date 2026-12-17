@@ -643,10 +643,46 @@ export function _outletFindings(){
     return out;
 }
 
+// Who holds an outlet, other than `epPid`: the first device (not a panel, not another outlet) cabled to it.
+function _outletOccupant(wp, epPid){
+    for(const l of store.state.links){
+        if(!_linkTouchesPort(l, wp)) continue;
+        for(const other of _linkAdjacentPorts(l, wp)){
+            if(other === epPid) continue;
+            const n = getNodeByPortId(other);
+            if(n && _isLeafEndpoint(n.type, n) && !_runGraph().isPassThrough(n)) return { node:n, link:l };
+        }
+    }
+    return null;
+}
+
+// A device seen behind an outlet that another one holds gets no cable — and until now not a word either (seen on the
+// bench, 17/12/2026). It becomes a row: nothing is moved, the person decides.
+function _takenOutletRows(findings){
+    const rows = [];
+    for(const { node, res, cable, verdict } of findings){
+        const epPid = `${node.id}-1`;
+        if(cable || verdict.conflict || !verdict.outlet) continue;
+        if(store.state.links.some(l => _linkTouchesPort(l, epPid))) continue;   // cabled somewhere else already
+        if(!_outletAttachment(res.swPid, epPid).blocked) continue;
+        const held = _outletOccupant(verdict.outlet, epPid);
+        // The other device on the same switch port is not «a wrong cable»: the tables just cannot say which of the
+        // two is in the outlet (a PC behind a phone).
+        if(!held || _resolveEndpointSwitchPort(held.node)?.swPid === res.swPid) continue;
+        rows.push({
+            kind:'taken', nodeId:node.id, label:getNodeDisplayName(node) || node.id, nodeMac:node.mac,
+            swPid:res.swPid, swName:_switchPortName(res.swPid), toPid:verdict.outlet, toName:_outletName(verdict.outlet),
+            occupantName:getNodeDisplayName(held.node) || held.node.id, hand:!isInferredEndpointLink(held.link),
+        });
+    }
+    return rows;
+}
+
 // The findings as rows of the Verify report (lib/drift-report.js, `outletMoved`).
 export function _outletDriftRows(){
+    const findings = _outletFindings();
     // A contradicted `p=/w=` line is told once, on the port (`_chainRows`), not again for each device on it.
-    return _outletFindings().filter(f => f.finding && !f.verdict.conflict?.chain).map(({ node, res, cable, verdict, finding }) => {
+    return findings.filter(f => f.finding && !f.verdict.conflict?.chain).map(({ node, res, cable, verdict, finding }) => {
         const conflict = finding.kind === 'conflict';
         const to = conflict ? '' : finding.to;
         return {
@@ -658,7 +694,7 @@ export function _outletDriftRows(){
             // La presa nominata arriva già, nel disegno, a un'altra porta (`drawnName` è quella porta, non una presa): la frase lo deve dire.
             fed: conflict && !verdict.conflict.drawn,
         };
-    }).concat(_chainRows());
+    }).concat(_takenOutletRows(findings), _chainRows());
 }
 
 // What a `p=/w=` line says that the project does not: a name it does not have, or a piece drawn another way. Needs no

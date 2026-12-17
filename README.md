@@ -31,7 +31,7 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>89 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>90 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
@@ -124,7 +124,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 89 pages in Italian, 93 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 90 pages in Italian, 93 in English.</sub>
 </p>
 
 <p align="center">
@@ -236,7 +236,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 **📡 Live SNMP**
 - v1 / v2c / v3 discovery of interfaces, VLANs, LAG, LLDP/CDP neighbours and ENTITY-MIB inventory; wireless associations from the bridge FDB and the L3 neighbour table.
 - Read-only live cards (system, spanning-tree, Printer-MIB, HOST-RESOURCES, UPS/ATS) that never overwrite what you typed. The spanning-tree card shows the version the switch speaks (STP, RSTP, MSTP, or Cisco PVST+, Rapid-PVST+ and MST), the root, the root port and the blocked ports of the default tree — named *VLAN 1* or *instance 0 (CIST)* where the Cisco mode proves it — and a blocked port — or every member of a blocked Port-channel — gets a thin diagonal line on its LED — a reading, never a verdict.
-- Topology walk, off-segment discovery through the SNMP ARP table, port mapping by ifName, deep scan with confidence scoring, mDNS/SSDP/ONVIF listen; one device per chassis — the NICs of one box are folded together on authoritative keys only, never on a name or a MAC.
+- Topology walk, off-segment discovery through the SNMP ARP table, port mapping by ifName, deep scan with confidence scoring, mDNS/SSDP/ONVIF listen; one device per chassis — the rows of one box (several NICs, one gateway per VLAN) are folded together on authoritative keys only (its own IP table, serial number, the SNMPv3 engine read without credentials, mDNS UUID), never on a name or a MAC; the imported device remembers its addresses, and you can join rows by hand when nothing can decide. An address silent to ping is also tried on TCP, so a path that rate-limits ICMP does not hide hosts.
 - A port shut on purpose is told apart from one simply without link, in the rack, the PDF and draw.io. A port without link for three verifies is **grey**, like an empty one; the warning sits on its **cable** (dashed and faded), and a port whose cable was removed goes back to neutral at the next Verify.
 - **What is a port is decided by what the device proves, for any vendor or firmware.** A switch running Linux can answer with its own CPU NIC, its bridge and its management VLAN as "interfaces", next to the real ports: children such as `lan1.10` become logical sub-interfaces, and the ambiguous ones are listed under **Service interfaces** in the node panel, where you choose *Service / It is a port / Ignore* per name — nothing shifts the port numbers. A read that comes back incomplete (the bridge table cut by a timeout) decides nothing and never adds ports. *Interface health* counts the ports only.
 - **The cable chain in one line on the switch port.** Write `p=PP-A-2; w=WA-02 | office 3` (patch panel port, wall socket) in the port description: when a device is seen there the Sync draws, as inferred, the patch cord, the in-wall run and the device, through the panel; Verify says which segment the drawing contradicts, or which name the project does not have. Cables you drew are never touched.
@@ -290,7 +290,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~89-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~90-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -570,7 +570,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **836** of them.
+- `npm run check` parses every JS source of the product — **838** of them.
 - `npm test` runs the full regression suite (currently **6,437 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 

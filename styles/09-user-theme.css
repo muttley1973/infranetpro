@@ -1033,7 +1033,7 @@ body.spare-mode .port-led.spare-suspect {
 .da-g-off { opacity: .6; }
 .da-g-s { color: var(--text-muted); }
 .da-prog { display: flex; align-items: center; gap: 10px; color: var(--text-muted); }
-.da-prog-bar { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.da-prog-bar { flex: 0 1 220px; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
 .da-prog-bar > i { display: block; height: 100%; background: var(--accent); }
 .ov-detail li .ov-acts { display: inline-flex; gap: 6px; margin-left: auto; }
 .ov-detail li:has(> .ov-acts) { flex-wrap: nowrap; }
