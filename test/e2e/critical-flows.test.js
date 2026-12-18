@@ -10134,7 +10134,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       });
 
       // 1) ASSE B — app-ai: openAssistant resta pubblicata (shortcut «A» + entry
-      //    chiamano su window), ma le 6 superfici migrate a event delegation
+      //    chiamano su window), ma le 5 superfici migrate a event delegation
       //    (data-act) sono USCITE da window e sono cablate nel DOM.
       const api = await page.evaluate(() => ({
         openAssistant: typeof openAssistant,
@@ -10144,8 +10144,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           .filter((k) => !!document.querySelector('[data-act="' + k + '"]')),
       }));
       assert.equal(api.openAssistant, 'function', 'openAssistant resta pubblicata (shortcut «A» / entry toolbar)');
-      assert.deepEqual(api.gone, [], 'le 6 fn assistente migrate a data-act NON sono più su window: ' + api.gone.join(', '));
-      assert.equal(api.acts.length, 6, 'i 6 bottoni assistente sono cablati con data-act: ' + api.acts.join(', '));
+      assert.deepEqual(api.gone, [], 'le 5 fn assistente migrate a data-act NON sono più su window: ' + api.gone.join(', '));
+      assert.equal(api.acts.length, 5, 'i 5 bottoni assistente sono cablati con data-act (il robot della testata è diventato l\'ingranaggio nel pannello: stesso data-act ai-settings-open): ' + api.acts.join(', '));
 
       // 2) switchRightTab('ai') attiva tab+pannello, nasconde il rack, aggiorna aria-selected
       const sw = await page.evaluate(() => {

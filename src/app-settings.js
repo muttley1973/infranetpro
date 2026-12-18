@@ -12,7 +12,7 @@
 // ============================================================
 import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
-import { loadMfa } from './app-settings-mfa.js';
+import { loadMfaAdmin } from './app-settings-mfa.js';
 import { loadSso, ssoName } from './app-settings-sso.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
 
@@ -452,7 +452,7 @@ export function settingsSwitchTab(name) {
         if (pane) pane.classList.toggle('active', tn === name);
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
-    if (name === 'sso') { loadSso(); loadMfa(); }
+    if (name === 'sso') { loadSso(); loadMfaAdmin(); }
     if (name === 'log') loadLog();
 }
 

@@ -75,7 +75,7 @@ test('i comandi di scrittura dell\'ossatura (testata, rack, progetti, importazio
 // Le azioni dell'ossatura che NON scrivono. Pinned: una `data-act` nuova nel file HTML non entra se qualcuno non la mette QUI
 // (navigazione, chiusura di una finestra, apertura di un menu) o fra i comandi spenti nella regola.
 const OSSATURA_NAVIGAZIONE = [
-  'ai-clear', 'ai-send', 'automation-menu-toggle', 'change-password', 'chpwd-backdrop', 'chpwd-close', 'chpwd-submit',
+  'ai-clear', 'account-backdrop', 'account-close', 'account-open', 'ai-send', 'automation-menu-toggle', 'change-password', 'chpwd-backdrop', 'chpwd-close', 'chpwd-submit',
   'csv-backdrop', 'csv-close', 'dcim-backdrop', 'dcim-close', 'dcim-tab', 'dhcp-backdrop', 'dhcp-close', 'disc-backdrop', 'disc-close',
   'export-power-cables-csv', 'floor-fit', 'impexp-toggle', 'lang-switch', 'lib-strip', 'logout', 'power-cable-labels', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
   'overview-toggle', 'palette-expand', 'palette-filter-clear', 'palette-group', 'pwd-notice-dismiss', 'rack-face', 'rack-fit', 'rack-menu-toggle', 'rack-side',

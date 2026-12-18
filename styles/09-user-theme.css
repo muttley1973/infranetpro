@@ -1139,3 +1139,6 @@ html[data-theme="light"] { --ch-mail:#0969da; --ch-telegram:#0a7fb8; --ch-webhoo
 .set-logo { display:inline-block; width:1em; height:1em; background:currentColor; -webkit-mask:var(--logo) center / contain no-repeat; mask:var(--logo) center / contain no-repeat; }
 .set-acc-hd .set-logo { width:1.15em; height:1.15em; }
 h4.set-sub:first-child { margin-top:0; }
+#user-manager-overlay .tool-modal { transition:width .18s ease; }
+#user-manager-overlay.um-wide .tool-modal { width:min(1440px,96vw) !important; }   /* il !important batte lo style="width:520px" della finestra: solo la scheda Permessi si allarga */
+#user-manager-overlay.um-wide .set-perm-row { grid-template-columns:minmax(0,1fr) repeat(3, 160px); }

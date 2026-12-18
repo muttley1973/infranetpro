@@ -473,6 +473,7 @@ function meApi(req, res) {
   const record = loadUsers().find(u => u.id === req.session.user.id);
   user.dashboardSections = _validDashboardSections((record && record.dashboardSections) || req.session.user.dashboardSections);
   user.mfa = mfa.hasMfa(record);   // il secondo fattore di QUESTO account: sì/no (mai il segreto)
+  user.sso = !!(record && record.sso);   // arriva dal provider aziendale: niente password né codice locali
   if (user.role === 'technician') user.editProjects = editableProjects(user);
   res.json({ ok: true, user, version: APP_VERSION,
              passwordGenerated: _hasGeneratedPassword(req.session.user.id) });

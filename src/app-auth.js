@@ -14,6 +14,7 @@ import { closeFloorMenu, closeRackMenu } from './app-search-zoom-rack.js';   // 
 import { switchLang } from './app.js';   // ASSE B: menu utente via data-act (ex win.switchLang)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
 import { TECHNICIAN_OFF_ACTS } from '../lib/viewer-lock.js';
+import './app-account.js';   // «Il mio account»: password e codice a due fattori di ogni ruolo
 import { loadPerm } from './app-settings-perm.js';   // la tabella dei permessi vive in «Utenti e accessi»
 
 // Stato condiviso: letto BARE da file ancora-legacy (app-core.js apiFetch,
@@ -181,6 +182,7 @@ export function umSwitchTab(name){
         if(pane) pane.classList.toggle('active', tn === name);
     }
     if(name === 'tokens' && !_tokensLoaded){ _tokensLoaded = true; tkLoadTokens(); }
+    const ov = document.getElementById('user-manager-overlay'); if(ov) ov.classList.toggle('um-wide', name === 'perm');   // la tabella dei permessi vuole tutta la larghezza
     if(name === 'perm') loadPerm();   // la tabella dei permessi (src/app-settings-perm.js): si rilegge a ogni apertura
 }
 

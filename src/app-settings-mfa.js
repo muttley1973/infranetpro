@@ -1,5 +1,5 @@
 // ============================================================
-// IMPOSTAZIONI › ACCESSO — il secondo fattore (codice a tempo, TOTP) del PROPRIO account + il reset per gli altri.
+// IL MIO ACCOUNT — il secondo fattore (codice a tempo, TOTP) del PROPRIO account, per ogni ruolo; e, in IMPOSTAZIONI › ACCESSO, il reset per gli altri (solo amministratore).
 //
 // Il flusso (server/mfa.js): password → il server dà il segreto (a gruppi di 4) e l'indirizzo otpauth:// → si scrive il segreto nell'app di
 // autenticazione → un codice a 6 cifre conferma → 10 codici di recupero, mostrati UNA volta sola. Per spegnere: password + un codice
@@ -36,9 +36,11 @@ let _flow = 'idle';      // idle | password | secret | codes | off
 let _enroll = null;      // { secret, uri } — vive solo qui, finché la scheda è aperta
 let _codes = null;       // i codici di recupero, mostrati una volta
 let _msgText = '', _msgCls = '';
+let _omsgText = '', _omsgCls = '';
 let _busy = false;
 
 function _say(text, cls) { _msgText = text || ''; _msgCls = cls || ''; const m = $('set-mfa-msg'); if (m) { m.textContent = _msgText; m.className = 'um-msg' + (_msgCls ? ' ' + _msgCls : ''); } }
+function _osay(text, cls) { _omsgText = text || ''; _omsgCls = cls || ''; const m = $('set-mfa-omsg'); if (m) { m.textContent = _omsgText; m.className = 'um-msg' + (_omsgCls ? ' ' + _omsgCls : ''); } }
 function _errText(body) {
     const c = body && body.code;
     if (c === 'bad-password') return t('set.mfa.errPw');
@@ -47,22 +49,32 @@ function _errText(body) {
     return t('set.saveErr');
 }
 
+// Il riquadro del PROPRIO account (finestra «Il mio account», src/app-account.js): lo vede ogni ruolo.
 export async function loadMfa() {
+    const box = $('account-mfa');
+    if (!box) return;
+    const me = await fetch('/api/auth/me').then((r) => r.json()).catch(() => null);
+    if (!me || !me.user) { box.textContent = ''; return; }
+    _me = me.user;
+    _flow = 'idle'; _enroll = null; _codes = null; _say('');
+    render();
+}
+
+// L'elenco degli ALTRI account col tasto «Togli il fattore» (Impostazioni › Accesso: solo amministratore).
+export async function loadMfaAdmin() {
     const box = $('set-mfa');
     if (!box) return;
     const me = await fetch('/api/auth/me').then((r) => r.json()).catch(() => null);
     if (!me || !me.user) { box.textContent = ''; return; }
     _me = me.user;
-    _users = [];
     const lst = await fetch('/api/auth/users').then((r) => (r.ok ? r.json() : [])).catch(() => []);
-    if (Array.isArray(lst)) _users = lst.filter((u) => u.username !== _me.username);
-    if (_flow === 'secret' || _flow === 'codes') { /* una scheda riaperta a metà: si riparte */ }
-    _flow = 'idle'; _enroll = null; _codes = null; _say('');
-    render();
+    _users = Array.isArray(lst) ? lst.filter((u) => u.username !== _me.username) : [];
+    _osay('');
+    renderOthers();
 }
 
 function render() {
-    const box = $('set-mfa');
+    const box = $('account-mfa');
     if (!box || !_me) return;
     box.textContent = '';
     const card = _el('div', 'set-card');
@@ -112,21 +124,27 @@ function render() {
     }
     const msg = _el('div', 'um-msg' + (_msgCls ? ' ' + _msgCls : ''), _msgText); msg.id = 'set-mfa-msg'; msg.setAttribute('role', 'status'); card.appendChild(msg);
     box.appendChild(card);
+}
 
-    // Gli altri account: chi ha il secondo fattore e il tasto per toglierlo (telefono perso).
-    if (_users.length) {
-        const oc = _el('div', 'set-card'); oc.style.marginTop = '12px';
-        const oh = _el('div', 'set-card-head'); oh.appendChild(_el('span', 'set-card-title', t('set.mfa.others'))); oc.appendChild(oh);
-        const list = _el('div', 'set-mfa-users');
-        for (const u of _users) {
-            const r = _el('div', 'set-mfa-user');
-            r.appendChild(_el('span', 'set-mfa-name', u.username));
-            r.appendChild(_el('span', 'set-chip ' + (u.mfa ? 'ok' : 'off'), t(u.mfa ? 'set.mfa.on' : 'set.mfa.off')));
-            if (u.mfa) r.appendChild(_btn('um-btn ghost', 'fa-eraser', 'set.mfa.reset', 'settings-mfa-reset', { uid: String(u.id), uname: u.username }));
-            list.appendChild(r);
-        }
-        oc.appendChild(list); box.appendChild(oc);
+// Gli altri account: chi ha il secondo fattore e il tasto per toglierlo (telefono perso).
+function renderOthers() {
+    const box = $('set-mfa');
+    if (!box) return;
+    box.textContent = '';
+    const oc = _el('div', 'set-card');
+    const oh = _el('div', 'set-card-head'); oh.appendChild(_el('span', 'set-card-title', t('set.mfa.others'))); oc.appendChild(oh);
+    if (!_users.length) oc.appendChild(_el('p', 'set-intro', t('set.mfa.noOthers')));
+    const list = _el('div', 'set-mfa-users');
+    for (const u of _users) {
+        const r = _el('div', 'set-mfa-user');
+        r.appendChild(_el('span', 'set-mfa-name', u.username));
+        r.appendChild(_el('span', 'set-chip ' + (u.mfa ? 'ok' : 'off'), t(u.mfa ? 'set.mfa.on' : 'set.mfa.off')));
+        if (u.mfa) r.appendChild(_btn('um-btn ghost', 'fa-eraser', 'set.mfa.reset', 'settings-mfa-reset', { uid: String(u.id), uname: u.username }));
+        list.appendChild(r);
     }
+    oc.appendChild(list);
+    const msg = _el('div', 'um-msg' + (_omsgCls ? ' ' + _omsgCls : ''), _omsgText); msg.id = 'set-mfa-omsg'; msg.setAttribute('role', 'status'); oc.appendChild(msg);
+    box.appendChild(oc);
 }
 
 const _pwVal = () => { const e = $('set-mfa-pw'); return e ? e.value : ''; };
@@ -166,9 +184,9 @@ function resetOther(el) {
     showConfirm(t('set.mfa.resetAsk', { name }), async () => {
         try {
             const { status, body } = await _json('/api/auth/users/' + encodeURIComponent(id) + '/mfa/reset', {});
-            if (status === 200 && body && body.ok) { const u = _users.find((x) => String(x.id) === String(id)); if (u) u.mfa = false; _say(t('set.mfa.resetOk', { name }), 'ok'); render(); }
-            else _say(t('set.saveErr'), 'err');
-        } catch (_) { _say(t('set.saveErr'), 'err'); }
+            if (status === 200 && body && body.ok) { const u = _users.find((x) => String(x.id) === String(id)); if (u) u.mfa = false; _osay(t('set.mfa.resetOk', { name }), 'ok'); renderOthers(); }
+            else _osay(t('set.saveErr'), 'err');
+        } catch (_) { _osay(t('set.saveErr'), 'err'); }
     });
 }
 

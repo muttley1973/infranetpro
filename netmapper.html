@@ -221,17 +221,14 @@
             </button>
             <div id="user-dropdown" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:8px;min-width:180px;z-index:500;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:6px 0;">
                 <div id="user-info-row" style="padding:8px 14px 6px;font-size:var(--fs-sm);color:var(--text-muted);border-bottom:1px solid var(--panel-border);margin-bottom:4px;"></div>
+                <button class="user-menu-item" data-act="account-open">
+                    <i class="fas fa-user-gear"></i> <span data-i18n="acc.title">Il mio account</span>
+                </button>
                 <button class="user-menu-item admin-only" data-act="user-manager-open">
                     <i class="fas fa-shield-halved"></i> <span data-i18n="user.manage">Utenti e accessi</span>
                 </button>
                 <button class="user-menu-item admin-only" data-act="settings-open">
                     <i class="fas fa-gear"></i> <span data-i18n="set.menu">Impostazioni</span>
-                </button>
-                <button class="user-menu-item admin-only" data-act="change-password">
-                    <i class="fas fa-key"></i> <span data-i18n="user.changePw">Cambia password</span>
-                </button>
-                <button class="user-menu-item viewer-ok" data-act="change-password" style="display:none">
-                    <i class="fas fa-key"></i> <span data-i18n="user.changePw">Cambia password</span>
                 </button>
                 <div style="border-top:1px solid var(--panel-border);margin:4px 0"></div>
                 <div class="user-menu-lang">
@@ -807,6 +804,29 @@
     </div>
     <div class="tool-modal-footer">
       <button class="um-btn ghost" data-act="um-close"><i class="fas fa-times"></i> <span data-i18n="common.close">Chiudi</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL IL MIO ACCOUNT (ogni ruolo: password e codice a due fattori del proprio account) ===== -->
+<div id="account-overlay" class="tool-modal-overlay" data-act="account-backdrop">
+  <div id="account-modal" class="tool-modal" style="width:540px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <div class="tool-modal-header um-header">
+      <h3 id="account-title"><i class="fas fa-user-gear"></i><span data-i18n="acc.title">Il mio account</span></h3>
+      <button class="toolbar-btn" data-act="account-close" style="padding:4px 8px"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="tool-modal-body">
+      <p class="set-intro" id="account-who"></p>
+      <div class="set-card" id="account-sso" style="display:none"><p class="set-intro" style="margin:0" data-i18n="acc.sso">Entri con l'account aziendale: la password e il codice a due fattori sono del provider, non di InfraNet.</p></div>
+      <div class="set-card" id="account-pw-card" style="margin-bottom:10px">
+        <div class="set-card-head"><span class="set-card-title"><i class="fas fa-key"></i> <span data-i18n="acc.pwTitle">Password</span></span></div>
+        <p class="set-intro" data-i18n="acc.pwHint">La password con cui entri in InfraNet.</p>
+        <div class="um-row"><button class="um-btn ghost" data-act="change-password"><i class="fas fa-key"></i> <span data-i18n="user.changePw">Cambia password</span></button></div>
+      </div>
+      <div id="account-mfa"></div>
+    </div>
+    <div class="tool-modal-footer">
+      <button class="um-btn ghost" data-act="account-close"><i class="fas fa-times"></i> <span data-i18n="common.close">Chiudi</span></button>
     </div>
   </div>
 </div>
