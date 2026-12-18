@@ -18,6 +18,7 @@ const { atomicWriteFile, readJsonWithBak, PRIVATE_MODE, hardenBackup, listProjec
 const { createGate } = require('./lib/concurrency-gate.js');
 const { createMfa } = require('./server/mfa');
 const { createOidc } = require('./server/oidc');   // l'accesso con il provider aziendale (OIDC): server/oidc.js   // il secondo fattore (codice a tempo): server/mfa.js
+const permissions = require('./lib/permissions.js');   // il registro delle capacita' (default-deny); qui solo il cancello per le rotte
 
 // Override via INFRANET_USERS_FILE: tiene gli account su un volume dati persistente
 // (es. /data/users.json in Docker); default invariato su bare-metal.
@@ -347,6 +348,17 @@ function requireAuth(req, res, next) {
 function requireAdmin(req, res, next) {
   if (req.session?.user?.role === 'admin') return next();
   return res.status(403).json({ ok: false, error: 'Richiede privilegi amministratore' });
+}
+
+// Il cancello per UNA capacita' del registro (lib/permissions.js). Si usa sulle rotte nuove (automazione); requireAdmin resta
+// com'e' per tutte le altre. Il progetto, se serve (il tecnico vale solo sui suoi), e' `:id` dell'URL.
+// Una capacita' sconosciuta e' un errore di PROGRAMMA e salta alla registrazione della rotta: mai una rotta aperta per un refuso.
+function requireCap(cap) {
+  if (!permissions.isKnownCapability(cap)) throw new Error('Capacita\' sconosciuta nel registro dei permessi: ' + cap);
+  return function (req, res, next) {
+    if (permissions.can(req.session?.user, cap, { projectId: req.params?.id })) return next();
+    return res.status(403).json({ ok: false, code: 'forbidden', error: 'Non hai il permesso per questa azione' });
+  };
 }
 
 // ---- Route handlers ---------------------------------------------------------
@@ -719,7 +731,7 @@ function register(app) {
 }
 
 module.exports = {
-  register, requireAdmin, editableProjects, forgetProjectAccess,
+  register, requireAdmin, requireCap, userRoles, editableProjects, forgetProjectAccess,
   // esposti per i test (F16): store utenti + inizializzazione admin
   loadUsers, saveUsers, ensureDefaultAdmin, _readUsersFile, USERS_FILE,
   // SEC-M2: guardia pura del bypass auth (loopback + non-produzione)
