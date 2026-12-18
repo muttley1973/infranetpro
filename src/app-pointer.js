@@ -21,6 +21,7 @@ import { TYPES, _ensureNodeSpec } from './app-types.js';   // ritiro ponte fase 
 import { absorbNodeAsVm } from './app-hypervisor.js';   // import di un tile come VM (drop sulla zona nel pannello host)
 import { focusNode, renderRackTabs, switchRack, toggleRackPanel, updateTransforms } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { moveShelfGuests, dropOnShelf, updateShelfDrop, clearShelfDrop, placeOnShelf } from './app-shelf.js';
+import { canSitOnShelf, dropBackKey } from '../lib/shelf.js';
 import { closePop, _hideTopoTip } from './app-popup.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
 import { _isLeafEndpoint, _autoLinkEndpoint } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
 import { _routingPickPort } from './app-cabling-editor.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
@@ -1028,7 +1029,9 @@ function handlePointerUp(e){
                 _dragSnap=null;        // tornato a casa: il progetto e' quello di prima, niente da registrare
                 store.dragNode=null;   // (resizeNode è già null in un node-drag)
                 renderAll();
-                _showToast(t(_drop.onDz ? 'hv.vmNotEligible' : 'hv.vmImportMissed'), _drop.onDz ? 'warn' : 'info');
+                // Il messaggio dice SOLO dove quel device può davvero andare: sulla planimetria sempre; su un ripiano se è un apparato che ci sta;
+                // sull'area «Importa VM» se può diventare una VM (non un host, non un passivo senza IP). Prima li diceva tutti, sempre.
+                _showToast(t(_drop.onDz ? 'hv.vmNotEligible' : dropBackKey(TYPES[_n && _n.type], !!(_n && canSitOnShelf(_n)))), _drop.onDz ? 'warn' : 'info');
             } else {
                 const _wasRackDrag=!!(_dn&&TYPES[_dn.type]?.isRack);
                 // Commit del drag (resolveOverlap, punto di annulla, markDirty, rerender)

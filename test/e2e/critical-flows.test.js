@@ -12262,8 +12262,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
     // ── Gli avvisi si RACCOLGONO e NON SCADONO ──────────────────────────────
     // Un riquadro nella sotto-header col numero e l'ultimo messaggio; l'elenco si apre in giu'. Restano finche'
-    // non li togli (richiesta utente, 31/08). Sopra la mappa compaiono solo se una finestra copre il riquadro.
-    await t.test('avvisi: si raccolgono nel riquadro, non scadono, la X toglie solo il suo; sopra una finestra si vedono lo stesso', async () => {
+    // non li togli (richiesta utente, 31/08). Niente avviso volante: nemmeno quando una finestra copre il riquadro (richiesta utente, 18/12).
+    await t.test('avvisi: si raccolgono nel riquadro, non scadono, la X toglie solo il suo; niente avviso volante, nemmeno sopra una finestra', async () => {
       const tp = await browser.newPage({ viewport: { width: 1500, height: 950 } });
       const erroriToast = [];
       tp.on('pageerror', (e) => erroriToast.push(String(e)));
@@ -12316,17 +12316,15 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await tp.mouse.click(600, 600);
         assert.equal((await leggi()).aperto, false, 'un clic sulla mappa richiude');
 
-        // una finestra copre il riquadro: il messaggio si vede anche sopra la finestra, e resta nell'elenco
+        // una finestra copre il riquadro: il messaggio NON vola in alto a destra, va solo nell'elenco
         await tp.click('#btn-discover');
         await tp.waitForSelector('#disc-overlay', { state: 'visible' });
         await tp.waitForTimeout(400);
         await tp.evaluate(() => _showToast('QUARTO, a finestra aperta', 'ok'));
         s = await leggi();
-        assert.deepEqual([s.volanti, s.numero], [1, '3'], JSON.stringify(s));
-        const dove = await tp.evaluate(() => { const b = document.querySelector('#toast-float .toast'), r = b.getBoundingClientRect(); return { alto: r.top, destra: window.innerWidth - r.right, visto: !!document.elementFromPoint(r.right - 18, r.top + 14).closest('#toast-float'), trasparente: getComputedStyle(b).pointerEvents === 'none' }; });
-        assert.ok(dove.alto < 160 && dove.destra <= 24 && dove.visto && dove.trasparente, 'in alto a destra, sopra la finestra, senza rubare i clic: ' + JSON.stringify(dove));
+        assert.deepEqual([s.volanti, s.numero], [0, '3'], JSON.stringify(s));
+        assert.equal(await tp.evaluate(() => !!document.getElementById('toast-float')), false, 'nessuno strato volante');
         await tp.evaluate(() => closeDiscovery());
-        await tp.waitForFunction(() => !document.querySelector('#toast-float'), null, { timeout: 4000 });
         assert.equal((await leggi()).numero, '3', 'chiusa la finestra il messaggio resta nell\'elenco');
 
         await tp.click('.ntc-btn');

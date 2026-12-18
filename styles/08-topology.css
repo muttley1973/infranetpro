@@ -125,14 +125,6 @@
            ⚠️ `max-height` + `overflow-y`: la pila cresce verso l'alto e senza un
            tetto i toast piu' vecchi finirebbero fuori schermo, dove nessuno puo'
            piu' chiuderli. Oltre i 60vh si scorre: niente viene buttato via. */
-        #toast-float {
-            /* Solo quando una finestra copre il riquadro «Avvisi» (src/app-notices.js). In alto a destra, sotto le due
-               barre: in basso al centro coprivano il tasto principale delle finestre */
-            position: fixed; top: 104px; right: 16px; width: min(340px, calc(100vw - 32px));
-            display: flex; flex-direction: column; align-items: stretch; gap: 8px;
-            max-height: 60vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
-            padding: 2px; z-index: 9000; pointer-events: none;
-        }
         .toast {
             pointer-events: none;
             display: flex; align-items: flex-start; gap: 8px;
