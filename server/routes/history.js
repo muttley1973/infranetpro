@@ -18,7 +18,8 @@ const { foldObservations } = require('../../lib/discovery-history');
 const { foldAudit, sanitizeRunEntries, buildAuditEntry } = require('../../lib/audit-log');
 const { healthSanitizePut, healthFold } = require('../../lib/health-store');
 const { neighborSanitizePut, neighborFold } = require('../../lib/neighbor-store');
-const { _sanitizeBackupRefs, _sanitizeNodeAddrs, _repairUnsafeIds } = require('./projects');   // stesse ripuliture del PUT progetto
+const { _sanitizeBackupRefs, _sanitizeNodeAddrs, _repairUnsafeIds, _redactSnmpSecrets } = require('./projects');
+const { keepSecrets } = require('../secret-keep');   // stesse ripuliture del PUT progetto
 
 const router = express.Router();
 const store  = createFsHistoryStore({ baseDir: HISTORY_DIR });
@@ -67,7 +68,7 @@ function _sanitizeTotals(t) {
 }
 
 // Append una riga di timeline (una Verifica, auto o manuale).
-router.post('/api/projects/:id/history/timeline', auth.requireAdmin, (req, res) => {
+router.post('/api/projects/:id/history/timeline', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const b = req.body || {};
@@ -88,7 +89,7 @@ router.post('/api/projects/:id/history/timeline', auth.requireAdmin, (req, res) 
 // una ogni ora. Prima finiva solo in memoria e moriva al reload — un apparato
 // spento tornava verde perché il file su disco raccontava l'ultimo salvataggio.
 // Il merge alla riapertura sta in lib/presence-store.js (vince la misura più fresca).
-router.put('/api/projects/:id/history/presence', auth.requireAdmin, (req, res) => {
+router.put('/api/projects/:id/history/presence', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const clean = sanitizePresence(req.body);
@@ -106,7 +107,7 @@ router.put('/api/projects/:id/history/presence', auth.requireAdmin, (req, res) =
 // disco con l'IP nuovo mai salvato racconterebbe una cosa che il documento non dice.
 // Si FONDE con quanto c'è su disco (unione senza duplicati): la stessa voce che più tardi
 // arriva col PUT del progetto non raddoppia.
-router.put('/api/projects/:id/history/audit', auth.requireAdmin, (req, res) => {
+router.put('/api/projects/:id/history/audit', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const accepted = sanitizeRunEntries(req.body && req.body.entries);
@@ -124,7 +125,7 @@ router.put('/api/projects/:id/history/audit', auth.requireAdmin, (req, res) => {
 // ⚠️ Si FONDE con quanto già su disco (vince la storia più larga, il conteggio si
 // prende col massimo): un client con una lista parziale non deve poter azzerare
 // l'accumulo di mesi.
-router.put('/api/projects/:id/history/observations', auth.requireAdmin, (req, res) => {
+router.put('/api/projects/:id/history/observations', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const folded = foldObservations(store.readObservations(id), req.body);
@@ -138,7 +139,7 @@ router.put('/api/projects/:id/history/observations', auth.requireAdmin, (req, re
 // nomi puliti (tetti su apparati e righe), e `healthFold` fa scorrere «ora» in «prima» una volta sola per
 // lettura (la stessa lettura rimandata, o una piu' vecchia, non cambia niente: altrimenti la differenza
 // fra le due sparirebbe al secondo invio). Si FONDE con quanto c'e' su disco, mai lo sostituisce.
-router.put('/api/projects/:id/history/health', auth.requireAdmin, (req, res) => {
+router.put('/api/projects/:id/history/health', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const put = healthSanitizePut(req.body);
@@ -151,7 +152,7 @@ router.put('/api/projects/:id/history/health', auth.requireAdmin, (req, res) => 
 
 // Il file com'e' (righe in tuple): chi lo legge lo apre con `healthDecodeFile`. Letto a richiesta e non
 // con la GET del progetto: non entra nello stato del client, quindi non pesa su salvataggi, snapshot e Annulla.
-router.get('/api/projects/:id/history/health', auth.requireAdmin, (req, res) => {
+router.get('/api/projects/:id/history/health', auth.requireCap('history.view'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   res.json({ health: store.readHealth(id) || { v: 1, nodes: {} } });
@@ -162,7 +163,7 @@ router.get('/api/projects/:id/history/health', auth.requireAdmin, (req, res) => 
 // SANA, ha riferito questi vicini»: i mancati crescono solo cosi', e solo per gli apparati nominati (una lettura che non e'
 // riuscita non arriva qui e non e' un silenzio). ⚠️ Il corpo NON si fida: `neighborSanitizePut` tiene solo identita' pulite
 // (tetti su apparati e righe) e `neighborFold` non conta due volte la stessa lettura. Si FONDE con il disco, mai lo sostituisce.
-router.put('/api/projects/:id/history/neighbors', auth.requireAdmin, (req, res) => {
+router.put('/api/projects/:id/history/neighbors', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const put = neighborSanitizePut(req.body);
@@ -175,14 +176,14 @@ router.put('/api/projects/:id/history/neighbors', auth.requireAdmin, (req, res) 
 
 // Il file com'e' (tuple): chi lo legge lo apre con `neighborDecodeFile`. A richiesta e non con la GET del progetto, cosi' non
 // entra nello stato del client e non pesa su salvataggi, snapshot e Annulla.
-router.get('/api/projects/:id/history/neighbors', auth.requireAdmin, (req, res) => {
+router.get('/api/projects/:id/history/neighbors', auth.requireCap('history.view'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   res.json({ neighbors: store.readNeighbors(id) || { v: 1, nodes: {} } });
 });
 
 // Lista la timeline (?limit=&from=&to=). Ordine cronologico.
-router.get('/api/projects/:id/history/timeline', auth.requireAdmin, (req, res) => {
+router.get('/api/projects/:id/history/timeline', auth.requireCap('history.view'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const limit = Math.min(5000, Math.max(0, parseInt(req.query.limit, 10) || 0));
@@ -197,12 +198,15 @@ router.get('/api/projects/:id/history/timeline', auth.requireAdmin, (req, res) =
 // (_sanitizeBackupRefs): le credenziali SNMP restano dentro lo snapshot, che è un
 // file del server servito solo a un admin. Qui c'era scritto «redazione credenziali»,
 // e non è mai stato vero: chi lo leggeva si fidava di una barriera che non c'è.
-router.post('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res) => {
+router.post('/api/projects/:id/history/snapshots', auth.requireCap('history.write'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const b = req.body || {};
   const state = (b.state && typeof b.state === 'object') ? b.state : null;
   if (!state) return res.status(400).json({ error: 'state richiesto' });
+  // Un tecnico con il permesso di scrivere nella Storia manda lo stato che VEDE, senza credenziali: la fotografia le riprende dal documento
+  // (altrimenti ripristinarla da amministratore le cancellerebbe). Solo l'amministratore le legge indietro (v. la GET qui sotto).
+  if (req.session?.user?.role !== 'admin') { const cur = loadProject(id); keepSecrets(cur && cur.state, state); }
   _sanitizeBackupRefs(state);
   _sanitizeNodeAddrs(state);   // uno snapshot si ripristina nel client: l'indirizzo non puo' essere markup
   _repairUnsafeIds(state);     // ...e un id non puo' essere markup: finisce in un attributo (lib/id-safety.js)
@@ -211,18 +215,20 @@ router.post('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res)
 });
 
 // Elenco meta degli snapshot (ordine cronologico). Niente stato = leggero.
-router.get('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res) => {
+router.get('/api/projects/:id/history/snapshots', auth.requireCap('history.view'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   res.json({ snapshots: store.listSnapshots(id, { withCounts: true }) });   // con i conteggi (nodi, cavi): le fotografie vecchie li ricevono ora, una volta
 });
 
 // Uno snapshot COMPLETO (stato decompresso), per il ripristino lato client.
-router.get('/api/projects/:id/history/snapshots/:sid', auth.requireAdmin, (req, res) => {
+router.get('/api/projects/:id/history/snapshots/:sid', auth.requireCap('history.view'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const state = store.getSnapshot(id, req.params.sid);
   if (!state) return res.status(404).json({ error: 'Snapshot not found' });
+  // La fotografia e' un documento intero, credenziali comprese: a chi non e' amministratore arriva come arriva il progetto (SEC-M1).
+  if (req.session?.user?.role !== 'admin') _redactSnmpSecrets({ state });
   res.json({ state });
 });
 
@@ -241,19 +247,19 @@ function _clearTrace(req, id, what, n) {
   store.saveAudit(id, foldAudit(store.readAudit(id), [entry]));
   return entry;
 }
-router.delete('/api/projects/:id/history/audit', auth.requireAdmin, (req, res) => {
+router.delete('/api/projects/:id/history/audit', auth.requireCap('history.delete'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const cleared = store.clearAudit(id);
   res.json({ ok: true, cleared, entry: _clearTrace(req, id, 'audit', cleared) });
 });
-router.delete('/api/projects/:id/history/timeline', auth.requireAdmin, (req, res) => {
+router.delete('/api/projects/:id/history/timeline', auth.requireCap('history.delete'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const cleared = store.clearTimeline(id);
   res.json({ ok: true, cleared, entry: _clearTrace(req, id, 'timeline', cleared) });
 });
-router.delete('/api/projects/:id/history/snapshots', auth.requireAdmin, (req, res) => {
+router.delete('/api/projects/:id/history/snapshots', auth.requireCap('history.delete'), (req, res) => {
   const id = +req.params.id;
   if (!_projectExists(id)) return res.status(404).json({ error: 'Project not found' });
   const cleared = store.clearSnapshots(id);

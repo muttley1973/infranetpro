@@ -50,15 +50,17 @@ test('ogni voce della lista ha ancora un elemento o un gestore (una voce rimasta
 });
 
 test('la pagina la applica: la guardia della delegazione e il segno sui comandi sono collegati', () => {
-  assert.match(read('src/app-delegation.js'), /technician-mode['"]\)\s*&&\s*technicianBlocksEvent\(type, key\)/);
+  assert.match(read('src/app-delegation.js'), /technician-mode['"]\)\s*&&\s*technicianBlocksEvent\(type, key\)\s*&&\s*!techActAllowed\(key\)/);
   assert.match(read('src/app-auth.js'), /TECHNICIAN_OFF_ACTS\.forEach/);
+  assert.match(read('src/app-auth.js'), /techActAllowed\(act\)/, 'un permesso dato dall\'amministratore riaccende il comando');
   assert.match(read('styles/09-user-theme.css'), /\.technician-mode \.tech-off \{ display:none !important; \}/);
 });
 
 test('il tecnico non chiama le rotte della storia: Time Machine, salute, vicini, lettura dal vivo', () => {
-  assert.match(read('src/app-time-machine.js'), /const visibile = \(\) => isAdminAccount\(\)/);
-  assert.match(read('src/app-time-machine.js'), /isViewer\(\) \|\| !isAdminAccount\(\)/);
-  for (const f of ['src/app-health.js', 'src/app-neighbors.js', 'src/app-port-live.js']) {
-    assert.match(read(f), /const _isViewer = \(\) => !!\(store\._currentUser && store\._currentUser\.role !== 'admin'\)/, f);
+  assert.match(read('src/app-time-machine.js'), /const visibile = \(\) => canDo\('history\.view'\)/);
+  assert.match(read('src/app-time-machine.js'), /isViewer\(\) \|\| !canDo\('history\.view'\)/);
+  for (const f of ['src/app-health.js', 'src/app-neighbors.js']) {
+    assert.match(read(f), /const _isViewer = \(\) => !\(canDo\('history\.view'\) && canDo\('history\.write'\)\)/, f);
   }
+  assert.match(read('src/app-port-live.js'), /const _isViewer = \(\) => !canDo\('network\.poll'\)/);
 });

@@ -70,7 +70,7 @@ const router = express.Router();
 // ---- Poll / integrazione dispositivi ----------------------------------------
 // Solo admin (SNMP richiede credenziali di rete)
 
-router.post('/api/poll', auth.requireAdmin, async (req, res) => {
+router.post('/api/poll', auth.requireCap('network.poll'), async (req, res) => {
   const cfg0   = req.body ?? {};
   const driver = (cfg0.driver || '').toLowerCase();
   const drv    = DRIVERS[driver];
@@ -94,7 +94,7 @@ router.post('/api/poll', auth.requireAdmin, async (req, res) => {
 });
 
 // ---- Poll power: valori live UPS (UPS-MIB) / ATS (APC PowerNet) -------------
-router.post('/api/poll-power', auth.requireAdmin, async (req, res) => {
+router.post('/api/poll-power', auth.requireCap('network.poll'), async (req, res) => {
   const cfg0   = req.body ?? {};
   const kind   = (cfg0.kind === 'ats') ? 'ats' : 'ups';
   const driver = (cfg0.driver || '').toLowerCase();
@@ -120,7 +120,7 @@ router.post('/api/poll-power', auth.requireAdmin, async (req, res) => {
 // lo trova il driver ogni volta. Solo admin come ogni rotta SNMP. L'esito «porta non trovata» non e' un
 // errore di rete: torna `ok:true, found:false` con la ragione, cosi' l'interfaccia puo' dirla.
 const POLL_PORT_ROUTE_MS = 60000;   // sopra il tetto del driver (45 s): lo scatto qui e' la rete sotto, non la regola
-router.post('/api/poll-port', auth.requireAdmin, async (req, res) => {
+router.post('/api/poll-port', auth.requireCap('network.poll'), async (req, res) => {
   const cfg0   = req.body ?? {};
   const driver = (cfg0.driver || '').toLowerCase();
   const drv    = DRIVERS[driver];
@@ -151,7 +151,7 @@ router.post('/api/poll-port', auth.requireAdmin, async (req, res) => {
 // Come /api/poll-port ma per l'intero apparato e senza la seconda lettura: la differenza la fa il Sync dopo,
 // contro la lettura dell'ora prima (lib/health-store.js). Il server non salva niente qui: la risposta la
 // manda al sidecar il client, con la PUT dello storico. Solo admin come ogni rotta SNMP.
-router.post('/api/poll-health', auth.requireAdmin, async (req, res) => {
+router.post('/api/poll-health', auth.requireCap('network.poll'), async (req, res) => {
   const cfg0   = req.body ?? {};
   const driver = (cfg0.driver || '').toLowerCase();
   const drv    = DRIVERS[driver];
@@ -176,7 +176,7 @@ router.post('/api/poll-health', auth.requireAdmin, async (req, res) => {
 // switch abbia il MAC in tabella quando lo si legge. La presenza la decide /api/reachability.
 // Un solo giro alla volta, e si ferma se chi l'ha chiesto se n'e' andato (v. server/wake.js).
 const _wake = createWakeRunner((ip) => _pingHostRetry(ip, 800, 1), REACHABILITY_BATCH);
-router.post('/api/wake', auth.requireAdmin, async (req, res) => {
+router.post('/api/wake', auth.requireCap('network.poll'), async (req, res) => {
   try {
     const { ips = [] } = req.body ?? {};
     const { targets } = targetList(Array.isArray(ips) ? ips : [], { max: REACHABILITY_MAX_IPS });
@@ -202,7 +202,7 @@ router.post('/api/wake', auth.requireAdmin, async (req, res) => {
 // segmento LOCALE del server che, dopo il ping, non compare in ARP (assenza
 // affidabile). È l'unico segnale che autorizza il "rosso" nella presenza onesta;
 // un IP remoto muto resta alive:false/absent:false (non-verificabile, grigio).
-router.post('/api/reachability', auth.requireAdmin, async (req, res) => {
+router.post('/api/reachability', auth.requireAnyCap(['network.poll', 'network.tools']), async (req, res) => {
   const { ips = [], timeout } = req.body ?? {};
   res.json(await reachabilitySweep(ips, { timeout }));
 });
@@ -210,10 +210,10 @@ router.post('/api/reachability', auth.requireAdmin, async (req, res) => {
 // ---- DHCP: pull LIVE dei lease dall'API del vendor (Fase 2, driver-pack) -----
 // Gira lato server (il browser non raggiunge il firewall). Le credenziali sono
 // d'uso singolo (non persistite). Stesso schema della Fase 1 → reconcile identico.
-router.get('/api/dhcp-drivers', auth.requireAdmin, (req, res) => {
+router.get('/api/dhcp-drivers', auth.requireCap('network.poll'), (req, res) => {
   res.json({ ok: true, drivers: dhcpDrivers.listDrivers() });
 });
-router.post('/api/dhcp-leases', auth.requireAdmin, async (req, res) => {
+router.post('/api/dhcp-leases', auth.requireCap('network.poll'), async (req, res) => {
   try {
     const { vendor, ...cfg } = req.body ?? {};
     const out = await dhcpDrivers.fetchLeases(String(vendor || ''), cfg);
@@ -230,7 +230,7 @@ router.post('/api/dhcp-leases', auth.requireAdmin, async (req, res) => {
 // ogni rete: la base sweep non si parallelizza mai, anti-IDS) e prima chiede qui il PIANO della lista, senza mandare un
 // pacchetto: quali voci, quali sbagliate col loro motivo, quali doppioni, quanti host. Solo admin come ogni rotta di rete.
 const MAX_PLAN_TEXT = 2000;
-router.post('/api/discover/plan', auth.requireAdmin, (req, res) => {
+router.post('/api/discover/plan', auth.requireCap('network.poll'), (req, res) => {
   try {
     const raw = req.body && req.body.ranges;
     const text = typeof raw === 'string' ? raw : '';
@@ -243,7 +243,7 @@ router.post('/api/discover/plan', auth.requireAdmin, (req, res) => {
 
 // Le reti a cui il server e' collegato, da proporre come caselle sotto il campo: la netmask e' quella vera (mai assunto /24),
 // e ognuna dice se si puo' scansionare (una /16 no: il tetto e' 1024 host) col motivo di expandSubnet.
-router.get('/api/discover/networks', auth.requireAdmin, (req, res) => {
+router.get('/api/discover/networks', auth.requireCap('network.poll'), (req, res) => {
   try {
     const networks = localNetworksFrom(os.networkInterfaces?.() || {}).map((n) => {
       const bad = planScanTargets(n.cidr).invalid[0];
@@ -255,7 +255,7 @@ router.get('/api/discover/networks', auth.requireAdmin, (req, res) => {
   }
 });
 
-router.post('/api/discover', auth.requireAdmin, async (req, res) => {
+router.post('/api/discover', auth.requireCap('network.poll'), async (req, res) => {
   try {
     const {
       subnet, driver, community, port, timeout, concurrency,
@@ -729,7 +729,7 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
 // ---- Topology discovery (LLDP / CDP) ----------------------------------------
 // Solo admin
 
-router.post('/api/topology', auth.requireAdmin, async (req, res) => {
+router.post('/api/topology', auth.requireCap('network.poll'), async (req, res) => {
   const cfg0   = req.body ?? {};
   const driver = (cfg0.driver || '').toLowerCase();
   const drv    = DRIVERS[driver];
@@ -806,7 +806,7 @@ router.post('/api/topology', auth.requireAdmin, async (req, res) => {
 // Usa Server-Sent Events per inviare aggiornamenti in tempo reale al client.
 // Solo admin.
 
-router.post('/api/discover/topology', auth.requireAdmin, async (req, res) => {
+router.post('/api/discover/topology', auth.requireCap('network.poll'), async (req, res) => {
   const {
     seed, seeds: seedsArr,
     driver = 'snmp-v2c', community = 'public',

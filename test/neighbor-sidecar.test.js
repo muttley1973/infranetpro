@@ -126,8 +126,8 @@ test('route: il DOCUMENTO non vede mai i vicini', async () => {
 });
 test('route: entrambe solo per amministratori, e la PUT passa dal corpo ripulito e dalla fusione, mai dal corpo nudo', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'history.js'), 'utf8');
-  assert.match(src, /router\.put\('\/api\/projects\/:id\/history\/neighbors', auth\.requireAdmin/);
-  assert.match(src, /router\.get\('\/api\/projects\/:id\/history\/neighbors', auth\.requireAdmin/);
+  assert.match(src, /router\.put\('\/api\/projects\/:id\/history\/neighbors', auth\.requireCap\('history\.write'\)/);
+  assert.match(src, /router\.get\('\/api\/projects\/:id\/history\/neighbors', auth\.requireCap\('history\.view'\)/);
   assert.match(src, /neighborSanitizePut\(req\.body\)/);
   assert.match(src, /neighborFold\(store\.readNeighbors\(id\), put\)/);
   assert.doesNotMatch(src, /saveNeighbors\(id, req\.body\)/);

@@ -20,6 +20,7 @@
 //   • non guarda l'ARP: lo stato ARP lo pubblica un apparato su sei, e l'ARP mancante e' il lavoro del motore di presenza.
 // Solo amministratori, come lo storico. Foglia: non importa app.js ne' app-properties.js.
 
+import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { store } from './store.js';
 import { neighborFold, neighborDecodeFile, neighborSanitizePut, neighborSummarize, NEIGHBOR_PROTOCOLS } from '../lib/neighbor-store.js';
 import { ifOperOf } from './app-health.js';
@@ -27,7 +28,7 @@ import { ifOperOf } from './app-health.js';
 const STALE_MS = 24 * 3600 * 1000;   // le letture dei vicini seguono i giri COMPLETI, piu' radi: oltre un giorno non e' lo stato di adesso
 
 let _pid = null, _file = null, _decoded = null, _loading = null, _retryAt = 0;
-const _isViewer = () => !!(store._currentUser && store._currentUser.role !== 'admin');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
+const _isViewer = () => !(canDo('history.view') && canDo('history.write'));   // viewer E tecnico: le rotte di questa lettura sono da amministratore
 
 function _sync() {
     if (_pid !== store.currentProjectId) { _pid = store.currentProjectId; _file = null; _decoded = null; _loading = null; _retryAt = 0; }

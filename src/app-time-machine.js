@@ -24,7 +24,7 @@
 import { store } from './store.js';
 import { t, getLang } from './_bridge.js';
 import { escapeHTML } from './app-util.js';
-import { isViewer, isTimeTravel, isAdminAccount } from './app-viewer-lock.js';
+import { isViewer, isTimeTravel, canDo } from './app-viewer-lock.js';
 import { enterTimeTravel, exitTimeTravel } from './app-time-travel.js';
 import { createSnapshot, fetchSnapshots, fetchTimeline } from './app-snapshots.js';
 import { openAuditLog } from './app-audit.js';
@@ -60,7 +60,7 @@ const lang = () => { try { return getLang(); } catch (_) { return 'it'; } };
 const fmt = (ms, o) => { try { return new Date(ms).toLocaleString(lang(), o || { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { return String(ms); } };
 const plural = (n, k) => t('tm.' + k + (n === 1 ? '1' : 'N'), { n });
 
-const visibile = () => isAdminAccount() && !isViewer() && !!store.currentProjectId && !!store.state;
+const visibile = () => canDo('history.view') && !isViewer() && !!store.currentProjectId && !!store.state;
 
 // ── i dati ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function _auditItems() {
@@ -78,7 +78,7 @@ function _oldest() {
 }
 async function _load() {
   const pid = store.currentProjectId;
-  if (!pid || isViewer() || !isAdminAccount()) { _snaps = []; _verifs = []; _pid = null; _sync(); return; }
+  if (!pid || isViewer() || !canDo('history.view')) { _snaps = []; _verifs = []; _pid = null; _sync(); return; }
   const mio = ++_tok;
   const [sn, tl] = await Promise.all([fetchSnapshots(), fetchTimeline(5000)]);
   if (mio !== _tok || pid !== store.currentProjectId) return;

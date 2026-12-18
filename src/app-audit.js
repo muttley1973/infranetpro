@@ -19,7 +19,7 @@ import { registerClickActions, registerInputActions } from './app-delegation.js'
 import { closeReportMenu } from './app-auth.js';
 import { fetchTimeline, fetchSnapshots, restoreSnapshot, createManualPoint } from './app-snapshots.js';
 import { showConfirm } from './app-core.js';
-import { isReadOnly } from './app-viewer-lock.js';
+import { isReadOnly, canDo } from './app-viewer-lock.js';
 import { _showToast } from './app.js';
 import { tmParseAt } from '../lib/time-machine.js';   // il timbro del server e' UTC: una sola lettura
 
@@ -144,7 +144,7 @@ function _setClearBtn(){
     if(!b) return;
     const c = _CLEAR[_activeTab], n = _clearInfo[_activeTab];
     const tip = t(c.tip);
-    b.style.display = isReadOnly() ? 'none' : '';                          // un visualizzatore, o chi guarda il passato, non azzera niente
+    b.style.display = (isReadOnly() || !canDo('history.delete')) ? 'none' : '';                          // un visualizzatore, o chi guarda il passato, non azzera niente
     b.setAttribute('data-tip', tip); b.setAttribute('aria-label', tip); b.title = tip;
     b.disabled = !(n > 0);
 }

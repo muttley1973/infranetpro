@@ -568,7 +568,7 @@ router.post('/api/integrations/dcim/catalog/update', auth.requireAdmin, async (_
 
 // Scoperta ambiti: siti/rack/ruoli/tag con conteggi, per il passo «Ambito» del
 // wizard (l'utente sceglie prima di scaricare la fetta). Tag best-effort.
-router.get('/api/integrations/dcim/import/scopes', auth.requireAdmin, async (_req, res) => {
+router.get('/api/integrations/dcim/import/scopes', auth.requireCap('network.netbox'), async (_req, res) => {
   let client;
   try { client = _client(); } catch (e) { return res.status(400).json({ error: e.message }); }
   try {
@@ -624,7 +624,7 @@ function _snapshotImport(id, by, at) {
   }
 }
 
-router.post('/api/integrations/dcim/import', auth.requireAdmin, async (req, res) => {
+router.post('/api/integrations/dcim/import', auth.requireCap('network.netbox'), async (req, res) => {
   const body = req.body || {};
   const selection = (body.selection && typeof body.selection === 'object') ? body.selection : {};
   let client;
@@ -750,7 +750,7 @@ router.post('/api/integrations/dcim/import', auth.requireAdmin, async (req, res)
 // ⚠️ È una GET travestita da POST solo per riusare lo stesso corpo `selection`
 // dell'anteprima (ambito ed entità decidono che cosa si legge da NetBox). Non
 // tocca il progetto: `loadProject` legge e basta, e la risposta è un confronto.
-router.post('/api/integrations/dcim/compare', auth.requireAdmin, async (req, res) => {
+router.post('/api/integrations/dcim/compare', auth.requireCap('network.netbox'), async (req, res) => {
   const body = req.body || {};
   const selection = (body.selection && typeof body.selection === 'object') ? body.selection : {};
   if (body.projectId == null) return res.status(400).json({ error: 'projectId mancante' });
@@ -831,7 +831,7 @@ router.post('/api/integrations/dcim/compare', auth.requireAdmin, async (req, res
 // L'ambito arriva dal chiamante come id di SITI NetBox, che il pannello legge da
 // `state.source.dcim.sites` del progetto della sede: è il documento a dire da
 // dove viene, non chi guarda.
-router.post('/api/integrations/dcim/wan', auth.requireAdmin, async (req, res) => {
+router.post('/api/integrations/dcim/wan', auth.requireCap('network.netbox'), async (req, res) => {
   const body = req.body || {};
   const siteIds = Array.isArray(body.siteIds) ? body.siteIds.filter(x => x != null) : [];
   if (!siteIds.length) return res.status(400).json({ error: 'siteIds mancante', code: 'no-scope' });
@@ -894,7 +894,7 @@ router.post('/api/integrations/dcim/wan', auth.requireAdmin, async (req, res) =>
 // viene, non chi guarda. ⚠️ NetBox onora `?id=` su `dcim/sites/`, ma la cintura
 // dentro `sitesToGeo` ricontrolla comunque riga per riga: un filtro ignorato (come
 // quello per sito su `vpn/`) non deve allargare la lettura a tutto l'archivio.
-router.post('/api/integrations/dcim/sites-geo', auth.requireAdmin, async (req, res) => {
+router.post('/api/integrations/dcim/sites-geo', auth.requireCap('network.netbox'), async (req, res) => {
   const body = req.body || {};
   const siteIds = Array.isArray(body.siteIds) ? body.siteIds.filter(x => x != null) : [];
   if (!siteIds.length) return res.status(400).json({ error: 'siteIds mancante', code: 'no-scope' });

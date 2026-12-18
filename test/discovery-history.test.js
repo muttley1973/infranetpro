@@ -269,7 +269,7 @@ test('⚠️ la scansione manda le osservazioni appena finita, senza aspettare u
 });
 
 test('la route fonde invece di sovrascrivere: una lista parziale non azzera l\'accumulo', () => {
-  assert.match(R_HISTORY, /router\.put\('\/api\/projects\/:id\/history\/observations', auth\.requireAdmin/);
+  assert.match(R_HISTORY, /router\.put\('\/api\/projects\/:id\/history\/observations', auth\.requireCap\('history\.write'\)/);
   assert.match(R_HISTORY, /foldObservations\(store\.readObservations\(id\), req\.body\)/, 'fold col salvato, mai il body nudo');
   assert.match(R_HISTORY, /if \(!_projectExists\(id\)\) return res\.status\(404\)/);
 });

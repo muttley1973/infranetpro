@@ -2151,7 +2151,10 @@ function updateWallPortId(value){
 }
 function updateFloorId(value){
     const n=nodeById(selId); if(!n) return;
+    const _oldName=n.name;
     n.name=value.trim()||n.name||n.type;
+    // Come il nome di un apparato da rack: un nome cambiato a mano e' una riga della Storia (smoke 2.20.0, DOC-2).
+    if(_oldName && n.name!==_oldName) logAudit('device-rename', { target:String(n.name), summary:(typeof t==='function')?t('audit.wasNamed',{name:_oldName}):`era «${_oldName}»` });
     n.nameManual = !!value.trim();   // nome deliberato = pinnato (manual-first); vuoto = sblocca
     renderAll(); markDirty();
 }

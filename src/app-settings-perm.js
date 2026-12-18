@@ -52,12 +52,15 @@ function render() {
         tr.appendChild(cap);
         for (const r of _view.roles) {
             const cell = _el('span', 'set-perm-cell');
-            const locked = !_view.editable.includes(r);
+            const fixed = !_view.editable.includes(r);                       // la colonna dell'amministratore
+            const blocked = !!(row.locked && row.locked[r]);                 // una casella che non si accende mai (il visualizzatore non scrive)
+            const locked = fixed || blocked;
             const sw = document.createElement('input'); sw.type = 'checkbox'; sw.className = 'set-perm-sw';
             sw.checked = !!row.effective[r]; sw.disabled = locked;
             sw.dataset.cap = row.cap; sw.dataset.role = r; if (!locked) sw.dataset.change = 'settings-perm-toggle';
             sw.setAttribute('aria-label', _label(row.cap) + ' — ' + t(ROLE_KEY[r] || r));
             cell.appendChild(sw);
+            if (blocked) cell.title = t('set.perm.lockedTip');
             if (!locked && !!row.effective[r] !== !!row.defaults[r]) { cell.classList.add('changed'); cell.title = t('set.perm.changed'); }
             tr.appendChild(cell);
         }

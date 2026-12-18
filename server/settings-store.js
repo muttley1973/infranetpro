@@ -226,7 +226,8 @@ function setWebhook(patch, actor) {
 // La forma per la pagina: per ogni capacità, i valori iniziali e quelli effettivi, e quali ruoli si possono cambiare.
 function _permsView(ov) {
   const eff = permOv.effective(perms.CAPABILITIES, ov);
-  const rows = Object.keys(perms.CAPABILITIES).map((cap) => ({ cap, defaults: Object.assign({}, perms.CAPABILITIES[cap]), effective: Object.assign({}, eff[cap]) }));
+  const rows = Object.keys(perms.CAPABILITIES).map((cap) => ({ cap, defaults: Object.assign({}, perms.CAPABILITIES[cap]), effective: Object.assign({}, eff[cap]),
+    locked: Object.fromEntries(permOv.ROLES_EDITABLE.filter((r) => perms.isLocked(cap, r)).map((r) => [r, true])) }));
   return { roles: perms.ROLES.slice(), editable: permOv.ROLES_EDITABLE.slice(), rows };
 }
 
@@ -260,6 +261,7 @@ function setPermissions(patch, actor) {
         if (role === 'admin') return { error: 'value' };
         if (!permOv.ROLES_EDITABLE.includes(role)) return { error: 'unknown' };
         if (typeof m[cap][role] !== 'boolean') return { error: 'value' };
+        if (perms.isLocked(cap, role) && m[cap][role] === true) return { error: 'value' };   // una casella bloccata non si accende
       }
     }
     // Le righe non mandate restano come sono: si parte dalle scelte attuali e si sovrappongono quelle nuove.

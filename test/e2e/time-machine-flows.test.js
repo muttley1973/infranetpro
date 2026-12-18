@@ -827,7 +827,7 @@ test('E2E Storia: un visualizzatore non ha il cestino, e il server rifiuta comun
     assert.ok(nascosto, 'un visualizzatore non vede il cestino');
     // il server: la DELETE esiste solo per gli amministratori (la sessione di prova e admin: si prova la guardia nel sorgente di rotta)
     const rotte = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'server', 'routes', 'history.js'), 'utf8');
-    for (const p of ['audit', 'timeline', 'snapshots']) assert.ok(new RegExp("router\\.delete\\('/api/projects/:id/history/" + p + "', auth\\.requireAdmin").test(rotte), 'DELETE ' + p + ': solo admin');
+    for (const p of ['audit', 'timeline', 'snapshots']) assert.ok(new RegExp("router\\.delete\\('/api/projects/:id/history/" + p + "', auth\\.requireCap\\('history\\.delete'\\)").test(rotte), 'DELETE ' + p + ': dietro il permesso (di default solo admin)');
   } finally { await chiudi(c); }
 });
 

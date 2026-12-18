@@ -110,6 +110,19 @@ test('device irraggiungibile -> miss, non entra nei results', async () => {
   assert.ok(ev.some(e => e.type === 'miss' && e.ip === '10.0.0.2'));
 });
 
+test('RETE-1: un vicino che parla solo SNMPv3 (reachable + needsCredentials) e\' un miss «v3 da configurare», non un apparato misurato', async () => {
+  const topo = { '10.0.0.1': { host: 'CORE', neighbors: [nbr('10.0.0.2', { name: 'SW-ARUBA', port: 'Eth2/1' })] }, '10.0.0.2': {} };
+  const probe = async (ip) => (ip === '10.0.0.2' ? { reachable: true, needsCredentials: true } : { reachable: true, hostname: topo[ip].host });
+  const net = makeNet(topo);
+  const { ev, emit } = collect();
+  await crawlNetwork({ seeds: ['10.0.0.1'], probe, pollNeighbors: net.pollNeighbors, decorate, emit, pool: 2 });
+  const miss = ev.find(e => e.type === 'miss' && e.ip === '10.0.0.2');
+  assert.ok(miss, 'compare come miss');
+  assert.equal(miss.needsCredentials, true);
+  assert.equal(miss.name, 'SW-ARUBA', 'con il nome che gli da chi l\'ha annunciato');
+  assert.ok(!ev.some(e => e.type === 'found' && e.ip === '10.0.0.2'), 'non e\' un apparato misurato');
+});
+
 test('collectArp gating + fdb sempre raccolta; pollNeighbors che lancia -> warn, crawl continua', async () => {
   const net = makeNet({
     '10.0.0.1': { host: 'CORE', neighbors: [nbr('10.0.0.2'), nbr('10.0.0.3')], arpTable: { 'x': '10.0.0.50' }, fdbTable: { 'm': 'Gi0/1' } },

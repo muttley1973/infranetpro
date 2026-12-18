@@ -19,6 +19,7 @@ const { stripRefCreds } = require('../../lib/backup-ref.js');
 const { addrFamily } = require('../../lib/cidr.js');
 const { repairUnsafeIds } = require('../../lib/id-safety.js');
 const { mergeInventory } = require('../technician-inventory');
+const { keepSecrets } = require('../secret-keep');
 
 const router = express.Router();
 // Presenza salvata: la scrive il router storico dopo ogni Verifica, e la rilegge la
@@ -201,8 +202,8 @@ router.get('/api/projects', (_, res) => {
   res.json(listProjects());
 });
 
-// Crea - solo admin
-router.post('/api/projects', auth.requireAdmin, async (req, res) => {
+// Crea - project.create (di default solo l'amministratore; un tecnico che lo crea ne diventa assegnato)
+router.post('/api/projects', auth.requireCap('project.create'), async (req, res) => {
   const name  = (req.body?.name || 'New Project').toString().trim() || 'New Project';
   // Stessa guardia del PUT. `null`/assente restano «nessuno stato» → {} (invariato);
   // una stringa o un array sarebbero finiti su disco come documento.
@@ -210,6 +211,7 @@ router.post('/api/projects', auth.requireAdmin, async (req, res) => {
     return res.status(400).json({ error: 'state must be an object', code: 'bad-state' });
   }
   const state = req.body?.state ?? {};
+  if (req.session?.user?.role !== 'admin') keepSecrets(null, state);   // chi non e' amministratore non porta credenziali dentro un progetto nuovo
   const fixedIds = _repairUnsafeIds(state);
   _sanitizeBackupRefs(state);
   const clearedIp = _sanitizeNodeAddrs(state);
@@ -230,9 +232,10 @@ router.post('/api/projects', auth.requireAdmin, async (req, res) => {
     await saveProject(nuovo, name, state, now, now);
     return nuovo;
   });
+  auth.assignProject(req.session?.user, id);
   _tag(res, id);
   _noteSanitized(res, { ip: clearedIp, id: fixedIds });
-  res.status(201).json(loadProject(id));
+  res.status(201).json(req.session?.user?.role === 'admin' ? loadProject(id) : _redactSnmpSecrets(loadProject(id)));
 });
 
 // ── Da dove arriva ciò che sto per servire ───────────────────────────────────
@@ -266,8 +269,13 @@ router.get('/api/projects/:id', (req, res) => {
   try { mergeObservations(p.state, _history.readObservations(id)); } catch (_) { /* idem */ }
   try { mergeAudit(p.state, _history.readAudit(id)); } catch (_) { /* idem */ }
   if (req.session?.user?.role !== 'admin') _redactSnmpSecrets(p);   // SEC-M1
-  if (req.session?.user?.role === 'technician')
-    res.set('X-InfraNet-Inventory-Edit', auth.editableProjects(req.session.user).includes(id) ? '1' : '0');
+  if (req.session?.user?.role === 'technician') {
+    // «Assegnato» e «puo' scrivere» sono due cose: un tecnico assegnato scrive se ha l'inventario O il salvataggio per intero (Impostazioni › Permessi).
+    const assegnato = auth.editableProjects(req.session.user).includes(id);
+    const u = req.session.user;
+    res.set('X-InfraNet-Assigned', assegnato ? '1' : '0');
+    res.set('X-InfraNet-Inventory-Edit', assegnato && (auth.canDo(u, 'project.inventory', id) || auth.canDo(u, 'project.save', id)) ? '1' : '0');
+  }
   _tag(res, id);   // versione di ciò che il client sta per tenere in mano
   return res.json(p);
 });
@@ -278,7 +286,7 @@ router.patch('/api/projects/:id/inventory', async (req, res, next) => {
   const user = req.session?.user;
   try {
     await withProject(id, async () => {
-      if (!auth.editableProjects(user).includes(id))
+      if (!auth.editableProjects(user).includes(id) || !auth.canDo(user, 'project.inventory', id))
         return res.status(403).json({ code: 'project-readonly', error: 'Modifica non autorizzata per questo progetto' });
       const p = loadProject(id);
       if (!p) return res.status(404).json({ error: 'Project not found' });
@@ -302,8 +310,8 @@ router.patch('/api/projects/:id/inventory', async (req, res, next) => {
   }
 });
 
-// Aggiorna - solo admin
-router.put('/api/projects/:id', auth.requireAdmin, async (req, res) => {
+// Aggiorna - project.save (di default solo l'amministratore). Un tecnico di fiducia salva per intero, ma le credenziali restano quelle del documento.
+router.put('/api/projects/:id', auth.requireCap('project.save'), async (req, res) => {
   const id = +req.params.id;
   const p  = loadProject(id);
   if (!p) return res.status(404).json({ error: 'Project not found' });
@@ -330,6 +338,7 @@ router.put('/api/projects/:id', auth.requireAdmin, async (req, res) => {
   }
   const name  = req.body?.name  ? (req.body.name.toString().trim() || p.name) : p.name;
   const state = req.body?.state !== undefined ? req.body.state : p.state;
+  if (req.session?.user?.role !== 'admin') keepSecrets(p.state, state);   // v. server/secret-keep.js: la pagina del tecnico non vede le credenziali e non le decide
   const fixedIds = _repairUnsafeIds(state);
   _sanitizeBackupRefs(state);
   const clearedIp = _sanitizeNodeAddrs(state);
@@ -373,10 +382,10 @@ router.put('/api/projects/:id', auth.requireAdmin, async (req, res) => {
   res.json({ id, name, updated_at: now });
 });
 
-// Elimina - solo admin
+// Elimina - project.delete (di default solo l'amministratore)
 // Nello STESSO turno di ogni scrittura del progetto (withProject): senza, un Salva a meta' scrittura (asincrona, poi rename)
 // poteva ricreare `<id>.json` dopo l'unlink, e il progetto cancellato tornava come un fantasma.
-router.delete('/api/projects/:id', auth.requireAdmin, async (req, res, next) => {
+router.delete('/api/projects/:id', auth.requireCap('project.delete'), async (req, res, next) => {
   const id   = +req.params.id;
   const file = path.join(PROJECTS_DIR, `${id}.json`);
   try {
@@ -394,8 +403,8 @@ router.delete('/api/projects/:id', auth.requireAdmin, async (req, res, next) => 
   } catch (e) { next(e); }
 });
 
-// Copia - solo admin
-router.post('/api/projects/:id/copy', auth.requireAdmin, async (req, res) => {
+// Copia - project.copy (di default solo l'amministratore; la copia la fa il server, le credenziali non passano dalla pagina)
+router.post('/api/projects/:id/copy', auth.requireCap('project.copy'), async (req, res) => {
   const id  = +req.params.id;
   const src = loadProject(id);
   if (!src) return res.status(404).json({ error: 'Project not found' });
@@ -414,8 +423,9 @@ router.post('/api/projects/:id/copy', auth.requireAdmin, async (req, res) => {
     await saveProject(nuovo, name, src.state, now, now);
     return nuovo;
   });
+  auth.assignProject(req.session?.user, newId);
   _tag(res, newId);
-  res.status(201).json(loadProject(newId));
+  res.status(201).json(req.session?.user?.role === 'admin' ? loadProject(newId) : _redactSnmpSecrets(loadProject(newId)));
 });
 
 module.exports = router;

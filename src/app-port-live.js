@@ -19,6 +19,7 @@
 // al momento del disegno (`portLiveHtml`), perche' l'azione del pulsante riceve solo il `pid`.
 
 import { t, getLang } from './_bridge.js';
+import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { store } from './store.js';
 import { escapeHTML, postJsonWithDeadline } from './app-util.js';
 import { hasSnmpTarget, snmpTargetHost } from '../lib/snmp-target.js';
@@ -42,7 +43,7 @@ function _entry(pid) {
     return e;
 }
 
-const _isViewer = () => !!(store._currentUser && store._currentUser.role !== 'admin');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
+const _isViewer = () => !canDo('network.poll');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
 const _num = (x) => Number(x).toLocaleString(getLang(), { maximumFractionDigits: x >= 100 ? 0 : (x >= 10 ? 1 : 2) });
 const _withUnit = (sc) => `${_num(sc.value)} ${sc.unit}`;
 const _dur = (sec) => { const s = scaleDuration(sec); return t('portLive.dur.' + s.unit, { n: s.unit === 's' ? String(s.value) : _num(s.value) }); };

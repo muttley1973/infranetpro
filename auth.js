@@ -189,6 +189,18 @@ function editableProjects(user) {
   return account?.editProjects || [];
 }
 
+// Il tecnico che crea o copia un progetto ne diventa assegnato (altrimenti non potrebbe nemmeno aprirlo in scrittura). Altri ruoli: niente.
+function assignProject(user, id) {
+  if (user?.role !== 'technician') return;
+  const record = _readUsersFile();
+  if (!record.ok) throw new Error('Archivio utenti illeggibile');
+  const users = record.users || [];
+  const u = users.find(x => x.id === user.id && x.role === 'technician');
+  if (!u) return;
+  u.editProjects = [...new Set([...(u.editProjects || []), id])];
+  saveUsers(users);
+}
+
 function forgetProjectAccess(id) {
   const record = _readUsersFile();
   if (!record.ok && !record.absent) throw new Error('Archivio utenti illeggibile');
@@ -353,14 +365,27 @@ function requireAdmin(req, res, next) {
 // Il cancello per UNA capacita' del registro (lib/permissions.js). Si usa sulle rotte nuove (automazione); requireAdmin resta
 // com'e' per tutte le altre. Il progetto, se serve (il tecnico vale solo sui suoi), e' `:id` dell'URL.
 // Una capacita' sconosciuta e' un errore di PROGRAMMA e salta alla registrazione della rotta: mai una rotta aperta per un refuso.
+// `canDo`: la stessa domanda per chi non e' una rotta (l'intestazione che dice alla pagina se puo' scrivere, per esempio).
+function canDo(su, cap, projectId) {
+  // la sessione non porta i progetti assegnati al tecnico: si leggono dall'account (come fa editableProjects)
+  const user = su && su.role === 'technician' ? { ...su, editProjects: editableProjects(su) } : su;
+  // il registro EFFETTIVO: i valori iniziali con sopra le scelte dell'amministratore (Impostazioni › Permessi)
+  return permissions.can(user, cap, { projectId }, require('./server/settings-store').effectiveRegistry());
+}
+
+// Un cancello per una rotta che serve DUE voci (il Ping del pannello e «Chi risponde» usano la stessa lettura di Scopri e Verifica): basta una.
+function requireAnyCap(caps) {
+  for (const c of caps) if (!permissions.isKnownCapability(c)) throw new Error('Capacita\' sconosciuta nel registro dei permessi: ' + c);
+  return function (req, res, next) {
+    if (caps.some(c => canDo(req.session?.user, c, req.params?.id))) return next();
+    return res.status(403).json({ ok: false, code: 'forbidden', error: 'Non hai il permesso per questa azione' });
+  };
+}
+
 function requireCap(cap) {
   if (!permissions.isKnownCapability(cap)) throw new Error('Capacita\' sconosciuta nel registro dei permessi: ' + cap);
   return function (req, res, next) {
-    // il registro EFFETTIVO: i valori iniziali con sopra le scelte dell'amministratore (Impostazioni › Permessi)
-    // la sessione non porta i progetti assegnati al tecnico: si leggono dall'account (come fa editableProjects)
-    const su = req.session?.user;
-    const user = su && su.role === 'technician' ? { ...su, editProjects: editableProjects(su) } : su;
-    if (permissions.can(user, cap, { projectId: req.params?.id }, require('./server/settings-store').effectiveRegistry())) return next();
+    if (canDo(req.session?.user, cap, req.params?.id)) return next();
     return res.status(403).json({ ok: false, code: 'forbidden', error: 'Non hai il permesso per questa azione' });
   };
 }
@@ -475,7 +500,9 @@ function meApi(req, res) {
   user.mfa = mfa.hasMfa(record);   // il secondo fattore di QUESTO account: sì/no (mai il segreto)
   user.sso = !!(record && record.sso);   // arriva dal provider aziendale: niente password né codice locali
   if (user.role === 'technician') user.editProjects = editableProjects(user);
-  res.json({ ok: true, user, version: APP_VERSION,
+  // I valori EFFETTIVI dei permessi (le scelte dell'amministratore sopra quelli iniziali): la pagina li usa per mostrare solo cio' che il server accetta.
+  const permissions = require('./server/settings-store').effectiveRegistry();
+  res.json({ ok: true, user, permissions, version: APP_VERSION,
              passwordGenerated: _hasGeneratedPassword(req.session.user.id) });
 }
 
@@ -736,7 +763,7 @@ function register(app) {
 }
 
 module.exports = {
-  register, requireAdmin, requireCap, userRoles, editableProjects, forgetProjectAccess,
+  register, requireAdmin, requireCap, requireAnyCap, canDo, userRoles, editableProjects, assignProject, forgetProjectAccess,
   // esposti per i test (F16): store utenti + inizializzazione admin
   loadUsers, saveUsers, ensureDefaultAdmin, _readUsersFile, USERS_FILE,
   // SEC-M2: guardia pura del bypass auth (loopback + non-produzione)

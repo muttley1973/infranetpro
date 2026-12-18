@@ -359,6 +359,9 @@ function handleDrop(e,zone){
             n.name='DEV-'+c.toString().padStart(2,'0');
             spec.customCategory='';
         }
+        // Lasciato su un'unita' gia' occupata il modello va nell'unita' libera piu' vicina (verso il basso per prima): senza, due apparati si
+        // sovrapponevano in silenzio e uno restava nascosto (smoke 2.20.0, UI-1). Lo spostamento di un apparato gia' nel rack lo fa gia' il suo gesto.
+        _resolveRackOverlap(n);
         pushHistory(); store.state.nodes.push(n);
         // UPS/PDU managed sono endpoint foglia: tenta l'auto-link (vuoto al drop,
         // scatta quando si compila il MAC). Innocuo se la cache FDB è vuota.

@@ -59,7 +59,8 @@ test('Tecnico: concessione dal menu, modifica e revoca in una sessione reale', {
       return state.nodes.find(n => n.type === 'switch').integration.community;
     });
     assert.equal(edits, '');
-    const saved = tech.waitForResponse(r => r.url().endsWith('/inventory') && r.request().method() === 'PATCH');
+    // il PATCH che porta le modifiche di questo test (un salvataggio automatico di prima non conta: non le ha dentro)
+    const saved = tech.waitForResponse(r => r.url().endsWith('/inventory') && r.request().method() === 'PATCH' && String(r.request().postData() || '').includes('Armadio Nord'));
     await tech.locator('#btn-save').click();
     const result = await saved;
     assert.equal(result.status(), 200, await result.text());

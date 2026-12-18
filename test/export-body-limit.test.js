@@ -46,7 +46,7 @@ test('senza accesso, un corpo enorme all\'esportazione e\' un 401 — e un altro
 test('il tetto del corpo e\' dichiarato nella rotta e il parser generale la lascia a lei', () => {
   const route = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'export.js'), 'utf8');
   assert.match(route, /EXPORT_BODY_LIMIT = Math\.max\(8, Math\.min\(parseInt\(process\.env\.INFRANET_EXPORT_MAX_MB, 10\) \|\| 64, 256\)\) \+ 'mb'/);
-  assert.match(route, /router\.post\('\/api\/export-pdf', auth\.requireAdmin, express\.json\(\{ limit: EXPORT_BODY_LIMIT \}\)/);
+  assert.match(route, /router\.post\('\/api\/export-pdf', auth\.requireCap\('export\.pdf'\), express\.json\(\{ limit: EXPORT_BODY_LIMIT \}\)/);
   const srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   assert.match(srv, /req\.path === '\/api\/export-pdf' \? next\(\) : jsonBody\(req, res, next\)/);
 });

@@ -152,7 +152,9 @@ async function crawlNetwork(opts) {
       emit({ type: 'probing', ip: f.ip, depth: f.depth, found: results.length });
       let pr;
       try { pr = await probe(f.ip); } catch (e) { pr = { reachable: false, error: e && e.message }; }
-      if (!pr || !pr.reachable) return { f, miss: (pr && pr.error) || 'no response' };
+      // Un agente che parla SOLO SNMPv3 (con `driver:'auto'` la sonda torna reachable + needsCredentials) NON ha risposto alla nostra chiave:
+      // non e' un apparato misurato, e' un vicino annunciato che aspetta le credenziali v3 (smoke 2.20.0, RETE-1).
+      if (!pr || !pr.reachable || pr.needsCredentials) return { f, miss: (pr && pr.error) || (pr && pr.needsCredentials ? 'snmpv3-needs-credentials' : 'no response'), needsCredentials: !!(pr && pr.needsCredentials) };
       let nb;
       try { nb = await pollNeighbors(f.ip); } catch (e) { nb = { error: (e && e.message) || 'poll error' }; }
       return { f, probe: pr, nb };
@@ -178,6 +180,7 @@ async function crawlNetwork(opts) {
           type: 'miss', ip: f.ip, error: p.miss,
           protocol: missMeta.protocol || '', from: missMeta.from || '',
           port: missMeta.port || '', name: missMeta.name || '',
+          ...(p.needsCredentials ? { needsCredentials: true } : {}),
         });
         continue;
       }

@@ -18,7 +18,7 @@ const router = express.Router();
 // Il tetto del corpo dell'esportazione PDF (v. server.js): 64 MB, regolabile con INFRANET_EXPORT_MAX_MB (8-256). Si legge DOPO requireAdmin.
 const EXPORT_BODY_LIMIT = Math.max(8, Math.min(parseInt(process.env.INFRANET_EXPORT_MAX_MB, 10) || 64, 256)) + 'mb';
 
-router.post('/api/export-pdf', auth.requireAdmin, express.json({ limit: EXPORT_BODY_LIMIT }), (req, res) => {
+router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ limit: EXPORT_BODY_LIMIT }), (req, res) => {
   const { svg, projectName, bgImage, bgImageW, bgImageH, bgImageType, reportData, reportOptions, projectId, lang } = req.body ?? {};
   const opts = {
     includePlanimetria: true,
@@ -341,7 +341,7 @@ router.post('/api/export-pdf', auth.requireAdmin, express.json({ limit: EXPORT_B
 });
 
 // ---- Export PDF etichette cavo (fogli Avery / rotoli Dymo / generico) -------
-router.post('/api/export-labels-pdf', auth.requireAdmin, (req, res) => {
+router.post('/api/export-labels-pdf', auth.requireCap('export.pdf'), (req, res) => {
   const { rows, template, detail, fields, wrap, grid } = req.body ?? {};
 
   if (!Array.isArray(rows) || rows.length === 0) {

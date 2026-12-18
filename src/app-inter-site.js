@@ -45,6 +45,7 @@
 // ============================================================
 import { t } from './_bridge.js';
 import { escapeHTML, uid } from './app-util.js';
+import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { store } from './store.js';
 import { showAlert, showConfirm, switchProject } from './app-core.js';
 import { registerClickActions, registerChangeActions, registerInputActions, registerKeydownActions, dispatchClick } from './app-delegation.js';
@@ -265,7 +266,7 @@ function _fitMap() {
   _st.mapView = { x: 0, y: 0, zoom: 1 };
   _applyMapView();
 }
-const _isAdmin = () => !store._currentUser || store._currentUser.role === 'admin';
+const _isAdmin = () => canDo('organization.edit');
 
 // ── Rete ──────────────────────────────────────────────────────────────────
 

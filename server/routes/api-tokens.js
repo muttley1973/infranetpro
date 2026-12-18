@@ -22,6 +22,10 @@ router.post('/api/auth/tokens', auth.requireAdmin, (req, res) => {
   // Scadenza OPZIONALE (giorni). Assente = il comportamento di sempre, il token
   // vale finché non lo revochi; i token già mintati non cambiano significato.
   const expiresInDays = req.body && req.body.expiresInDays;
+  // Una scadenza SCRITTA ma sbagliata («abc», -5) non diventa in silenzio «mai»: un token senza scadenza che la persona non voleva e' peggio di un errore.
+  if (expiresInDays !== undefined && expiresInDays !== null && expiresInDays !== '' && !(Number.isFinite(Number(expiresInDays)) && Number(expiresInDays) >= 0)) {
+    return res.status(400).json({ ok: false, error: 'La scadenza deve essere un numero di giorni', code: 'bad-expiry' });
+  }
   const { token, record } = apiTokens.createToken(label, { expiresInDays });
   // `token` in chiaro: disponibile SOLO ORA. Il client deve mostrarlo all'utente
   // e poi dimenticarlo (a riposo c'è solo lo hash).

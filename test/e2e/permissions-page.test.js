@@ -31,10 +31,11 @@ test('Permessi: tabella, colonna admin fissa, salva, il cancello segue, ripristi
     assert.ok(Math.abs((await larg()) - 520) <= 2, 'tornando agli Utenti si restringe');
     await p.locator('#um-tab-perm').click();
     await p.locator('.set-perm-row:not(.set-perm-head)').first().waitFor();
-    assert.equal(await p.locator('.set-perm-row:not(.set-perm-head)').count(), 4);
+    const RIGHE = 17;   // le 4 del giro automatico + le 13 di base del progetto (lib/permissions.js)
+    assert.equal(await p.locator('.set-perm-row:not(.set-perm-head)').count(), RIGHE);
     const admins = p.locator('.set-perm-sw[data-role="admin"]');
-    assert.equal(await admins.count(), 4);
-    for (let i = 0; i < 4; i++) { assert.equal(await admins.nth(i).isDisabled(), true); assert.equal(await admins.nth(i).isChecked(), true); }
+    assert.equal(await admins.count(), RIGHE);
+    for (let i = 0; i < RIGHE; i++) { assert.equal(await admins.nth(i).isDisabled(), true); assert.equal(await admins.nth(i).isChecked(), true); }
     assert.match(await p.locator('#set-perm-chip').innerText(), /iniziali|Starting/);
     // il visualizzatore, prima: niente
     const viewer = await browser.newContext();

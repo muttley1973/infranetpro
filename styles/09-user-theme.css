@@ -16,8 +16,9 @@
         .um-access summary { cursor: pointer; }
         .um-access fieldset { margin: 8px 0; max-height: 14rem; overflow: auto; }
         .um-access fieldset label { display: block; }
-        .technician-mode :is(.admin-only, #time-machine, #tm-div, #btn-discover, #btn-drift, #automation-menu-wrap,
-          [data-act="project-new"], [data-act="project-rename"], [data-act="project-delete"], [data-act="project-duplicate"]) { display:none !important; }
+        /* Solo le cose che un tecnico non puo' MAI avere. Quelle che l'amministratore puo' concedergli (progetti, Scopri, Verifica,
+           Time Machine, menu Automazioni) si spengono con .tech-off, che la pagina mette e toglie secondo i permessi (src/app-auth.js). */
+        .technician-mode :is(.admin-only) { display:none !important; }
         .technician-mode .tech-off { display:none !important; }
         .technician-mode .snmp-section :is(input, select, button) { pointer-events:none; }
         body.viewer-mode .admin-only { opacity:.38; pointer-events:none; cursor:not-allowed; }

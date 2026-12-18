@@ -18,12 +18,33 @@
 // ============================================================
 import { t } from './_bridge.js';
 import { store } from './store.js';
-import { PANEL_READONLY_ACTS, VIEWER_OFF_ACTS, fieldLockKind } from '../lib/viewer-lock.js';
+import { PANEL_READONLY_ACTS, VIEWER_OFF_ACTS, TECHNICIAN_ACT_CAPS, fieldLockKind } from '../lib/viewer-lock.js';
+import { can } from '../lib/permissions.js';
 
 /** L'account corrente è un visualizzatore? Letto dal ruolo che dice il server (/api/auth/me), mai dalla pagina. */
 export function isViewer() {
     const user = store._currentUser;
     return user?.role === 'viewer' || (user?.role === 'technician' && !user.editProjects?.includes(store.currentProjectId));
+}
+
+/**
+ * L'account puo' fare questa azione del registro dei permessi (Impostazioni › Permessi)? I valori sono quelli che il server ha detto a
+ * /api/auth/me (le scelte dell'amministratore). Il tecnico conta solo sui progetti assegnati: `store._assigned` (il progetto aperto) e
+ * `store._assignedAll` (tutti i suoi). Senza login (app aperta senza utenti) si puo' tutto. La guardia vera e' sempre sul server.
+ */
+export function canDo(cap) {
+    const user = store._currentUser;
+    if (!user) return true;
+    if (user.role !== 'technician') return can(user, cap, { projectId: store.currentProjectId });
+    const list = new Set(store._assignedAll || []);
+    if (store._assigned && store.currentProjectId != null) list.add(store.currentProjectId);
+    return can({ ...user, editProjects: [...list] }, cap, { projectId: store.currentProjectId });
+}
+
+/** Un comando che al tecnico e' spento di base: gli e' acceso dal permesso che l'amministratore gli ha dato? */
+export function techActAllowed(act) {
+    const cap = TECHNICIAN_ACT_CAPS[act];
+    return !!cap && canDo(cap);
 }
 
 /** L'account e' un amministratore (o l'app gira senza login)? Le rotte della storia (Time Machine, salute, vicini) rispondono 403 a chiunque altro: la pagina non le chiama. */

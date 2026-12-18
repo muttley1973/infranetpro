@@ -36,7 +36,7 @@ function _target(raw, res) {
   return t.ip;
 }
 
-router.post('/api/net/ping', auth.requireAdmin, async (req, res) => {
+router.post('/api/net/ping', auth.requireCap('network.tools'), async (req, res) => {
   try {
     const ip = _target(req.body && req.body.ip, res); if (!ip) return;
     const count = Math.max(1, Math.min(parseInt(req.body && req.body.count, 10) || DEFAULT_COUNT, MAX_COUNT));
@@ -58,7 +58,7 @@ router.post('/api/net/ping', auth.requireAdmin, async (req, res) => {
   }
 });
 
-router.post('/api/net/trace', auth.requireAdmin, async (req, res) => {
+router.post('/api/net/trace', auth.requireCap('network.tools'), async (req, res) => {
   try {
     const ip = _target(req.body && req.body.ip, res); if (!ip) return;
     const win = os.platform() === 'win32';
@@ -79,7 +79,7 @@ router.post('/api/net/trace', auth.requireAdmin, async (req, res) => {
 
 const _withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 
-router.post('/api/net/dns', auth.requireAdmin, async (req, res) => {
+router.post('/api/net/dns', auth.requireCap('network.tools'), async (req, res) => {
   try {
     const ip = _target(req.body && req.body.ip, res); if (!ip) return;
     const hostname = String((req.body && req.body.hostname) || '').trim();

@@ -194,7 +194,7 @@ test('lettura: mai una SET (la sessione finta non ha `set`, e il codice non ne c
 // ── La rotta ─────────────────────────────────────────────────────────────────
 test('rotta: /api/poll-health solo admin, e il driver espone pollHealth', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'discovery.js'), 'utf8');
-  assert.match(src, /router\.post\('\/api\/poll-health', auth\.requireAdmin/);
+  assert.match(src, /router\.post\('\/api\/poll-health', auth\.requireCap\('network\.poll'\)/);
   assert.equal(typeof D.pollHealth, 'function');
 });
 

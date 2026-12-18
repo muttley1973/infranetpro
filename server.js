@@ -31,6 +31,7 @@ const { bindWarning } = require('./server/bind-warning');   // l'avviso quando H
 // ============================================================
 
 const app = express();
+app.disable('x-powered-by');   // non serve a nessuno dire quale framework c'e' dietro
 
 // Il corpo JSON delle richieste e' di 20 MB al massimo, TRANNE l'esportazione PDF: lei porta gli SVG di ogni rack (fronte e retro) e di ogni vista, e un
 // progetto con molti rack pieni supera i 20 MB (circa 90 rack col retro). Quel corpo si legge DOPO l'accesso da amministratore, dentro la rotta

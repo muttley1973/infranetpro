@@ -1442,6 +1442,8 @@ function _discSilentRow(evt){
         announcedName: String(e.name || ''),
         hostname: '', mac: '', vendor: '',
         snmpReachable: false, alive: false, snmpSilent: true,
+        // il vicino parla SOLO SNMPv3: non e' «muto», aspetta le credenziali (badge «v3 da configurare»)
+        ...(e.needsCredentials ? { needsCredentials: true } : {}),
     };
 }
 

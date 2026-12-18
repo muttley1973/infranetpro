@@ -21,7 +21,7 @@ const { createFsHistoryStore } = require('../server/history-store-fs.js');
 test('le tre DELETE esistono, sono SOLO per amministratori, e ognuna lascia la sua traccia scritta dal SERVER', () => {
   const r = leggi('server/routes/history.js');
   for (const p of ['audit', 'timeline', 'snapshots']) {
-    assert.ok(new RegExp("router\\.delete\\('/api/projects/:id/history/" + p + "', auth\\.requireAdmin").test(r), 'DELETE ' + p + ': solo admin');
+    assert.ok(new RegExp("router\\.delete\\('/api/projects/:id/history/" + p + "', auth\\.requireCap\\('history\\.delete'\\)").test(r), 'DELETE ' + p + ': solo admin');
   }
   const trace = r.slice(r.indexOf('function _clearTrace'), r.indexOf("router.delete('/api/projects/:id/history/audit'"));
   assert.ok(trace.includes('_user(req)') && trace.includes("action: 'history-clear'") && trace.includes('buildAuditEntry'), 'la riga la timbra il server: utente di sessione, azione, ora autorevole');
@@ -48,7 +48,7 @@ test('il pulsante: a destra della riga delle schede, nascosto a chi guarda solta
   const a = leggi('src/app-audit.js');
   assert.ok(/data-act="storia-clear" id="storia-clear" data-tip-pos="left" style="margin-left:auto"/.test(a), 'a destra (margin-left:auto) nella riga delle schede, col suggerimento a sinistra (a destra verrebbe tagliato dalla finestra)');
   const set = a.slice(a.indexOf('function _setClearBtn'), a.indexOf('function _clearActiveTab'));
-  assert.ok(set.includes("isReadOnly() ? 'none' : ''"), 'nascosto se la pagina e di sola lettura');
+  assert.ok(set.includes("(isReadOnly() || !canDo('history.delete')) ? 'none' : ''"), 'nascosto se la pagina e di sola lettura, o se manca il permesso di cancellare la Storia');
   assert.ok(set.includes('b.disabled = !(n > 0)'), 'spento se non c e niente da azzerare (o la lista non e ancora arrivata)');
   const clr = a.slice(a.indexOf('function _clearActiveTab'), a.indexOf('function _auditEnsureOverlay') > 0 ? a.length : a.length);
   assert.ok(/if\(isReadOnly\(\) \|\| !store\.currentProjectId\) return;/.test(clr), 'anche il gesto, non solo il pulsante, rifiuta in sola lettura');

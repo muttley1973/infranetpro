@@ -177,6 +177,16 @@ function _drawCell(doc, row, x, y, w, h, fields, wrap) {
 
   // Font per ruolo + distribuzione verticale.
   lines.forEach(l => { l.fs = _ROLE_FS[l.role](ch); l.color = _ROLE_COLOR[l.role]; l.bold = l.role === 'head'; });
+  // Su un'etichetta piccola (25x13 mm) il corpo di ruolo non entra: prima si RIDUCE il corpo (fino a 4 pt) perche' la riga stia intera
+  // — con la presa del cavo di alimentazione, che e' la parte che conta — e solo dopo si tronca. E le righe non possono superare l'altezza
+  // della cella: una riga oltre il margine apre una pagina in piu' (smoke 2.20.0, D-3: 8 cavi → 12 pagine).
+  lines.forEach((l, i) => {
+    const avail = (i === 0 && showDot) ? cw - 9 : cw;
+    doc.font(l.bold ? 'Helvetica-Bold' : 'Helvetica');
+    while (l.fs > 4 && doc.fontSize(l.fs).widthOfString(String(l.t || '')) > avail) l.fs -= 0.5;
+  });
+  const _sum = lines.reduce((s, l) => s + l.fs, 0);
+  if (_sum > ch * 0.92) { const k = (ch * 0.92) / _sum; lines.forEach(l => { l.fs = Math.max(3.5, l.fs * k); }); }
   const totalFs = lines.reduce((s, l) => s + l.fs, 0);
   const gap = Math.min(3, (ch - totalFs) / (lines.length - 1));
   let yy = cy + Math.max(0, (ch - totalFs - gap * (lines.length - 1)) / 2);

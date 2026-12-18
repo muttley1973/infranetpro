@@ -25,6 +25,7 @@
 // da fuori (`setHealthRepaint`).
 
 import { t, getLang } from './_bridge.js';
+import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { store } from './store.js';
 import { escapeHTML, postJsonWithDeadline } from './app-util.js';
 import { hasSnmpTarget, snmpTargetHost } from '../lib/snmp-target.js';
@@ -51,7 +52,7 @@ let _loading = null;             // GET in volo
 let _retryAt = 0;                // dopo un fallimento (es. non admin) non si richiede subito
 let _repaint = null;
 
-const _isViewer = () => !!(store._currentUser && store._currentUser.role !== 'admin');   // viewer E tecnico: le rotte di questa lettura sono da amministratore
+const _isViewer = () => !(canDo('history.view') && canDo('history.write'));   // viewer E tecnico: le rotte di questa lettura sono da amministratore
 const _eligible = (n) => !!n && HEALTH_IF_TYPES.includes(n.type) && hasSnmpTarget(n);
 
 export function setHealthRepaint(fn) { _repaint = typeof fn === 'function' ? fn : null; }

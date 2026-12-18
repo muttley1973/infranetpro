@@ -161,8 +161,8 @@ test('route: il DOCUMENTO non vede mai la salute (ne\' nella GET del progetto, n
 
 test('route: entrambe sono solo per amministratori (come ogni rotta dello storico)', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'history.js'), 'utf8');
-  assert.match(src, /router\.put\('\/api\/projects\/:id\/history\/health', auth\.requireAdmin/);
-  assert.match(src, /router\.get\('\/api\/projects\/:id\/history\/health', auth\.requireAdmin/);
+  assert.match(src, /router\.put\('\/api\/projects\/:id\/history\/health', auth\.requireCap\('history\.write'\)/);
+  assert.match(src, /router\.get\('\/api\/projects\/:id\/history\/health', auth\.requireCap\('history\.view'\)/);
 });
 
 test('route: la PUT fonde con il disco e passa dal corpo ripulito, mai dal corpo nudo', () => {

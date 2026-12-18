@@ -177,7 +177,9 @@ function spareExportCsv(){
 
 // Bridge legacy: hook di render (_applySpareHighlight da app-render-core) +
 // voci menu / handler inline dell'overlay.
-expose({ _applySpareHighlight, toggleSpareHighlight });
+// `_spareBuildDevices` serve ANCHE a export.js (un classico, legge window): il dossier PDF chiede da qui le porte libere. Senza, la sezione
+// «Porte libere» non produceva mai una pagina (smoke 2.20.0, D-1).
+expose({ _applySpareHighlight, toggleSpareHighlight, _spareBuildDevices });
 
 // ASSE B — overlay Porte libere: chiudi/highlight/export via event delegation.
 // Le 3 fn escono da expose(); _applySpareHighlight/toggleSpareHighlight restano

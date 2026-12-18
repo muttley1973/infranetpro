@@ -154,7 +154,7 @@ test('la Verifica manda la presenza appena misurata, senza aspettare un Salva', 
 });
 
 test('la route salva solo ciò che è stato sanificato, e solo per un progetto che esiste', () => {
-  assert.match(R_HISTORY, /router\.put\('\/api\/projects\/:id\/history\/presence', auth\.requireAdmin/);
+  assert.match(R_HISTORY, /router\.put\('\/api\/projects\/:id\/history\/presence', auth\.requireCap\('history\.write'\)/);
   assert.match(R_HISTORY, /const clean = sanitizePresence\(req\.body\)/, 'mai il body grezzo sul disco');
   assert.match(R_HISTORY, /store\.savePresence\(id, clean\)/);
   assert.match(R_HISTORY, /if \(!_projectExists\(id\)\) return res\.status\(404\)/);

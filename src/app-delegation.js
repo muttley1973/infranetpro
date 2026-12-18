@@ -39,7 +39,8 @@
 // frontend nato SENZA ponte (obiettivo finale della migrazione).
 // ============================================================
 
-import { viewerBlocksEvent, pastBlocksEvent, technicianBlocksEvent, LOCKED_REGIONS_SELECTOR } from '../lib/viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
+import { viewerBlocksEvent, pastBlocksEvent, technicianBlocksEvent, LOCKED_REGIONS_SELECTOR } from '../lib/viewer-lock.js';
+import { techActAllowed } from './app-viewer-lock.js';   // la guardia del visualizzatore (regola in lib/, testata)
 
 // Un registro per tipo di evento + l'attributo HTML che ne porta la chiave.
 const _reg = {
@@ -131,7 +132,7 @@ function _viewerBlocks(type, key, el) {
     const cl = document.body.classList;
     const viewer = cl.contains('viewer-mode'), passato = cl.contains('time-travel');
     // Un tecnico che puo' scrivere non e' in sola lettura, ma i comandi da amministratore non partono (v. TECHNICIAN_OFF_ACTS).
-    if (!viewer && !passato) return cl.contains('technician-mode') && technicianBlocksEvent(type, key);
+    if (!viewer && !passato) return cl.contains('technician-mode') && technicianBlocksEvent(type, key) && !techActAllowed(key);
     const dentro = typeof el.closest === 'function' && !!el.closest(LOCKED_REGIONS_SELECTOR);
     // Lo stesso blocco per chi guarda e basta e per chi sta guardando il PASSATO (Time Machine): v. lib/viewer-lock.js.
     return passato ? pastBlocksEvent(type, key, dentro) : viewerBlocksEvent(type, key, dentro);

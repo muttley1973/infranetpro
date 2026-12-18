@@ -13,6 +13,7 @@ import { initRearLibrary } from './app-rear-library.js';
 import { _restoreTopoSession } from './app-topology-discover.js';   // ritiro ponte: funzioni topo/discovery/vlan/snmp (ex win.*)
 import { _startAutoMonitor } from './app-drift.js';   // monitoraggio automatico unificato: rearm dello scheduler al load progetto (ciclo benigno: solo a runtime)
 import { settleEndpointCablesNow } from './app-autolink.js';   // un apparato a UNA porta ha UN cavo: i progetti che ne hanno due dedotti si sistemano all'apertura
+import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { createSnapshot } from './app-snapshots.js';   // snapshot su Salva manuale (ciclo benigno: solo a runtime)
 import { createSaveBrake } from '../lib/snapshot-retention.js';   // il freno delle fotografie, uno per progetto
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: bottoni progetto (data-act) + selettore progetto (data-change)
@@ -131,10 +132,11 @@ async function loadProjectList() {
 }
 
 async function loadProject(id) {
-    let editable = false;
+    let editable = false, assigned = false;
     const proj = await apiFetch(`${API}/${id}`, { onResponse: res => {
         _onProjectGet(res);
         editable = res.headers.get('X-InfraNet-Inventory-Edit') === '1';
+        assigned = res.headers.get('X-InfraNet-Assigned') === '1';
     } });
     // Se la pagina mostrava il PASSATO, lo stato sta per essere sostituito: il passato si congeda (blocco, cartello, fantasmi) senza
     // rimettere lo stato vivo, che questo caricamento butta via. Il custode e' l'oggetto in `_timeTravel` (nessun import: niente cicli).
@@ -142,6 +144,7 @@ async function loadProject(id) {
     store.currentProjectId = proj.id;
     if (store._currentUser?.role === 'technician') {
         store._currentUser.editProjects = editable ? [proj.id] : [];
+        store._assigned = assigned;   // assegnato (anche senza poter scrivere): serve a sapere cosa gli consente l'amministratore
     }
     store.state = _migrateState(proj.state);
     resetProjectRuntime();
@@ -193,6 +196,16 @@ export async function switchProject(id) {
     }
 }
 
+// Un progetto che il tecnico ha appena creato o copiato e' suo (il server lo assegna): la pagina lo sa subito, senza riaprirlo.
+function _noteMyProject(id) {
+    const u = store._currentUser;
+    if (u?.role !== 'technician') return;
+    store._assignedAll = [...new Set([...(store._assignedAll || []), id])];
+    store._assigned = true;
+    u.editProjects = (canDo('project.inventory') || canDo('project.save')) ? [id] : [];
+    document.dispatchEvent(new CustomEvent('inp:project-access-changed'));
+}
+
 async function newProject() {
     showPrompt(t('pnl.seg.newProjectName'), t('pnl.seg.newProjectDefault'), async name => {
         if (!name || !name.trim()) return;
@@ -203,6 +216,7 @@ async function newProject() {
             onResponse: _captureEtag,
         });
         store.currentProjectId = proj.id;
+        _noteMyProject(proj.id);
         store.state = _migrateState(proj.state);
         resetProjectRuntime();
         if(typeof _restoreTopoSession === 'function') _restoreTopoSession();
@@ -255,6 +269,7 @@ async function duplicateProject() {
             onResponse: _captureEtag,   // da qui in poi la scheda lavora sulla COPIA
         });
         store.currentProjectId = proj.id;
+        _noteMyProject(proj.id);
         store.state = _migrateState(proj.state);
         resetProjectRuntime();
         if(typeof _restoreTopoSession === 'function') _restoreTopoSession();
@@ -291,6 +306,9 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
     // passano da questa riga.
     if (store._timeTravel) return;
     const technician = store._currentUser?.role === 'technician';
+    // Un tecnico che ha il permesso di salvare per intero salva come l'amministratore (il server rimette a posto le credenziali che lui non vede):
+    // senza, salva solo l'inventario.
+    const inventoryOnly = technician && !canDo('project.save');
     const pid = store.currentProjectId;
     if (technician && !store._currentUser.editProjects?.includes(store.currentProjectId)) return;
     // ⭐ L'epoca si legge PRIMA di serializzare: da questa riga in poi ciò che
@@ -303,17 +321,17 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
     try {
         const { racks, nodes, links, ports, idSeq, currentRack, lagGroups, lagModes } = store.state;
         const inventory = { racks, nodes, links, ports, idSeq, currentRack, lagGroups, lagModes };
-        await apiFetch(`${API}/${pid}${technician ? '/inventory' : ''}`, {
-            method: technician ? 'PATCH' : 'PUT',
+        await apiFetch(`${API}/${pid}${inventoryOnly ? '/inventory' : ''}`, {
+            method: inventoryOnly ? 'PATCH' : 'PUT',
             headers: { 'Content-Type':'application/json', ..._ifMatch() },
-            body: JSON.stringify(technician ? inventory : {state: store.state}),
+            body: JSON.stringify(inventoryOnly ? inventory : {state: store.state}),
             onResponse: (res) => { if (store.currentProjectId === pid) { _captureEtag(res); _avvisaPulizia(res); } },
         });
         if (store.currentProjectId !== pid) return;
         _clearDirty(epoca);
         // Snapshot completo su Salva MANUALE (non autosave, non ripristino), con throttle:
         // così una raffica di salvataggi non riempie lo storico (l'assottigliamento fa il resto).
-        if (!technician && !opts.quiet && !opts.noSnapshot) _maybeSnapshotOnSave();
+        if (!inventoryOnly && !opts.quiet && !opts.noSnapshot && canDo('history.write')) _maybeSnapshotOnSave();
         if (opts.quiet) return;   // autosave: persiste e basta, niente feedback visivo
         const icon  = document.getElementById('save-icon');
         const label = document.getElementById('save-label');
@@ -333,7 +351,7 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
             showAlert(t('um.projectReadOnly'));
             return;
         }
-        if (!technician && e && e.status === 409) { _progettoSuperato(e, opts); return; }
+        if (!inventoryOnly && e && e.status === 409) { _progettoSuperato(e, opts); return; }
         // Autosave silenzioso: non rubare lo schermo con un alert; _isDirty resta
         // true (non abbiamo raggiunto _clearDirty) → il prossimo edit riprova.
         if (opts.quiet) { console.warn('[autosave] salvataggio fallito:', e && e.message); return; }

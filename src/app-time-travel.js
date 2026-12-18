@@ -24,6 +24,7 @@
 // delle modifiche (`auditLog`, append-only). La vista (pan/zoom, rack corrente) si porta avanti e indietro: guardare il passato
 // nello STESSO punto dove si guardava l'adesso e' il modo di vedere cosa e' cambiato.
 // ============================================================
+import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { store, resetProjectRuntime } from './store.js';
 import { t, getLang } from './_bridge.js';
 import { escapeHTML } from './app-util.js';
@@ -154,7 +155,7 @@ function _removeGhosts() { const l = document.getElementById('tt-ghosts'); if (l
 export async function enterTimeTravel(meta) {
     if (!meta || !meta.id) return false;
     const pid = store.currentProjectId;
-    if (!pid || (store._currentUser && store._currentUser.role !== 'admin')) return false;
+    if (!pid || !canDo('history.view')) return false;
     if (store._snmpSyncing || store._driftRunning) { _showToast(t('tm.busy'), 'warn'); return false; }
     const mio = ++_tok;
     let grezzo;

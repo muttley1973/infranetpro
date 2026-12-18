@@ -9,7 +9,8 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { escapeHTML } from './app-util.js';
 import { versionLabel } from '../lib/app-version.js';   // «v2.13.1» o '': la versione sotto il logo (pura, testata)
 import { installViewerLock } from './app-viewer-lock.js';   // l'app in sola lettura per un visualizzatore: pannello, menu, libreria
-import { enterPastLock, leavePastLock, isViewer } from './app-viewer-lock.js';
+import { enterPastLock, leavePastLock, isViewer, techActAllowed, canDo } from './app-viewer-lock.js';
+import { setEffective } from '../lib/permissions.js';
 import { closeFloorMenu, closeRackMenu } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 2/2) (ex win.*)
 import { switchLang } from './app.js';   // ASSE B: menu utente via data-act (ex win.switchLang)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
@@ -36,9 +37,13 @@ function refreshTechnicianUI() {
     const save = document.getElementById('btn-save');
     if (save) save.disabled = locked;
     // I comandi da amministratore non si offrono a chi puo' scrivere l'inventario ma non il resto (v. TECHNICIAN_OFF_ACTS).
+    // Time Machine e menu Automazioni non sono comandi con un data-act: la loro voce si spegne se il permesso non c'e'.
+    [['#time-machine, #tm-div', 'history.view'], ['#automation-menu-wrap', 'automation.view']].forEach(([sel, cap]) =>
+        document.querySelectorAll(sel).forEach(el => el.classList.toggle('tech-off', !canDo(cap))));
     TECHNICIAN_OFF_ACTS.forEach(act => document.querySelectorAll('[data-act="' + act + '"]').forEach(el => {
-        el.classList.toggle('tech-off', !locked);
-        if (locked) el.removeAttribute('aria-disabled'); else el.setAttribute('aria-disabled', 'true');
+        const off = !locked && !techActAllowed(act);   // un permesso dato dall'amministratore riaccende il comando
+        el.classList.toggle('tech-off', off);
+        if (off) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled');
     }));
 }
 document.addEventListener('inp:project-loaded', refreshTechnicianUI);
@@ -51,6 +56,8 @@ async function initAuth(){
         const d = await r.json();
         if(!d.ok){ window.location.href='/login'; return; }
         store._currentUser = d.user;
+        setEffective(d.permissions);   // i permessi che valgono davvero: le scelte dell'amministratore sopra i valori iniziali
+        store._assignedAll = Array.isArray(d.user.editProjects) ? d.user.editProjects.slice() : [];
         _applyRoleUI();
         _showVersion(d.version);
         _showPasswordNotice(d.passwordGenerated === true);
