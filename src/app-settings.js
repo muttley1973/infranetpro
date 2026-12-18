@@ -13,6 +13,7 @@
 import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { loadMfa } from './app-settings-mfa.js';
+import { loadSso } from './app-settings-sso.js';
 
 const TABS = ['notif', 'sso', 'ai', 'perm', 'log'];
 const OVERLAY = 'settings-overlay';
@@ -384,6 +385,14 @@ function _what(e) {
     }
     const am = /^access\.mfa\.(enabled|disabled|reset|recovery-used)$/.exec(e.what || '');
     if (am) return t('set.log.mfa.' + am[1]) + (am[1] === 'reset' && (e.fields || [])[0] ? ': ' + String(e.fields[0]).replace(/^user:/, '') : '');
+    const as = /^access\.sso\.(save|test|created|role|login)$/.exec(e.what || '');
+    if (as) {
+        if (as[1] === 'test') return e.ok ? t('set.log.sso.testOk') : t('set.log.sso.testFail', { code: t('set.sso.testErr.' + (e.code || 'network')) });
+        if (as[1] === 'save') { const bits = (e.fields || []).map((f) => t('set.field.sso.' + f)); for (const x of (e.secrets || [])) bits.push(t(/removed$/.test(x) ? 'set.log.secretRemoved' : 'set.log.secretReplaced')); return t('set.log.sso.save') + (bits.length ? ': ' + bits.join(', ') : ''); }
+        if (as[1] === 'role') return t('set.log.sso.role') + ((e.fields || [])[0] ? ': ' + t('set.sso.role.' + e.fields[0]) : '');
+        if (as[1] === 'login') return t('set.log.sso.denied');
+        return t('set.log.sso.created');
+    }
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
@@ -423,7 +432,7 @@ export function settingsSwitchTab(name) {
         if (pane) pane.classList.toggle('active', tn === name);
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
-    if (name === 'sso') loadMfa();
+    if (name === 'sso') { loadSso(); loadMfa(); }
     if (name === 'log') loadLog();
 }
 

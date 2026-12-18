@@ -16,7 +16,8 @@ const rateLimit = require('express-rate-limit');
 const ipKeyGenerator = rateLimit.ipKeyGenerator;
 const { atomicWriteFile, readJsonWithBak, PRIVATE_MODE, hardenBackup, listProjects } = require('./server/projects-store');
 const { createGate } = require('./lib/concurrency-gate.js');
-const { createMfa } = require('./server/mfa');   // il secondo fattore (codice a tempo): server/mfa.js
+const { createMfa } = require('./server/mfa');
+const { createOidc } = require('./server/oidc');   // l'accesso con il provider aziendale (OIDC): server/oidc.js   // il secondo fattore (codice a tempo): server/mfa.js
 
 // Override via INFRANET_USERS_FILE: tiene gli account su un volume dati persistente
 // (es. /data/users.json in Docker); default invariato su bare-metal.
@@ -365,7 +366,7 @@ function loginPage(req, res) {
 // Apre la sessione di un utente già riconosciuto (password, e secondo fattore se c'è).
 // Anti session-fixation: si RIGENERA l'id di sessione al passaggio da anonimo ad autenticato, così un id piantato prima del login
 // (via cookie preimpostato) non sopravvive all'accesso. Solo DOPO la rigenerazione si scrive l'utente.
-function _openSession(req, res, user, loginEpoch) {
+function _openSession(req, res, user, loginEpoch, onOpen) {
   req.session.regenerate(regenErr => {
     if (regenErr) return res.status(500).json({ ok: false, error: 'Errore sessione' });
     // L'epoca CORRENTE entra nella sessione nuova; quelle già aperte restano all'epoca in cui sono nate e, se è passata,
@@ -373,6 +374,7 @@ function _openSession(req, res, user, loginEpoch) {
     req.session.user = { id: user.id, username: user.username, role: user.role, epoch: loginEpoch };
     req.session.save(err => {
       if (err) return res.status(500).json({ ok: false, error: 'Errore sessione' });
+      if (onOpen) return onOpen();   // l'accesso SSO risponde con una pagina, non con JSON
       res.json({ ok: true, user: _publicUser(req.session.user) });
     });
   });
@@ -389,6 +391,18 @@ const mfa = createMfa({
   },
   epochOf: (id) => _epochOf(id), bumpEpoch: (id) => _bumpEpoch(id),
   requireAdmin: (req, res, next) => requireAdmin(req, res, next),
+  log: (entry) => { try { require('./server/settings-store').logEvent(entry); } catch (_) { /* il registro non deve mai fermare un accesso */ } },
+});
+
+// L'accesso con il provider aziendale: il giro sta in server/oidc.js; qui le prese su ciò che è di auth.js. Un account SSO ha una
+// password che NESSUNO conosce (un hash di 32 byte casuali): con la sola password non si entra, e un amministratore può comunque
+// impostarne una dalla scheda Utenti.
+const oidc = createOidc({
+  getConfig: () => require('./server/settings-store').getSsoForUse(),
+  loadUsers: () => loadUsers(), saveUsers: (u) => saveUsers(u), nextId: (u) => nextUserId(u),
+  unusablePasswordHash: () => bcrypt.hashSync(crypto.randomBytes(32).toString('base64'), 4),
+  openSession: (req, res, user, epoch, onOpen) => _openSession(req, res, user, epoch, onOpen),
+  epochOf: (id) => _epochOf(id), bumpEpoch: (id) => _bumpEpoch(id),
   log: (entry) => { try { require('./server/settings-store').logEvent(entry); } catch (_) { /* il registro non deve mai fermare un accesso */ } },
 });
 
@@ -542,8 +556,8 @@ async function changeOwnPassword(req, res) {
 // ---- User CRUD (admin only) -------------------------------------------------
 
 function listUsers(req, res) {
-  const users = loadUsers().map(({ id, username, role, createdAt, editProjects, mfa: m }) =>
-    ({ id, username, role, createdAt, mfa: !!(m && m.enabled), ...(role === 'technician' && { editProjects: editProjects || [] }) }));
+  const users = loadUsers().map(({ id, username, role, createdAt, editProjects, mfa: m, sso }) =>
+    ({ id, username, role, createdAt, mfa: !!(m && m.enabled), ...(sso && { sso: true }), ...(role === 'technician' && { editProjects: editProjects || [] }) }));
   res.json(users);
 }
 
@@ -686,6 +700,7 @@ function register(app) {
   app.post('/api/auth/login',  loginIpLimiter, loginLimiter, loginApi);
   app.post('/api/auth/logout', logoutApi);
   mfa.registerPublic(app);   // il secondo passo del login: POST /api/auth/login/mfa
+  oidc.registerPublic(app);  // l'accesso con il provider aziendale: /api/auth/oidc/config|start|callback
 
   // Tutto il resto richiede autenticazione
   app.use(requireAuth);

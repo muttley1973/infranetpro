@@ -205,6 +205,13 @@
   .lang-switch button:hover { color: var(--text-main); border-color: var(--text-muted); }
   .lang-switch button.active { background: var(--accent); color: #04141a; border-color: var(--accent); }
 
+  .sso-wrap { margin-top: 16px; }
+  .sso-or { display: flex; align-items: center; gap: 10px; color: var(--text-muted); font-size: 0.72rem; margin-bottom: 12px; }
+  .sso-or::before, .sso-or::after { content: ''; flex: 1; border-top: 1px solid var(--hairline); }
+  .btn-sso { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 10px 12px;
+             border: 1px solid var(--panel-border); border-radius: 10px; color: var(--text-main); font-size: 0.9rem; font-weight: 600;
+             text-decoration: none; background: transparent; transition: border-color .15s, color .15s; }
+  .btn-sso:hover { border-color: var(--accent); color: var(--accent); }
   .mfa-intro { font-size: 0.85rem; color: var(--text-main); margin: 0 0 14px; line-height: 1.45; }
   .mfa-hint { font-size: 0.72rem; color: var(--text-muted); margin: 0 0 16px; line-height: 1.45; }
   .mfa-back { display: block; width: 100%; margin-top: 10px; background: transparent; border: 0; color: var(--text-muted);
@@ -263,6 +270,10 @@
         <i class="fas fa-sign-in-alt" id="btn-icon"></i>
         <span id="btn-text" data-i18n="signin">Accedi</span>
       </button>
+      <div class="sso-wrap" id="sso-wrap" style="display:none">
+        <div class="sso-or"><span data-i18n="ssoOr">oppure</span></div>
+        <a class="btn-sso" id="btn-sso" href="/api/auth/oidc/start"><i class="fas fa-building-shield"></i> <span id="btn-sso-text" data-i18n="ssoBtn">Accedi con l'account aziendale</span></a>
+      </div>
     </form>
 
     <!-- Secondo passo: compare solo se l'account ha il secondo fattore acceso e la password era giusta. -->
@@ -319,6 +330,13 @@ const I18N = {
     mfaIntro: 'Inserisci il codice a 6 cifre della tua app di autenticazione.',
     mfaCode: 'Codice', mfaSubmit: 'Verifica', mfaBack: '← Torna alla password',
     mfaHint: 'Hai perso il telefono? Scrivi uno dei codici di recupero (XXXX-XXXX-XXXX): vale una volta sola.',
+    ssoOr: 'oppure', ssoBtn: 'Accedi con l’account aziendale',
+    sso_off: 'L’accesso aziendale non è attivo.', sso_state: 'Accesso aziendale scaduto o interrotto: riprova.',
+    sso_idp: 'Il provider ha rifiutato l’accesso.', sso_token: 'Il provider non ha completato l’accesso: riprova.',
+    sso_idtoken: 'La risposta del provider non è valida.', sso_nonce: 'La risposta del provider non è valida.',
+    sso_config: 'L’accesso aziendale non è configurato bene: avvisa l’amministratore.', sso_discovery: 'Il provider non risponde come previsto: avvisa l’amministratore.',
+    sso_jwks: 'Le chiavi del provider non sono leggibili: avvisa l’amministratore.', sso_network: 'Il provider non è raggiungibile.',
+    'sso_no-role': 'Il tuo account aziendale non ha un ruolo in InfraNet Pro: chiedilo all’amministratore.',
     mfaBad: 'Codice non valido.',
     mfaExpired: 'Accesso scaduto: rifai il login.',
     mfaLocked: 'Troppi codici sbagliati: rifai il login.',
@@ -334,6 +352,13 @@ const I18N = {
     mfaIntro: 'Enter the 6-digit code from your authenticator app.',
     mfaCode: 'Code', mfaSubmit: 'Verify', mfaBack: '← Back to password',
     mfaHint: 'Lost your phone? Type one of your recovery codes (XXXX-XXXX-XXXX): it works once.',
+    ssoOr: 'or', ssoBtn: 'Sign in with your company account',
+    sso_off: 'Company sign-in is not turned on.', sso_state: 'Company sign-in expired or was interrupted: try again.',
+    sso_idp: 'The provider refused the sign-in.', sso_token: 'The provider did not complete the sign-in: try again.',
+    sso_idtoken: 'The provider’s answer is not valid.', sso_nonce: 'The provider’s answer is not valid.',
+    sso_config: 'Company sign-in is not set up correctly: tell the administrator.', sso_discovery: 'The provider does not answer as expected: tell the administrator.',
+    sso_jwks: 'The provider’s keys cannot be read: tell the administrator.', sso_network: 'The provider cannot be reached.',
+    'sso_no-role': 'Your company account has no role in InfraNet Pro: ask the administrator.',
     mfaBad: 'Invalid code.',
     mfaExpired: 'Sign-in expired: log in again.',
     mfaLocked: 'Too many wrong codes: log in again.',
@@ -359,6 +384,22 @@ function setLang(l) {
 }
 document.querySelectorAll('.lang-switch button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyLang();
+
+// L'accesso con il provider aziendale: il pulsante compare solo se è acceso; un esito negativo torna qui con ?sso=<codice>.
+(function ssoInit() {
+  const q = new URLSearchParams(location.search).get('sso');
+  if (q) {
+    const e = document.getElementById('err-msg'), tx = document.getElementById('err-text');
+    tx.textContent = t('sso_' + q) !== 'sso_' + q ? t('sso_' + q) : t('sso_idp');
+    e.classList.add('visible');
+    history.replaceState(null, '', location.pathname);
+  }
+  fetch('/api/auth/oidc/config').then((r) => r.json()).then((c) => {
+    if (!c || !c.enabled) return;
+    document.getElementById('sso-wrap').style.display = '';
+    if (c.label) { const b = document.getElementById('btn-sso-text'); b.removeAttribute('data-i18n'); b.textContent = c.label; }
+  }).catch(() => { /* senza pulsante si entra con la password */ });
+})();
 
 let mfaTicket = null;
 function showMfa(on) {

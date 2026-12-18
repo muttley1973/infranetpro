@@ -19,6 +19,7 @@ const { parseRecipients, isEmail } = require('./mailer');
 const { normalizeRules, isHHMM, isMaxPerDay, MODES } = require('../lib/notify-rules.js');
 const { isTelegramToken, isTelegramChat, parseWebhookUrl } = require('./notifiers');
 const { FORMATS } = require('../lib/notify-format.js');
+const { parseProviderUrl, ROLE_RANK } = require('./oidc');
 
 const FILE = process.env.INFRANET_SETTINGS_FILE || path.join(__dirname, '..', 'data', 'settings.json');
 const LOG_FILE = process.env.INFRANET_SETTINGS_LOG_FILE || (process.env.INFRANET_SETTINGS_FILE
@@ -72,10 +73,45 @@ function _normalizeWebhook(raw) {
   };
 }
 
+// L'accesso con il provider aziendale (OIDC). Il segreto del client è un SEGRETO (stessa regola della password della posta).
+// roleMap: per ciascun ruolo di InfraNet, i valori del claim (es. nomi di gruppo) che lo danno; defaultRole '' = chi non corrisponde non entra.
+const SSO_ROLES = Object.freeze(['admin', 'technician', 'viewer']);
+const SSO_FIELDS = Object.freeze(['enabled', 'issuer', 'clientId', 'publicUrl', 'scopes', 'roleClaim', 'roleMap', 'defaultRole', 'label']);
+function _list(v) {
+  const arr = Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/[\n,]+/) : []);
+  const out = [];
+  for (const x of arr) { const t = typeof x === 'string' ? x.trim().slice(0, 200) : ''; if (t && !out.includes(t)) out.push(t); }
+  return out.slice(0, 50);
+}
+function _normalizeSso(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  const iss = parseProviderUrl(r.issuer), pub = parseProviderUrl(r.publicUrl);
+  const map = (r.roleMap && typeof r.roleMap === 'object') ? r.roleMap : {};
+  return {
+    enabled: r.enabled === true,
+    issuer: iss ? iss.href.replace(/\/+$/, '') : '',
+    clientId: _str(r.clientId, 200),
+    clientSecret: typeof r.clientSecret === 'string' ? r.clientSecret.slice(0, 500) : '',
+    publicUrl: pub ? (pub.origin + pub.pathname).replace(/\/+$/, '') : '',
+    scopes: _str(r.scopes, 200).replace(/[^\w .:/-]/g, '') || 'openid profile email',
+    roleClaim: _str(r.roleClaim, 100).replace(/[^\w.:/-]/g, '') || 'groups',
+    roleMap: { admin: _list(map.admin), technician: _list(map.technician), viewer: _list(map.viewer) },
+    defaultRole: ROLE_RANK[r.defaultRole] ? r.defaultRole : '',
+    label: _str(r.label, 60),
+  };
+}
+function _maskSso(x) {
+  const out = Object.assign({}, x);
+  delete out.clientSecret;
+  out.clientSecretSet = !!x.clientSecret;
+  return out;
+}
+function _ssoUsable(x) { return !!(x.issuer && x.clientId && x.publicUrl); }
+
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
   const n = raw.notifications || {};
-  return { notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) } };
+  return { notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso) };
 }
 
 function _write(state) {
@@ -101,8 +137,8 @@ function _maskWebhook(w) {
 }
 
 function getSettings() {
-  const s = _read().notifications;
-  return { notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules } };
+  const all = _read(), s = all.notifications;
+  return { notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
 }
 
 /** Un canale COMPLETO (con i segreti) per chi lo usa lato server; `override` = campi del modulo non ancora salvati (un segreto vuoto = quello salvato). */
@@ -160,6 +196,39 @@ function setWebhook(patch, actor) {
   _write(state);
   if (fields.length || secrets.length) logEvent({ by: actor, what: 'notifications.webhook.save', fields, secrets });
   return { settings: _maskWebhook(norm) };
+}
+
+/** L'SSO COMPLETO (col segreto del client) per chi lo usa lato server. Mai nelle risposte. `override` = campi del form non ancora salvati (segreto vuoto = quello salvato). */
+function getSsoForUse(override) {
+  const cur = _read().sso;
+  if (!override || typeof override !== 'object') return cur;
+  const merged = Object.assign({}, cur);
+  for (const k of SSO_FIELDS) if (override[k] !== undefined) merged[k] = override[k];
+  if (typeof override.clientSecret === 'string' && override.clientSecret !== '') merged.clientSecret = override.clientSecret;
+  return _normalizeSso(merged);
+}
+
+/**
+ * Salva l'SSO. Il segreto: non mandato = invariato; '' = tolto; una stringa = sostituito. Un indirizzo che non è https (o http su questo
+ * computer) → error 'issuer' / 'publicUrl'. Accendere senza emittente, client id e indirizzo pubblico → error 'incomplete'.
+ */
+function setSso(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  if (p.issuer !== undefined && String(p.issuer).trim() !== '' && !parseProviderUrl(p.issuer)) return { error: 'issuer' };
+  if (p.publicUrl !== undefined && String(p.publicUrl).trim() !== '' && !parseProviderUrl(p.publicUrl)) return { error: 'publicUrl' };
+  const state = _read();
+  const cur = state.sso;
+  const next = Object.assign({}, cur);
+  const fields = [], secrets = [];
+  for (const k of SSO_FIELDS) if (p[k] !== undefined) next[k] = k === 'roleMap' ? Object.assign({}, cur.roleMap, p.roleMap && typeof p.roleMap === 'object' ? p.roleMap : {}) : p[k];
+  if (typeof p.clientSecret === 'string' && p.clientSecret !== cur.clientSecret) { next.clientSecret = p.clientSecret; secrets.push(p.clientSecret === '' ? 'clientSecret:removed' : 'clientSecret:replaced'); }
+  const norm = _normalizeSso(next);
+  if (norm.enabled && !_ssoUsable(norm)) return { error: 'incomplete' };
+  for (const k of SSO_FIELDS) if (JSON.stringify(norm[k]) !== JSON.stringify(cur[k])) fields.push(k);
+  state.sso = norm;
+  _write(state);
+  if (fields.length || secrets.length) logEvent({ by: actor, what: 'access.sso.save', fields, secrets });
+  return { settings: _maskSso(norm) };
 }
 
 /** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
@@ -268,4 +337,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getSettings, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { getSettings, getSsoForUse, setSso, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

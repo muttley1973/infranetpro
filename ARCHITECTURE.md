@@ -116,6 +116,7 @@ server/mailer.js       A minimal SMTP client (TLS / STARTTLS / none; AUTH PLAIN/
 server/notifiers.js    Telegram (Bot API) and the generic webhook over https/http; no redirect followed; codes, never the token or the URL.
 server/totp.js         RFC 6238 codes (HMAC-SHA1, 30 s, ±1 step, replay-proof by step), Base32, the otpauth address, recovery codes (stored as sha256).
 server/mfa.js          The second sign-in factor: a signed 5-minute ticket after the password (bound to user + epoch, 5 tries), /api/auth/login/mfa and /api/auth/mfa/*; the secret never leaves the server.
+server/oidc.js        Sign-in with the company provider: discovery + JWKS (cached), Authorization Code with PKCE, id_token check (RS256/ES256 only), group→role mapping, account by (issuer, sub). State lives on the server, one use, 10 minutes; the answer to the callback is a self-refreshing page, not a 302 (a cross-site redirect would not carry the Strict session cookie).
 server/notify-queue.js The notice QUEUE and its round (data/notify-state.json): plans delivery with lib/notify-rules.js, builds ONE message,
                        sends on every enabled channel, removes the notices when at least one took them; failures are logged per channel.
 server/notify-scheduler.js  The once-a-minute tick (unref'd; started at listen).

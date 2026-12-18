@@ -8,6 +8,8 @@
 //    • POST /api/settings/notifications/mail/test  → «Prova»: manda UN messaggio di prova con i campi del modulo, SENZA salvare
 //    • PUT  /api/settings/notifications/telegram | webhook, e POST …/telegram|webhook/test → lo stesso per gli altri due canali (il token e l'URL
 //      sono segreti: stessa regola della password — non tornano mai, non mandati = invariati, '' = tolti)
+//    • PUT  /api/settings/sso, POST /api/settings/sso/test → l'accesso con il provider aziendale (OIDC); il segreto del client come gli altri segreti;
+//      «Prova» legge il documento di scoperta e le chiavi del provider e dice l'indirizzo di ritorno da registrare, SENZA salvare
 //    • GET  /api/settings/log                      → il registro: chi ha cambiato cosa e quando (mai i valori dei segreti)
 //
 //  Montata DOPO auth.register: tutte le route sono dietro la sessione, e qui anche dietro `requireAdmin`.
@@ -19,6 +21,7 @@ const store = require('../settings-store');
 const mailer = require('../mailer');
 const queue = require('../notify-queue');
 const notifiers = require('../notifiers');
+const oidcMod = require('../oidc');
 
 const router = express.Router();
 router.use('/api/settings', auth.requireAdmin);
@@ -109,6 +112,35 @@ router.post('/api/settings/notifications/:channel(telegram|webhook)/test', expre
     res.json(Object.assign({ ok: false, code }, e && e.status ? { status: e.status } : {}));
   } finally {
     _testingCh.delete(ch);
+  }
+});
+
+// ── Accesso con il provider aziendale (OIDC) ─────────────────────────────────
+router.put('/api/settings/sso', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setSso(req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  res.json({ ok: true, settings: out.settings });
+});
+
+let _testingSso = false;
+const _probe = oidcMod.createOidc({ getConfig: () => store.getSsoForUse() });
+
+router.post('/api/settings/sso/test', express.json({ limit: '20kb' }), async (req, res) => {
+  if (_testingSso) return res.status(429).json({ ok: false, error: 'busy' });
+  const body = (req.body && typeof req.body === 'object') ? req.body : {};
+  const cfg = store.getSsoForUse(body.config);
+  _testingSso = true;
+  try {
+    const r = await _probe.probe(cfg);
+    store.logEvent({ by: _who(req), what: 'access.sso.test', ok: true });
+    res.json({ ok: true, redirectUri: r.redirectUri, keys: r.keys, host: r.endpointHost });
+  } catch (e) {
+    const code = (e && e.code && oidcMod.CODES.includes(e.code)) ? e.code : 'network';
+    store.logEvent({ by: _who(req), what: 'access.sso.test', ok: false, code });
+    // il codice, e quale pezzo (indirizzo, scoperta, chiavi): mai il testo grezzo del provider
+    res.json({ ok: false, code, part: e && e.message && /^[\w-]{1,40}$/.test(e.message) ? e.message : undefined });
+  } finally {
+    _testingSso = false;
   }
 });
 

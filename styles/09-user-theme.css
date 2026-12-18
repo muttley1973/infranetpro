@@ -1097,3 +1097,8 @@ body.spare-mode .port-led.spare-suspect {
 .set-mfa-user { display:flex; align-items:center; gap:10px; padding:4px 6px; border-radius:5px; }
 .set-mfa-user:nth-child(odd) { background:rgba(255,255,255,.03); }
 .set-mfa-name { font-weight:600; margin-right:auto; overflow:hidden; text-overflow:ellipsis; }
+
+/* ---- Impostazioni › Accesso: il provider aziendale (src/app-settings-sso.js) ---- */
+.set-sub { font-size:var(--fs-sm); font-weight:700; margin:14px 0 4px; }
+.set-sso-redirect { display:block; padding:6px 8px; border:1px dashed var(--panel-border); border-radius:6px; font-weight:400; user-select:all; overflow-wrap:anywhere; }
+.set-f textarea.ai-cfg-input { min-height:54px; }
