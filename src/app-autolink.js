@@ -608,6 +608,25 @@ function _dropStaleDescribedRuns(){
     return stale.length;
 }
 
+// The other half of the same rule: a piece drawn from a description lives as long as a description names it. `_dropStaleDescribedRuns`
+// takes it away the moment the description stops naming it; this gives it back when the description names it again. Until now a
+// piece was only ever drawn when a device was learned on the port, so a description changed for a minute and put back left the
+// wall run and the patch cord gone for good (smoke 18/12: nothing came back after the port was set back to p=PP1-2; w=WA-02, on a
+// switch that does not publish its MAC table). `_addDescribedRun` keeps all its own guards: it draws nothing when the outlet already
+// has an active end, when the panel port is patched elsewhere, or when the line clashes with the drawing.
+function _redrawDescribedRuns(){
+    let made = 0;
+    for(const swPid of Object.keys(store.state.ports)){
+        const n = getNodeByPortId(swPid);
+        if(!n || _isLeafEndpoint(n.type, n) || TYPES[n.type]?.isPassive) continue;
+        const d = _describedRun(swPid);
+        if(!d.keyed || !d.outlet || d.clash) continue;
+        made += _addDescribedRun(swPid, d.outlet, 0.85).length;
+    }
+    if(made) _invalidateIdx();
+    return made;
+}
+
 // The cable of an endpoint that ends on a wall outlet.
 function _outletCableOf(epPid){
     for(const l of store.state.links){
@@ -713,7 +732,7 @@ function _chainRows(){
         if(getNodeByPortId(pid)?.type === 'wallport') return _outletName(pid);
         return jacks.find(j => j.pid === pid)?.label || _switchPortName(pid);
     };
-    const rows = [];
+    const rows = [], claims = new Map();
     for(const swPid of Object.keys(store.state.ports)){
         const n = getNodeByPortId(swPid);
         if(!n || _isLeafEndpoint(n.type, n) || TYPES[n.type]?.isPassive) continue;
@@ -722,6 +741,21 @@ function _chainRows(){
         const base = { kind:'chain', nodeId:n.id, label:_switchPortName(swPid), swPid };
         for(const m of d.missing) rows.push({ ...base, reason: m.found ? 'ambiguous' : 'unknown', said:m.name, drawn:'' });
         if(d.clash) rows.push({ ...base, reason:'drawn', said:[d.panel, d.outlet].filter(Boolean).map(name).join(' → '), drawn:d.clash.map(name).join(' → ') });
+        // Two switch ports whose descriptions name the SAME panel port or outlet: a jack takes one cable, so at least one line is wrong
+        // (smoke 18/12: a description changed to p=PP1-3; w=WA-03 while SW-ACC3 port 3 already said so, and the Verify said nothing).
+        for(const pid of [d.panel, d.outlet]){
+            if(!pid) continue;
+            const claimants = claims.get(pid) || [];
+            if(!claimants.includes(swPid)) claimants.push(swPid);
+            claims.set(pid, claimants);
+        }
+    }
+    for(const [pid, ports] of claims){
+        if(ports.length < 2) continue;
+        for(const swPid of ports){
+            const n = getNodeByPortId(swPid);
+            rows.push({ kind:'chain', nodeId:n.id, label:_switchPortName(swPid), swPid, reason:'claimed', said:name(pid), drawn:ports.filter(p => p !== swPid).map(_switchPortName).join(', ') });
+        }
     }
     return rows;
 }
@@ -1398,6 +1432,7 @@ async function _autoDiscoverLinks(nodeIds, opts){
     let historyAdded = 0;
     // Runs drawn from a description that no longer holds go first; then where every outlet cable stands before the Sync.
     const droppedRuns = _dropStaleDescribedRuns();
+    const redrawnRuns = _redrawDescribedRuns();
     const outletBefore = new Map();
     for(const n of store.state.nodes){
         const c = _isLeafEndpoint(n.type, n) ? _outletCableOf(`${n.id}-1`) : null;
@@ -2102,7 +2137,7 @@ async function _autoDiscoverLinks(nodeIds, opts){
     }
 
     // ---- Applica candidati fisici con confidence >= THRESHOLD ----------------
-    let created = 0, updated = 0;
+    let created = redrawnRuns, updated = 0;
     const protocols = new Set();
     const existingByPair = Object.create(null);
     const freshLinks = new Set(), createdLinks = new Set();   // i cavi scritti o riletti in QUESTO giro (per la regola «un endpoint, un cavo»)

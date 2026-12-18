@@ -365,3 +365,54 @@ test('two devices on the same switch port are not «a taken outlet»', async () 
   await m.sync();
   assert.deepEqual(m.righe().filter((r) => r.kind === 'taken'), []);
 });
+
+// ── A line changed for a moment and put back (smoke 18/12/2026) ─────────────────────────────────────────────────
+// The pieces drawn from a description live as long as a description names them. They went the moment the line changed,
+// but were only ever drawn when a device was learned on the port: on a switch that does not publish its MAC table nothing
+// brought them back, and the wall run and the patch cord stayed gone after the description was put back.
+test('the line changes and is put back: the pieces it drew come back, with no device seen on the port', async () => {
+  const m = monta({ ports: porte('', CHAIN), table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(tutto(m), DISEGNATA);
+  run(m.ctx, `state.ports['sw1-2'].desc = 'p=PP-3; w=WA-01';`);
+  m.box.table = {};                                                       // the table says nothing any more
+  await m.sync();
+  assert.deepEqual(m.cavi('pp-2'), [], 'the old pieces are gone while the line says something else');
+  run(m.ctx, `state.ports['sw1-2'].desc = ${JSON.stringify(CHAIN)};`);
+  await m.sync();
+  assert.deepEqual(m.cavi('sw1-2'), ['pp-2 PORT-DESC'], 'the patch cord is back');
+  assert.deepEqual(m.cavi('pp-2'), ['sw1-2 PORT-DESC', 'wa2-1 PORT-DESC'], 'and the wall run');
+});
+
+test('a described chain with no device and no table is drawn from the description alone, and a second Sync changes nothing', async () => {
+  const m = monta({ ports: porte('', CHAIN), table: {} });
+  await m.sync();
+  assert.deepEqual(m.cavi('sw1-2'), ['pp-2 PORT-DESC']);
+  assert.deepEqual(m.cavi('pp-2'), ['sw1-2 PORT-DESC', 'wa2-1 PORT-DESC']);
+  await m.sync();
+  assert.deepEqual(m.cavi('pp-2'), ['sw1-2 PORT-DESC', 'wa2-1 PORT-DESC']);
+});
+
+test('a hand-drawn run is never redrawn over: the description does not touch what a person drew', async () => {
+  const m = monta({ ports: porte('', CHAIN), links: RUN2, table: {} });
+  await m.sync();
+  assert.deepEqual(m.cavi('sw1-2'), ['pp-2 manual']);
+  assert.deepEqual(m.cavi('pp-2'), ['sw1-2 manual', 'wa2-1 manual']);
+});
+
+// Two lines naming the same jack: a jack takes one cable, so one of them is wrong — and the Verify has to say so.
+test('two ports whose lines name the same panel port: one row each, naming the other', async () => {
+  const m = monta({ ports: porte('p=PP-2; w=WA-02', 'p=PP-2; w=WA-02'), table: {} });
+  await m.sync();
+  const righe = m.righe().filter((r) => r.kind === 'chain' && r.reason === 'claimed');
+  assert.ok(righe.length >= 2, 'una riga per porta che nomina la presa');
+  assert.deepEqual([...new Set(righe.map((r) => r.swPid))].sort(), ['sw1-1', 'sw1-2']);
+  const r1 = righe.find((r) => r.swPid === 'sw1-1');
+  assert.match(r1.drawn, /Gi1\/2/, 'la riga di una porta nomina l\'altra');
+});
+
+test('one line, one jack: no «claimed» row', async () => {
+  const m = monta({ ports: porte('p=PP-1; w=WA-01', 'p=PP-2; w=WA-02'), table: {} });
+  await m.sync();
+  assert.deepEqual(m.righe().filter((r) => r.reason === 'claimed'), []);
+});
