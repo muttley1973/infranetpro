@@ -36,6 +36,7 @@
 
 ### Changed
 
+- **InfraNet Pro now needs Node.js 22 or newer.** Node 18 and 20 are out of support, so `engines`, the lockfile root, the README badge and the CI (which now tests 22 and 24) say 22. The Docker image already ran Node 24. **If you run the app on Node 18 or 20, move to 22 or 24 before updating.** The local control round checks Node 22 instead of 18.
 - **A device tile on a shelf has one outline.** Selected, absent, in SNMP fault or in conflict, the tile now shows a single 1 px line plus the soft inner glow; the extra inner ring that sat beside the border read as a double outline.
 - **In the topology view the yellow «!» (inferred cables inside a rack) sits on the top-left corner.** On the right it covered the device total. The floating notice no longer shows a scroll bar of its own.
 - **Every button has the Wi-Fi button's light-blue background.** The fill of the buttons that are not solid (toolbar, full-row buttons, small toggles) is the accent at 7% with a 20% border — the same tint the Wi-Fi toggle always had — in four colour tokens (`--btn-bg`, `--btn-border` and their hover pair); solid primary buttons, «Save» when dirty and the red text of dangerous ones stay as they were.

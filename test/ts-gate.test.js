@@ -9,7 +9,7 @@
 //
 //   · `package.json` dichiara `engines: { node: ">=18.0.0" }` — è un prodotto
 //     self-hosted, gira su macchine altrui;
-//   · la CI gira su **Node 18.x, 20.x, 22.x e 24.x** (`.github/workflows/ci.yml`): il più basso, 18, è quello che conta;
+//   · la CI gira su **Node 22.x e 24.x** (`.github/workflows/ci.yml`; fino al 18/12/2026 anche 18 e 20, ora fuori supporto): il più basso, 22, è quello che conta — e le prime 22.x non tolgono i tipi da sole, un `.ts` resta un SyntaxError;
 //   · il type-stripping nativo di Node esiste solo da **22.18**;
 //   · e il loader CommonJS conosce SOLO `.js`, `.json`, `.node`: un'estensione
 //     ignota finisce al gestore `.js`, quindi un `.ts` viene letto come JavaScript
@@ -55,9 +55,11 @@ test('la premessa della guardia è ancora vera: engines dichiara un Node < 22.18
   // qui sopra si potrebbe togliere — ma sarebbe una DECISIONE di prodotto, non un
   // effetto collaterale. Questo test è il posto dove verrebbe a bussare.
   const min = String((pkg.engines && pkg.engines.node) || '');
-  const m = min.match(/(\d+)/);
+  const m = min.match(/(\d+)(?:\.(\d+))?/);
   assert.ok(m, `package.json engines.node illeggibile: «${min}»`);
-  assert.ok(Number(m[1]) < 22,
+  // Dal 18/12/2026 il minimo è 22.0: sopra il 18 e il 20 (fuori supporto), ma NON ancora 22.18, la prima 22.x che toglie i tipi senza opzioni.
+  const sotto = Number(m[1]) < 22 || (Number(m[1]) === 22 && Number(m[2] || 0) < 18);
+  assert.ok(sotto,
     `engines.node è «${min}»: se il minimo è ormai ≥ 22.18, rivedi questa guardia con intenzione.`);
 });
 
