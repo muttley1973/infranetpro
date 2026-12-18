@@ -26,7 +26,7 @@ import { effLinkVlans, carriedVlans, parseVlanList, vlanRanges } from '../lib/vl
 import { _deviceAccessVlanPid } from './app-properties-node-devices.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { applyUiColors } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: modale «Membership VLAN» + popover Automazioni + modale VLAN voce via event delegation
-import { automationMenuHtml } from './app-automation.js';   // la sezione «Giro sul server» del popover (ciclo benigno: solo a runtime)
+import { automationMenuHtml, automationMenuModel, automationRunHtml, automationAlertHtml } from './app-automation.js';   // la sezione «Giro sul server» del popover (ciclo benigno: solo a runtime)
 import { effAutoConfig, MONITOR_INTERVALS, fmtMonitorInterval } from '../lib/auto-monitor.js';   // config PURA del monitoraggio automatico unificato (schema nuovo + migrazione legacy + etichette)
 
 // Lo scheduler del monitoraggio automatico (poll leggero + Verifica completa, unificati)
@@ -73,6 +73,7 @@ export function toggleAutomationMenu(){
     if(d.style.display==='none' || !d.style.display){ renderAutomationMenu(); d.style.display='block'; }
     else d.style.display='none';
 }
+let _rulesOpen=false;   // la sezione «Regole del progetto» e' aperta (solo per questa visita: si apre con un clic)
 /** Ricostruisce il contenuto del popover dallo stato corrente. */
 export function renderAutomationMenu(){
     const d=document.getElementById('automation-dropdown');
@@ -86,76 +87,75 @@ export function renderAutomationMenu(){
     const sov=!(ap.snapshotOnVerify===false);   // fotografia (timeline) a ogni Verifica (default ON)
     const dl=Array.isArray(store._dhcpLeases)?store._dhcpLeases:[];   // lease DHCP transitori in memoria
     const ivls=(cfg.depth==='full')?MONITOR_INTERVALS.full:MONITOR_INTERVALS.light;   // intervalli adattivi alla profondità
+    const srv=automationMenuModel();   // null se la parte «server» non c'è (nessun permesso, dati non ancora arrivati)
+    const nOn=(cfg.enabled?1:0)+((srv&&srv.enabled)?1:0);
+    const stOn=nOn>0||!!(srv&&srv.running);
+    const stTxt=(srv&&srv.running)?t('autom.st.running'):nOn===0?t('autom.st.none'):nOn===1?t('autom.st.one'):t('autom.st.many',{n:nOn});
+    // Le regole del PROGETTO (stanno in store.state.autoPoll/autoIpRenew/autoVmState: cambiano da un progetto all'altro).
+    // Scrivono nel documento senza chiedere, quindi restano VISIBILI anche a sezione chiusa (riepilogo con pallino pieno/vuoto).
+    const rules=[
+        {on:ipr, act:'autopoll-ip-renew',   label:t('autom.ipRenew'),     chip:t('autom.chipIp'),   tip:t('autom.ipRenewDesc')},
+        {on:vms, act:'autopoll-vm-state',   label:t('autom.vmState'),     chip:t('autom.chipVm'),   tip:t('autom.vmStateDesc')},
+        {on:as,  act:'autosave-toggle',     label:t('autom.autosave'),    chip:t('autom.chipSave'), tip:t('autom.autosaveDesc')},
+        {on:sov, act:'snapshot-on-verify',  label:t('autom.snapOnVerify'),chip:t('autom.chipSnap'), tip:t('autom.snapOnVerifyDesc')}
+    ];
+    const nRules=rules.filter(r=>r.on).length;
     d.innerHTML = `
-      <div class="autom-sec">
-        <div class="autom-grouphd"><i class="fas fa-gauge-high"></i>${escapeHTML(t('autom.monitor'))}</div>
-        <div class="autom-row">
-          <span class="autom-title"><i class="fas fa-rotate"></i>${escapeHTML(t('autom.syncNow'))}</span>
-          <button class="toolbar-btn" style="padding:3px 9px;font-size:var(--fs-xs)" data-act="automation-sync-now" data-tip="${escapeHTML(t('autom.syncNowTip'))}"><i class="fas fa-rotate"></i> ${escapeHTML(t('autom.syncNowBtn'))}</button>
+      <div class="autom-wrap">
+        <div class="autom-top">
+          <span class="autom-top-t"><i class="fas fa-arrows-rotate" aria-hidden="true"></i>${escapeHTML(t('autom.popTitle'))}</span>
+          <span class="autom-st${stOn?' is-on':''}">${escapeHTML(stTxt)}</span>
         </div>
-        <div class="autom-desc">${escapeHTML(t('autom.syncNowDesc'))}</div>
-        <div class="autom-row" style="margin-top:11px">
-          <span class="autom-title"><i class="fas fa-satellite-dish"></i>${escapeHTML(t('autom.monitorAuto'))}</span>
-          <label class="toggle-sw" data-tip="${escapeHTML(t('autom.monitorTip'))}">
-            <input type="checkbox" ${cfg.enabled?'checked':''} data-change="automonitor-toggle">
-            <span class="toggle-track"></span>
-          </label>
+        ${automationAlertHtml()}
+        <div class="autom-actions">
+          <button class="toolbar-btn autom-act" data-act="automation-sync-now" data-tip="${escapeHTML(t('autom.syncNowTip'))}"><i class="fas fa-rotate"></i><span>${escapeHTML(t('autom.syncNowBtn'))}</span></button>
+          ${automationRunHtml()}
         </div>
-        <div style="display:flex;gap:5px;margin-top:8px;${cfg.enabled?'':'opacity:.4;pointer-events:none'}">
-          <button class="toolbar-btn${cfg.depth==='light'?' primary':''}" style="padding:3px 9px;font-size:var(--fs-xs);flex:1" data-act="automonitor-depth" data-depth="light">${escapeHTML(t('autom.depthLight'))}</button>
-          <button class="toolbar-btn${cfg.depth==='full'?' primary':''}" style="padding:3px 9px;font-size:var(--fs-xs);flex:1" data-act="automonitor-depth" data-depth="full">${escapeHTML(t('autom.depthFull'))}</button>
+        <div class="autom-lbl">${escapeHTML(t('autom.progHd'))}</div>
+        <div class="autom-card${cfg.enabled?' is-on':''}">
+          <div class="autom-card-hd">
+            <span class="autom-ico"><i class="fas fa-satellite-dish" aria-hidden="true"></i></span>
+            <span class="autom-card-tx" data-tip="${escapeHTML(t('autom.syncNowTip'))}"><b>${escapeHTML(t('autom.monitor'))}</b><span>${escapeHTML(t('autom.monitorWhere'))}</span></span>
+            <label class="toggle-sw" data-tip="${escapeHTML(t('autom.monitorTip'))}">
+              <input type="checkbox" ${cfg.enabled?'checked':''} data-change="automonitor-toggle" aria-label="${escapeHTML(t('autom.monitor'))}">
+              <span class="toggle-track"></span>
+            </label>
+          </div>
+          <div class="autom-more">
+            <div class="autom-seg">
+              <button class="toolbar-btn autom-pill${cfg.depth==='light'?' primary':''}" data-act="automonitor-depth" data-depth="light">${escapeHTML(t('autom.depthLight'))}</button>
+              <button class="toolbar-btn autom-pill${cfg.depth==='full'?' primary':''}" data-act="automonitor-depth" data-depth="full">${escapeHTML(t('autom.depthFull'))}</button>
+            </div>
+            <div class="autom-pills">
+              <span class="autom-every">${escapeHTML(t('autom.every'))}</span>
+              ${ivls.map(m=>`<button class="toolbar-btn autom-pill${cfg.interval===m?' primary':''}" data-act="automonitor-interval" data-interval="${m}">${fmtMonitorInterval(m)}</button>`).join('')}
+            </div>
+            <div class="autom-desc">${escapeHTML(cfg.depth==='full'?t('autom.depthFullDesc'):t('autom.depthLightDesc'))}</div>
+          </div>
         </div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;${cfg.enabled?'':'opacity:.4;pointer-events:none'}">
-          ${ivls.map(m=>`<button class="toolbar-btn${cfg.interval===m?' primary':''}" style="padding:3px 9px;font-size:var(--fs-xs)" data-act="automonitor-interval" data-interval="${m}">${fmtMonitorInterval(m)}</button>`).join('')}
+        ${automationMenuHtml()}
+        <div class="autom-rules${_rulesOpen?' is-open':''}">
+          <button class="autom-rules-hd" data-act="autom-rules-toggle" aria-expanded="${_rulesOpen?'true':'false'}">
+            <span class="autom-rules-l">
+              <i class="fas fa-list-check" aria-hidden="true"></i>
+              <b>${escapeHTML(t('autom.rulesTitle'))}</b>
+              <span class="autom-rules-n">${escapeHTML(t('autom.rulesCount',{n:nRules}))}</span>
+              <i class="fas fa-chevron-right autom-chev" aria-hidden="true"></i>
+            </span>
+            <span class="autom-chips">${rules.map(r=>`<span class="autom-chip${r.on?' is-on':''}" aria-label="${escapeHTML(r.label+': '+(r.on?t('autom.ruleOn'):t('autom.ruleOff')))}"><i aria-hidden="true"></i>${escapeHTML(r.chip)}</span>`).join('')}</span>
+          </button>
+          <div class="autom-rules-body">
+            <div class="autom-desc" style="margin:0 0 6px">${escapeHTML(t('autom.rulesHint'))}</div>
+            ${rules.map(r=>`<div class="autom-rules-row" data-tip="${escapeHTML(r.tip)}">
+              <span class="autom-rules-lb">${escapeHTML(r.label)}</span>
+              <label class="toggle-sw"><input type="checkbox" ${r.on?'checked':''} data-change="${escapeHTML(r.act)}" aria-label="${escapeHTML(r.label)}"><span class="toggle-track"></span></label>
+            </div>`).join('')}
+            <div class="autom-rules-row autom-rules-lease">
+              <span class="autom-rules-lb"><span>${escapeHTML(t('dhcp.title'))}</span><small>${escapeHTML(dl.length ? t('dhcp.inMemory',{n:dl.length}) : t('dhcp.none'))}</small></span>
+              <button class="toolbar-btn" data-act="dhcp-open" data-tip="${escapeHTML(t('dhcp.loadDesc'))}"><i class="fas fa-folder-open"></i> ${escapeHTML(t('dhcp.load'))}</button>
+            </div>
+          </div>
         </div>
-        <div class="autom-desc">${escapeHTML(cfg.depth==='full'?t('autom.depthFullDesc'):t('autom.depthLightDesc'))}</div>
-      </div>
-      ${automationMenuHtml()}
-      <div class="autom-sec">
-        <div class="autom-grouphd"><i class="fas fa-network-wired"></i>${escapeHTML(t('autom.dhcpGroup'))}</div>
-        <div class="autom-row">
-          <span class="autom-title"><i class="fas fa-arrows-rotate"></i>${escapeHTML(t('autom.ipRenew'))}</span>
-          <label class="toggle-sw" data-tip="${escapeHTML(t('autom.ipRenewTip'))}">
-            <input type="checkbox" ${ipr?'checked':''} data-change="autopoll-ip-renew">
-            <span class="toggle-track"></span>
-          </label>
-        </div>
-        <div class="autom-desc">${escapeHTML(t('autom.ipRenewDesc'))}</div>
-        <div class="autom-row" style="margin-top:11px">
-          <span class="autom-title"><i class="fas fa-table-list"></i>${escapeHTML(t('dhcp.title'))}</span>
-          <button class="toolbar-btn" style="padding:3px 9px;font-size:var(--fs-xs)" data-act="dhcp-open"><i class="fas fa-folder-open"></i> ${escapeHTML(t('dhcp.load'))}</button>
-        </div>
-        <div class="autom-desc">${escapeHTML(dl.length ? t('dhcp.inMemory',{n:dl.length}) : t('dhcp.loadDesc'))}</div>
-      </div>
-      <div class="autom-sec">
-        <div class="autom-grouphd"><i class="fas fa-display"></i>${escapeHTML(t('autom.vmGroup'))}</div>
-        <div class="autom-row">
-          <span class="autom-title"><i class="fas fa-power-off"></i>${escapeHTML(t('autom.vmState'))}</span>
-          <label class="toggle-sw" data-tip="${escapeHTML(t('autom.vmStateTip'))}">
-            <input type="checkbox" ${vms?'checked':''} data-change="autopoll-vm-state">
-            <span class="toggle-track"></span>
-          </label>
-        </div>
-        <div class="autom-desc">${escapeHTML(t('autom.vmStateDesc'))}</div>
-      </div>
-      <div class="autom-sec">
-        <div class="autom-grouphd"><i class="fas fa-floppy-disk"></i>${escapeHTML(t('autom.saveGroup'))}</div>
-        <div class="autom-row">
-          <span class="autom-title"><i class="fas fa-cloud-arrow-up"></i>${escapeHTML(t('autom.autosave'))}</span>
-          <label class="toggle-sw" data-tip="${escapeHTML(t('autom.autosaveTip'))}">
-            <input type="checkbox" ${as?'checked':''} data-change="autosave-toggle">
-            <span class="toggle-track"></span>
-          </label>
-        </div>
-        <div class="autom-desc">${escapeHTML(t('autom.autosaveDesc'))}</div>
-        <div class="autom-row" style="margin-top:11px">
-          <span class="autom-title"><i class="fas fa-clock-rotate-left"></i>${escapeHTML(t('autom.snapOnVerify'))}</span>
-          <label class="toggle-sw" data-tip="${escapeHTML(t('autom.snapOnVerifyTip'))}">
-            <input type="checkbox" ${sov?'checked':''} data-change="snapshot-on-verify">
-            <span class="toggle-track"></span>
-          </label>
-        </div>
-        <div class="autom-desc">${escapeHTML(t('autom.snapOnVerifyDesc'))}</div>
       </div>`;
 }
 
@@ -1110,6 +1110,7 @@ registerClickActions({
     'voice-confirm': () => _voiceAssignConfirm(),
     // Coda ASSE B (netmapper.html static): il badge/bottone che APRE il popover Automazioni.
     'automation-menu-toggle': () => toggleAutomationMenu(),
+    'autom-rules-toggle': () => { _rulesOpen = !_rulesOpen; renderAutomationMenu(); },
 });
 registerChangeActions({
     'autosave-toggle': (el) => setAutosave(el.checked),

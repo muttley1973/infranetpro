@@ -227,41 +227,72 @@ export function automationBlockEl() {
 const _DAYS = { all: [0, 1, 2, 3, 4, 5, 6], weekdays: [1, 2, 3, 4, 5], weekend: [0, 6] };
 const _daysKey = (days) => { const s = (days || []).slice().sort().join(','); return s === '1,2,3,4,5' ? 'weekdays' : s === '0,6' ? 'weekend' : 'all'; };
 
+// Cosa dice il popover Automazioni di questa parte (null = niente da mostrare: nessun permesso o dati non ancora arrivati).
+export function automationMenuModel() {
+    if (!_allowed('automation.configure') || !_data || !_data.config) return null;
+    return { enabled: !!_data.config.enabled, running: !!(_data.server && _data.server.running), proposals: _openItems().length };
+}
+
+// «Esegui giro»: un verbo, sta con l'altro («Aggiorna ora») nella barra delle azioni in alto del popover.
+export function automationRunHtml() {
+    const m = automationMenuModel();
+    if (!m) return '';
+    return `<button class="toolbar-btn autom-act" data-act="autosrv-run" data-tip="${escapeHTML(t('auto.menu.runTip'))}"${m.running ? ' disabled' : ''}><i class="fas fa-play"></i><span>${escapeHTML(m.running ? t('auto.menu.running') : t('auto.menu.runRound'))}</span></button>`;
+}
+
+// L'esito del giro sta in CIMA: e' il motivo per cui si apre il menu. Il dettaglio resta nella Panoramica.
+export function automationAlertHtml() {
+    const m = automationMenuModel();
+    if (!m || !m.proposals) return '';
+    const txt = m.proposals === 1 ? t('auto.menu.proposals1') : t('auto.menu.proposals', { n: m.proposals });
+    return `<button class="autom-alert" data-act="automation-open-proposals"><i class="fas fa-inbox" aria-hidden="true"></i><span class="autom-alert-t">${escapeHTML(txt)}</span><span class="autom-alert-go">${escapeHTML(t('auto.menu.open'))}</span><i class="fas fa-chevron-right" aria-hidden="true"></i></button>`;
+}
+
+// ── La scheda «Giro sul server» nel popover Automazioni ─────────────────────
+// Stessa struttura della scheda «Monitoraggio»: icona, nome, dove gira, interruttore. Intervallo e fascia oraria
+// ci sono sempre nel DOM ma si VEDONO solo a scheda accesa (CSS `.is-on`): il menu spento si legge in un colpo d'occhio.
+let _winOpen = false;   // l'editor della fascia oraria e' aperto (solo per questa visita)
 export function automationMenuHtml() {
     if (!_allowed('automation.configure') || !_data || !_data.config) return '';
     const c = _data.config, srv = _data.server || {}, w = c.windows && c.windows[0];
     const hours = (m) => (m >= 60 ? (m / 60) + 'h' : m + 'm');
     const next = (srv.nextRuns || []).slice(0, 3).map(ms => _clock(ms, srv.tz)).join(' · ');
+    const winTxt = w ? `${t('auto.menu.days.' + _daysKey(w.days))} · ${w.from}–${w.to}` : t('auto.menu.winAlways');
     return `
-      <div class="autom-sec" id="autom-server">
-        <div class="autom-grouphd"><i class="fas fa-robot"></i>${escapeHTML(t('auto.menu.title'))}</div>
-        <div class="autom-row">
-          <span class="autom-title"><i class="fas fa-power-off"></i>${escapeHTML(t('auto.menu.enable'))}</span>
+      <div class="autom-card${c.enabled ? ' is-on' : ''}${_winOpen ? ' is-editing' : ''}" id="autom-server">
+        <div class="autom-card-hd">
+          <span class="autom-ico"><i class="fas fa-server" aria-hidden="true"></i></span>
+          <span class="autom-card-tx" data-tip="${escapeHTML(t('auto.menu.desc'))}"><b>${escapeHTML(t('auto.menu.cardTitle'))}</b><span>${escapeHTML(t('auto.menu.where'))}</span></span>
           <label class="toggle-sw" data-tip="${escapeHTML(t('auto.menu.enableTip'))}">
-            <input type="checkbox" ${c.enabled ? 'checked' : ''} data-change="autosrv-toggle"><span class="toggle-track"></span>
+            <input type="checkbox" ${c.enabled ? 'checked' : ''} data-change="autosrv-toggle" aria-label="${escapeHTML(t('auto.menu.cardTitle'))}"><span class="toggle-track"></span>
           </label>
         </div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:8px;${c.enabled ? '' : 'opacity:.4;pointer-events:none'}">
-          ${INTERVALS.map(m => `<button class="toolbar-btn${c.intervalMin === m ? ' primary' : ''}" style="padding:3px 9px;font-size:var(--fs-xs)" data-act="autosrv-interval" data-interval="${escapeHTML(String(m))}">${escapeHTML(hours(m))}</button>`).join('')}
+        <div class="autom-more">
+          <div class="autom-pills">
+            <span class="autom-every">${escapeHTML(t('autom.every'))}</span>
+            ${INTERVALS.map(m => `<button class="toolbar-btn autom-pill${c.intervalMin === m ? ' primary' : ''}" data-act="autosrv-interval" data-interval="${escapeHTML(String(m))}">${escapeHTML(hours(m))}</button>`).join('')}
+          </div>
+          <div class="autom-win">
+            <i class="fas fa-clock" aria-hidden="true"></i>
+            <span class="autom-win-t">${escapeHTML(winTxt)}</span>
+            <button class="autom-link" data-act="autosrv-win-edit">${escapeHTML(_winOpen ? t('auto.menu.winDone') : t('auto.menu.winEdit'))}</button>
+          </div>
+          <div class="autom-winedit">
+            <div class="autom-row">
+              <span class="autom-title">${escapeHTML(t('auto.menu.window'))}</span>
+              <label class="toggle-sw"><input type="checkbox" ${w ? 'checked' : ''} data-change="autosrv-window" aria-label="${escapeHTML(t('auto.menu.window'))}"><span class="toggle-track"></span></label>
+            </div>
+            ${w ? `<div class="autom-winfields">
+              <select data-change="autosrv-days" class="toolbar-btn" aria-label="${escapeHTML(t('auto.menu.window'))}">
+                ${['all', 'weekdays', 'weekend'].map(k => `<option value="${escapeHTML(k)}"${_daysKey(w.days) === k ? ' selected' : ''}>${escapeHTML(t('auto.menu.days.' + k))}</option>`).join('')}
+              </select>
+              <input type="time" value="${escapeHTML(w.from)}" data-change="autosrv-time" data-field="from">
+              <span>–</span>
+              <input type="time" value="${escapeHTML(w.to)}" data-change="autosrv-time" data-field="to">
+            </div>` : ''}
+          </div>
+          <div class="autom-desc">${escapeHTML(t('auto.menu.server', { time: _clock(srv.now || Date.now(), srv.tz), tz: srv.tz || '' }))}${next ? '<br>' + escapeHTML(t('auto.menu.next') + ': ' + next) : ''}</div>
         </div>
-        <div class="autom-row" style="margin-top:9px;${c.enabled ? '' : 'opacity:.4;pointer-events:none'}">
-          <span class="autom-title"><i class="fas fa-clock"></i>${escapeHTML(t('auto.menu.window'))}</span>
-          <label class="toggle-sw"><input type="checkbox" ${w ? 'checked' : ''} data-change="autosrv-window"><span class="toggle-track"></span></label>
-        </div>
-        ${w ? `<div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:6px">
-          <select data-change="autosrv-days" class="toolbar-btn" style="padding:3px 6px;font-size:var(--fs-xs)">
-            ${['all', 'weekdays', 'weekend'].map(k => `<option value="${escapeHTML(k)}"${_daysKey(w.days) === k ? ' selected' : ''}>${escapeHTML(t('auto.menu.days.' + k))}</option>`).join('')}
-          </select>
-          <input type="time" value="${escapeHTML(w.from)}" data-change="autosrv-time" data-field="from" style="font-size:var(--fs-xs)">
-          <span>–</span>
-          <input type="time" value="${escapeHTML(w.to)}" data-change="autosrv-time" data-field="to" style="font-size:var(--fs-xs)">
-        </div>` : ''}
-        <div class="autom-row" style="margin-top:11px">
-          <span class="autom-title"><i class="fas fa-play"></i>${escapeHTML(t('auto.menu.runNow'))}</span>
-          <button class="toolbar-btn" style="padding:3px 9px;font-size:var(--fs-xs)" data-act="autosrv-run"${srv.running ? ' disabled' : ''}><i class="fas fa-play"></i> ${escapeHTML(t('auto.menu.runBtn'))}</button>
-        </div>
-        <div class="autom-desc">${escapeHTML(t('auto.menu.desc'))}</div>
-        <div class="autom-desc">${escapeHTML(t('auto.menu.server', { time: _clock(srv.now || Date.now(), srv.tz), tz: srv.tz || '' }))}${next ? '<br>' + escapeHTML(t('auto.menu.next') + ': ' + next) : ''}</div>
       </div>`;
 }
 
@@ -296,10 +327,16 @@ registerClickActions({
     'automation-reject': (el) => reject(el.dataset.id),
     'autosrv-interval': (el) => _saveConfig({ intervalMin: parseInt(el.dataset.interval, 10) }),
     'autosrv-run': () => _runNow(),
+    'autosrv-win-edit': () => { _winOpen = !_winOpen; renderAutomationMenu(); },
+    // Dal popover alle proposte: il dettaglio (e il «Applica / Rifiuta») sta nella Panoramica.
+    'automation-open-proposals': () => {
+        const d = document.getElementById('automation-dropdown'); if (d) d.style.display = 'none';
+        if (typeof setOverview === 'function') setOverview(true);
+    },
 });
 registerChangeActions({
     'autosrv-toggle': (el) => _saveConfig({ enabled: !!el.checked }),
-    'autosrv-window': (el) => _saveConfig({ windows: el.checked ? [{ days: _DAYS.all, from: '01:00', to: '05:00' }] : [] }),
+    'autosrv-window': (el) => { if (el.checked) _winOpen = true; _saveConfig({ windows: el.checked ? [{ days: _DAYS.all, from: '01:00', to: '05:00' }] : [] }); },
     'autosrv-days': (el) => { const w = _win(); if (w) _saveConfig({ windows: [{ ...w, days: _DAYS[el.value] || _DAYS.all }] }); },
     'autosrv-time': (el) => { const w = _win(); if (w && /^\d\d:\d\d$/.test(el.value)) _saveConfig({ windows: [{ ...w, [el.dataset.field]: el.value }] }); },
 });

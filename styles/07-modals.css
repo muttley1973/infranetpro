@@ -903,6 +903,81 @@
         .autom-desc { font-size:var(--fs-xs); color:var(--text-muted); margin-top:7px; line-height:1.45; }
         .autom-grouphd { font-size:var(--fs-xs); font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.05em; display:flex; align-items:center; gap:6px; margin-bottom:9px; }
         .autom-grouphd i { color:var(--accent); width:15px; text-align:center; }
+        /* ── Popover Automazioni, riordinato per NATURA (azioni · programmi · regole) ───────────────
+           Il contenitore (.autom-pop) resta block: toggleAutomationMenu gli scrive display inline;
+           il flex sta nel wrapper. Le parti secondarie ci sono sempre nel DOM ma si vedono solo a
+           scheda accesa (.is-on) / sezione aperta (.is-open): i test e i comandi le trovano sempre. */
+        .autom-pop { width:340px; max-width:calc(100vw - 16px); }
+        .autom-wrap { display:flex; flex-direction:column; gap:8px; }
+        .autom-top { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 6px 2px; }
+        .autom-top-t { display:inline-flex; align-items:center; gap:8px; font-size:calc(var(--fs-md) + 1px); font-weight:700; }
+        .autom-top-t i { color:var(--accent); }
+        .autom-st { font-size:var(--fs-2xs); font-weight:600; padding:2px 10px; border-radius:var(--radius-pill); border:1px solid var(--panel-border); color:var(--text-muted); white-space:nowrap; }
+        .autom-st.is-on { color:var(--accent); border-color:#00d4ff73; background:var(--accent-soft); }
+        .autom-alert { display:flex; align-items:center; gap:10px; width:100%; box-sizing:border-box; min-height:36px; padding:5px 12px; border-radius:var(--radius-xl); border:1px solid rgba(210,153,34,.45); background:rgba(210,153,34,.12); color:#d29922; text-align:left; font:inherit; cursor:pointer; }
+        .autom-alert:hover { filter:brightness(1.15); }
+        .autom-alert-t { flex:1; font-size:var(--fs-xs); font-weight:700; }
+        .autom-alert-go { font-size:var(--fs-2xs); font-weight:600; }
+        .autom-actions { display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:8px; }
+        .autom-pop .autom-act { height:34px; padding:0 8px; justify-content:center; gap:8px; font-size:var(--fs-xs); font-weight:600; border-radius:var(--radius-xl); }
+        .autom-act i { color:var(--accent); }
+        .autom-lbl { font-size:var(--fs-2xs); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); padding:6px 6px 0; }
+        .autom-card { border:1px solid var(--panel-border); background:var(--surface-2); border-radius:var(--radius-xl); padding:10px 12px; }
+        .autom-card-hd { display:flex; align-items:center; gap:10px; }
+        .autom-ico { width:30px; height:30px; flex:none; border-radius:var(--radius-lg); background:var(--accent-soft); color:var(--accent); display:flex; align-items:center; justify-content:center; }
+        .autom-card-tx { flex:1; min-width:0; }
+        .autom-card-tx b { display:block; font-size:var(--fs-sm); font-weight:700; }
+        .autom-card-tx span { display:block; font-size:var(--fs-xs); color:var(--text-muted); }
+        .autom-more { display:none; margin-top:10px; }
+        .autom-card.is-on .autom-more { display:block; }
+        .autom-seg { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:6px; }
+        .autom-pills { display:flex; align-items:center; gap:6px; margin-top:6px; }
+        .autom-seg + .autom-pills { margin-top:6px; }
+        .autom-every { width:34px; flex:none; font-size:var(--fs-xs); color:var(--text-muted); }
+        .autom-pop .autom-pill { flex:1; min-height:30px; padding:0; justify-content:center; font-size:var(--fs-xs); font-weight:600; }
+        .autom-more > .autom-desc { margin-top:10px; }
+        .autom-win { display:flex; align-items:center; gap:8px; margin-top:8px; min-height:30px; font-size:var(--fs-xs); color:var(--text-main); }
+        .autom-win i { color:var(--text-muted); }
+        .autom-win-t { flex:1; min-width:0; }
+        .autom-link { background:none; border:0; color:var(--accent); font:inherit; font-size:var(--fs-xs); font-weight:600; height:28px; padding:0 10px; border-radius:var(--radius-md); cursor:pointer; }
+        .autom-link:hover { background:var(--surface-hover); }
+        .autom-winedit { display:none; margin:2px 0 4px; padding:10px; border:1px solid var(--panel-border); border-radius:var(--radius-md); }
+        .autom-card.is-editing .autom-winedit { display:block; }
+        .autom-winfields { display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+        .autom-winfields .toolbar-btn { padding:3px 6px; font-size:var(--fs-xs); }
+        .autom-winfields input[type=time] { font-size:var(--fs-xs); }
+        .autom-rules { border:1px solid transparent; border-radius:var(--radius-xl); }
+        .autom-rules.is-open { border-color:var(--panel-border); background:var(--surface-2); }
+        .autom-rules-hd { display:block; width:100%; box-sizing:border-box; text-align:left; padding:8px 12px; background:transparent; border:1px solid transparent; border-radius:var(--radius-xl); color:inherit; font:inherit; cursor:pointer; }
+        .autom-rules-hd:hover { background:var(--surface-hover); }
+        .autom-rules-l { display:flex; align-items:center; gap:8px; font-size:var(--fs-xs); }
+        .autom-rules-l > i:first-child { color:var(--text-muted); }
+        .autom-rules-l b { flex:1; font-size:var(--fs-xs); font-weight:700; }
+        .autom-rules-n { color:var(--text-muted); font-size:var(--fs-2xs); }
+        .autom-chev { color:var(--text-muted); font-size:var(--fs-2xs); transition:transform .12s; }
+        .autom-rules.is-open .autom-chev { transform:rotate(90deg); }
+        .autom-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+        .autom-rules.is-open .autom-chips { display:none; }
+        .autom-chip { display:inline-flex; align-items:center; gap:6px; height:24px; padding:0 9px; border-radius:var(--radius-pill); border:1px solid var(--panel-border); font-size:var(--fs-2xs); color:var(--text-muted); }
+        .autom-chip.is-on { color:var(--text-main); }
+        .autom-chip i { width:8px; height:8px; box-sizing:border-box; border-radius:50%; border:2px solid var(--inactive-color); }
+        .autom-chip.is-on i { background:var(--active-color); border-color:var(--active-color); }
+        .autom-rules-body { display:none; padding:0 12px 10px; }
+        .autom-rules.is-open .autom-rules-body { display:block; }
+        .autom-rules-row { display:flex; align-items:center; gap:10px; min-height:36px; border-top:1px solid var(--panel-border); }
+        .autom-rules-lb { flex:1; min-width:0; font-size:var(--fs-xs); font-weight:600; }
+        .autom-rules-lb small { display:block; font-size:var(--fs-2xs); font-weight:400; color:var(--text-muted); }
+        /* ⚠️ I SUGGERIMENTI ([data-tip]::after, assoluti) restano DENTRO il popover: ora che scorre (overflow:auto) tutto
+           cio' che esce dai bordi verrebbe tagliato o allungherebbe lo scroll. Il popover sta dentro `header`, dove 09-user-theme.css
+           ancora i suggerimenti a DESTRA e SOTTO (header .header-right [data-tip]…): servono selettori piu' specifici
+           (`.autom-pop.autom-pop`). A sinistra si ancorano a sinistra, a destra (interruttori, secondo bottone) a destra;
+           sotto per i bottoni in alto e le schede, sopra per le righe delle regole (in fondo, sotto sarebbero tagliati). */
+        header .autom-pop.autom-pop [data-tip]:not([data-tip-pos])::after { left:0; right:auto; top:calc(100% + 4px); bottom:auto; transform:translateY(-4px); max-width:250px; }
+        header .autom-pop.autom-pop [data-tip]:not([data-tip-pos]):hover::after, header .autom-pop.autom-pop [data-tip]:not([data-tip-pos]):focus-visible::after { transform:translateY(0); }
+        header .autom-pop.autom-pop .toggle-sw[data-tip]:not([data-tip-pos])::after, header .autom-pop.autom-pop .autom-actions > :last-child[data-tip]:not([data-tip-pos])::after, header .autom-pop.autom-pop .autom-rules-lease > [data-tip]:not([data-tip-pos])::after { left:auto; right:0; }
+        header .autom-pop.autom-pop .autom-rules-body [data-tip]:not([data-tip-pos])::after { top:auto; bottom:calc(100% + 4px); transform:translateY(4px); }
+        header .autom-pop.autom-pop .autom-rules-body [data-tip]:not([data-tip-pos]):hover::after { transform:translateY(0); }
+        @media (prefers-reduced-motion: reduce) { .autom-chev { transition:none; } }
         /* Chip freschezza del progetto (ex badge dentro il bottone Sync, ritirato):
            indicatore di stato autonomo accanto a Verifica, color-coded, clic → Panoramica.
            Base .status-chip; qui solo icona/gap. Contenuto e colori: _renderSyncFreshness. */

@@ -119,7 +119,7 @@ test('Giro automatico: indicatore, riquadro con le proposte, Applica con fotogra
     assert.equal((await p.request.get(srv.baseURL + '/api/projects/' + pid)).headers()['etag'], etag0, 'configurare non muove il documento');
 
     // ── 8) «Esegui ora»: parte sul server, e l'esito si vede ─────────────────────────────────────────────────────
-    await p.click('#autom-server [data-act="autosrv-run"]');
+    await p.click('#automation-dropdown [data-act="autosrv-run"]');   // «Esegui giro» sta nella barra delle azioni in alto, non piu' dentro la scheda del server
     await until(async () => { const d = await get('/api/projects/' + pid + '/automation'); return !!d.state.lastRun && d.state.lastRun.trigger === 'manual'; }, 90000);
     const fin = (await get('/api/projects/' + pid + '/automation')).state;
     const last = fin.lastRun;
