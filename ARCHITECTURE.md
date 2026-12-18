@@ -117,6 +117,7 @@ server/notifiers.js    Telegram (Bot API) and the generic webhook over https/htt
 server/totp.js         RFC 6238 codes (HMAC-SHA1, 30 s, ±1 step, replay-proof by step), Base32, the otpauth address, recovery codes (stored as sha256).
 server/mfa.js          The second sign-in factor: a signed 5-minute ticket after the password (bound to user + epoch, 5 tries), /api/auth/login/mfa and /api/auth/mfa/*; the secret never leaves the server.
 server/oidc.js        Sign-in with the company provider: discovery + JWKS (cached), Authorization Code with PKCE, id_token check (RS256/ES256 only), group→role mapping, account by (issuer, sub). State lives on the server, one use, 10 minutes; the answer to the callback is a self-refreshing page, not a 302 (a cross-site redirect would not carry the Strict session cookie).
+lib/permissions-overrides.js  The administrator's choices over the permissions registry: only the differences are kept, the admin column never changes, unknown entries are dropped; `effective()` is what the server gate (auth.requireCap) reads.
 server/notify-queue.js The notice QUEUE and its round (data/notify-state.json): plans delivery with lib/notify-rules.js, builds ONE message,
                        sends on every enabled channel, removes the notices when at least one took them; failures are logged per channel.
 server/notify-scheduler.js  The once-a-minute tick (unref'd; started at listen).
@@ -2571,7 +2572,7 @@ E2E), `npm start` (server on `http://localhost:8421`). CI runs all of them.
 
 bcrypt-hashed passwords (cost 12), server-side sessions (httpOnly, sameSite=strict;
 `secure` behind a TLS proxy via `INFRANET_TRUST_PROXY=1`), a rate-limited login,
-admin/technician/viewer roles, and **scan/poll routes gated to admin**. A viewer's page is read-only as well, not only the server (see *The viewer role* in §9); a technician writes the inventory of the projects assigned to them and nothing else (see *The technician role* in §9). `execFile` is always
+admin/technician/viewer roles, and **scan/poll routes gated to admin**. Sign-in has two optional layers on top of the password: a **TOTP second factor** (`server/totp.js`, `server/mfa.js` — a signed five-minute ticket instead of a session until the code is right, replay-proof by time step, recovery codes kept as hashes) and **OpenID Connect** (`server/oidc.js` — the ID token is verified here, RS256/ES256 only, `none` and HMAC refused; the flow state lives on the server for one use; an account is `(issuer, sub)`, never a name, and a role the provider changes ends the old sessions). Protected actions are gated by `requireCap` over the permissions registry (`lib/permissions.js`) with the administrator's table on top (`lib/permissions-overrides.js`): default-deny, the admin column fixed, a technician only on assigned projects. A viewer's page is read-only as well, not only the server (see *The viewer role* in §9); a technician writes the inventory of the projects assigned to them and nothing else (see *The technician role* in §9). `execFile` is always
 called with an argument array (no shell → no injection). The session secret and the
 first-run admin password are generated with a **CSPRNG** (`crypto.randomBytes` /
 `crypto.randomInt`), never `Math.random`. Every `projectId` reaching the filesystem

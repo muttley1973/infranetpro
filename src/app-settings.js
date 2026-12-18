@@ -14,6 +14,8 @@ import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { loadMfa } from './app-settings-mfa.js';
 import { loadSso } from './app-settings-sso.js';
+import { loadPerm } from './app-settings-perm.js';
+import { accEnhance, accSummary } from './app-settings-acc.js';
 
 const TABS = ['notif', 'sso', 'ai', 'perm', 'log'];
 const OVERLAY = 'settings-overlay';
@@ -47,6 +49,13 @@ function _chip() {
     }
     c.textContent = t(key);
     c.className = 'set-chip ' + cls;
+    _sumMail();
+}
+
+function _sumMail() {
+    if (!_saved) return;
+    const n = String(_saved.to || '').split(',').map((x) => x.trim()).filter(Boolean).length;
+    accSummary('mail', _saved.host ? t(n === 1 ? 'set.sum.mail1' : 'set.sum.mailN', { host: _saved.host, n }) : t('set.sum.none'));
 }
 
 function _renderPw() {
@@ -177,6 +186,15 @@ function _buildChannel(ch) {
     card.appendChild(row);
     const msg = _el('div', 'um-msg'); msg.id = _cid(ch, 'msg'); msg.setAttribute('role', 'status'); card.appendChild(msg);
     box.appendChild(card);
+    accEnhance(card, ch);
+    _sumChan(ch);
+}
+
+function _sumChan(ch) {
+    const sv = _ch[ch].saved;
+    if (!sv) return;
+    if (ch === 'telegram') accSummary(ch, sv.botTokenSet ? (sv.chatId ? t('set.sum.tgChat', { chat: sv.chatId }) : t('set.sum.tgBot')) : t('set.sum.none'));
+    else accSummary(ch, sv.urlSet ? t('set.sum.whHost', { host: sv.urlHost || '', format: t('set.fmt' + String(sv.format || 'json').replace(/^./, (c) => c.toUpperCase())) }) : t('set.sum.none'));
 }
 
 function _cmsg(ch, text, cls) { const m = $(_cid(ch, 'msg')); if (m) { m.textContent = text || ''; m.className = 'um-msg' + (cls ? ' ' + cls : ''); } }
@@ -188,6 +206,7 @@ function _chanChip(ch) {
     if (st.dirty) { key = 'set.chipDirty'; cls = 'warn'; }
     else if (st.saved.enabled) { const ready = CHANNELS[ch].complete(st.saved); key = ready ? 'set.chipReady' : 'set.chipIncomplete'; cls = ready ? 'ok' : 'warn'; }
     c.textContent = t(key); c.className = 'set-chip ' + cls;
+    _sumChan(ch);
 }
 
 function _chanSecretRow(ch) {
@@ -393,6 +412,7 @@ function _what(e) {
         if (as[1] === 'login') return t('set.log.sso.denied');
         return t('set.log.sso.created');
     }
+    if (e.what === 'access.permissions.save') return t('set.log.perm.save') + ((e.fields || []).length ? ': ' + e.fields.map((f) => { const m = /^(.+):(technician|viewer):(on|off)$/.exec(f); return m ? t('set.perm.cap.' + m[1]) + ' · ' + t(m[2] === 'viewer' ? 'set.sso.role.viewer' : 'set.sso.role.technician') + ' ' + t(m[3] === 'on' ? 'set.perm.on' : 'set.perm.off') : (f === 'reset' ? t('set.perm.reset') : f); }).join(', ') : '');
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
@@ -433,6 +453,7 @@ export function settingsSwitchTab(name) {
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
     if (name === 'sso') { loadSso(); loadMfa(); }
+    if (name === 'perm') loadPerm();
     if (name === 'log') loadLog();
 }
 
@@ -440,6 +461,7 @@ export function openSettings(tab) {
     const ov = $(OVERLAY);
     if (!ov) return;
     ov.classList.add('open');
+    accEnhance($('set-mail'), 'mail');
     settingsSwitchTab(tab || 'notif');
     loadMail();
 }

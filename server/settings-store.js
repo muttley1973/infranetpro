@@ -20,6 +20,8 @@ const { normalizeRules, isHHMM, isMaxPerDay, MODES } = require('../lib/notify-ru
 const { isTelegramToken, isTelegramChat, parseWebhookUrl } = require('./notifiers');
 const { FORMATS } = require('../lib/notify-format.js');
 const { parseProviderUrl, ROLE_RANK } = require('./oidc');
+const perms = require('../lib/permissions.js');
+const permOv = require('../lib/permissions-overrides.js');
 
 const FILE = process.env.INFRANET_SETTINGS_FILE || path.join(__dirname, '..', 'data', 'settings.json');
 const LOG_FILE = process.env.INFRANET_SETTINGS_LOG_FILE || (process.env.INFRANET_SETTINGS_FILE
@@ -111,7 +113,7 @@ function _ssoUsable(x) { return !!(x.issuer && x.clientId && x.publicUrl); }
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
   const n = raw.notifications || {};
-  return { notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso) };
+  return { notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES) };
 }
 
 function _write(state) {
@@ -138,7 +140,7 @@ function _maskWebhook(w) {
 
 function getSettings() {
   const all = _read(), s = all.notifications;
-  return { notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
+  return { permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
 }
 
 /** Un canale COMPLETO (con i segreti) per chi lo usa lato server; `override` = campi del modulo non ancora salvati (un segreto vuoto = quello salvato). */
@@ -196,6 +198,60 @@ function setWebhook(patch, actor) {
   _write(state);
   if (fields.length || secrets.length) logEvent({ by: actor, what: 'notifications.webhook.save', fields, secrets });
   return { settings: _maskWebhook(norm) };
+}
+
+// ── Permessi: le scelte dell'amministratore sopra il registro (lib/permissions.js) ─────────────────────────────────
+// La forma per la pagina: per ogni capacità, i valori iniziali e quelli effettivi, e quali ruoli si possono cambiare.
+function _permsView(ov) {
+  const eff = permOv.effective(perms.CAPABILITIES, ov);
+  const rows = Object.keys(perms.CAPABILITIES).map((cap) => ({ cap, defaults: Object.assign({}, perms.CAPABILITIES[cap]), effective: Object.assign({}, eff[cap]) }));
+  return { roles: perms.ROLES.slice(), editable: permOv.ROLES_EDITABLE.slice(), rows };
+}
+
+// Il registro effettivo per i cancelli lato server (auth.requireCap). Riletto solo se il file è cambiato (mtime): un cancello gira a ogni richiesta.
+let _permCache = { mtime: -1, reg: null };
+function effectiveRegistry() {
+  let m;
+  try { m = fs.statSync(FILE).mtimeMs; } catch (_) { m = 0; }
+  if (_permCache.reg && _permCache.mtime === m) return _permCache.reg;
+  _permCache = { mtime: m, reg: permOv.effective(perms.CAPABILITIES, _read().permissions) };
+  return _permCache.reg;
+}
+
+/**
+ * Salva i permessi. `patch` = { matrix: { cap: { technician: bool, viewer: bool } } } (i valori che si vogliono) oppure { reset: true }.
+ * Una capacità o un ruolo ignoti → error 'unknown'; la colonna dell'amministratore o un valore non booleano → error 'value'.
+ */
+function setPermissions(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  const state = _read();
+  const cur = state.permissions;
+  let wanted;
+  if (p.reset === true) wanted = {};
+  else {
+    const m = (p.matrix && typeof p.matrix === 'object' && !Array.isArray(p.matrix)) ? p.matrix : null;
+    if (!m) return { error: 'value' };
+    const base = perms.CAPABILITIES;
+    for (const cap of Object.keys(m)) {
+      if (!Object.prototype.hasOwnProperty.call(base, cap) || !m[cap] || typeof m[cap] !== 'object') return { error: 'unknown' };
+      for (const role of Object.keys(m[cap])) {
+        if (role === 'admin') return { error: 'value' };
+        if (!permOv.ROLES_EDITABLE.includes(role)) return { error: 'unknown' };
+        if (typeof m[cap][role] !== 'boolean') return { error: 'value' };
+      }
+    }
+    // Le righe non mandate restano come sono: si parte dalle scelte attuali e si sovrappongono quelle nuove.
+    wanted = JSON.parse(JSON.stringify(cur));
+    for (const cap of Object.keys(m)) for (const role of Object.keys(m[cap])) (wanted[cap] || (wanted[cap] = {}))[role] = m[cap][role];
+  }
+  const next = permOv.normalize(wanted, perms.CAPABILITIES);
+  const fields = permOv.diff(cur, next, perms.CAPABILITIES);
+  state.permissions = next;
+  _write(state);
+  _permCache = { mtime: -1, reg: null };   // la prossima lettura del cancello rilegge, anche se l'mtime non si è mosso
+  if (p.reset === true && fields.length) fields.unshift('reset');
+  if (fields.length) logEvent({ by: actor, what: 'access.permissions.save', fields: fields.slice(0, 20) });
+  return { settings: _permsView(next) };
 }
 
 /** L'SSO COMPLETO (col segreto del client) per chi lo usa lato server. Mai nelle risposte. `override` = campi del form non ancora salvati (segreto vuoto = quello salvato). */
@@ -337,4 +393,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getSettings, getSsoForUse, setSso, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { effectiveRegistry, setPermissions, getSettings, getSsoForUse, setSso, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

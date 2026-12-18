@@ -356,7 +356,11 @@ function requireAdmin(req, res, next) {
 function requireCap(cap) {
   if (!permissions.isKnownCapability(cap)) throw new Error('Capacita\' sconosciuta nel registro dei permessi: ' + cap);
   return function (req, res, next) {
-    if (permissions.can(req.session?.user, cap, { projectId: req.params?.id })) return next();
+    // il registro EFFETTIVO: i valori iniziali con sopra le scelte dell'amministratore (Impostazioni › Permessi)
+    // la sessione non porta i progetti assegnati al tecnico: si leggono dall'account (come fa editableProjects)
+    const su = req.session?.user;
+    const user = su && su.role === 'technician' ? { ...su, editProjects: editableProjects(su) } : su;
+    if (permissions.can(user, cap, { projectId: req.params?.id }, require('./server/settings-store').effectiveRegistry())) return next();
     return res.status(403).json({ ok: false, code: 'forbidden', error: 'Non hai il permesso per questa azione' });
   };
 }

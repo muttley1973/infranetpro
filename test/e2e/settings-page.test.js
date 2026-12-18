@@ -72,8 +72,21 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     assert.equal(await p.locator('#set-pane-ai.active').count(), 1);
     assert.equal(await p.locator('#ai-cfg-key').getAttribute('type'), 'password');
 
-    // posta: si compila, si salva, la password non torna
+    // i servizi esterni sono RIGHE collassabili: chiuse all'inizio, col riepilogo sotto il titolo, si aprono con un clic
     await p.click('[data-act="settings-tab"][data-tab="notif"]');
+    await p.waitForSelector('#set-telegram-chip');
+    for (const k of ['mail', 'telegram', 'webhook']) {
+      assert.equal(await p.locator('.set-acc[data-acc="' + k + '"].open').count(), 0, k + ' parte chiusa');
+      assert.equal(await p.locator('.set-acc[data-acc="' + k + '"] > .set-acc-body').isVisible(), false);
+      assert.match(await p.locator('#set-acc-sum-' + k).innerText(), /Non configurato|Not set up/);
+    }
+    const titleSize = await p.locator('.set-acc[data-acc="mail"] .set-acc-title').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    assert.ok(titleSize >= 16.5, 'titolo grande: ' + titleSize);
+    const apri = async (k) => { if (!(await p.locator('.set-acc[data-acc="' + k + '"].open').count())) await p.click('.set-acc[data-acc="' + k + '"] > .set-acc-hd'); };
+    await apri('mail');
+    assert.equal(await p.locator('.set-acc[data-acc="mail"] > .set-acc-hd').getAttribute('aria-expanded'), 'true');
+
+    // posta: si compila, si salva, la password non torna
     assert.equal(await p.locator('#set-mail-chip').innerText(), 'Spento');
     await p.check('#set-mail-enabled');
     await p.fill('#set-mail-host', '127.0.0.1');
@@ -87,6 +100,7 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     await p.click('[data-act="settings-mail-save"]');
     await p.waitForSelector('#set-mail-msg.ok');
     assert.equal(await p.locator('#set-mail-chip').innerText(), 'Pronto');
+    assert.match(await p.locator('#set-acc-sum-mail').innerText(), /127\.0\.0\.1 · 1 destinatario/, 'il riepilogo segue');
     assert.equal(await p.locator('#set-mail-pw-set').isVisible(), true, '«già impostata»');
     assert.equal(await p.locator('#set-mail-password').isVisible(), false, 'il campo password non si vede');
     assert.equal(await p.locator('#set-mail-password').inputValue(), '');
@@ -137,7 +151,8 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
 
     // Telegram: stessa forma della posta, il token non torna
     const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
-    await p.waitForSelector('#set-telegram-chatId');
+    await p.waitForSelector('#set-telegram-chatId', { state: 'attached' });
+    await apri('telegram');
     assert.equal(await p.locator('#set-telegram-chip').innerText(), 'Spento');
     await p.check('#set-telegram-enabled');
     await p.fill('#set-telegram-chatId', '-100123');
@@ -163,6 +178,7 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
 
     // webhook: l'indirizzo è il segreto, si vede solo il nome del server
     const hook = 'http://127.0.0.1:' + web.port + '/hook/chiave-segreta';
+    await apri('webhook');
     await p.check('#set-webhook-enabled');
     await p.selectOption('#set-webhook-format', 'discord');
     await p.fill('#set-webhook-secret', hook);

@@ -9,6 +9,7 @@
 // ============================================================
 import { t } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
+import { accEnhance, accSummary } from './app-settings-acc.js';
 
 const $ = (id) => document.getElementById(id);
 const _el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -89,6 +90,15 @@ function _build() {
     card.appendChild(row);
     const msg = _el('div', 'um-msg'); msg.id = _id('msg'); msg.setAttribute('role', 'status'); card.appendChild(msg);
     box.appendChild(card);
+    accEnhance(card, 'sso');
+}
+
+function _sumSso() {
+    if (!_saved) return;
+    let host = '';
+    try { host = _saved.issuer ? new URL(_saved.issuer).host : ''; } catch (_) { /* indirizzo già validato dal server */ }
+    const g = RT.reduce((a, r) => a + ((_saved.roleMap && _saved.roleMap[r]) || []).length, 0);
+    accSummary('sso', host ? t('set.sum.sso', { host, n: g }) : t('set.sum.none'));
 }
 
 function _redirect() {
@@ -116,6 +126,7 @@ function _chip() {
     if (_dirty) { key = 'set.chipDirty'; cls = 'warn'; }
     else if (_saved.enabled) { const ready = !!(_saved.issuer && _saved.clientId && _saved.publicUrl); key = ready ? 'set.chipReady' : 'set.chipIncomplete'; cls = ready ? 'ok' : 'warn'; }
     c.textContent = t(key); c.className = 'set-chip ' + cls;
+    _sumSso();
 }
 
 function _fill(s) {

@@ -55,6 +55,7 @@ test('SSO: configurazione dalle Impostazioni, pulsante nel login, giro dal provi
     await p.locator('[data-act="user-menu-toggle"]').click();
     await p.locator('[data-act="settings-open"]').click();
     await p.locator('#set-tab-sso').click();
+    await p.locator('.set-acc[data-acc="sso"] > .set-acc-hd').click();   // la riga del provider parte chiusa
     await p.locator('#set-sso-issuer').waitFor();
     // acceso senza dati: la pagina lo rifiuta con un messaggio
     await p.locator('#set-sso-enabled').check();

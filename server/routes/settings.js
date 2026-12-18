@@ -10,6 +10,7 @@
 //      sono segreti: stessa regola della password — non tornano mai, non mandati = invariati, '' = tolti)
 //    • PUT  /api/settings/sso, POST /api/settings/sso/test → l'accesso con il provider aziendale (OIDC); il segreto del client come gli altri segreti;
 //      «Prova» legge il documento di scoperta e le chiavi del provider e dice l'indirizzo di ritorno da registrare, SENZA salvare
+//    • PUT  /api/settings/permissions → la tabella dei permessi per ruolo (le scelte sopra il registro; la colonna amministratore non si cambia)
 //    • GET  /api/settings/log                      → il registro: chi ha cambiato cosa e quando (mai i valori dei segreti)
 //
 //  Montata DOPO auth.register: tutte le route sono dietro la sessione, e qui anche dietro `requireAdmin`.
@@ -142,6 +143,12 @@ router.post('/api/settings/sso/test', express.json({ limit: '20kb' }), async (re
   } finally {
     _testingSso = false;
   }
+});
+
+router.put('/api/settings/permissions', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setPermissions(req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  res.json({ ok: true, settings: out.settings });
 });
 
 module.exports = router;

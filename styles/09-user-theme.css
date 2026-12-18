@@ -1102,3 +1102,33 @@ body.spare-mode .port-led.spare-suspect {
 .set-sub { font-size:var(--fs-sm); font-weight:700; margin:14px 0 4px; }
 .set-sso-redirect { display:block; padding:6px 8px; border:1px dashed var(--panel-border); border-radius:6px; font-weight:400; user-select:all; overflow-wrap:anywhere; }
 .set-f textarea.ai-cfg-input { min-height:54px; }
+
+/* ---- Impostazioni › Permessi: la tabella (src/app-settings-perm.js) ---- */
+.set-perm-table { display:flex; flex-direction:column; margin:6px 0 10px; }
+.set-perm-row { display:grid; grid-template-columns:minmax(0,1fr) repeat(3, 110px); align-items:center; gap:10px; padding:7px 6px; border-radius:5px; }
+.set-perm-row:nth-child(even) { background:rgba(255,255,255,.03); }
+.set-perm-head { font-size:var(--fs-2xs); font-weight:700; color:var(--text-muted); text-transform:uppercase; letter-spacing:.4px; }
+.set-perm-cap { display:flex; flex-direction:column; gap:2px; min-width:0; }
+.set-perm-cap small { color:var(--text-muted); font-size:var(--fs-2xs); line-height:1.35; }
+.set-perm-cell { display:flex; justify-content:center; }
+.set-perm-head .set-perm-cell { text-align:center; }
+.set-perm-sw { width:16px; height:16px; cursor:pointer; }
+.set-perm-sw:disabled { cursor:not-allowed; opacity:.5; }
+.set-perm-cell.changed .set-perm-sw { outline:2px solid var(--accent); outline-offset:2px; border-radius:3px; }
+
+/* ---- Impostazioni: righe collassabili dei servizi esterni (src/app-settings-acc.js) ---- */
+html { --ch-mail:#58a6ff; --ch-telegram:#2aabee; --ch-webhook:#f5a623; --ch-sso:#a371f7; }
+html[data-theme="light"] { --ch-mail:#0969da; --ch-telegram:#0a7fb8; --ch-webhook:#9a6700; --ch-sso:#8250df; }
+.set-card.set-acc { padding:0; overflow:hidden; margin-bottom:10px; }
+.set-acc-hd { display:flex; align-items:center; gap:12px; width:100%; padding:11px 14px; border:0; background:transparent; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.set-acc-hd:hover { background:var(--fill-ghost-hover, rgba(255,255,255,.04)); }
+.set-acc-hd:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.set-acc-ic { width:36px; height:36px; flex:none; display:flex; align-items:center; justify-content:center; border-radius:9px; font-size:var(--fs-xl); color:var(--ch); background:color-mix(in srgb, var(--ch) 16%, transparent); }
+.set-acc-ic.mail { --ch:var(--ch-mail); } .set-acc-ic.telegram { --ch:var(--ch-telegram); } .set-acc-ic.webhook { --ch:var(--ch-webhook); } .set-acc-ic.sso { --ch:var(--ch-sso); }
+.set-acc-tt { flex:1; min-width:0; display:flex; flex-direction:column; }
+.set-acc-title { font-size:var(--fs-title); font-weight:600; line-height:1.25; }
+.set-acc-sum { font-size:var(--fs-2xs); color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+.set-acc-chev { color:var(--text-muted); font-size:var(--fs-xs); transition:transform .15s; }
+.set-acc.open > .set-acc-hd .set-acc-chev { transform:rotate(90deg); }
+.set-acc > .set-acc-body { display:none; padding:12px 14px 14px; border-top:1px solid var(--hairline); }
+.set-acc.open > .set-acc-body { display:block; }

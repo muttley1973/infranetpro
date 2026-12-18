@@ -37,6 +37,7 @@ whether a finding is a vulnerability or a deployment choice:
 - **The server binds to `127.0.0.1`.** Publishing it on a network is the operator's decision, and
   is meant to happen behind a TLS reverse proxy (`INFRANET_TRUST_PROXY=1`). A `HOST` outside the
   loopback prints a warning at startup.
+- **Sign-in layers are optional and additive.** A second factor (TOTP) and company sign-in (OpenID Connect) are turned on by an administrator; local user-and-password sign-in always stays, so the OpenID provider and the permissions table are admin-chosen configuration, not an exposure of their own. Where the provider decides the role, a role mapping with no match means no access.
 - **Live egress is admin-chosen.** SNMP polls and DHCP drivers reach only a host an admin entered.
   The two places where the multi-site map leaves your network are both the **server's**, never
   the browser's (`connect-src 'self'` and `img-src 'self'` stay, pinned by a test): "Find from the
