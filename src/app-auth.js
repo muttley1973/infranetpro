@@ -14,6 +14,7 @@ import { closeFloorMenu, closeRackMenu } from './app-search-zoom-rack.js';   // 
 import { switchLang } from './app.js';   // ASSE B: menu utente via data-act (ex win.switchLang)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
 import { TECHNICIAN_OFF_ACTS } from '../lib/viewer-lock.js';
+import { loadPerm } from './app-settings-perm.js';   // la tabella dei permessi vive in «Utenti e accessi»
 
 // Stato condiviso: letto BARE da file ancora-legacy (app-core.js apiFetch,
 // app.js _auditActor, export.js) → deve vivere su window, non module-local.
@@ -171,7 +172,7 @@ export function openUserManager(){
 // Tab del modale "Utenti e accessi": Utenti ↔ Token API. I token si caricano
 // pigramente alla prima apertura del tab (una volta per apertura del modale).
 export function umSwitchTab(name){
-    const tabs = ['users', 'tokens'];   // l'Assistente AI è passato a «Impostazioni» (src/app-settings.js)
+    const tabs = ['users', 'tokens', 'perm'];   // l'Assistente AI è passato a «Impostazioni» (src/app-settings.js)
     if(!tabs.includes(name)) name = 'users';
     for(const tn of tabs){
         const tab = document.getElementById('um-tab-' + tn);
@@ -180,6 +181,7 @@ export function umSwitchTab(name){
         if(pane) pane.classList.toggle('active', tn === name);
     }
     if(name === 'tokens' && !_tokensLoaded){ _tokensLoaded = true; tkLoadTokens(); }
+    if(name === 'perm') loadPerm();   // la tabella dei permessi (src/app-settings-perm.js): si rilegge a ogni apertura
 }
 
 function closeUserManager(){

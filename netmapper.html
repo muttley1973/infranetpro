@@ -743,6 +743,9 @@
       <button class="um-tab" id="um-tab-tokens" data-act="um-switch-tab" data-tab="tokens">
         <i class="fas fa-key"></i> <span data-i18n="um.tabTokens">Token API</span>
       </button>
+      <button class="um-tab" id="um-tab-perm" data-act="um-switch-tab" data-tab="perm">
+        <i class="fas fa-user-lock"></i> <span data-i18n="set.tabPerm">Permessi</span>
+      </button>
     </div>
     <div class="tool-modal-body">
       <!-- ===== Pane UTENTI ===== -->
@@ -770,6 +773,10 @@
         <div id="um-user-list"><i class="fas fa-spinner fa-spin" style="color:var(--text-muted)"></i> Caricamento…</div>
       </div>
       <!-- ===== Pane TOKEN API ===== -->
+      <div class="um-pane" id="um-pane-perm">
+        <p class="set-intro" data-i18n="set.permIntro">Per ogni azione protetta, quali ruoli la possono fare. L'amministratore le ha sempre tutte. Quello che non è acceso è vietato.</p>
+        <div id="set-perm-card"></div>
+      </div>
       <div class="um-pane" id="um-pane-tokens">
         <!-- Form nuovo token -->
         <div class="um-form">
@@ -820,9 +827,6 @@
       </button>
       <button class="um-tab" id="set-tab-ai" data-act="settings-tab" data-tab="ai">
         <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
-      </button>
-      <button class="um-tab" id="set-tab-perm" data-act="settings-tab" data-tab="perm">
-        <i class="fas fa-user-lock"></i> <span data-i18n="set.tabPerm">Permessi</span>
       </button>
       <button class="um-tab" id="set-tab-log" data-act="settings-tab" data-tab="log">
         <i class="fas fa-clipboard-list"></i> <span data-i18n="set.tabLog">Prova e registro</span>
@@ -950,10 +954,6 @@
         </div>
       </div>
       <!-- ===== Pane PERMESSI ===== -->
-      <div class="um-pane" id="set-pane-perm">
-        <p class="set-intro" data-i18n="set.permIntro">Per ogni azione protetta, quali ruoli la possono fare. L'amministratore le ha sempre tutte. Quello che non è acceso è vietato.</p>
-        <div id="set-perm-card"></div>
-      </div>
       <!-- ===== Pane PROVA E REGISTRO ===== -->
       <div class="um-pane" id="set-pane-log">
         <p class="set-intro" data-i18n="set.logIntro">Chi ha cambiato cosa in queste impostazioni, e l'esito delle prove. Mai il valore di una password.</p>

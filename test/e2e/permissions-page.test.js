@@ -1,5 +1,5 @@
 'use strict';
-// Impostazioni › Permessi nel browser vero: la tabella ha una riga per voce del registro, la colonna dell'amministratore è fissa,
+// Utenti e accessi › Permessi nel browser vero: la tabella ha una riga per voce del registro, la colonna dell'amministratore è fissa,
 // un interruttore acceso e salvato cambia davvero il cancello del server, «Ripristina» lo riporta com'era.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,8 +20,8 @@ test('Permessi: tabella, colonna admin fissa, salva, il cancello segue, ripristi
     await p.waitForFunction(() => window.currentProjectId > 0);
     const pid = await p.evaluate(() => window.currentProjectId);
     await p.locator('[data-act="user-menu-toggle"]').click();
-    await p.locator('[data-act="settings-open"]').click();
-    await p.locator('#set-tab-perm').click();
+    await p.locator('[data-act="user-manager-open"]').click();
+    await p.locator('#um-tab-perm').click();
     await p.locator('.set-perm-row:not(.set-perm-head)').first().waitFor();
     assert.equal(await p.locator('.set-perm-row:not(.set-perm-head)').count(), 4);
     const admins = p.locator('.set-perm-sw[data-role="admin"]');
