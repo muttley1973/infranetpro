@@ -1566,7 +1566,15 @@ async function walkSession(session, opts = {}) {
   await _runWalks(session, [OID.sysName], result, 'SNMP', 1);
   const hasSysName = Object.keys(result).some(oid => oid.startsWith(OID.sysName + '.'));
   if (!hasSysName) {
-    throw new Error('Host irraggiungibile o SNMP non risponde (sysName non risponde)');
+    // SNMPv3: se la scoperta del motore (senza credenziali) ha avuto risposta, l'apparato C'E' e rifiuta le credenziali — la probe lo sa gia'
+    // (`needsCredentials`), la lettura no: con la passphrase sbagliata diceva «host irraggiungibile» (smoke 18/12: Net-SNMP, utente o password
+    // sbagliati) e chi sbaglia una passphrase vedeva un apparato spento. Ora lo dice.
+    if (_v3RemoteEngineDiscovered(session)) {
+      throw new Error('SNMPv3: l\'apparato risponde ma rifiuta le credenziali (utente, livello di sicurezza, protocolli o passphrase)');
+    }
+    // v1/v2c: una community sbagliata e un host spento sono identici dal filo (l'agente tace in tutti e due i casi). Non si finge di saperlo: si
+    // dicono tutte e due le possibilita'.
+    throw new Error('Host irraggiungibile o SNMP non risponde (sysName non risponde): se l\'apparato e\' acceso, controlla la community o le credenziali');
   }
   // Un'ondata. Se l'agente resta sordo dopo un gruppo tutto in timeout (v. `_isSeqAgent`) si aspetta che torni; se torna, la sessione e' in
   // serie, il budget riparte (quello speso finora era a vuoto) e cio' che l'ondata ha perso si rilegge una walk alla volta.
