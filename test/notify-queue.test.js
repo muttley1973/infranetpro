@@ -144,3 +144,109 @@ test('regole: si leggono con lo stato della coda, si salvano a pezzi e il regist
   const spento = await queue.tick({ now: at(20, 0, 22), send: async () => { throw new Error('non doveva partire'); } });
   assert.equal(spento.did, 'idle', 'con il tipo di evento spento non parte niente');
 });
+
+// ── Telegram e webhook: salvataggio, prova, e la coda su più canali ──────────────────────────────────────────
+const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+const HOOK = 'https://hooks.example.com/services/T000/B000/chiave-segreta-abc';
+
+function fakeHttp(status = 200) {
+  const seen = [];
+  const s = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { seen.push({ url: req.url, body: b }); res.statusCode = s.status; res.end('{}'); }); });
+  s.status = status;
+  return new Promise((r) => s.listen(0, '127.0.0.1', () => r({ s, seen, port: s.address().port, close: () => new Promise((x) => { s.close(x); s.closeAllConnections && s.closeAllConnections(); }) })));
+}
+
+test('Telegram: salvataggio con token mascherato, valori non validi rifiutati, nessun segreto in giro', async () => {
+  const bad = await j('PUT', '/api/settings/notifications/telegram', { botToken: 'non-un-token' });
+  assert.deepEqual([bad.status, bad.body.error], [400, 'token']);
+  assert.equal((await j('PUT', '/api/settings/notifications/telegram', { chatId: 'a b c' })).body.error, 'chat');
+  const ok = await j('PUT', '/api/settings/notifications/telegram', { enabled: true, botToken: TOKEN, chatId: '-100123' });
+  assert.equal(ok.status, 200);
+  assert.deepEqual(ok.body.settings, { enabled: true, chatId: '-100123', botTokenSet: true });
+  assert.ok(!JSON.stringify((await j('GET', '/api/settings')).body).includes(TOKEN), 'il token non torna in nessuna lettura');
+  assert.equal(JSON.parse(fs.readFileSync(process.env.INFRANET_SETTINGS_FILE, 'utf8')).notifications.telegram.botToken, TOKEN, 'sta solo nel file del server');
+  await j('PUT', '/api/settings/notifications/telegram', { chatId: '-100999' });
+  assert.equal(JSON.parse(fs.readFileSync(process.env.INFRANET_SETTINGS_FILE, 'utf8')).notifications.telegram.botToken, TOKEN, 'non mandato = invariato');
+  const l = JSON.stringify((await j('GET', '/api/settings/log')).body);
+  assert.ok(!l.includes(TOKEN) && !l.includes('123456789'), 'nemmeno il registro');
+  assert.match(l, /botToken:replaced/);
+});
+
+test('webhook: l\'URL è un segreto, alla pagina esce solo il nome del server', async () => {
+  assert.equal((await j('PUT', '/api/settings/notifications/webhook', { url: 'http://example.com/x' })).body.error, 'url');
+  assert.equal((await j('PUT', '/api/settings/notifications/webhook', { url: 'https://u:p@example.com/x' })).body.error, 'url');
+  const ok = await j('PUT', '/api/settings/notifications/webhook', { enabled: true, url: HOOK, format: 'slack' });
+  assert.deepEqual(ok.body.settings, { enabled: true, format: 'slack', verifyTls: true, urlSet: true, urlHost: 'hooks.example.com' });
+  const tutto = JSON.stringify((await j('GET', '/api/settings')).body) + JSON.stringify((await j('GET', '/api/settings/log')).body);
+  assert.ok(!tutto.includes('chiave-segreta-abc') && !tutto.includes('/services/'), 'né l\'URL né la sua chiave');
+  const fmt = await j('PUT', '/api/settings/notifications/webhook', { format: 'inventato' });
+  assert.equal(fmt.body.settings.format, 'slack', 'un formato sconosciuto non cambia quello di prima');
+  const rem = await j('PUT', '/api/settings/notifications/webhook', { url: '' });
+  assert.deepEqual([rem.body.settings.urlSet, rem.body.settings.urlHost], [false, '']);
+  await j('PUT', '/api/settings/notifications/webhook', { enabled: false });
+});
+
+test('«Prova» di Telegram e del webhook: con i campi del modulo, il segreto salvato se il campo è vuoto, e il codice se fallisce', async () => {
+  const tg = await fakeHttp(200), wh = await fakeHttp(200);
+  process.env.INFRANET_TELEGRAM_API_BASE = 'http://127.0.0.1:' + tg.port;
+  try {
+    const before = fs.readFileSync(process.env.INFRANET_SETTINGS_FILE, 'utf8');
+    const r = await j('POST', '/api/settings/notifications/telegram/test', { lang: 'en', config: { chatId: '-100777' } });   // il token salvato, la chat del modulo
+    assert.deepEqual(r.body, { ok: true });
+    assert.equal(tg.seen[0].url, '/bot' + TOKEN + '/sendMessage');
+    assert.equal(JSON.parse(tg.seen[0].body).chat_id, '-100777');
+    assert.match(JSON.parse(tg.seen[0].body).text, /test message/);
+    tg.s.status = 401;
+    const bad = await j('POST', '/api/settings/notifications/telegram/test', {});
+    assert.deepEqual(bad.body, { ok: false, code: 'auth', status: 401 }, 'il codice e lo stato HTTP di Telegram: mai il token');
+    const w = await j('POST', '/api/settings/notifications/webhook/test', { config: { url: 'http://127.0.0.1:' + wh.port + '/hook', format: 'discord' } });
+    assert.deepEqual(w.body, { ok: true });
+    assert.ok(JSON.parse(wh.seen[0].body).content.includes('messaggio di prova'));
+    wh.s.status = 503;
+    const w2 = await j('POST', '/api/settings/notifications/webhook/test', { config: { url: 'http://127.0.0.1:' + wh.port + '/hook' } });
+    assert.deepEqual(w2.body, { ok: false, code: 'http', status: 503 });
+    assert.equal(fs.readFileSync(process.env.INFRANET_SETTINGS_FILE, 'utf8'), before, 'le prove non salvano');
+    const l = JSON.stringify((await j('GET', '/api/settings/log')).body);
+    assert.ok(!l.includes(TOKEN) && !l.includes('/hook'));
+    assert.match(l, /notifications\.telegram\.test/);
+  } finally { delete process.env.INFRANET_TELEGRAM_API_BASE; await tg.close(); await wh.close(); }
+});
+
+test('coda su più canali: parte se ALMENO UNO riesce, e un canale rotto non nasconde l\'altro nel registro', async () => {
+  // si parte da una situazione pulita: posta + Telegram accesi, regole di default
+  store.setRules({ mode: 'immediate', maxPerDay: 50, quiet: { enabled: false }, events: { 'verify.changes': true } }, 'test');
+  store.setMail({ enabled: true }, 'test');
+  await j('PUT', '/api/settings/notifications/telegram', { enabled: true, botToken: TOKEN, chatId: '-100123' });
+  const day = 25;
+  queue.enqueueEvent(EV({ at: at(9, 0, day) }), at(9, 0, day));
+  const aspettano = stato().queue.length;   // (c'è anche un avviso rimasto dalla prova della rotta)
+  const prima = log().length;
+  const visti = [];
+  const r = await queue.tick({
+    now: at(9, 5, day),
+    senders: {
+      mail: async () => { throw new MailError('auth'); },
+      telegram: async (cfg, digest) => { visti.push({ cfg, digest }); return { ok: true }; },
+    },
+  });
+  assert.deepEqual([r.did, r.n], ['sent', aspettano], 'Telegram ha preso gli avvisi');
+  assert.equal(visti.length, 1);
+  assert.deepEqual([visti[0].cfg.botToken, visti[0].cfg.chatId], [TOKEN, '-100123']);
+  assert.equal(stato().queue.length, 0);
+  const righe = log().slice(0, log().length - prima);
+  const rotto = righe.find((e) => e.what === 'notifications.send' && e.ok === false);
+  assert.deepEqual([rotto.channel, rotto.code], ['mail', 'auth'], 'il guasto della posta c\'è, col nome del canale');
+  const buono = righe.find((e) => e.what === 'notifications.send' && e.ok === true);
+  assert.deepEqual(buono.channels, ['telegram']);
+
+  // tutti i canali rotti: l'avviso resta e si dice per ognuno
+  queue.enqueueEvent(EV({ at: at(10, 0, day) }), at(10, 0, day));
+  const giu = async () => { throw new Error('giù'); };
+  const f = await queue.tick({ now: at(10, 5, day), senders: { mail: async () => { throw new MailError('connect'); }, telegram: giu } });
+  assert.equal(f.did, 'failed');
+  assert.equal(stato().queue.length, 1);
+  const tg = log().find((e) => e.channel === 'telegram' && e.ok === false);
+  assert.equal(tg.code, 'protocol', 'un errore sconosciuto è «protocol», mai il suo testo');
+  await j('PUT', '/api/settings/notifications/telegram', { enabled: false });
+  store.setMail({ enabled: false }, 'test');
+});

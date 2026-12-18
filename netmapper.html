@@ -835,7 +835,7 @@
     <div class="tool-modal-body">
       <!-- ===== Pane NOTIFICHE ===== -->
       <div class="um-pane active" id="set-pane-notif">
-        <p class="set-intro" data-i18n="set.notifIntro">Le notifiche ti dicono quando un giro, una verifica o un salvataggio automatico non va. Ogni canale ha il suo stato e la sua prova. Oggi c'è la posta; Telegram e webhook arrivano dopo.</p>
+        <p class="set-intro" data-i18n="set.notifIntro">Le notifiche ti dicono quando un giro, una verifica o un salvataggio automatico non va. Ogni canale ha il suo stato e la sua prova. Ci sono la posta, Telegram e un webhook generico (Slack, Discord, Teams o JSON).</p>
         <div class="set-card" id="set-rules">
           <div class="set-card-head">
             <span class="set-card-title"><i class="fas fa-list-check"></i> <span data-i18n="set.rulesTitle">Quando avvisare</span></span>
@@ -898,6 +898,8 @@
           </div>
           <div class="um-msg" id="set-mail-msg" role="status"></div>
         </div>
+        <div id="set-chan-telegram"></div>
+        <div id="set-chan-webhook"></div>
       </div>
       <!-- ===== Pane ACCESSO (SSO) ===== -->
       <div class="um-pane" id="set-pane-sso">

@@ -32,6 +32,7 @@ ENV INFRANET_PROJECTS_DIR=/data/projects \
     INFRANET_API_TOKENS_FILE=/data/api-tokens.json \
     INFRANET_AI_CONFIG_FILE=/data/ai-config.json \
     INFRANET_DCIM_CONFIG_FILE=/data/dcim-config.json \
+    INFRANET_SETTINGS_FILE=/data/settings.json \
     INFRANET_SESSION_SECRET_FILE=/data/.session-secret \
     HOST=0.0.0.0 \
     PORT=8421

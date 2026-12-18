@@ -107,6 +107,164 @@ async function _json(url, opts) {
     return { status: r.status, body };
 }
 
+// ── Telegram e webhook: due schede con la stessa forma, disegnate da una definizione ─────────────────────────────────
+// Il segreto (il token del bot · l'URL del webhook) non torna mai dal server: la scheda dice «già impostato» con Sostituisci / Togli.
+const CHANNELS = {
+    telegram: {
+        icon: 'fa-paper-plane', title: 'set.tgTitle', enable: 'set.tgEnable', hint: 'set.tgHint',
+        fields: [{ k: 'chatId', type: 'text', label: 'set.tgChat', ph: '-1001234567890  /  @canale' }],
+        secret: { k: 'botToken', label: 'set.tgToken', ph: '123456789:AAH…', setText: 'set.pwSet' },
+        complete: (s) => !!(s.botTokenSet && s.chatId),
+    },
+    webhook: {
+        icon: 'fa-plug', title: 'set.whTitle', enable: 'set.whEnable', hint: 'set.whHint',
+        fields: [
+            { k: 'format', type: 'select', label: 'set.whFormat', options: [['json', 'set.fmtJson'], ['slack', 'set.fmtSlack'], ['discord', 'set.fmtDiscord'], ['teams', 'set.fmtTeams']] },
+            { k: 'verifyTls', type: 'checkbox', label: 'set.whVerify' },
+        ],
+        secret: { k: 'url', label: 'set.whUrl', ph: 'https://…', setText: 'set.urlSet' },
+        complete: (s) => !!s.urlSet,
+    },
+};
+const _ch = { telegram: { saved: null, pw: 'keep', dirty: false }, webhook: { saved: null, pw: 'keep', dirty: false } };
+const _cid = (ch, k) => 'set-' + ch + '-' + k;
+const _el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function _btn(cls, icon, key, act, ch) {
+    const b = _el('button', cls); b.type = 'button'; b.dataset.act = act; b.dataset.chan = ch;
+    const i = _el('i', 'fas ' + icon); b.appendChild(i); b.appendChild(document.createTextNode(' ')); b.appendChild(_el('span', '', t(key)));
+    return b;
+}
+
+function _buildChannel(ch) {
+    const def = CHANNELS[ch];
+    const box = $('set-chan-' + ch);
+    if (!box) return;
+    box.textContent = '';
+    const card = _el('div', 'set-card');
+    const head = _el('div', 'set-card-head');
+    const title = _el('span', 'set-card-title'); title.appendChild(_el('i', 'fas ' + def.icon)); title.appendChild(document.createTextNode(' ')); title.appendChild(_el('span', '', t(def.title)));
+    const chip = _el('span', 'set-chip off'); chip.id = _cid(ch, 'chip');
+    head.appendChild(title); head.appendChild(chip); card.appendChild(head);
+    const tog = _el('label', 'ai-cfg-toggle'); const en = document.createElement('input'); en.type = 'checkbox'; en.id = _cid(ch, 'enabled'); en.dataset.change = 'settings-chan-dirty'; en.dataset.chan = ch;
+    tog.appendChild(en); tog.appendChild(_el('span', '', t(def.enable))); card.appendChild(tog);
+    const grid = _el('div', 'set-grid');
+    for (const f of def.fields) {
+        if (f.type === 'checkbox') {
+            const l = _el('label', 'ai-cfg-check set-f-wide'); const c = document.createElement('input'); c.type = 'checkbox'; c.id = _cid(ch, f.k); c.dataset.change = 'settings-chan-dirty'; c.dataset.chan = ch;
+            l.appendChild(c); l.appendChild(_el('span', '', t(f.label))); grid.appendChild(l); continue;
+        }
+        const l = _el('label', 'set-f'); l.appendChild(_el('span', '', t(f.label)));
+        let c;
+        if (f.type === 'select') { c = document.createElement('select'); for (const [v, k] of f.options) { const o = document.createElement('option'); o.value = v; o.textContent = t(k); c.appendChild(o); } c.dataset.change = 'settings-chan-dirty'; }
+        else { c = document.createElement('input'); c.type = 'text'; c.placeholder = f.ph || ''; c.autocomplete = 'off'; c.dataset.input = 'settings-chan-dirty'; }
+        c.className = 'ai-cfg-input'; c.id = _cid(ch, f.k); c.dataset.chan = ch;
+        l.appendChild(c); grid.appendChild(l);
+    }
+    const sec = _el('div', 'set-f set-f-wide'); sec.appendChild(_el('span', '', t(def.secret.label)));
+    const setRow = _el('div', 'set-pw-set'); setRow.id = _cid(ch, 'secret-set'); setRow.style.display = 'none';
+    const ok = _el('span', 'set-pw-ok'); ok.appendChild(_el('i', 'fas fa-lock')); ok.appendChild(document.createTextNode(' ')); ok.appendChild(_el('span', '')); setRow.appendChild(ok);
+    setRow.appendChild(_btn('um-btn ghost', 'fa-rotate', 'set.pwReplace', 'settings-chan-replace', ch));
+    setRow.appendChild(_btn('um-btn ghost', 'fa-eraser', 'set.pwClear', 'settings-chan-clear', ch));
+    sec.appendChild(setRow);
+    const inp = document.createElement('input'); inp.type = 'password'; inp.id = _cid(ch, 'secret'); inp.className = 'ai-cfg-input'; inp.placeholder = def.secret.ph || ''; inp.autocomplete = 'new-password'; inp.dataset.input = 'settings-chan-dirty'; inp.dataset.chan = ch;
+    sec.appendChild(inp); grid.appendChild(sec); card.appendChild(grid);
+    const hint = _el('div', 'ai-cfg-hint'); hint.appendChild(_el('i', 'fas fa-lock')); hint.appendChild(document.createTextNode(' ')); hint.appendChild(_el('span', '', t(def.hint))); card.appendChild(hint);
+    const row = _el('div', 'um-row'); row.style.marginTop = '10px';
+    row.appendChild(_btn('um-btn primary', 'fa-floppy-disk', 'set.save', 'settings-chan-save', ch));
+    row.appendChild(_btn('um-btn ghost', 'fa-paper-plane', 'set.test', 'settings-chan-test', ch));
+    card.appendChild(row);
+    const msg = _el('div', 'um-msg'); msg.id = _cid(ch, 'msg'); msg.setAttribute('role', 'status'); card.appendChild(msg);
+    box.appendChild(card);
+}
+
+function _cmsg(ch, text, cls) { const m = $(_cid(ch, 'msg')); if (m) { m.textContent = text || ''; m.className = 'um-msg' + (cls ? ' ' + cls : ''); } }
+
+function _chanChip(ch) {
+    const c = $(_cid(ch, 'chip')), st = _ch[ch];
+    if (!c || !st.saved) return;
+    let key = 'set.chipOff', cls = 'off';
+    if (st.dirty) { key = 'set.chipDirty'; cls = 'warn'; }
+    else if (st.saved.enabled) { const ready = CHANNELS[ch].complete(st.saved); key = ready ? 'set.chipReady' : 'set.chipIncomplete'; cls = ready ? 'ok' : 'warn'; }
+    c.textContent = t(key); c.className = 'set-chip ' + cls;
+}
+
+function _chanSecretRow(ch) {
+    const st = _ch[ch], def = CHANNELS[ch];
+    const has = !!(st.saved && (ch === 'telegram' ? st.saved.botTokenSet : st.saved.urlSet));
+    const showInput = !has || st.pw === 'replace';
+    const row = $(_cid(ch, 'secret-set')), inp = $(_cid(ch, 'secret'));
+    if (!row || !inp) return;
+    row.style.display = has && !showInput ? 'flex' : 'none';
+    inp.style.display = showInput ? '' : 'none';
+    if (!showInput) inp.value = '';
+    const label = row.querySelector('.set-pw-ok span');
+    if (label) label.textContent = st.pw === 'clear' ? t('set.pwClearing') : (t(def.secret.setText) + (ch === 'webhook' && st.saved.urlHost ? ' — ' + st.saved.urlHost : ''));
+}
+
+function _fillChannel(ch, saved) {
+    const st = _ch[ch], def = CHANNELS[ch];
+    st.saved = saved; st.pw = 'keep'; st.dirty = false;
+    $(_cid(ch, 'enabled')).checked = !!saved.enabled;
+    for (const f of def.fields) { const e = $(_cid(ch, f.k)); if (!e) continue; if (f.type === 'checkbox') e.checked = saved[f.k] !== false; else e.value = saved[f.k] || ''; }
+    $(_cid(ch, 'secret')).value = '';
+    _chanSecretRow(ch); _chanChip(ch);
+}
+
+function _chanFields(ch) {
+    const out = { enabled: chk(_cid(ch, 'enabled')) };
+    for (const f of CHANNELS[ch].fields) out[f.k] = f.type === 'checkbox' ? chk(_cid(ch, f.k)) : val(_cid(ch, f.k)).trim();
+    return out;
+}
+
+// Il segreto da mandare: scritto → quello; «Togli» → vuoto (lo cancella); altrimenti NON si manda (il server tiene il suo).
+function _chanSecret(ch) {
+    const st = _ch[ch], k = CHANNELS[ch].secret.k;
+    const has = !!(st.saved && (ch === 'telegram' ? st.saved.botTokenSet : st.saved.urlSet));
+    if (st.pw === 'clear') return { [k]: '' };
+    if (st.pw === 'replace' || !has) { const v = val(_cid(ch, 'secret')).trim(); return v ? { [k]: v } : {}; }
+    return {};
+}
+
+async function saveChannel(ch) {
+    if (_busy) return;
+    _busy = true; _cmsg(ch, '');
+    try {
+        const { status, body } = await _json('/api/settings/notifications/' + ch, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign(_chanFields(ch), _chanSecret(ch))) });
+        if (status === 200 && body && body.ok) { _fillChannel(ch, body.settings); _cmsg(ch, t('set.saved'), 'ok'); return; }
+        const e = body && body.error;
+        _cmsg(ch, e === 'token' ? t('set.errToken') : e === 'chat' ? t('set.errChat') : e === 'url' ? t('set.errUrl') : t('set.saveErr'), 'err');
+    } catch (_) { _cmsg(ch, t('set.saveErr'), 'err'); }
+    finally { _busy = false; }
+}
+
+async function testChannel(ch) {
+    if (_busy) return;
+    _busy = true; _cmsg(ch, t('set.testing'));
+    try {
+        const config = Object.assign(_chanFields(ch), _chanSecret(ch));
+        if (config[CHANNELS[ch].secret.k] === '') delete config[CHANNELS[ch].secret.k];   // «Togli» + Prova: si prova col salvato, la rimozione è al salvataggio
+        const { body } = await _json('/api/settings/notifications/' + ch + '/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: getLang && getLang() === 'en' ? 'en' : 'it', config }) });
+        if (body && body.ok) _cmsg(ch, t('set.testOk1'), 'ok');
+        else if (body && body.error === 'busy') _cmsg(ch, t('set.testBusy'), 'err');
+        else _cmsg(ch, _errText(ch, body), 'err');
+    } catch (_) { _cmsg(ch, t('set.err.protocol'), 'err'); }
+    finally { _busy = false; }
+}
+
+// Il perché in parole. Per Telegram «auth» è il token; per la posta sarebbero utente e password.
+function _errText(ch, body) {
+    const code = (body && body.code) || 'protocol';
+    if (ch === 'telegram' && code === 'auth') return t('set.err.tgAuth');
+    if (code === 'http') return t('set.err.http', { status: (body && body.status) || '?' });
+    return t('set.err.' + code);
+}
+
+function _chanDirty(el) {
+    const ch = el && el.dataset && el.dataset.chan;
+    if (!ch || !_ch[ch]) return;
+    _ch[ch].dirty = true; _cmsg(ch, ''); _chanChip(ch);
+}
+
 // ── Le regole: quando avvisare ───────────────────────────────────────────────
 function _rmsg(text, cls) {
     const m = $('set-rules-msg');
@@ -168,6 +326,7 @@ async function loadMail() {
     if (status !== 200 || !body || !body.settings) { _msg(t('set.loadErr'), 'err'); return; }
     _fill(body.settings.notifications.mail);
     if (body.settings.notifications.rules) _fillRules(body.settings.notifications.rules, body.state);
+    for (const ch of Object.keys(CHANNELS)) { _buildChannel(ch); if (body.settings.notifications[ch]) _fillChannel(ch, body.settings.notifications[ch]); }
 }
 
 async function saveMail() {
@@ -214,7 +373,14 @@ function _when(iso) {
 
 function _what(e) {
     if (e.what === 'notifications.mail.test') return e.ok ? t('set.log.testOk') : t('set.log.testFail', { code: t('set.err.' + (e.code || 'protocol')) });
-    if (e.what === 'notifications.send') return e.ok ? t('set.log.sendOk', { n: e.n || 0 }) : t('set.log.sendFail', { code: t('set.err.' + (e.code || 'protocol')) });
+    if (e.what === 'notifications.send') return e.ok ? t('set.log.sendOk', { n: e.n || 0 }) + ((e.channels || []).length ? ' · ' + e.channels.map((c) => t('set.ch.' + c)).join(', ') : '') : t('set.log.sendFail', { code: t('set.err.' + (e.code || 'protocol')) }) + (e.channel ? ' · ' + t('set.ch.' + e.channel) : '');
+    const m = /^notifications\.(telegram|webhook)\.(test|save)$/.exec(e.what || '');
+    if (m && m[2] === 'test') return (e.ok ? t('set.log.chTestOk') : t('set.log.chTestFail', { code: t('set.err.' + (e.code || 'protocol')) })) + ' · ' + t('set.ch.' + m[1]);
+    if (m && m[2] === 'save') {
+        const bits = (e.fields || []).map((f) => t('set.field.' + f));
+        for (const s of (e.secrets || [])) bits.push(t(/removed$/.test(s) ? 'set.log.secretRemoved' : 'set.log.secretReplaced'));
+        return t('set.log.chSave') + ' · ' + t('set.ch.' + m[1]) + (bits.length ? ': ' + bits.join(', ') : '');
+    }
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
@@ -284,6 +450,10 @@ registerClickActions({
     'settings-mail-save': () => { saveMail(); },
     'settings-mail-test': () => { testMail(); },
     'settings-rules-save': () => { saveRules(); },
+    'settings-chan-save': (el) => { saveChannel(el.dataset.chan); },
+    'settings-chan-test': (el) => { testChannel(el.dataset.chan); },
+    'settings-chan-replace': (el) => { const ch = el.dataset.chan; _ch[ch].pw = 'replace'; _chanSecretRow(ch); const i = $(_cid(ch, 'secret')); if (i) i.focus(); _chanDirty(el); },
+    'settings-chan-clear': (el) => { const ch = el.dataset.chan; _ch[ch].pw = 'clear'; _chanSecretRow(ch); _chanDirty(el); },
     'settings-pw-replace': () => { _pw = 'replace'; _renderPw(); const i = $('set-mail-password'); if (i) i.focus(); _markDirty(); },
     'settings-pw-clear': () => { _pw = 'clear'; _renderPw(); _markDirty(); },
 });
@@ -292,5 +462,5 @@ function _rulesMarkDirty() {
     _rulesShape();
 }
 
-registerInputActions({ 'settings-mail-dirty': () => _markDirty(), 'settings-rules-dirty': () => _rulesMarkDirty() });
-registerChangeActions({ 'settings-mail-dirty': () => _markDirty(), 'settings-rules-dirty': () => _rulesMarkDirty() });
+registerInputActions({ 'settings-mail-dirty': () => _markDirty(), 'settings-rules-dirty': () => _rulesMarkDirty(), 'settings-chan-dirty': (el) => _chanDirty(el) });
+registerChangeActions({ 'settings-mail-dirty': () => _markDirty(), 'settings-rules-dirty': () => _rulesMarkDirty(), 'settings-chan-dirty': (el) => _chanDirty(el) });

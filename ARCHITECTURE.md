@@ -107,6 +107,17 @@ server/routes/projects.js  Project CRUD, and the two halves of an honest save: a
 server/routes/device-types.js  GET /api/device-types -> data/device-types.json: native templates
                        (ports + frontPanel) from CC0 data via tools/import-device-types.js. "Apply
                        model" feeds the DEFAULT rack renderer — no new drawing. See tools/README.md.
+server/settings-store.js  The «Settings» parameters (data/settings.json, 0600): mail, Telegram, webhook and the notification RULES. Secrets
+                       (mail password, bot token, webhook URL) are write-only: the public shape carries "set yes/no" (and a webhook's host),
+                       a save that omits a secret leaves it, '' removes it. Every save and test goes to data/settings-log.json (who,
+                       when, which FIELDS — never a value). A value that is not valid keeps the previous one.
+server/mailer.js       A minimal SMTP client (TLS / STARTTLS / none; AUTH PLAIN/LOGIN) and the message builder; errors are short CODES,
+                       the password never reaches a message; without encryption the password goes only to this computer.
+server/notifiers.js    Telegram (Bot API) and the generic webhook over https/http; no redirect followed; codes, never the token or the URL.
+server/notify-queue.js The notice QUEUE and its round (data/notify-state.json): plans delivery with lib/notify-rules.js, builds ONE message,
+                       sends on every enabled channel, removes the notices when at least one took them; failures are logged per channel.
+server/notify-scheduler.js  The once-a-minute tick (unref'd; started at listen).
+server/routes/settings.js, notify.js  /api/settings/* (admin only) and POST /api/notify/verify (the browser says a Verify finished).
 server/ai-config.js    AI assistant config: enabled/endpoint/model/key + scope/features
                        (data/ai-config.json git-ignored; key server-side only, env INFRANET_AI_KEY)
 server/ai/             AI assistant: context.js (sanitized facts, scope-aware, secret-filtered —
@@ -252,6 +263,9 @@ lib/                   Shared browser + test modules (the heart of the app)
   floor-fit.js      «See everything» on the floor plan: the view that frames a set of boxes, and when an
                     opening may apply it (only a factory view with something cut off). Pure; the page measures
                     the boxes (app-search-zoom-rack.js) and opening never marks the project dirty.
+  notify-rules.js   WHEN notices go out (pure): frequency, daily maximum, quiet hours (across midnight), the queue cap, the digest, and
+                    `verifyEvent` (new / more / cleared differences from two `lastVerify`; a blind or unchanged one says nothing).
+  notify-format.js  The BODY of a request per channel: Telegram text (4096 cap), generic JSON, Slack, Discord, Teams (pure).
   power-inlets.js   The Power card of a device that has no outlets of its own: its DECLARED inlets (`node.powerInlets`:
                     name, connector from NetBox's own vocabulary, watts) and WHO powers it. The connection is written on the
                     OUTLET (`pduOutletConnection`, `connectionOvr`) and read from the other side here — never stored twice.
@@ -846,6 +860,8 @@ src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state 
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
+src/app-settings.js   The Settings window: tabs, the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
+                    the log. src/app-notify.js: the browser tells the server a Verify finished (counts only).
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
 src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come

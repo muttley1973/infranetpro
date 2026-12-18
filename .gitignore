@@ -107,6 +107,7 @@ data/ai-config.json*
 data/dcim-config.json*
 data/settings.json*
 data/settings-log.json*
+data/notify-state.json*
 
 # -------------------------------------------------------
 # Catalogo device-types — snapshot canonico generato (non versionare)

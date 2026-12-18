@@ -4,6 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const net = require('node:net');
+const http = require('node:http');
 
 const RUN = process.env.RUN_E2E === '1';
 const SKIP = RUN ? false : 'e2e: lancia con RUN_E2E=1';
@@ -35,8 +36,18 @@ function fakeSmtp() {
   return new Promise((res) => srv.listen(0, '127.0.0.1', () => res({ srv, seen, port: srv.address().port })));
 }
 
+// Un server HTTP finto: fa da API di Telegram e da webhook; ricorda cosa gli è arrivato.
+function fakeHttp() {
+  const seen = [];
+  const srv = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { seen.push({ url: req.url, body: b }); res.statusCode = srv.status; res.end('{}'); }); });
+  srv.status = 200;
+  return new Promise((r) => srv.listen(0, '127.0.0.1', () => r({ srv, seen, port: srv.address().port })));
+}
+
 test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e registro', { skip: SKIP }, async () => {
   const smtp = await fakeSmtp();
+  const web = await fakeHttp();
+  process.env.INFRANET_TELEGRAM_API_BASE = 'http://127.0.0.1:' + web.port;   // l'e2e parla con un finto Telegram, mai con quello vero
   const srv = await startServer();
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
   try {
@@ -124,15 +135,61 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     assert.equal(await p.inputValue('#set-rule-max'), '3');
     assert.equal(await p.locator('#set-rule-quiet').isChecked(), true);
 
+    // Telegram: stessa forma della posta, il token non torna
+    const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+    await p.waitForSelector('#set-telegram-chatId');
+    assert.equal(await p.locator('#set-telegram-chip').innerText(), 'Spento');
+    await p.check('#set-telegram-enabled');
+    await p.fill('#set-telegram-chatId', '-100123');
+    await p.fill('#set-telegram-secret', 'non-un-token');
+    await p.click('[data-act="settings-chan-save"][data-chan="telegram"]');
+    await p.waitForSelector('#set-telegram-msg.err');
+    assert.match(await p.locator('#set-telegram-msg').innerText(), /non sembra un token/);
+    await p.fill('#set-telegram-secret', TOKEN);
+    await p.click('[data-act="settings-chan-save"][data-chan="telegram"]');
+    await p.waitForSelector('#set-telegram-msg.ok');
+    assert.equal(await p.locator('#set-telegram-chip').innerText(), 'Pronto');
+    assert.equal(await p.locator('#set-telegram-secret-set').isVisible(), true, '«già impostata»');
+    assert.equal(await p.locator('#set-telegram-secret').isVisible(), false);
+    assert.ok(!(await p.evaluate(() => document.getElementById('settings-modal').outerHTML + JSON.stringify([...document.querySelectorAll('#settings-modal input')].map((e) => e.value)))).includes(TOKEN), 'il token non è nella pagina');
+    await p.click('[data-act="settings-chan-test"][data-chan="telegram"]');
+    await p.waitForSelector('#set-telegram-msg.ok');
+    assert.equal(web.seen[web.seen.length - 1].url, '/bot' + TOKEN + '/sendMessage', 'la prova ha usato il token salvato');
+    web.srv.status = 401;
+    await p.click('[data-act="settings-chan-test"][data-chan="telegram"]');
+    await p.waitForSelector('#set-telegram-msg.err');
+    assert.match(await p.locator('#set-telegram-msg').innerText(), /Telegram non accetta il token/);
+    web.srv.status = 200;
+
+    // webhook: l'indirizzo è il segreto, si vede solo il nome del server
+    const hook = 'http://127.0.0.1:' + web.port + '/hook/chiave-segreta';
+    await p.check('#set-webhook-enabled');
+    await p.selectOption('#set-webhook-format', 'discord');
+    await p.fill('#set-webhook-secret', hook);
+    await p.click('[data-act="settings-chan-save"][data-chan="webhook"]');
+    await p.waitForSelector('#set-webhook-msg.ok');
+    assert.match(await p.locator('#set-webhook-secret-set').innerText(), new RegExp('127\\.0\\.0\\.1:' + web.port));
+    assert.ok(!(await p.locator('#settings-modal').innerText()).includes('chiave-segreta'), 'la chiave dell\'indirizzo non è nella pagina');
+    await p.click('[data-act="settings-chan-test"][data-chan="webhook"]');
+    await p.waitForSelector('#set-webhook-msg.ok');
+    assert.ok(JSON.parse(web.seen[web.seen.length - 1].body).content.includes('messaggio di prova'), 'formato Discord');
+    web.srv.status = 500;
+    await p.click('[data-act="settings-chan-test"][data-chan="webhook"]');
+    await p.waitForSelector('#set-webhook-msg.err');
+    assert.match(await p.locator('#set-webhook-msg').innerText(), /risposto con un errore \(500\)/);
+
     // registro
     await p.click('[data-act="settings-tab"][data-tab="log"]');
     await p.waitForSelector('.set-log-row');
     const log = await p.locator('#set-log-list').innerText();
     assert.match(log, /Posta salvata/);
     assert.match(log, /Regole salvate: frequenza/);
+    assert.match(log, /Canale salvato · Telegram/);
+    assert.match(log, /Prova fallita — Telegram non accetta il token\. · webhook|Prova fallita .* · Telegram/);
+    assert.ok(!log.includes(TOKEN) && !log.includes('chiave-segreta'));
     assert.match(log, /Prova della posta riuscita/);
     assert.match(log, /Prova della posta fallita/);
     assert.ok(!log.includes(SEGRETO));
     assert.deepEqual(errs, []);
-  } finally { await browser.close(); await srv.close(); smtp.srv.close(); }
+  } finally { delete process.env.INFRANET_TELEGRAM_API_BASE; await browser.close(); await srv.close(); smtp.srv.close(); web.srv.close(); }
 });

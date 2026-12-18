@@ -6,6 +6,8 @@
 //    • PUT  /api/settings/notifications/mail       → salva la posta (un campo non mandato non cambia; la password solo se mandata)
 //    • PUT  /api/settings/notifications/rules      → le regole: quali avvisi, ogni quanto, quanti al giorno, orari silenziosi
 //    • POST /api/settings/notifications/mail/test  → «Prova»: manda UN messaggio di prova con i campi del modulo, SENZA salvare
+//    • PUT  /api/settings/notifications/telegram | webhook, e POST …/telegram|webhook/test → lo stesso per gli altri due canali (il token e l'URL
+//      sono segreti: stessa regola della password — non tornano mai, non mandati = invariati, '' = tolti)
 //    • GET  /api/settings/log                      → il registro: chi ha cambiato cosa e quando (mai i valori dei segreti)
 //
 //  Montata DOPO auth.register: tutte le route sono dietro la sessione, e qui anche dietro `requireAdmin`.
@@ -16,6 +18,7 @@ const auth = require('../../auth');
 const store = require('../settings-store');
 const mailer = require('../mailer');
 const queue = require('../notify-queue');
+const notifiers = require('../notifiers');
 
 const router = express.Router();
 router.use('/api/settings', auth.requireAdmin);
@@ -68,6 +71,44 @@ router.post('/api/settings/notifications/mail/test', express.json({ limit: '20kb
     res.json({ ok: false, code });
   } finally {
     _testing = false;
+  }
+});
+
+// ── Telegram e webhook ───────────────────────────────────────────────────────
+const _CHANNELS = { telegram: (b, who) => store.setTelegram(b, who), webhook: (b, who) => store.setWebhook(b, who) };
+
+router.put('/api/settings/notifications/:channel(telegram|webhook)', express.json({ limit: '20kb' }), (req, res) => {
+  const out = _CHANNELS[req.params.channel](req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  res.json({ ok: true, settings: out.settings });
+});
+
+const _testingCh = new Set();
+
+router.post('/api/settings/notifications/:channel(telegram|webhook)/test', express.json({ limit: '20kb' }), async (req, res) => {
+  const ch = req.params.channel;
+  if (_testingCh.has(ch)) return res.status(429).json({ ok: false, error: 'busy' });
+  const body = (req.body && typeof req.body === 'object') ? req.body : {};
+  const en = body.lang === 'en';
+  const cfg = store.getChannelForSend(ch, body.config);
+  const digest = {
+    subject: en ? 'InfraNet Pro — test message' : 'InfraNet Pro — messaggio di prova',
+    text: en ? 'If you can read this, InfraNet Pro can reach this channel with these settings.\n\nIt is a test: nothing was saved.\n'
+             : 'Se leggi questo messaggio, InfraNet Pro raggiunge questo canale con queste impostazioni.\n\nÈ una prova: non è stato salvato niente.\n',
+  };
+  _testingCh.add(ch);
+  try {
+    if (ch === 'telegram') await notifiers.sendTelegram(cfg, digest);
+    else await notifiers.sendWebhook(cfg, digest, []);
+    store.logEvent({ by: _who(req), what: 'notifications.' + ch + '.test', ok: true });
+    res.json({ ok: true });
+  } catch (e) {
+    const code = (e && e.code && notifiers.CODES.includes(e.code)) ? e.code : 'protocol';
+    store.logEvent({ by: _who(req), what: 'notifications.' + ch + '.test', ok: false, code });
+    // il codice (e lo stato HTTP del webhook, che non è un segreto); mai l'indirizzo né il token
+    res.json(Object.assign({ ok: false, code }, e && e.status ? { status: e.status } : {}));
+  } finally {
+    _testingCh.delete(ch);
   }
 });
 

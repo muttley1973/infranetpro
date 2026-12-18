@@ -17,6 +17,8 @@ const path = require('path');
 const { atomicWriteFile, readJsonWithBak } = require('./projects-store');
 const { parseRecipients, isEmail } = require('./mailer');
 const { normalizeRules, isHHMM, isMaxPerDay, MODES } = require('../lib/notify-rules.js');
+const { isTelegramToken, isTelegramChat, parseWebhookUrl } = require('./notifiers');
+const { FORMATS } = require('../lib/notify-format.js');
 
 const FILE = process.env.INFRANET_SETTINGS_FILE || path.join(__dirname, '..', 'data', 'settings.json');
 const LOG_FILE = process.env.INFRANET_SETTINGS_LOG_FILE || (process.env.INFRANET_SETTINGS_FILE
@@ -48,9 +50,32 @@ function _normalizeMail(raw) {
   };
 }
 
+// Telegram: il token del bot è un SEGRETO (sta nell'URL dell'API), il chat id no. Un valore non valido su disco si butta.
+function _normalizeTelegram(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  return {
+    enabled: r.enabled === true,
+    botToken: isTelegramToken(r.botToken) ? r.botToken.trim() : '',
+    chatId: isTelegramChat(r.chatId) ? r.chatId.trim() : '',
+  };
+}
+
+// Webhook: l'URL è un SEGRETO (quello di Slack, Teams, Discord contiene la chiave): alla pagina esce solo il nome del server.
+function _normalizeWebhook(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  const u = parseWebhookUrl(r.url);
+  return {
+    enabled: r.enabled === true,
+    url: u ? u.href : '',
+    format: FORMATS.includes(r.format) ? r.format : 'json',
+    verifyTls: r.verifyTls === false ? false : true,
+  };
+}
+
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
-  return { notifications: { mail: _normalizeMail(raw.notifications && raw.notifications.mail), rules: normalizeRules(raw.notifications && raw.notifications.rules) } };
+  const n = raw.notifications || {};
+  return { notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) } };
 }
 
 function _write(state) {
@@ -68,9 +93,73 @@ function _maskMail(m) {
   return out;
 }
 
+function _maskTelegram(t) { return { enabled: t.enabled, chatId: t.chatId, botTokenSet: !!t.botToken }; }
+function _maskWebhook(w) {
+  let host = '';
+  try { host = w.url ? new URL(w.url).host : ''; } catch (_) { /* url già validato */ }
+  return { enabled: w.enabled, format: w.format, verifyTls: w.verifyTls, urlSet: !!w.url, urlHost: host };
+}
+
 function getSettings() {
-  const s = _read();
-  return { notifications: { mail: _maskMail(s.notifications.mail), rules: s.notifications.rules } };
+  const s = _read().notifications;
+  return { notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules } };
+}
+
+/** Un canale COMPLETO (con i segreti) per chi lo usa lato server; `override` = campi del modulo non ancora salvati (un segreto vuoto = quello salvato). */
+function getChannelForSend(name, override) {
+  const cur = _read().notifications[name];
+  if (!cur) return null;
+  if (!override || typeof override !== 'object') return cur;
+  const merged = Object.assign({}, cur);
+  for (const k of Object.keys(cur)) {
+    if (override[k] === undefined) continue;
+    if ((name === 'telegram' && k === 'botToken') || (name === 'webhook' && k === 'url')) { if (typeof override[k] === 'string' && override[k] !== '') merged[k] = override[k]; continue; }
+    merged[k] = override[k];
+  }
+  return name === 'telegram' ? _normalizeTelegram(merged) : _normalizeWebhook(merged);
+}
+
+/** Salva Telegram. Il token: non mandato = invariato; '' = tolto; una stringa = sostituito (se non ha la forma di un token: errore 'token'). */
+function setTelegram(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  if (typeof p.botToken === 'string' && p.botToken !== '' && !isTelegramToken(p.botToken)) return { error: 'token' };
+  if (typeof p.chatId === 'string' && p.chatId.trim() !== '' && !isTelegramChat(p.chatId)) return { error: 'chat' };
+  const state = _read();
+  const cur = state.notifications.telegram;
+  const next = Object.assign({}, cur);
+  const fields = [], secrets = [];
+  if (typeof p.enabled === 'boolean') next.enabled = p.enabled;
+  if (typeof p.chatId === 'string') next.chatId = p.chatId.trim();
+  if (typeof p.botToken === 'string' && p.botToken !== cur.botToken) { next.botToken = p.botToken.trim(); secrets.push(p.botToken === '' ? 'botToken:removed' : 'botToken:replaced'); }
+  const norm = _normalizeTelegram(next);
+  for (const k of ['enabled', 'chatId']) if (norm[k] !== cur[k]) fields.push(k);
+  state.notifications.telegram = norm;
+  _write(state);
+  if (fields.length || secrets.length) logEvent({ by: actor, what: 'notifications.telegram.save', fields, secrets });
+  return { settings: _maskTelegram(norm) };
+}
+
+/** Salva il webhook. L'URL: non mandato = invariato; '' = tolto; una stringa = sostituito (se non è un URL valido: errore 'url'). */
+function setWebhook(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  if (typeof p.url === 'string' && p.url !== '' && !parseWebhookUrl(p.url)) return { error: 'url' };
+  const state = _read();
+  const cur = state.notifications.webhook;
+  const next = Object.assign({}, cur);
+  const fields = [], secrets = [];
+  if (typeof p.enabled === 'boolean') next.enabled = p.enabled;
+  if (FORMATS.includes(p.format)) next.format = p.format;
+  if (typeof p.verifyTls === 'boolean') next.verifyTls = p.verifyTls;
+  if (typeof p.url === 'string') {
+    const nu = p.url === '' ? '' : parseWebhookUrl(p.url).href;
+    if (nu !== cur.url) { next.url = nu; secrets.push(nu === '' ? 'url:removed' : 'url:replaced'); }
+  }
+  const norm = _normalizeWebhook(next);
+  for (const k of ['enabled', 'format', 'verifyTls']) if (norm[k] !== cur[k]) fields.push(k);
+  state.notifications.webhook = norm;
+  _write(state);
+  if (fields.length || secrets.length) logEvent({ by: actor, what: 'notifications.webhook.save', fields, secrets });
+  return { settings: _maskWebhook(norm) };
 }
 
 /** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
@@ -108,6 +197,8 @@ function logEvent(entry) {
   if (typeof e.ok === 'boolean') rec.ok = e.ok;
   if (e.code) rec.code = _str(e.code, 40);
   if (Number.isInteger(e.n) && e.n >= 0) rec.n = e.n;
+  if (typeof e.channel === 'string') rec.channel = _str(e.channel, 20);
+  if (Array.isArray(e.channels)) rec.channels = e.channels.filter((c) => typeof c === 'string').map((c) => _str(c, 20)).slice(0, 5);
   const list = _log();
   list.push(rec);
   const dir = path.dirname(LOG_FILE);
@@ -177,4 +268,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getSettings, getRules, setRules, getMailForSend, setMail, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { getSettings, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

@@ -21,6 +21,9 @@ data/ai-config.json
 data/ai-config.json*
 data/dcim-config.json
 data/dcim-config.json*
+data/settings.json
+data/settings*.json*
+data/notify-state.json*
 
 # Catalogo canonico (33 MB, rigenerabile via `npm run update-device-types`):
 # non serve a runtime (solo un statSync per lo stato) e gonfierebbe l'immagine.

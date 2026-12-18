@@ -31,7 +31,7 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>92 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>93 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
@@ -124,7 +124,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 92 pages in Italian, 95 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 93 pages in Italian, 95 in English.</sub>
 </p>
 
 <p align="center">
@@ -210,6 +210,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
 - Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups. Outlets are dragged: move one with its cable, drop a new one from the library (17 connector types), remove it with Del.
+- **A Settings window** (user menu, administrators only): **notifications** by mail (SMTP), **Telegram** or a **generic webhook** (JSON, Slack/Mattermost, Discord, Teams), with a **Test** button per channel and rules for when to notify (right away, hourly, daily; a daily maximum; quiet hours). When a Verify finds something new, one message goes out with everything waiting; nothing is lost if it is outside the hours. Passwords, tokens and webhook addresses stay on the server and never come back to the browser or into a log. The AI assistant's configuration lives here too.
 - **Power cables are objects.** Click the cable from a PDU or UPS outlet to a device's inlet and its card opens: type (C13–C14…), length, colour and note, written by you and never guessed, and **Restore** to put the recorded connection back. The connection stays written on the outlet; the cable record only adds data and stable ids. The cables are a chapter of the PDF dossier, a CSV, part of the JSON export and the REST API, and **labels** (one per cable, two lines, CSV or PDF on Avery / Dymo / a generic grid, with a copies field).
 - A declared life-cycle status (planned, in service, out of service…) that changes how silence is read: a planned device that stays quiet is expected, not a fault.
 - **VMs under their host** — hypervisor, home lab, storage array or NAS: a VM list plus a VM card (identity, network, resources, handover), several vNICs, optional SNMP polling kept apart from what you declared. The Verify run records beside the state you declared whether the network sees the VM (an answer is proof, silence is not), and a yellow icon says when the two disagree; an optional switch lets the run set the state, never over one you set by hand. A VM can declare its life cycle (planned, staged, failed, decommissioning), and the Verify run does not accuse one of vanishing from the network. Drag a discovered tile onto its host to absorb it; a machine is documented once.
@@ -291,7 +292,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~92-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~93-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -371,6 +372,7 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 | `/data/api-tokens.json` | REST API tokens (SHA-256 hashes) |
 | `/data/ai-config.json` | AI assistant configuration, including the BYO key |
 | `/data/dcim-config.json` | DCIM/IPAM instance and token |
+| `/data/settings.json` | notification channels (mail password, Telegram token, webhook address) and rules; next to it the settings log and the notice queue |
 | `/data/.session-secret` | session signing secret, when `SESSION_SECRET` is not supplied |
 
 ---
@@ -390,6 +392,7 @@ Everything is an **environment variable** — no config file.
 | `INFRANET_API_TOKENS_FILE` | `./api-tokens.json` | REST API tokens |
 | `INFRANET_AI_CONFIG_FILE` | `./data/ai-config.json` | AI configuration (holds the BYO key) |
 | `INFRANET_DCIM_CONFIG_FILE` | `./data/dcim-config.json` | DCIM/IPAM configuration (holds the token) |
+| `INFRANET_SETTINGS_FILE` | `./data/settings.json` | Settings: notification channels and rules (holds the mail password, the Telegram token, the webhook address); its log and queue sit beside it |
 | `INFRANET_SESSION_SECRET_FILE` | `./.session-secret` | Where the auto-generated secret is kept; point it at a persistent path when the code directory is read-only |
 | `INFRANET_AI_KEY` / `INFRANET_AI_ENDPOINT` | *(unset)* | AI key from the environment (off disk); the endpoint, when set, wins over the saved one so the key cannot be redirected |
 | `INFRANET_DCIM_URL` / `INFRANET_DCIM_TOKEN` | *(unset)* | DCIM instance and token from the environment |
@@ -572,7 +575,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **881** of them.
+- `npm run check` parses every JS source of the product — **884** of them.
 - `npm test` runs the full regression suite (currently **6,699 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
