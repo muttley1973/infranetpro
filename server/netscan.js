@@ -440,7 +440,7 @@ function _readLocalInterfaceMap() {
 // Era l'inventario del banco di prova (3 Zyxel, 4 Cisco, Synology, Reolink...)
 // e precedeva il registro IEEE nella catena di fusione: `row.vendor` e' il primo
 // anello letto da engine/fusion-scorer.js, quindi vinceva su tutto — anche quando
-// sbagliava (18:60:24 vi risultava «Hewlett Packard», lo IEEE lo assegna a Canon).
+// sbagliava (un prefisso sbagliato nella tabella vinceva su tutto il resto; il registro IEEE dice 18:60:24 = Hewlett Packard).
 // L'ADR e' esplicito: «registri aggiornabili, non tabelle a mano». Il vendor ora
 // lo risolve l'OuiEngine in server/routes/discovery.js (`npm run update-oui`),
 // e i prefissi che al registro mancano davvero vivono nel plugin del loro vendor.

@@ -35,8 +35,9 @@ const DISC_CLASS_HINTS_PREF_KEY = 'infranet.discovery.classHints.v1';
 // e registro messi insieme. Qui a valle non decide nessuna classificazione: è un
 // ripiego di visualizzazione, e la cache lo scavalca appena il server ha parlato.
 //
-// ⚠️ 18:60:24 diceva «Hewlett Packard»: lo IEEE lo assegna a CANON. Corretto —
-// una tabella di comodo può essere incompleta, non può essere falsa.
+// ⚠️ 18:60:24 è Hewlett Packard: il registro IEEE (data/oui-db.json) lo dice e lo conferma una macchina vera (la NIC Realtek onboard di un
+// HP Pavilion porta questo MAC). Per un po' qui e nel plugin Canon c'era scritto «Canon» sulla fiducia di un commento: il PC risultava Canon.
+// Una tabella di comodo può essere incompleta, non può essere falsa.
 const DISC_OUI_VENDOR = {
     'D4:1A:D1': 'Zyxel',
     '08:26:97': 'Zyxel',
@@ -47,7 +48,7 @@ const DISC_OUI_VENDOR = {
     '50:9D:DD': 'Cisco',
     '08:00:09': 'Hewlett Packard',
     'F4:39:09': 'Hewlett Packard',
-    '18:60:24': 'Canon',
+    '18:60:24': 'Hewlett Packard',
     '00:0C:C1': 'Eaton',
     '00:11:32': 'Synology',
     'EC:71:DB': 'Reolink',

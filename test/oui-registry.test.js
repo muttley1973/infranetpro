@@ -6,8 +6,8 @@
 // e il suo gemello client in src/app-discovery-classify.js — con gli stessi 35
 // prefissi, che erano l'inventario del banco di prova. Peggio: `row.vendor` è il
 // primo anello letto da engine/fusion-scorer.js, quindi quando la tabella
-// sbagliava vinceva su tutto il resto. E sbagliava: 18:60:24 vi risultava
-// «Hewlett Packard», mentre lo IEEE lo assegna a Canon.
+// sbagliava vinceva su tutto il resto. (Una correzione di questo audit, 18:60:24 «è Canon», era a sua volta sbagliata: il registro IEEE
+// dice Hewlett Packard e una macchina HP vera porta quel MAC — corretta il 18/12/2026.)
 //
 // Questi test tengono chiusa la porta in due modi: le tabelle non devono tornare
 // nel sorgente, e i prefissi che servivano davvero devono restare risolvibili dal
@@ -40,9 +40,10 @@ test('il registro risolve TUTTI i prefissi che la tabella a mano copriva', () =>
   assert.deepEqual(muti, [], 'prefissi non piu\' risolvibili: ' + muti.join(', '));
 });
 
-test('e li risolve MEGLIO: 18:60:24 e\' Canon, non Hewlett Packard', () => {
+test('e li risolve MEGLIO: 18:60:24 e\' Hewlett Packard (non Canon), come il PC HP che lo porta davvero', () => {
   // La riga che dimostra perche' una tabella a mano non e' solo ridondante.
-  assert.match(engine.getVendor('18:60:24:00:00:01'), /canon/i);
+  assert.match(engine.getVendor('18:60:24:00:00:01'), /hewlett/i);
+  assert.doesNotMatch(engine.getVendor('18:60:24:00:00:01'), /canon/i);
   assert.match(engine.getVendor('50:68:12:00:00:01'), /cisco/i);
   assert.match(engine.getVendor('00:11:32:00:00:01'), /synology/i);
 });
@@ -68,7 +69,7 @@ test('il SERVER non ha piu\' una tabella OUI cablata: il vendor lo decide il reg
 
 test('la tabella di primo soccorso del client non contraddice il registro', () => {
   // Puo' essere INCOMPLETA (e' un ripiego), non puo' essere FALSA: e' l'errore che
-  // l'audit aveva scovato — 18:60:24 dato a Hewlett Packard, mentre e' Canon.
+  // l'audit aveva scovato — un prefisso sbagliato nella tabella (18:60:24 e' Hewlett Packard).
   const src = fs.readFileSync(path.join(ROOT, 'src', 'app-discovery-classify.js'), 'utf8');
   const voci = [...src.matchAll(/'([0-9A-F]{2}:[0-9A-F]{2}:[0-9A-F]{2})':\s*'([^']+)'/g)];
   assert.ok(voci.length > 10, 'la tabella client c\'e\' (voci: ' + voci.length + ')');

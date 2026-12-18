@@ -368,8 +368,8 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
         // Il vendor esce dal REGISTRO (IEEE 57k + plugin per-vendor, aggiornabile
         // con `npm run update-oui`), non da una tabella scritta a mano nel codice
         // di scansione. Quella tabella non era solo ridondante: era anche
-        // SBAGLIATA — 18:60:24 vi risultava «Hewlett Packard» mentre lo IEEE lo
-        // assegna a Canon — e siccome `row.vendor` è il primo anello della catena
+        // SBAGLIATA in almeno un prefisso (un errore della tabella e' diventato il vendor
+        // di un PC) — e siccome `row.vendor` è il primo anello della catena
         // di fusione (engine/fusion-scorer.js), l'errore vinceva su tutto il resto.
         r.vendor = _ouiVendor(mac);
         // ARP autorevole (come nmap sulla LAN): un host on-segment con voce ARP locale
