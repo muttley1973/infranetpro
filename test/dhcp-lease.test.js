@@ -278,3 +278,34 @@ test('mergeLeaseSources: fra due datati per lo stesso MAC vince il più recente'
   assert.equal(merged.length, 1);
   assert.equal(merged[0].ip, '10.0.0.2', 'expiry più recente vince');
 });
+
+// ---------- Windows: l'output VERO di `Get-DhcpServerv4Lease | Export-Csv` (smoke 18/12/2026, Windows Server 2019) ----------
+// Export-Csv mette le virgolette a OGNI nome di colonna: prima il rilevamento del formato rispondeva `unknown` (0 lease) e la colonna
+// AddressState non si leggeva, quindi un lease «Declined» entrava come attivo.
+const WIN_EXPORT_CSV = `"IPAddress","ScopeId","AddressState","ClientId","ClientType","Description","DnsRegistration","DnsRR","HostName","LeaseExpiryTime","NapCapable","NapStatus","PolicyName","ProbationEnds","ServerIP","PSComputerName"
+"10.10.20.150","10.10.20.0","Active","00-50-79-66-68-48","Dhcp",,"Complete","PTR","VPC-XE18","12/26/2026 17:13:12","False","FullAccess",,,"10.10.20.50",
+"10.10.20.151","10.10.20.0","Declined","50-08-ae-00-49-01","Dhcp","pc","Complete","PTR","pc-01.lab.local","12/26/2026 18:00:00","False","FullAccess",,,"10.10.20.50",
+"10.10.20.152","10.10.20.0","Expired","50-08-ae-00-49-02","Dhcp",,"None","None","old-pc","12/01/2026 08:00:00","False","FullAccess",,,"10.10.20.50",
+"10.10.20.153","10.10.20.0","ActiveReservation","50-08-ae-00-49-03","Dhcp",,"None","None","printer","","False","FullAccess",,,"10.10.20.50",
+`;
+
+test('CSV di Windows con le virgolette: il formato si riconosce da solo', () => {
+  assert.equal(detectLeaseFormat(WIN_EXPORT_CSV), 'csv');
+  const res = parseDhcpLeases(WIN_EXPORT_CSV, 'auto');
+  assert.equal(res.format, 'csv');
+  assert.equal(res.count, 4);
+  assert.equal(byMac(res)['00:50:79:66:68:48'].hostname, 'VPC-XE18');
+});
+
+test('CSV di Windows: AddressState decide se il lease e\' vivo (Declined/Expired non sono attivi, ActiveReservation si)', () => {
+  const m = byMac(parseDhcpLeases(WIN_EXPORT_CSV, 'auto'));
+  assert.equal(m['00:50:79:66:68:48'].state, 'active');
+  assert.equal(m['50:08:AE:00:49:01'].state, 'declined');
+  assert.equal(m['50:08:AE:00:49:02'].state, 'expired');
+  assert.equal(m['50:08:AE:00:49:03'].state, 'active');
+});
+
+test('CSV generico senza colonna di stato: resta attivo (comportamento storico invariato)', () => {
+  const m = byMac(parseDhcpLeases(WIN_CSV, 'auto'));
+  assert.equal(m['AA:BB:CC:DD:EE:30'].state, 'active');
+});
