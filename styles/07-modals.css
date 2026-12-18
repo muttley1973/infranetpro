@@ -890,7 +890,11 @@
         .status-chip.s-ok   { background:#39d35322; color:var(--active-color); border-color:#39d35344; }
         .status-chip .chip-x { font-size:var(--fs-2xs); opacity:.7; }
         /* Popover "Automazioni rete" (auto-poll + rinnovo IP DHCP) */
-        .autom-pop { min-width:264px; padding:8px; }
+        /* ⚠️ TETTO D'ALTEZZA: il popover cresce con le voci (monitoraggio, giro sul server,
+           DHCP, VM, salvataggio) e senza tetto usciva dal fondo della pagina (body è
+           overflow:hidden → il resto non era raggiungibile). Il tetto lega l'altezza al
+           viewport; oltre, scorre DENTRO il popover. */
+        .autom-pop { min-width:264px; padding:8px; max-height:calc(100vh - 80px); overflow-y:auto; overscroll-behavior:contain; }
         .autom-sec { padding:8px 6px; }
         .autom-sec + .autom-sec { border-top:1px solid var(--panel-border); }
         .autom-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
