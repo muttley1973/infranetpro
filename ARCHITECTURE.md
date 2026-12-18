@@ -257,7 +257,18 @@ lib/                   Shared browser + test modules (the heart of the app)
                     OUTLET (`pduOutletConnection`, `connectionOvr`) and read from the other side here — never stored twice.
                     The one judgement (all connections on the same PDU) is derived; no thresholds, no UPS chain yet.
                     `powerCables()` decides which inlet each outlet connection reaches (the name written on the outlet
-                    wins, then the free inlets in order) so the rack REAR can draw it.
+                    wins, then the free inlets in order) so the rack REAR can draw it. Inlets keep a stable `id` (`pi_…`),
+                    outlets get `po_…` — assigned at the first write, never on load.
+  power-cable.js    The power cable as an OBJECT (`state.powerCables`, class `document` in project-schema): one record per cable
+                    with stable ends (`a`: outlet id, `b`: inlet id, both with a label to fall back on), `type`, `lengthM`,
+                    `color` (closed vocabulary), `note` — declared by the person, never inferred. The CONNECTION is not stored
+                    here: `cableList()` reads it from the outlet (live rows of `powerCables()`) and joins the records; a record
+                    whose outlet says something else is `moved` / `unplugged` / `gone`, and `restorePatch()` returns the
+                    `connectionOvr` to write back ON THE OUTLET (one undo step). A cable nobody recorded still has a card
+                    (id `pc:<holder>:<outlet>`); writing a field adopts it. Pure.
+  power-cable-report.js  One row per cable for every sheet — the PDF chapter, the CSV, the REST API and the labels read the
+                    SAME `buildPowerCableReport()` (totals add only declared lengths); `labelLines()` composes the two label
+                    lines («PDU-A · outlet 3» / «→ SRV-01 · inlet 1») from words the caller passes. Pure.
   power-connector.js  The drawing and the place of a power inlet seen from the back: one SVG per connector type, drawn in
                     MILLIMETRES (a C14 is 28 × 20 mm…) so that at the rack's own scale (1U = 44.45 mm) it comes out at its
                     real size, and the position as a fraction of the device's back (clamped; from the right by default).
@@ -835,6 +846,11 @@ src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state 
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
+src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
+                    type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
+src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come
+                    from lib/cable-labels.js (`buildPowerCableLabelRows`, `powerCableLabelCsv`); the PDF is drawn by the same
+                    server/label-sheet.js as the network labels (`POST /api/export-labels-pdf`).
 src/app-rear-pointer.js  The rear's gestures: left button drags an inlet, a console / USB port or a fan inside its device (the place is saved as
                        a fraction of the back), right button from an inlet to a PDU outlet runs the cable
                        (written on the outlet by `connectPowerInlet`; a taken outlet is not stolen; Esc cancels); a click on the
@@ -2400,7 +2416,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,669 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,699 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

@@ -154,3 +154,54 @@ test('robusto: model vuoto / helper assenti → []', () => {
   assert.equal(rows[0].label, '');
   assert.equal(rows[0].from, '? P1');
 });
+
+// ---- Etichette dei cavi di ALIMENTAZIONE ----------------------------------------------------------------------------
+const { buildPowerCableLabelRows, powerCableLabelCsv, MAX_COPIES } = require('../lib/cable-labels.js');
+const WORDS = { outlet: (n) => 'presa ' + n, inlet: (n) => 'ingresso ' + n };
+const RIGA = { id: 'cab_1', holderName: 'PDU-A', outletLabel: 'P3', outletNo: 3, deviceName: 'SRV-01', inletLabel: '', inletNo: 1,
+  cableType: 'C13-C14', lengthM: 1.5, color: 'red', note: 'dietro il montante', rack: 'Rack-Sala' };
+
+test('alimentazione: UNA etichetta per cavo, su due righe — «PDU-A · presa 3» e «-> SRV-01 · ingresso 1»', () => {
+  const [r, ...resto] = buildPowerCableLabelRows([RIGA], WORDS);
+  assert.equal(resto.length, 0);
+  assert.equal(r.label, 'PDU-A · presa 3');
+  assert.equal(r.from, '-> SRV-01 · ingresso 1', 'la freccia e\' «->»: il font del foglio non ha «→»');
+  assert.equal(r.color, '#dc2626');
+  assert.equal(r.cableType, 'C13-C14');
+  assert.equal(r.lengthM, 1.5);
+});
+
+test('alimentazione: le copie ripetono l\'etichetta, con un tetto e un minimo', () => {
+  assert.equal(buildPowerCableLabelRows([RIGA, RIGA], WORDS, { copies: 3 }).length, 6);
+  assert.equal(buildPowerCableLabelRows([RIGA], WORDS, { copies: 0 }).length, 1, 'zero copie non cancella l\'etichetta');
+  assert.equal(buildPowerCableLabelRows([RIGA], WORDS, { copies: 'x' }).length, 1);
+  assert.equal(buildPowerCableLabelRows([RIGA], WORDS, { copies: 5000 }).length, MAX_COPIES);
+});
+
+test('alimentazione: ciò che non è scritto resta vuoto (mai una lunghezza o un colore inventati)', () => {
+  const [r] = buildPowerCableLabelRows([{ id: 'x', holderName: 'PDU-A', outletNo: 1, deviceName: 'SRV-02', inletNo: 2, lengthM: null, color: '' }], WORDS);
+  assert.equal(r.lengthM, null);
+  assert.equal(r.color, '');
+  assert.equal(r.cableType, '');
+  assert.equal(r.label, 'PDU-A · presa 1');
+  assert.equal(r.from, '-> SRV-02 · ingresso 2');
+  assert.deepEqual(buildPowerCableLabelRows(null, WORDS), []);
+  assert.deepEqual(buildPowerCableLabelRows([null, undefined], WORDS), []);
+});
+
+test('alimentazione: il CSV ha sempre le due righe; il resto solo se scelto', () => {
+  const rows = buildPowerCableLabelRows([RIGA], WORDS, { copies: 2 });
+  const base = powerCableLabelCsv(rows, []);
+  assert.deepEqual(base[0], ['riga1', 'riga2']);
+  assert.equal(base.length, 3, 'intestazione + due copie');
+  assert.deepEqual(base[1], ['PDU-A · presa 3', '-> SRV-01 · ingresso 1']);
+  const tutto = powerCableLabelCsv(rows, ['tipo_cavo', 'lunghezza', 'colore', 'note'], { color: (k) => k === 'red' ? 'Rosso' : k });
+  assert.deepEqual(tutto[0], ['riga1', 'riga2', 'tipo_cavo', 'lunghezza_m', 'colore', 'note']);
+  assert.deepEqual(tutto[1], ['PDU-A · presa 3', '-> SRV-01 · ingresso 1', 'C13-C14', '1.5', 'Rosso', 'dietro il montante']);
+});
+
+test('alimentazione: non muta le righe del report', () => {
+  const copia = JSON.stringify(RIGA);
+  buildPowerCableLabelRows([RIGA], WORDS, { copies: 2 });
+  assert.equal(JSON.stringify(RIGA), copia);
+});

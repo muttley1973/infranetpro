@@ -45,7 +45,7 @@ test('la lista delle azioni consentite nel pannello e\' FISSATA: aggiungerne una
   // ⚠️ Prima di aggiungere una voce: leggere il suo gestore. Deve solo cambiare la selezione, aprire qualcosa o ridisegnare l'aspetto
   // del pannello — mai scrivere nello stato (`markDirty`, un campo del nodo, una richiesta al server). Poi si aggiorna questo elenco.
   assert.deepStrictEqual([...PANEL_READONLY_ACTS].sort(), [
-    'ifh-open-port', 'link-seg-pick', 'mgmt-open', 'net-goto', 'power-goto', 'prefix-expand', 'props-collapse-all', 'props-expand-all',
+    'ifh-open-port', 'link-seg-pick', 'mgmt-open', 'net-goto', 'power-cable-goto', 'power-cable-labels', 'power-goto', 'prefix-expand', 'props-collapse-all', 'props-expand-all',
     'props-reset-sections', 'pw-toggle', 'vlan-expand', 'vm-back', 'vm-mgmt-open', 'vm-open', 'wifi-assoc-open',
   ]);
   assert.ok(Object.isFrozen(PANEL_READONLY_ACTS), 'la lista e\' congelata: nessuno la allunga a runtime');
@@ -77,7 +77,7 @@ test('i comandi di scrittura dell\'ossatura (testata, rack, progetti, importazio
 const OSSATURA_NAVIGAZIONE = [
   'ai-clear', 'ai-send', 'assistant-open', 'automation-menu-toggle', 'change-password', 'chpwd-backdrop', 'chpwd-close', 'chpwd-submit',
   'csv-backdrop', 'csv-close', 'dcim-backdrop', 'dcim-close', 'dcim-tab', 'dhcp-backdrop', 'dhcp-close', 'disc-backdrop', 'disc-close',
-  'floor-fit', 'impexp-toggle', 'lang-switch', 'lib-strip', 'logout', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
+  'export-power-cables-csv', 'floor-fit', 'impexp-toggle', 'lang-switch', 'lib-strip', 'logout', 'power-cable-labels', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
   'overview-toggle', 'palette-expand', 'palette-filter-clear', 'palette-group', 'pwd-notice-dismiss', 'rack-face', 'rack-fit', 'rack-menu-toggle', 'rack-side',
   'rack-panel-toggle', 'report-audit', 'right-tab', 'search-clear', 'sidebar-toggle', 'spare-highlight-off', 'ssbind-back',
   'ssbind-backdrop', 'ssbind-close', 'tk-copy', 'toggle-topology', 'tol-backdrop', 'tol-close', 'topo-crawl-backdrop', 'topo-crawl-close',

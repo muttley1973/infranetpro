@@ -75,6 +75,16 @@ function buildOpenApi() {
           },
         },
       },
+      '/api/v1/projects/{id}/power-cables': {
+        get: {
+          tags: ['projects'], summary: 'Cavi di alimentazione (da una presa di PDU/UPS all\'ingresso di un apparato)', operationId: 'getProjectPowerCables', parameters: [PROJECT_ID],
+          description: 'Ogni cavo con i suoi due capi. Il collegamento è quello che dice la presa; tipo, lunghezza e colore sono dati scritti dalla persona (null se non scritti). La nota libera non esce. `status`: ok · moved (la presa dice altro del registrato) · unplugged · gone.',
+          responses: {
+            200: { description: 'OK', content: { 'application/json': { schema: { type: 'object', properties: { powerCables: { type: 'array', items: { $ref: '#/components/schemas/PowerCable' } } } } } } },
+            401: { $ref: '#/components/responses/Unauthorized' }, 404: { $ref: '#/components/responses/NotFound' },
+          },
+        },
+      },
       '/api/v1/projects/{id}/ansible-inventory': {
         get: {
           tags: ['ansible'], summary: 'Ansible dynamic inventory (formato --list)', operationId: 'getAnsibleInventory', parameters: [PROJECT_ID],
@@ -129,6 +139,25 @@ function buildOpenApi() {
             port: { type: 'string', nullable: true, description: 'Numero o sigla della porta nel documento' },
             portName: { type: 'string', nullable: true, description: 'Descrizione, alias o ifName della porta; per una radio il suo nome' },
             transceiver: { type: 'string', nullable: true, enum: ['empty', 'fiber', 'copper', 'dac'], description: 'Il modulo che la persona dichiara nell\'alloggiamento (SFP/QSFP/combo) di questo capo; null se non dichiarato. Mai dedotto dal cavo' },
+          },
+        },
+        PowerCableEnd: {
+          type: 'object',
+          properties: {
+            device: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' } } },
+            label: { type: 'string', nullable: true }, number: { type: 'integer' }, type: { type: 'string', nullable: true },
+          },
+        },
+        PowerCable: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            status: { type: 'string', enum: ['ok', 'moved', 'unplugged', 'gone'] },
+            outlet: { $ref: '#/components/schemas/PowerCableEnd' },
+            inlet: { $ref: '#/components/schemas/PowerCableEnd' },
+            cable: { type: 'object', properties: { type: { type: 'string', nullable: true }, lengthM: { type: 'number', nullable: true }, color: { type: 'string', nullable: true } } },
+            rack: { type: 'string', nullable: true },
+            recorded: { type: 'boolean', description: 'true se la persona ha scritto almeno un dato del cavo' },
           },
         },
         Link: {

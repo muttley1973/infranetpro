@@ -2,7 +2,7 @@
   "version": 1,
   "manual": "2.19.0",
   "pages": {
-    "it": 91,
+    "it": 92,
     "en": 95
   },
   "chapters": {
@@ -78,7 +78,7 @@
     },
     "rack": {
       "num": 6,
-      "stamp": "de8cc3ac1a",
+      "stamp": "f058e1a04c",
       "it": {
         "title": "Il rack",
         "desc": "Il fronte realistico dell'armadio 19″: unità, porte, capacità disponibile, gateway.",
@@ -218,7 +218,7 @@
     },
     "api": {
       "num": 16,
-      "stamp": "e0e5d39908",
+      "stamp": "e97b4ae406",
       "it": {
         "title": "API REST e automazione (Ansible)",
         "desc": "Far leggere la tua documentazione ad altri strumenti — in sola lettura, con un token.",
@@ -260,7 +260,7 @@
     },
     "export": {
       "num": 19,
-      "stamp": "af5b0281eb",
+      "stamp": "72f7adb739",
       "it": {
         "title": "Export, etichette e Dossier",
         "desc": "Far uscire la documentazione dall'app: planimetria SVG, etichette per i cavi, dossier di consegna.",
@@ -278,7 +278,7 @@
       "it": {
         "title": "Importazione DCIM/IPAM (NetBox)",
         "desc": "Costruire un nuovo progetto InfraNet a partire da un NetBox già esistente, in sola lettura e senza sorprese.",
-        "page": 78
+        "page": 79
       },
       "en": {
         "title": "DCIM / IPAM import (NetBox)",
@@ -292,7 +292,7 @@
       "it": {
         "title": "Catalogo hardware, PDU e porte combo",
         "desc": "Dare a ogni apparato le sue porte reali — comprese le prese di corrente della PDU — senza inventarle.",
-        "page": 84
+        "page": 85
       },
       "en": {
         "title": "Hardware catalog, PDU and combo ports",
@@ -306,7 +306,7 @@
       "it": {
         "title": "Sedi e collegamenti (multisito)",
         "desc": "Il piano sopra il progetto: le sedi dell'azienda, le loro linee WAN e i collegamenti che le tengono insieme.",
-        "page": 87
+        "page": 88
       },
       "en": {
         "title": "Sites and links (multi-site)",
@@ -320,7 +320,7 @@
       "it": {
         "title": "Bilingue IT / EN",
         "desc": "Interfaccia in italiano o inglese, con i termini di rete che restano sempre in chiaro.",
-        "page": 91
+        "page": 92
       },
       "en": {
         "title": "Bilingual IT / EN",

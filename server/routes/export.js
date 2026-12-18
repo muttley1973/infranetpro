@@ -5,9 +5,10 @@
 const express = require('express');
 const auth = require('../../auth');
 const { buildPduReport } = require('../../lib/pdu-report.js');
+const { buildPowerCableReport } = require('../../lib/power-cable-report.js');
 const { buildInterSiteWanReport } = require('../../lib/inter-site-report.js');
 const { readOrganization } = require('../organization-store');
-const { _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addAssetRegisterPages, _addRecoveryPages, _addWanPages, _addOverviewPages, _rt } = require('../pdf-report');
+const { _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addPowerCablePages, _addAssetRegisterPages, _addRecoveryPages, _addWanPages, _addOverviewPages, _rt } = require('../pdf-report');
 const { addLabelPages } = require('../label-sheet');
 const { loadProject } = require('../projects-store');
 const { projectToDevices, applyPortMacFallback, applyDeviceNotes, applyDeviceTenant, isStructuralCabling } = require('../../lib/api-shape');
@@ -35,7 +36,7 @@ router.post('/api/export-pdf', auth.requireAdmin, express.json({ limit: EXPORT_B
   };
 
   const hasPlanSvg = typeof svg === 'string' && svg.length > 0;
-  const wantsReportPages = !!(opts.includeInventory || opts.includeAsBuilt || opts.includeRacks || opts.includePorts || opts.includeVlans || opts.includeTopology || opts.includeCover || opts.includeChangelog || opts.includeSpare || opts.includeAssets || opts.includeRecovery || opts.includePdu);
+  const wantsReportPages = !!(opts.includeInventory || opts.includeAsBuilt || opts.includeRacks || opts.includePorts || opts.includeVlans || opts.includeTopology || opts.includeCover || opts.includeChangelog || opts.includeSpare || opts.includeAssets || opts.includeRecovery || opts.includePdu || opts.includePowerCables);
 
   // ⚠️ Il capitolo WAN si compone TUTTO nel server (l'organizzazione sta in
   // data/organization.json, non nel progetto): è una sezione vera, ma non chiede
@@ -290,6 +291,12 @@ router.post('/api/export-pdf', auth.requireAdmin, express.json({ limit: EXPORT_B
     // sparito e chiedersi se sia un errore dell'export.
     if (opts.includePdu && reportData && Array.isArray(reportData.pdus)) {
       _addPduPages(doc, buildPduReport({ pdus: reportData.pdus }), hName, hDate, _lang);
+    }
+    // Cavi di alimentazione: il client manda la fetta `powerState` (nodi in whitelist + registro dei cavi). Opt-in lato
+    // server (un client vecchio non la manda e non la chiede); chiesto e senza dati = pagina con lo stato vuoto.
+    if (opts.includePowerCables && reportData) {
+      const ps = reportData.powerState && typeof reportData.powerState === 'object' ? reportData.powerState : {};
+      _addPowerCablePages(doc, buildPowerCableReport({ nodes: Array.isArray(ps.nodes) ? ps.nodes : [], racks: Array.isArray(ps.racks) ? ps.racks : [], powerCables: ps.powerCables }), hName, hDate, _lang);
     }
 
     // ── Scadenza della risposta ────────────────────────────────────────────────

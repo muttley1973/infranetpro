@@ -90,6 +90,12 @@
             <button class="header-menu-item" onclick="openLabelExportOptions();closeImpExpMenu()">
                 <i class="fas fa-tags"></i> <span data-i18n="impexp.labels">Esporta etichette…</span>
             </button>
+            <button class="header-menu-item" data-act="power-cable-labels">
+                <i class="fas fa-tags"></i> <span data-i18n="impexp.powerLabels">Etichette cavi di alimentazione…</span>
+            </button>
+            <button class="header-menu-item" data-act="export-power-cables-csv">
+                <i class="fas fa-plug"></i> <span data-i18n="impexp.powerCablesCsv">Cavi di alimentazione (CSV)</span>
+            </button>
             <!-- ASSE B-safe: nessun onclick inline (gonfierebbe il cricchetto handler-inline);
                  il click e' agganciato in export.js via addEventListener su #btn-export-drawio. -->
             <button class="header-menu-item" id="btn-export-drawio">
@@ -1230,6 +1236,7 @@
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-topology" checked> <span data-i18n="pdf.topology">Topologia LLDP/CDP</span></label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-vms" checked> <span data-i18n="pdf.vms">Macchine virtuali (per host)</span></label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-pdu" checked> <span data-i18n="pdf.pdu">Alimentazione: PDU e prese</span></label>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-power-cables" checked> <span data-i18n="pdf.powerCables">Alimentazione: cavi</span></label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-spare" checked> <span data-i18n="pdf.spare">Porte libere (capacità per rack)</span></label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-assets" checked> <span data-i18n="pdf.assets">Registro asset (inventario dispositivi + note)</span></label>
         <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="pdfopt-recovery" checked> <span data-i18n="pdf.recovery">Ripristinabilità (backup · identità · posizione)</span></label>

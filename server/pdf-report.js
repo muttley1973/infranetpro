@@ -63,6 +63,16 @@ const _RL = {
     'sub.pdu': 'unità di distribuzione documentate',
     'sub.pduOutlets': 'prese documentate',
     'empty.pdu': 'Nessuna PDU documentata nel progetto.',
+    // ── Alimentazione / Cavi ────────────────────────────────────────────
+    'title.powerCables': 'Alimentazione — Cavi', 'sub.powerCables': 'cavi di alimentazione',
+    'empty.powerCables': 'Nessun cavo di alimentazione documentato nel progetto.',
+    'pcab.col.from': 'Da (fornisce)', 'pcab.col.outlet': 'Presa', 'pcab.col.to': 'A (alimentato)', 'pcab.col.inlet': 'Ingresso',
+    'pcab.col.cable': 'Cavo', 'pcab.col.len': 'm', 'pcab.col.color': 'Colore', 'pcab.col.state': 'Stato',
+    'pcab.outlet': 'presa', 'pcab.inlet': 'ingresso', 'pcab.declared': 'con dati scritti', 'pcab.totalLen': 'm dichiarati',
+    'pcab.outOfPlace': 'da verificare',
+    'pcab.status.ok': 'Collegato', 'pcab.status.moved': 'Spostato', 'pcab.status.unplugged': 'Staccato', 'pcab.status.gone': 'Apparato assente',
+    'pcab.color.black': 'Nero', 'pcab.color.gray': 'Grigio', 'pcab.color.white': 'Bianco', 'pcab.color.red': 'Rosso', 'pcab.color.blue': 'Blu',
+    'pcab.color.yellow': 'Giallo', 'pcab.color.green': 'Verde', 'pcab.color.orange': 'Arancio', 'pcab.color.violet': 'Viola', 'pcab.color.other': 'Altro',
     'col.phase': 'Fasi', 'col.outlets': 'Prese', 'col.active': 'Attive',
     'col.fault': 'Guasti', 'col.mgmt': 'Gestione', 'col.powered': 'con carico',
     'pdu.type.basic': 'Base', 'pdu.type.metered': 'Metered', 'pdu.type.switched': 'Switched',
@@ -198,6 +208,16 @@ const _RL = {
     'sub.pdu': 'documented power distribution units',
     'sub.pduOutlets': 'documented outlets',
     'empty.pdu': 'No PDU documented in this project.',
+    // ── Power / Cables ──────────────────────────────────────────────────
+    'title.powerCables': 'Power — Cables', 'sub.powerCables': 'power cables',
+    'empty.powerCables': 'No power cable documented in this project.',
+    'pcab.col.from': 'From (supplies)', 'pcab.col.outlet': 'Outlet', 'pcab.col.to': 'To (powered)', 'pcab.col.inlet': 'Inlet',
+    'pcab.col.cable': 'Cable', 'pcab.col.len': 'm', 'pcab.col.color': 'Colour', 'pcab.col.state': 'State',
+    'pcab.outlet': 'outlet', 'pcab.inlet': 'inlet', 'pcab.declared': 'with written data', 'pcab.totalLen': 'm declared',
+    'pcab.outOfPlace': 'to check',
+    'pcab.status.ok': 'Connected', 'pcab.status.moved': 'Moved', 'pcab.status.unplugged': 'Unplugged', 'pcab.status.gone': 'Device missing',
+    'pcab.color.black': 'Black', 'pcab.color.gray': 'Gray', 'pcab.color.white': 'White', 'pcab.color.red': 'Red', 'pcab.color.blue': 'Blue',
+    'pcab.color.yellow': 'Yellow', 'pcab.color.green': 'Green', 'pcab.color.orange': 'Orange', 'pcab.color.violet': 'Violet', 'pcab.color.other': 'Other',
     'col.phase': 'Phase', 'col.outlets': 'Outlets', 'col.active': 'Active',
     'col.fault': 'Fault', 'col.mgmt': 'Management', 'col.powered': 'with a load',
     'pdu.type.basic': 'Basic', 'pdu.type.metered': 'Metered', 'pdu.type.switched': 'Switched',
@@ -1048,6 +1068,60 @@ function _addSparePages(doc, spare, projName, date, lang = 'it') {
   racks.forEach(r => _lista(r.devices).forEach(d => pushDev(r.name, d)));
   unracked.forEach(d => pushDev(_rt(L, 'spare.unracked'), d));
   _rTable(doc, cols, rows, y, T, projName, date);
+}
+
+// ── CAVI DI ALIMENTAZIONE ────────────────────────────────────────────────
+// Una riga per cavo, da `buildPowerCableReport` (lib/power-cable-report.js): la stessa che alimenta CSV e API v1.
+// Onestà: lunghezza, tipo e colore compaiono SOLO se la persona li ha scritti; altrimenti '-'. Il totale dei metri somma
+// solo le lunghezze dichiarate e lo dice («n m dichiarati»), non finge di conoscere il resto.
+function _addPowerCablePages(doc, report, projName, date, lang = 'it') {
+  report = report || {};
+  const L = _rlang(lang);
+  const rows = _lista(report.rows);
+  const t = report.totals || {};
+  const T = _rt(L, 'title.powerCables');
+  doc.addPage({ size: [595, 842], margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+  _rHdr(doc, T, projName, date);
+  if (!rows.length) {
+    const y0 = _rSub(doc, `0 ${_rt(L, 'sub.powerCables')}`, _TOP);
+    doc.font('Helvetica').fontSize(8).fillColor('#94a3b8').text(_rt(L, 'empty.powerCables'), _RM, y0);
+    return;
+  }
+  const word = (k) => _rt(L, k);
+  const lbl = (prefix, v) => (v ? (_RL[L][`${prefix}.${v}`] || v) : '-');
+  const words = { outlet: (n) => `${word('pcab.outlet')} ${n}`, inlet: (n) => `${word('pcab.inlet')} ${n}` };
+  const bits = [`${t.cables || rows.length} ${word('sub.powerCables')}`];
+  if (t.recorded) bits.push(`${t.recorded} ${word('pcab.declared')}`);
+  if (t.withLength) bits.push(`${t.lengthM} ${word('pcab.totalLen')}`);
+  if (t.outOfPlace) bits.push(`${t.outOfPlace} ${word('pcab.outOfPlace')}`);
+  const y = _rSub(doc, bits.join('  -  '), _TOP);
+  const cols = [
+    { label: word('pcab.col.from'),   w: 84, wrap: true },
+    { label: word('pcab.col.outlet'), w: 50 },
+    { label: word('pcab.col.to'),     w: 90, wrap: true },
+    { label: word('pcab.col.inlet'),  w: 50 },
+    { label: word('pcab.col.cable'),  w: 62, wrap: true },
+    { label: word('pcab.col.len'),    w: 26 },
+    { label: word('pcab.col.color'),  w: 42 },
+    { label: word('col.note'),        w: 85, wrap: true },
+    { label: word('pcab.col.state'),  w: 50 },
+  ];
+  const data = rows.map((r) => {
+    const label = String(r.outletLabel == null ? '' : r.outletLabel).trim();
+    const inl = String(r.inletLabel == null ? '' : r.inletLabel).trim();
+    return [
+      r.holderName || '-',
+      (!label || /^P\d+$/i.test(label)) ? words.outlet(r.outletNo) : label,
+      r.deviceName || '-',
+      inl || words.inlet(r.inletNo),
+      r.cableType || '-',
+      r.lengthM == null ? '-' : String(r.lengthM),
+      r.color ? lbl('pcab.color', r.color) : '-',
+      r.note || '',
+      lbl('pcab.status', r.status),
+    ];
+  });
+  _rTable(doc, cols, data, y, T, projName, date);
 }
 
 // ── ALIMENTAZIONE / PDU ──────────────────────────────────────────────────────
@@ -2219,4 +2293,4 @@ function _svgImageCallback(link) {
   return s;
 }
 
-module.exports = { _rackViewBoxSize, _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addAssetRegisterPages, _assetRegisterCols, _TABLE_COLS, _addRecoveryPages, _addWanPages, _wanMapSvg, _addOverviewPages, _assetDeviceLabel, _fmtRevised, _rt, _fit, _wrapFit };
+module.exports = { _rackViewBoxSize, _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addPowerCablePages, _addAssetRegisterPages, _assetRegisterCols, _TABLE_COLS, _addRecoveryPages, _addWanPages, _wanMapSvg, _addOverviewPages, _assetDeviceLabel, _fmtRevised, _rt, _fit, _wrapFit };

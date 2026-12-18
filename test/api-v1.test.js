@@ -25,10 +25,14 @@ fs.writeFileSync(path.join(PROJECTS, '1.json'), JSON.stringify({
     racks: [{ id: 'rk1', name: 'Rack 1', sizeU: 42 }],
     nodes: [
       { id: 'sw1', type: 'switch', name: 'SW1', brand: 'Cisco', rackId: 'rk1', rackU: 40, sizeU: 1,
+        powerInlets: [{ id: 'pi1', label: 'PSU1', type: 'iec-60320-c14' }],
         mac: '00:11:22:33:44:55', ip: '10.0.0.2',
         integration: { driver: 'snmp-v2c', host: '10.0.0.2', community: 'TOP-SECRET-COMMUNITY' } },
       { id: 'pc1', type: 'pc', name: 'PC1', ip: '10.0.0.50', mac: 'aa:bb:cc:00:00:01' },
+      { id: 'pdu1', type: 'pdu', name: 'PDU-A', rackId: 'rk1', rackU: 42, sizeU: 1, spec: { pduOutletCount: 4 },
+        powerOutlets: [{ id: 'po1', name: 'P1', connectionOvr: { deviceId: 'sw1', deviceName: 'SW1', portName: 'PSU1' } }] },
     ],
+    powerCables: [{ id: 'cab1', a: { nodeId: 'pdu1', outletId: 'po1', label: 'P1' }, b: { nodeId: 'sw1', inletId: 'pi1', label: 'PSU1' }, type: 'C13–C14', lengthM: 1.5, color: 'black', note: 'TOP-SECRET-NOTE-POWER' }],
     links: [{ id: 'l1', src: 'sw1-3', dst: 'pc1-1', cableCategory: 'cat6', notes: 'TOP-SECRET-NOTE' }],
   },
 }), 'utf8');
@@ -93,7 +97,7 @@ test('GET /projects/1 → inventario sanitizzato (NIENTE community)', async () =
   assert.ok(!/community/i.test(body), 'la chiave community non deve comparire');
   assert.ok(!/TOP-SECRET-COMMUNITY/.test(body), 'il valore community non deve comparire');
   const inv = JSON.parse(body);
-  assert.equal(inv.counts.devices, 2);
+  assert.equal(inv.counts.devices, 3);
   const sw = inv.devices.find(d => d.id === 'sw1');
   assert.equal(sw.snmp, true);
   assert.equal(sw.vlan, 10);
@@ -103,7 +107,7 @@ test('GET /projects/1 → inventario sanitizzato (NIENTE community)', async () =
 test('GET /projects/1/devices', async () => {
   const r = await fetch(`${base}/api/v1/projects/1/devices`, auth());
   const j = await r.json();
-  assert.equal(j.devices.length, 2);
+  assert.equal(j.devices.length, 3);
 });
 
 test('GET /projects/1/links → i cavi, senza note libere', async () => {
@@ -121,11 +125,28 @@ test('GET /projects/1/links → i cavi, senza note libere', async () => {
 });
 
 // la specifica pubblica descrive le rotte che l\x27indice elenca, e viceversa
+test('GET /projects/1/power-cables → il cavo con i suoi due capi, senza la nota libera', async () => {
+  const r = await fetch(`${base}/api/v1/projects/1/power-cables`, auth());
+  assert.equal(r.status, 200);
+  const body = await r.text();
+  assert.ok(!/TOP-SECRET/.test(body), 'la nota libera non esce');
+  const { powerCables } = JSON.parse(body);
+  assert.equal(powerCables.length, 1);
+  const c = powerCables[0];
+  assert.equal(c.outlet.device.name, 'PDU-A');
+  assert.equal(c.inlet.device.name, 'SW1');
+  assert.deepEqual(c.cable, { type: 'C13–C14', lengthM: 1.5, color: 'black' });
+  assert.equal(c.status, 'ok');
+  const senza = await fetch(`${base}/api/v1/projects/1/power-cables`);
+  assert.equal(senza.status, 401, 'serve il token come per le altre rotte');
+});
+
 test('indice e OpenAPI nominano le stesse rotte', async () => {
   const indice = (await (await fetch(`${base}/api/v1`, auth())).json()).endpoints;
   const spec = await (await fetch(`${base}/api/v1/openapi.json`)).json();
   for (const rotta of indice) assert.ok(spec.paths[rotta], `${rotta} manca nella specifica`);
   assert.ok(indice.includes('/api/v1/projects/{id}/links'));
+  assert.ok(indice.includes('/api/v1/projects/{id}/power-cables'));
   assert.ok(spec.components.schemas.Link && spec.components.schemas.LinkEnd);
 });
 

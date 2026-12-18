@@ -22,6 +22,7 @@ import { selectAndFocusNode } from './app-search-zoom-rack.js';
 import { clampInletPos } from '../lib/power-connector.js';
 import { showPropsSection } from './app-props-tiles.js';
 import { clampItemPos } from '../lib/rear-items.js';
+import { openPowerCableAt } from './app-power-cable.js';   // un clic sul cavo apre la sua scheda
 import { isTextEditingTarget } from '../lib/undo-history.js';
 import { rackFace, parseInletKey, inletEl, cableAnchorEl } from './app-rear-view.js';
 
@@ -89,7 +90,8 @@ export function clearRearCable(){
 function _selectRearCable(el){
     store._rearSel = null;
     store._rearCable = { pduId: el.dataset.pdu, outlet: Number.parseInt(el.dataset.outlet, 10) };
-    renderCables();
+    // Il cavo e' un oggetto: il clic lo accende sul disegno E ne apre la scheda (un visualizzatore la legge soltanto).
+    if(!openPowerCableAt(store._rearCable.pduId, store._rearCable.outlet)) renderCables();
 }
 
 /** Toglie il cavo selezionato. @returns {boolean} true se ha preso il gesto (anche per dire di no). */

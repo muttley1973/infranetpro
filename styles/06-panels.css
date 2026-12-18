@@ -900,3 +900,29 @@
 .ptile-row { margin-top:0; padding:3px 0; border-top:1px solid var(--panel-border); }
 .ptile-head { margin-bottom:4px; }
 .kv-card > * + *, .power-live-row + .power-live-row, .dcim-src-row + .dcim-src-row, .ov-detail li + li, .shelf-section .shelf-row + .shelf-row { border-top:1px solid var(--panel-border); padding-top:4px; }
+
+/* ═══ SCHEDA DEL CAVO DI ALIMENTAZIONE (src/app-power-cable.js) ═══ */
+.pcab-end { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:8px 10px; background:var(--surface-2); border:1px solid var(--panel-border); border-radius:8px; }
+.pcab-end b { font-weight:600; }
+.pcab-end small { color:var(--text-muted); }
+.pcab-end-warn { border-color:rgba(210,153,34,.5); }
+.pcab-pill { display:inline-flex; align-items:center; padding:1px 9px; border-radius:var(--radius-pill); background:var(--btn-bg); border:1px solid var(--btn-border); font-size:var(--fs-xs); font-weight:600; white-space:nowrap; }
+.pcab-go { margin-left:auto; background:none; border:0; padding:0 2px; color:var(--accent); cursor:pointer; font:inherit; font-size:var(--fs-xs); }
+.pcab-go:hover { text-decoration:underline; }
+.pcab-warn { display:flex; gap:8px; align-items:flex-start; padding:8px 10px; margin:0 0 10px; border-radius:8px; background:rgba(210,153,34,.10); border:1px solid rgba(210,153,34,.35); color:#d29922; font-size:var(--fs-xs); }
+.pcab-hint { margin:6px 0 10px; color:var(--text-muted); font-size:var(--fs-xs); }
+.pcab-label { font-family:var(--font-mono, monospace); font-size:var(--fs-sm); line-height:1.4; padding:6px 10px; background:#fff; color:#111; border-radius:4px; }
+
+/* ---- Etichette dei cavi di alimentazione: la finestra (src/app-power-cable-labels.js) ---- */
+.pcab-lbl-form { display:flex; flex-direction:column; gap:12px; }
+.pcab-lbl-col { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); font-weight:600; }
+.pcab-lbl-col > .pcab-lbl-row, .pcab-lbl-row { display:flex; flex-wrap:wrap; gap:6px 16px; font-weight:400; }
+.pcab-lbl-row label { display:inline-flex; align-items:center; gap:6px; font-weight:400; }
+.pcab-lbl-preview { border-top:1px solid var(--panel-border); padding-top:10px; }
+.pcab-lbl-count { font-size:var(--fs-2xs); color:var(--text-muted); margin:4px 0; }
+.pcab-lbl-sheet { display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:6px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#111; overflow:hidden; }
+.pcab-lbl-sheet > div { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25; }
+.pcab-lbl-l1 { font-size:var(--fs-sm); font-weight:700; color:#111; }
+.pcab-lbl-l2 { font-size:var(--fs-xs); color:#444; }
+.pcab-lbl-l3 { font-size:var(--fs-2xs); color:#666; }
+.pcab-lbl-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:baseline; border:1px solid rgba(0,0,0,.25); }

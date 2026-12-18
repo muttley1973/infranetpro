@@ -24,6 +24,7 @@ import { _isLeafEndpoint, _autoLinkEndpointUI } from './app-autolink.js';   // r
 import { _mgmtRow } from './app-management.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _updateFloorToolbarVisibility } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _renderNodeProps } from './app-properties-node.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
+import { _renderPowerCableProps } from './app-power-cable.js';   // la scheda del cavo di alimentazione
 import { _renderPortProps, _renderPduOutletProps } from './app-properties-port.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _renderLinkProps } from './app-properties-link.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { applyPanelTiles } from './app-props-tiles.js';
@@ -568,6 +569,7 @@ export function renderProps(){
     if(selType==='node'&&selId){ _renderNodeProps(panel); }
     else if(selType==='port'&&selId){ _renderPortProps(panel); }
     else if(selType==='pdu-outlet'&&selId){ _renderPduOutletProps(panel); }
+    else if(selType==='power-cable'&&selId){ _renderPowerCableProps(panel); }
     else if(selType==='link'&&selId){ _renderLinkProps(panel); }
     // 5o scope: la scheda di una VM (host in selId, VM in selVmId). Il renderer
     // ripiega da solo se la selezione e' stantia (host o VM cancellati).

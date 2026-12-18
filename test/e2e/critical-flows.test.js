@@ -4870,17 +4870,20 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.waitForFunction((i) => currentProjectId === i, id, { timeout: 10000 });
         await p.waitForTimeout(500);
         const nodo = (nid) => p.evaluate((x) => JSON.parse(JSON.stringify(nodeById(x))), nid);
-        const stato = () => p.evaluate(() => ({
+        const stato = () => p.evaluate(async () => {
+          if (typeof switchRightTab === 'function') { _propsExplicit = false; switchRightTab('rack'); await new Promise((r) => setTimeout(r, 250)); }   // il clic su un cavo apre la scheda: per guardare il disegno si torna al rack (e si aspetta il ridisegno)
+          return {
           cavi: document.querySelectorAll('.power-cable').length,
           scelti: document.querySelectorAll('.power-cable.selected').length,
           pulsanti: document.querySelectorAll('.power-cable-x, .rear-x').length,   // nessun pulsante sul disegno: si toglie con Canc
           testo: document.body.innerText,
-        }));
-        const meta = (pdu, outlet) => p.evaluate(([a, b]) => {
+        }; });
+        // un clic su un cavo apre la sua scheda (il pannello di destra passa alle proprieta'): per cliccarne un altro si torna al rack
+        const meta = async (pdu, outlet) => { await p.evaluate(() => { if (typeof switchRightTab === 'function') { _propsExplicit = false; switchRightTab('rack'); } }); await p.waitForTimeout(250); return p.evaluate(([a, b]) => {
           const el = document.querySelector('.power-cable-hit[data-pdu="' + a + '"][data-outlet="' + b + '"]');
           const pt = el.getPointAtLength(el.getTotalLength() / 2), m = el.getScreenCTM();
           return { x: pt.x * m.a + pt.y * m.c + m.e, y: pt.x * m.b + pt.y * m.d + m.f };
-        }, [pdu, outlet]);
+        }, [pdu, outlet]); };
 
         await p.click('[data-act="rack-face"][data-face="rear"]'); await p.waitForTimeout(400);
         assert.equal((await stato()).cavi, 3, 'due cavi a mano e uno importato');
@@ -4947,7 +4950,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.evaluate(() => document.getElementById('prova-canc').remove());
 
         // un cavo di RETE scelto sul fronte non si toglie da dietro con Canc: cambiando faccia la scelta cade
-        await p.click('[data-act="rack-face"][data-face="front"]'); await p.waitForTimeout(300);
+        await p.evaluate(() => { _propsExplicit = false; switchRightTab('rack'); }); await p.waitForTimeout(250); await p.click('[data-act="rack-face"][data-face="front"]'); await p.waitForTimeout(300);
         const reti = await p.evaluate(() => state.links.length);
         assert.ok(reti > 0, 'il progetto di prova ha i suoi cavi di rete');
         await p.evaluate(() => { selType = 'link'; selId = state.links[0].id; });

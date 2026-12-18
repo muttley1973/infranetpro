@@ -228,7 +228,10 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     'wifiSecurity', 'wifiCipher',
     // Il contatore degli id (02/12, lib/node-ids.js): `state.idSeq` lo scrive l'app dalla 2.18.0 al caricamento e a ogni
     // apparato nuovo, quindi esiste solo nei progetti SALVATI dopo. Documento: viaggia col progetto (chi lo perde ridà gli id).
-    'idSeq']);
+    'idSeq',
+    // I cavi di alimentazione (lib/power-cable.js): il record nasce alla prima scrittura di un dato del cavo, quindi nessun progetto di prima lo ha.
+    // Documento: l'ha scritto la persona (tipo, lunghezza, colore, nota) e viaggia col progetto.
+    'powerCables']);
   for (const scope of Object.keys(CENSUS)) {
     const visti = new Set(keysOf(scope));
     const extra = Object.keys(FIELD_CLASS_BY_SCOPE[scope]).filter(k => !visti.has(k) && !attesi.has(k));

@@ -45,6 +45,7 @@ const PDF_EXPORT_DEFAULTS = {
     includeTopology:    true,
     includeVms:         true,   // capitolo "Macchine virtuali": catalogo delle VM per host
     includePdu:         true,   // capitolo "Alimentazione": riepilogo PDU + dettaglio prese
+    includePowerCables: true,   // capitolo "Alimentazione — Cavi": un cavo per riga (lib/power-cable-report.js)
     includeSpare:       true,
     includeAssets:      true,   // registro asset per-device (NIS2/ISO): server-side da nodeToDevice
     includeRecovery:    true,   // sezione Ripristinabilità (DR): backup pointer + serial/firmware + posizione
@@ -395,6 +396,7 @@ function openPdfExportOptions(){
     document.getElementById('pdfopt-topology').checked  = PDF_EXPORT_DEFAULTS.includeTopology;
     { const _v = document.getElementById('pdfopt-vms'); if(_v) _v.checked = PDF_EXPORT_DEFAULTS.includeVms; }
     { const _p = document.getElementById('pdfopt-pdu'); if(_p) _p.checked = PDF_EXPORT_DEFAULTS.includePdu; }
+    { const _p = document.getElementById('pdfopt-power-cables'); if(_p) _p.checked = PDF_EXPORT_DEFAULTS.includePowerCables; }
     { const _s = document.getElementById('pdfopt-spare'); if(_s) _s.checked = PDF_EXPORT_DEFAULTS.includeSpare; }
     { const _a = document.getElementById('pdfopt-assets'); if(_a) _a.checked = PDF_EXPORT_DEFAULTS.includeAssets; }
     { const _r = document.getElementById('pdfopt-recovery'); if(_r) _r.checked = PDF_EXPORT_DEFAULTS.includeRecovery; }
@@ -406,7 +408,7 @@ function openPdfExportOptions(){
 function closePdfExportOptions(){ document.getElementById('pdf-export-overlay').classList.remove('open'); }
 
 function setPdfExportAll(val){
-    ['pdfopt-plan','pdfopt-bg','pdfopt-inventory','pdfopt-asbuilt','pdfopt-racks','pdfopt-ports','pdfopt-vlans','pdfopt-topology','pdfopt-vms','pdfopt-pdu','pdfopt-spare','pdfopt-assets','pdfopt-recovery','pdfopt-wan','pdfopt-overview']
+    ['pdfopt-plan','pdfopt-bg','pdfopt-inventory','pdfopt-asbuilt','pdfopt-racks','pdfopt-ports','pdfopt-vlans','pdfopt-topology','pdfopt-vms','pdfopt-pdu','pdfopt-power-cables','pdfopt-spare','pdfopt-assets','pdfopt-recovery','pdfopt-wan','pdfopt-overview']
         .forEach(id=>{ const el=document.getElementById(id); if(el) el.checked=!!val; });
     // «Deseleziona tutto» può davvero svuotare le sezioni: il PDF non resta vuoto,
     // il dossier (copertina + storia modifiche) c'è comunque.
@@ -434,6 +436,7 @@ function _getPdfExportOptionsFromUi(){
         includeTopology:    !!document.getElementById('pdfopt-topology')?.checked,
         includeVms:         !!document.getElementById('pdfopt-vms')?.checked,
         includePdu:         !!document.getElementById('pdfopt-pdu')?.checked,
+        includePowerCables: !!document.getElementById('pdfopt-power-cables')?.checked,
         includeSpare:       !!document.getElementById('pdfopt-spare')?.checked,
         includeAssets:      !!document.getElementById('pdfopt-assets')?.checked,
         includeRecovery:    !!document.getElementById('pdfopt-recovery')?.checked,
@@ -1760,7 +1763,30 @@ function _buildPdfReportData() {
             })) : undefined,
         }));
 
-    return { cables, asBuilt, portAssignment, vlans, rackSvgs, topoSvg, handoff, spare, vms, recovery, overview, pdus };
+    // ── CAVI DI ALIMENTAZIONE ─────────────────────────────────────────────────
+    // Il server compone il capitolo con lib/power-cable-report.js (una sola regola per PDF, CSV e API). Qui passa SOLO
+    // la fetta che serve a leggere i cavi — identità degli apparati, prese, ingressi, registro dei cavi — mai un nodo intero
+    // (niente integrazione, SNMP, note, credenziali).
+    const _pcOutlets = (a) => Array.isArray(a) ? a.map(o => { o = o || {}; return {
+        id: o.id, name: o.name, label: o.label, type: o.type,
+        connectionOvr: o.connectionOvr, connectedTo: o.connectedTo,
+        connectedDeviceId: o.connectedDeviceId, connectedDeviceName: o.connectedDeviceName, connectedPortName: o.connectedPortName,
+    }; }) : undefined;
+    const powerState = {
+        nodes: (state.nodes || []).filter(n => n).map(n => ({
+            id: n.id, type: n.type, name: n.name, hostname: n.hostname, rackId: n.rackId,
+            source: n.source && n.source.deviceId != null ? { deviceId: n.source.deviceId } : undefined,
+            pduOutletCount: n.pduOutletCount,
+            spec: n.spec ? { pduOutletCount: n.spec.pduOutletCount, pduOutlets: _pcOutlets(n.spec.pduOutlets) } : undefined,
+            pduOutlets: _pcOutlets(n.pduOutlets),
+            powerOutlets: _pcOutlets(n.powerOutlets),
+            powerInlets: Array.isArray(n.powerInlets) ? n.powerInlets.map(i => (i && typeof i === 'object') ? Object.assign({}, i) : i) : undefined,
+        })),
+        racks: (state.racks || []).filter(r => r).map(r => ({ id: r.id, name: r.name })),
+        powerCables: Array.isArray(state.powerCables) ? state.powerCables.map(c => (c && typeof c === 'object') ? JSON.parse(JSON.stringify(c)) : c) : undefined,
+    };
+
+    return { cables, asBuilt, portAssignment, vlans, rackSvgs, topoSvg, handoff, spare, vms, recovery, overview, pdus, powerState };
 }
 
 async function exportPDF(opts={}){
