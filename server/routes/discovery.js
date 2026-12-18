@@ -470,14 +470,19 @@ router.post('/api/discover', auth.requireAdmin, async (req, res) => {
           if (detectSnmp && drv?.probe) {
             jobs.push((async () => {
               try {
-                const sn = await drv.probe({
+                const probeCfg = {
                   ...v3,   // PRIMA: le credenziali v3 arrivano dal corpo, ma chi si sonda lo decide il server (un `host` nel corpo non lo sposta)
                   driver: driver || 'snmp-v2c',
                   host: row.ip,
                   community: community || 'public',
                   port: port || 161,
                   timeout: Math.max(1, Math.min(parseInt(timeout || 2, 10), 2)),
-                });
+                };
+                let sn = await drv.probe(probeCfg);
+                // Un solo pacchetto UDP perso non e' un apparato senza SNMP: sotto il carico dello sweep uno switch vero (Zyxel GS1900,
+                // smoke 18/12: 3 giri su 7) usciva «router, SNMP no». Se l'host c'e' (ping, ARP) e non ha detto «servono le credenziali», si
+                // riprova UNA volta; chi non risponde nemmeno la seconda resta com'era. Il tetto di 2 s resta (e' del fast path).
+                if (!sn?.reachable && !sn?.needsCredentials && (row.alive || row.mac)) sn = await drv.probe(probeCfg);
                 if (sn?.reachable) {
                   row.snmpReachable = true;
                   // Con «ignora ping» l'host puo' non aver mai risposto all'ICMP:
