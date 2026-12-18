@@ -156,8 +156,8 @@ test('i comandi che la guida nomina esistono davvero con quel nome (una guida ch
   // Cavo: il filtro e la vista Topologia
   assert.ok(corpo('it', 'cable', 4).includes(it['f.topology']) && corpo('en', 'cable', 4).includes(en['f.topology']), 'cavo: la vista Topologia');
   // Assistente: il percorso di configurazione e i pulsanti
-  assert.ok(tutto('it', 'ai').includes(it['user.manage'] + ' → ' + it['um.tabAi']), 'it: Utenti e accessi → Assistente AI');
-  assert.ok(tutto('en', 'ai').includes(en['user.manage'] + ' → ' + en['um.tabAi']), 'en: Users and access → AI assistant');
+  assert.ok(tutto('it', 'ai').includes(it['set.menu'] + ' → ' + it['um.tabAi']), 'it: Impostazioni → Assistente AI');
+  assert.ok(tutto('en', 'ai').includes(en['set.menu'] + ' → ' + en['um.tabAi']), 'en: Settings → AI assistant');
   nomina('ai', 'ai.cfgPreview', 2); nomina('ai', 'assistant.explain', 4);
   assert.ok(/e\.key === 'a' \|\| e\.key === 'A'/.test(leggi('src/app.js')), 'il tasto A apre l Assistente');
   // Time Machine

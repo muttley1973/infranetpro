@@ -171,7 +171,7 @@ export function openUserManager(){
 // Tab del modale "Utenti e accessi": Utenti ↔ Token API. I token si caricano
 // pigramente alla prima apertura del tab (una volta per apertura del modale).
 export function umSwitchTab(name){
-    const tabs = ['users', 'tokens', 'ai'];   // ai = scheletro (scheda Assistente)
+    const tabs = ['users', 'tokens'];   // l'Assistente AI è passato a «Impostazioni» (src/app-settings.js)
     if(!tabs.includes(name)) name = 'users';
     for(const tn of tabs){
         const tab = document.getElementById('um-tab-' + tn);
@@ -180,9 +180,6 @@ export function umSwitchTab(name){
         if(pane) pane.classList.toggle('active', tn === name);
     }
     if(name === 'tokens' && !_tokensLoaded){ _tokensLoaded = true; tkLoadTokens(); }
-    // Scheda Assistente AI: ricarica la config dal server a ogni apertura
-    // (glue in app-ai.js, bundle → chiamata bare con guardia typeof).
-    if(name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();
 }
 
 function closeUserManager(){

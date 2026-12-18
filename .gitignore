@@ -105,6 +105,8 @@ data/ai-config.json*
 # Il token NON deve MAI finire nel repo (override via env INFRANET_DCIM_TOKEN) —
 # vedi server/dcim-config.js. `*` copre anche il .bak della scrittura atomica.
 data/dcim-config.json*
+data/settings.json*
+data/settings-log.json*
 
 # -------------------------------------------------------
 # Catalogo device-types — snapshot canonico generato (non versionare)

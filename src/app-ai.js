@@ -19,7 +19,7 @@
 import { expose, t, getLang } from './_bridge.js';
 import { store } from './store.js';
 import { switchRightTab, nodeById } from './app.js';
-import { openUserManager, umSwitchTab } from './app-auth.js';
+import { openSettings } from './app-settings.js';   // la config dell'assistente sta in «Impostazioni» (era negli «Utenti e accessi»)
 import { registerClickActions } from './app-delegation.js';
 import { TYPES } from './app-types.js';   // catalogo tipi per computeSubbarStats (snmpDown)
 import { ipamByVidView } from '../lib/ipam-model.js';   // vista per-VLAN derivata dai prefissi dichiarati
@@ -33,11 +33,10 @@ function openAssistant(){
     switchRightTab('ai');
 }
 
-// Dal pulsante «Configura» dell'empty-state: apre «Utenti e accessi» sulla
+// Dal pulsante «Configura» dell'empty-state: apre «Impostazioni» sulla
 // scheda AI. Il pulsante è .admin-only → mostrato solo agli amministratori.
 function openAiSettings(){
-    openUserManager();
-    umSwitchTab('ai');
+    openSettings('ai');
 }
 
 // Pulsante robot in toolbar (a destra di «Report»). Per gli ADMIN è l'accesso

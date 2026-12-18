@@ -124,6 +124,8 @@ async function _startOnce(opts, port) {
       // (né committare) il data/ai-config.json reale. La chiave eventuale resta qui.
       INFRANET_AI_CONFIG_FILE: path.join(tmpDir, 'ai-config.json'),
       INFRANET_DCIM_CONFIG_FILE: path.join(tmpDir, 'dcim-config.json'),
+      // «Impostazioni» (posta, registro): su file temporanei, mai il data/settings.json di chi esegue i test (il registro deriva dal nome).
+      INFRANET_SETTINGS_FILE: path.join(tmpDir, 'settings.json'),
       // Store token API + utenti su file temporanei: un test che conia/revoca token
       // o crea utenti NON deve scrivere l'api-tokens.json / users.json reale (stessa
       // isolazione hermetica degli altri store).

@@ -1,0 +1,117 @@
+'use strict';
+// La finestra «Impostazioni» (menu utente, solo amministratore): le schede, l'Assistente AI spostato qui dagli «Utenti e accessi»,
+// la posta con la password che non torna mai, «Prova» contro un SMTP finto, e il registro.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const net = require('node:net');
+
+const RUN = process.env.RUN_E2E === '1';
+const SKIP = RUN ? false : 'e2e: lancia con RUN_E2E=1';
+let chromium, startServer;
+if (RUN) { ({ chromium } = require('playwright-core')); ({ startServer } = require('./helpers/server.js')); }
+
+function fakeSmtp() {
+  const seen = [];
+  const srv = net.createServer((sock) => {
+    let inData = false, buf = '';
+    const reply = (s) => sock.write(s + '\r\n');
+    reply('220 finto');
+    sock.on('data', (c) => {
+      buf += c.toString('utf8');
+      let i;
+      while ((i = buf.indexOf('\r\n')) >= 0) {
+        const line = buf.slice(0, i); buf = buf.slice(i + 2);
+        if (inData) { if (line === '.') { inData = false; reply('250 ok'); } continue; }
+        if (/^EHLO/i.test(line)) reply('250-finto\r\n250 AUTH PLAIN');
+        else if (/^AUTH PLAIN (.+)/i.test(line)) { seen.push(Buffer.from(line.slice(11), 'base64').toString('utf8').split('\0')); reply('235 ok'); }
+        else if (/^MAIL FROM|^RCPT TO/i.test(line)) reply('250 ok');
+        else if (/^DATA/i.test(line)) { inData = true; reply('354 vai'); }
+        else if (/^QUIT/i.test(line)) { reply('221 ciao'); sock.end(); }
+        else reply('500 ?');
+      }
+    });
+    sock.on('error', () => {});
+  });
+  return new Promise((res) => srv.listen(0, '127.0.0.1', () => res({ srv, seen, port: srv.address().port })));
+}
+
+test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e registro', { skip: SKIP }, async () => {
+  const smtp = await fakeSmtp();
+  const srv = await startServer();
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
+  try {
+    const p = await (await browser.newContext({ viewport: { width: 1400, height: 950 } })).newPage();
+    const errs = []; p.on('pageerror', (e) => errs.push(String(e)));
+    await p.goto(srv.baseURL, { waitUntil: 'load' });
+    await p.waitForFunction(() => window.currentProjectId > 0 && typeof nodeById === 'function');
+    await p.waitForLoadState('networkidle');
+    const SEGRETO = 'pw-molto-segreta-123';
+    const aperta = () => p.locator('#settings-overlay.open');
+
+    // dal menu utente
+    await p.click('[data-act="user-menu-toggle"]');
+    await p.click('[data-act="settings-open"]');
+    await aperta().waitFor();
+    assert.equal(await p.locator('#settings-modal .um-tab').count(), 5, 'cinque schede');
+    assert.equal(await p.locator('#um-tab-ai').count(), 0, 'gli «Utenti e accessi» non hanno più la scheda AI');
+
+    // l'Assistente AI vive qui, con le sue rotte di sempre
+    await p.click('[data-act="settings-tab"][data-tab="ai"]');
+    await p.waitForFunction(() => { const e = document.getElementById('ai-cfg-endpoint'); return !!(e && e.value); });
+    assert.equal(await p.locator('#set-pane-ai.active').count(), 1);
+    assert.equal(await p.locator('#ai-cfg-key').getAttribute('type'), 'password');
+
+    // posta: si compila, si salva, la password non torna
+    await p.click('[data-act="settings-tab"][data-tab="notif"]');
+    assert.equal(await p.locator('#set-mail-chip').innerText(), 'Spento');
+    await p.check('#set-mail-enabled');
+    await p.fill('#set-mail-host', '127.0.0.1');
+    await p.fill('#set-mail-port', String(smtp.port));
+    await p.selectOption('#set-mail-security', 'none');
+    await p.fill('#set-mail-user', 'robot');
+    await p.fill('#set-mail-password', SEGRETO);
+    await p.fill('#set-mail-from', 'infranet@example.com');
+    await p.fill('#set-mail-to', 'tecnico@example.com');
+    assert.equal(await p.locator('#set-mail-chip').innerText(), 'Non salvato');
+    await p.click('[data-act="settings-mail-save"]');
+    await p.waitForSelector('#set-mail-msg.ok');
+    assert.equal(await p.locator('#set-mail-chip').innerText(), 'Pronto');
+    assert.equal(await p.locator('#set-mail-pw-set').isVisible(), true, '«già impostata»');
+    assert.equal(await p.locator('#set-mail-password').isVisible(), false, 'il campo password non si vede');
+    assert.equal(await p.locator('#set-mail-password').inputValue(), '');
+    const html = await p.evaluate(() => document.getElementById('settings-modal').outerHTML + JSON.stringify([...document.querySelectorAll('#settings-modal input,#settings-modal textarea')].map((e) => e.value)));
+    assert.ok(!html.includes(SEGRETO), 'la password non è nella pagina');
+
+    // ricarico la finestra: la password non c'è, «già impostata» sì
+    await p.click('[data-act="settings-close"]');
+    await p.click('[data-act="user-menu-toggle"]'); await p.click('[data-act="settings-open"]'); await aperta().waitFor();
+    await p.waitForFunction(() => document.getElementById('set-mail-host').value === '127.0.0.1');
+    assert.equal(await p.locator('#set-mail-pw-set').isVisible(), true);
+
+    // Prova: con la password salvata (campo vuoto), senza salvare
+    await p.click('[data-act="settings-mail-test"]');
+    await p.waitForSelector('#set-mail-msg.ok');
+    assert.match(await p.locator('#set-mail-msg').innerText(), /partito verso 1 destinatari/);
+    assert.deepEqual(smtp.seen[0].slice(1), ['robot', SEGRETO], 'il server ha usato la password salvata');
+
+    // Sostituisci: compare il campo
+    await p.click('[data-act="settings-pw-replace"]');
+    assert.equal(await p.locator('#set-mail-password').isVisible(), true);
+
+    // una prova che fallisce dice la causa in parole
+    await p.fill('#set-mail-port', '9');
+    await p.click('[data-act="settings-mail-test"]');
+    await p.waitForSelector('#set-mail-msg.err');
+    assert.match(await p.locator('#set-mail-msg').innerText(), /non risponde/);
+
+    // registro
+    await p.click('[data-act="settings-tab"][data-tab="log"]');
+    await p.waitForSelector('.set-log-row');
+    const log = await p.locator('#set-log-list').innerText();
+    assert.match(log, /Posta salvata/);
+    assert.match(log, /Prova della posta riuscita/);
+    assert.match(log, /Prova della posta fallita/);
+    assert.ok(!log.includes(SEGRETO));
+    assert.deepEqual(errs, []);
+  } finally { await browser.close(); await srv.close(); smtp.srv.close(); }
+});

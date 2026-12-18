@@ -1064,3 +1064,26 @@ body.spare-mode .port-led.spare-suspect {
 .da-pfree { flex: 1; min-width: 60px; background: var(--bg-color); border: 1px solid var(--panel-border); color: var(--text-main); padding: 3px 6px; border-radius: var(--radius-sm); font: inherit; }
 .da-pfree:focus { outline: none; border-color: var(--accent); }
 .da-pcount { flex: none; color: var(--text-muted); font-variant-numeric: tabular-nums; min-width: 6ch; text-align: right; }
+
+/* ---- Impostazioni: la finestra dei parametri (src/app-settings.js) ---- */
+.set-intro { font-size:var(--fs-sm); color:var(--text-muted); margin:0 0 12px; line-height:1.45; }
+.set-card { border:1px solid var(--panel-border); border-radius:10px; padding:12px 14px; background:rgba(255,255,255,.02); }
+.set-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+.set-card-title { font-weight:600; display:inline-flex; align-items:center; gap:8px; }
+.set-chip { font-size:var(--fs-2xs); padding:1px 8px; border-radius:10px; border:1px solid var(--panel-border); color:var(--text-muted); }
+.set-chip.ok { color:var(--active-color); border-color:rgba(57,211,83,.4); background:rgba(57,211,83,.1); }
+.set-chip.warn { color:var(--idle-color); border-color:rgba(245,166,35,.4); background:rgba(245,166,35,.1); }
+.set-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin:6px 0 12px; }
+.set-f { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); font-weight:600; min-width:0; }
+.set-f-wide { grid-column:1 / -1; }
+.set-f .ai-cfg-input { width:100%; box-sizing:border-box; font-weight:400; margin-bottom:0; }
+.set-f textarea.ai-cfg-input { resize:vertical; font-family:inherit; }
+.set-pw-set { display:flex; align-items:center; gap:8px; min-height:32px; font-weight:400; }
+.set-pw-ok { display:inline-flex; align-items:center; gap:6px; color:var(--text-muted); margin-right:auto; }
+.set-empty { color:var(--text-muted); font-size:var(--fs-sm); }
+.set-log { display:flex; flex-direction:column; gap:2px; font-size:var(--fs-sm); }
+.set-log-row { display:grid; grid-template-columns:130px 110px 1fr; gap:10px; padding:5px 6px; border-radius:5px; }
+.set-log-row:nth-child(odd) { background:rgba(255,255,255,.03); }
+.set-log-row.fail .set-log-what { color:var(--fault-color); }
+.set-log-when { color:var(--text-muted); white-space:nowrap; }
+.set-log-by { font-weight:600; overflow:hidden; text-overflow:ellipsis; }

@@ -193,6 +193,10 @@ app.use(require('./server/routes/ai'));
 
 // ---- Sincronizzazione DCIM/IPAM (server/routes/integrations.js) -------------
 // Config (GET mascherato / PUT admin) + prova connessione + capabilities.
+// ---- Impostazioni (server/routes/settings.js) --------------------------------
+// I parametri dell'installazione (oggi: la posta per le notifiche). Solo amministratore, segreti mai in risposta.
+app.use(require('./server/routes/settings'));
+
 // Session-gated (dopo auth.register). Il token DCIM resta server-side; l'IMPORT
 // arriva in Fase B, l'EXPORT vive nel modulo a pagamento modules/dcim-export/.
 app.use(require('./server/routes/integrations'));

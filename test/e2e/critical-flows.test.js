@@ -10207,21 +10207,21 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       const viaKey = await page.evaluate(() => _rightTab);
       assert.equal(viaKey, 'ai', 'il tasto «A» apre la tab Assistente');
 
-      // 6) scheda AI nel modale «Utenti e accessi»: click DELEGATO sulla tab
-      //    (data-act="um-switch-tab" data-tab="ai") → _aiCfgLoad popola i campi via
+      // 6) scheda AI nel modale «Impostazioni»: click DELEGATO sulla tab
+      //    (data-act="settings-tab" data-tab="ai") → _aiCfgLoad popola i campi via
       //    fetch (async). ASSE B: umSwitchTab non è più su window.
-      await page.evaluate(() => { document.getElementById('um-tab-ai').click(); });
+      await page.evaluate(() => { document.getElementById('set-tab-ai').click(); });
       await page.waitForFunction(() => {
         const el = document.getElementById('ai-cfg-endpoint');
         return !!(el && el.value && el.value.length > 0);
       }, null, { timeout: 5000 });
       const cfg = await page.evaluate(() => ({
-        tabActive: document.getElementById('um-tab-ai').classList.contains('active'),
-        paneActive: document.getElementById('um-pane-ai').classList.contains('active'),
+        tabActive: document.getElementById('set-tab-ai').classList.contains('active'),
+        paneActive: document.getElementById('set-pane-ai').classList.contains('active'),
         endpointDefault: (document.getElementById('ai-cfg-endpoint') || {}).value || '',
         keyType: (document.getElementById('ai-cfg-key') || {}).type || '',
       }));
-      assert.ok(cfg.tabActive && cfg.paneActive, 'umSwitchTab("ai") attiva scheda + pane AI');
+      assert.ok(cfg.tabActive && cfg.paneActive, 'settingsSwitchTab("ai") attiva scheda + pane AI');
       assert.equal(cfg.endpointDefault, 'http://localhost:11434/v1', 'endpoint default = Ollama locale (privacy), caricato dal server');
       assert.equal(cfg.keyType, 'password', 'la chiave API è un campo password (write-only)');
     });
@@ -10242,7 +10242,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }, null, { timeout: 5000 });
 
       // Compila il form della scheda AI e SALVA (gesto = aiCfgSave) restando sulla tab Assistente.
-      await page.evaluate(() => { document.getElementById('um-tab-ai').click(); });
+      await page.evaluate(() => { document.getElementById('set-tab-ai').click(); });
       await page.waitForFunction(() => {
         const el = document.getElementById('ai-cfg-endpoint');
         return !!(el && el.value && el.value.length > 0);

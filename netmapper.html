@@ -228,6 +228,9 @@
                 <button class="user-menu-item admin-only" data-act="user-manager-open">
                     <i class="fas fa-shield-halved"></i> <span data-i18n="user.manage">Utenti e accessi</span>
                 </button>
+                <button class="user-menu-item admin-only" data-act="settings-open">
+                    <i class="fas fa-sliders"></i> <span data-i18n="set.menu">Impostazioni</span>
+                </button>
                 <button class="user-menu-item admin-only" data-act="change-password">
                     <i class="fas fa-key"></i> <span data-i18n="user.changePw">Cambia password</span>
                 </button>
@@ -744,9 +747,6 @@
       <button class="um-tab" id="um-tab-tokens" data-act="um-switch-tab" data-tab="tokens">
         <i class="fas fa-key"></i> <span data-i18n="um.tabTokens">Token API</span>
       </button>
-      <button class="um-tab" id="um-tab-ai" data-act="um-switch-tab" data-tab="ai">
-        <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
-      </button>
     </div>
     <div class="tool-modal-body">
       <!-- ===== Pane UTENTI ===== -->
@@ -801,8 +801,83 @@
         <div id="tk-list"><i class="fas fa-spinner fa-spin" style="color:var(--text-muted)"></i></div>
         <div class="tk-foot-hint"><i class="fas fa-eye"></i> <span data-i18n="tk.readonly">sola lettura · API</span> <code>/api/v1</code></div>
       </div>
+    </div>
+    <div class="tool-modal-footer">
+      <button class="um-btn ghost" data-act="um-close"><i class="fas fa-times"></i> <span data-i18n="common.close">Chiudi</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL IMPOSTAZIONI (solo amministratore) ===== -->
+<div id="settings-overlay" class="tool-modal-overlay" data-act="settings-backdrop">
+  <div id="settings-modal" class="tool-modal" style="width:680px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="tool-modal-header um-header">
+      <h3 id="settings-title"><i class="fas fa-sliders"></i><span data-i18n="set.title">Impostazioni</span></h3>
+      <button class="toolbar-btn" data-act="settings-close" style="padding:4px 8px"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="um-tabs">
+      <button class="um-tab active" id="set-tab-notif" data-act="settings-tab" data-tab="notif">
+        <i class="fas fa-bell"></i> <span data-i18n="set.tabNotif">Notifiche</span>
+      </button>
+      <button class="um-tab" id="set-tab-sso" data-act="settings-tab" data-tab="sso">
+        <i class="fas fa-right-to-bracket"></i> <span data-i18n="set.tabSso">Accesso (SSO)</span>
+      </button>
+      <button class="um-tab" id="set-tab-ai" data-act="settings-tab" data-tab="ai">
+        <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
+      </button>
+      <button class="um-tab" id="set-tab-perm" data-act="settings-tab" data-tab="perm">
+        <i class="fas fa-user-lock"></i> <span data-i18n="set.tabPerm">Permessi</span>
+      </button>
+      <button class="um-tab" id="set-tab-log" data-act="settings-tab" data-tab="log">
+        <i class="fas fa-clipboard-list"></i> <span data-i18n="set.tabLog">Prova e registro</span>
+      </button>
+    </div>
+    <div class="tool-modal-body">
+      <!-- ===== Pane NOTIFICHE ===== -->
+      <div class="um-pane active" id="set-pane-notif">
+        <p class="set-intro" data-i18n="set.notifIntro">Le notifiche ti dicono quando un giro, una verifica o un salvataggio automatico non va. Ogni canale ha il suo stato e la sua prova. Oggi c'è la posta; Telegram e webhook arrivano dopo.</p>
+        <div class="set-card" id="set-mail">
+          <div class="set-card-head">
+            <span class="set-card-title"><i class="fas fa-envelope"></i> <span data-i18n="set.mailTitle">Posta (SMTP)</span></span>
+            <span class="set-chip" id="set-mail-chip" data-i18n="set.chipOff">Spento</span>
+          </div>
+          <label class="ai-cfg-toggle"><input type="checkbox" id="set-mail-enabled" data-input="settings-mail-dirty"> <span data-i18n="set.mailEnable">Usa la posta per le notifiche</span></label>
+          <div class="set-grid">
+            <label class="set-f set-f-wide"><span data-i18n="set.mailHost">Server</span><input type="text" id="set-mail-host" class="ai-cfg-input" placeholder="smtp.example.com" autocomplete="off" data-input="settings-mail-dirty"></label>
+            <label class="set-f"><span data-i18n="set.mailPort">Porta</span><input type="number" id="set-mail-port" class="ai-cfg-input" min="1" max="65535" placeholder="587" data-input="settings-mail-dirty"></label>
+            <label class="set-f"><span data-i18n="set.mailSecurity">Sicurezza</span>
+              <select id="set-mail-security" class="ai-cfg-input" data-change="settings-mail-dirty">
+                <option value="starttls" data-i18n="set.secStarttls">STARTTLS (587)</option>
+                <option value="tls" data-i18n="set.secTls">TLS (465)</option>
+                <option value="none" data-i18n="set.secNone">Nessuna (solo questo computer)</option>
+              </select></label>
+            <label class="set-f"><span data-i18n="set.mailUser">Utente</span><input type="text" id="set-mail-user" class="ai-cfg-input" autocomplete="off" data-input="settings-mail-dirty"></label>
+            <div class="set-f"><span data-i18n="set.mailPassword">Password</span>
+              <div id="set-mail-pw-set" class="set-pw-set" style="display:none">
+                <span class="set-pw-ok"><i class="fas fa-lock"></i> <span data-i18n="set.pwSet">già impostata</span></span>
+                <button type="button" class="um-btn ghost" data-act="settings-pw-replace" data-i18n="set.pwReplace">Sostituisci</button>
+                <button type="button" class="um-btn ghost" data-act="settings-pw-clear" data-i18n="set.pwClear">Togli</button>
+              </div>
+              <input type="password" id="set-mail-password" class="ai-cfg-input" autocomplete="new-password" data-input="settings-mail-dirty">
+            </div>
+            <label class="set-f set-f-wide"><span data-i18n="set.mailFrom">Mittente</span><input type="text" id="set-mail-from" class="ai-cfg-input" placeholder="infranet@example.com" autocomplete="off" data-input="settings-mail-dirty"></label>
+            <label class="set-f set-f-wide"><span data-i18n="set.mailTo">Destinatari (separati da virgola)</span><textarea id="set-mail-to" class="ai-cfg-input" rows="2" placeholder="tecnico@example.com, capo@example.com" data-input="settings-mail-dirty"></textarea></label>
+          </div>
+          <label class="ai-cfg-check"><input type="checkbox" id="set-mail-verify" data-input="settings-mail-dirty"> <span data-i18n="set.mailVerify">Controlla il certificato del server</span></label>
+          <div class="ai-cfg-hint"><i class="fas fa-lock"></i> <span data-i18n="set.mailHint">La password resta sul server: non torna al browser, non va nel progetto né nelle esportazioni, e ogni modifica entra nel registro senza il suo valore.</span></div>
+          <div class="um-row" style="margin-top:10px">
+            <button class="um-btn primary" id="set-mail-save" data-act="settings-mail-save"><i class="fas fa-floppy-disk"></i> <span data-i18n="set.save">Salva</span></button>
+            <button class="um-btn ghost" id="set-mail-test" data-act="settings-mail-test"><i class="fas fa-paper-plane"></i> <span data-i18n="set.test">Prova</span></button>
+          </div>
+          <div class="um-msg" id="set-mail-msg" role="status"></div>
+        </div>
+      </div>
+      <!-- ===== Pane ACCESSO (SSO) ===== -->
+      <div class="um-pane" id="set-pane-sso">
+        <p class="set-intro" data-i18n="set.ssoIntro">L'accesso con il provider dell'azienda (OIDC), la corrispondenza dei ruoli e il codice a due fattori non sono ancora disponibili. L'accesso locale con nome utente e password resta sempre, anche quando arriveranno.</p>
+      </div>
       <!-- ===== Pane ASSISTENTE AI (L0: config + «mostra cosa esce») ===== -->
-      <div class="um-pane" id="um-pane-ai">
+      <div class="um-pane" id="set-pane-ai">
         <div class="um-form">
           <h3><i class="fas fa-robot"></i> <span data-i18n="ai.cfgTitle">Assistente AI (advisory)</span></h3>
           <p class="ai-cfg-intro" data-i18n="ai.cfgIntro">L'assistente interroga la TUA rete documentata. I dati restano sul server: esce solo l'inventario sanitizzato (mai password o community SNMP). Di default l'inferenza è locale (Ollama).</p>
@@ -847,9 +922,18 @@
           <pre class="ai-cfg-preview-out" id="ai-cfg-preview-out"></pre>
         </div>
       </div>
+      <!-- ===== Pane PERMESSI ===== -->
+      <div class="um-pane" id="set-pane-perm">
+        <p class="set-intro" data-i18n="set.permIntro">La tabella dei permessi per ruolo (amministratore, tecnico, visualizzatore) comparirà qui, letta dal registro dei permessi. Per ora i ruoli fanno ciò che facevano: lo si cambia in «Utenti e accessi».</p>
+      </div>
+      <!-- ===== Pane PROVA E REGISTRO ===== -->
+      <div class="um-pane" id="set-pane-log">
+        <p class="set-intro" data-i18n="set.logIntro">Chi ha cambiato cosa in queste impostazioni, e l'esito delle prove. Mai il valore di una password.</p>
+        <div id="set-log-list"><i class="fas fa-spinner fa-spin" style="color:var(--text-muted)"></i></div>
+      </div>
     </div>
     <div class="tool-modal-footer">
-      <button class="um-btn ghost" data-act="um-close"><i class="fas fa-times"></i> <span data-i18n="common.close">Chiudi</span></button>
+      <button class="um-btn ghost" data-act="settings-close"><i class="fas fa-times"></i> <span data-i18n="common.close">Chiudi</span></button>
     </div>
   </div>
 </div>
