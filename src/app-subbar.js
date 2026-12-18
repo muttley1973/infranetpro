@@ -26,6 +26,7 @@ import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: st
 import { FILTER_ROUTED } from './app-popup.js';     // il valore «instradato» del filtro ha UNA definizione, non una stringa ricopiata qui
 import { orgContextFor, orgContextReady, orgContextLoad } from './app-org-context.js';
 import { noticesEl } from './app-notices.js';
+import { autoRunEl } from './app-automation.js';   // il giro automatico sul server: com'e' andato l'ultimo e quante proposte aspettano
 
 // Nome progetto: la fonte viva e' la <select> dell'header (si aggiorna al cambio
 // progetto); fallback al nome nello store, poi a un segnaposto i18n.
@@ -325,6 +326,7 @@ export function renderSubbar() {
   // ridisegno e l'altro, e il chip resta nella stessa posizione quando compare.
   bar.appendChild(_vlanFilterEl());
   bar.appendChild(_autoLinkEl());
+  bar.appendChild(autoRunEl());   // lo stesso elemento a ogni giro; vuoto = collassa (:empty)
   bar.appendChild(noticesEl());   // lo stesso elemento a ogni giro: l'elenco aperto resta aperto
   bar.appendChild(_topoWarnEl(_topoWarn()));
   bar.appendChild(_statsEl(stats));

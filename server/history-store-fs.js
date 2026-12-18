@@ -39,6 +39,11 @@
 //   <baseDir>/<id>/audit.json                     — giornale «chi/quando/cosa» del documento
 //   <baseDir>/<id>/health.json                    — salute delle interfacce: ultima lettura e quella di prima
 //   <baseDir>/<id>/neighbors.json                 — i vicini LLDP/CDP riferiti da ogni apparato, e da quante letture non si sentono
+//   <baseDir>/<id>/automation.json                — il giro automatico sul server: la CONFIG (acceso, ogni quanto, fasce)
+//   <baseDir>/<id>/automation-state.json          — ...lo STATO (giro in corso, ultimo, ultimi 50, fallimenti di fila, giri mancati)
+//   <baseDir>/<id>/automation-queue.json          — ...la CODA delle proposte da approvare
+// Le tre dell'automazione sono file piatti e scalari (lib/automation-state.js): `read/save` × config/stato/coda sono le UNICHE sei funzioni
+// da riscrivere il giorno che questo store passa a un database. Il documento `<id>.json` NON lo tocca mai nessuna di queste.
 const fs = require('fs');
 const { PRIVATE_MODE, PRIVATE_DIR_MODE } = require('./projects-store');
 // Quante fotografie senza conteggi completa UNA richiesta (le piu' recenti) e quante per lotto il lavoro in sottofondo.
@@ -93,6 +98,8 @@ function createFsHistoryStore(opts = {}) {
   const _auditFile = (id) => path.join(_dir(id), 'audit.json');
   const _healthFile = (id) => path.join(_dir(id), 'health.json');
   const _neighborsFile = (id) => path.join(_dir(id), 'neighbors.json');
+  const _automationFiles = { config: 'automation.json', state: 'automation-state.json', queue: 'automation-queue.json' };
+  const _automationFile = (id, what) => path.join(_dir(id), _automationFiles[what]);
 
   // Le cartelle dello storico sono private come i file che contengono (v. PRIVATE_DIR_MODE in projects-store.js).
   const _mkdir = (dir) => fs.mkdirSync(dir, { recursive: true, mode: PRIVATE_DIR_MODE });
@@ -367,6 +374,20 @@ function createFsHistoryStore(opts = {}) {
     readNeighbors(projectId) {
       try { return JSON.parse(fs.readFileSync(_neighborsFile(projectId), 'utf8')); }
       catch (_) { return null; }   // assente o illeggibile = nessun vicino salvato
+    },
+    // ── GIRO AUTOMATICO sul server: config, stato, coda (lib/automation-state.js) ──
+    // Stanno fuori dal documento: il giro li scrive, e il documento (ETag) non si muove. Chi chiama passa SEMPRE da lib/automation-state.js
+    // (validazione, tetti, niente segreti): qui si scrive e si legge e basta. Assente o illeggibile = null (il chiamante parte dal vuoto).
+    saveAutomation(projectId, what, value) {
+      if (!_automationFiles[what]) throw new Error('automation: file sconosciuto: ' + what);
+      _mkdir(_dir(projectId));
+      _atomicWrite(_automationFile(projectId, what), JSON.stringify(value));
+      return value;
+    },
+    readAutomation(projectId, what) {
+      if (!_automationFiles[what]) throw new Error('automation: file sconosciuto: ' + what);
+      try { return JSON.parse(fs.readFileSync(_automationFile(projectId, what), 'utf8')); }
+      catch (_) { return null; }
     },
     removeProject(projectId) {
       return removeProjectHistory(baseDir, projectId);

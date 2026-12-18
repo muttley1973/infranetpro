@@ -20,7 +20,7 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { healthDriftInput, healthSensorDriftInput } from './app-health.js';
 import { neighborDriftInput } from './app-neighbors.js';   // vicini non piu' riferiti (foglia)   // salute delle interfacce: contatori saliti fra le due ultime letture (foglia)
 import { DOWN_STREAK_N, forgetPortMeasure, nextDownStreak, clearPortOverrides } from '../lib/port-state.js';   // lib pura importata ESM: soglia anti-flap + avanzamento e scadenza delle misure di porta
-import { TYPES, _frontPanelPortLabel } from './app-types.js';   // catalogo tipi: distingue gli elementi passivi dall'audit di presenza
+import { _frontPanelPortLabel } from './app-types.js';   // catalogo tipi: distingue gli elementi passivi dall'audit di presenza
 import { escapeHTML, normalizeMacAddress, postJsonWithDeadline } from './app-util.js';
 import { notifyVerifyDone } from './app-notify.js';   // «una Verifica è finita»: l'avviso per posta lo decide il server
 import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
@@ -30,6 +30,9 @@ import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funz
 import { renderAutomationMenu, _updateAutoPollBadge } from './app-vlan-autopoll.js';   // popover Automazioni + badge del monitoraggio (ciclo benigno: solo a runtime)
 import { effAutoConfig, clampMonitorInterval, createMonitorScheduler, reachabilityBudgetMs } from '../lib/auto-monitor.js';   // config PURA del monitoraggio unificato (schema nuovo + migrazione legacy) + la macchina dello scheduler
 import { prefixesOf } from '../lib/ipam-model.js';   // l'autorità sulle reti dichiarate (prefix-first)
+import { docInput, snmpInput, reportOptions } from '../lib/drift-input.js';   // gli INGRESSI della Verifica (anche il server li costruisce da lì)
+import { applyIpChange } from '../lib/ip-renew.js';   // il cambio di IP seguito dalla rete: UNA regola per il bottone, il rinnovo automatico e le proposte del server
+import { isPassiveNoIpType } from '../lib/type-catalog.js';   // «passivo senza IP»: la regola sta nel catalogo dei tipi
 import { adoptIdentityFromRead, acceptDeviceMacs } from '../lib/identity-reconcile.js';
 import { unreadVlanOfLink } from '../lib/proof.js';   // il cavo verso una VLAN di cui lo switch non ha dato la tabella MAC   // «Adotta» l'identità misurata: copia + provenienza
 import { radioLabelForPid } from '../lib/radio.js';   // il nome di una radio sta sul modello, non nel pid
@@ -73,23 +76,12 @@ function _driftPortLabel(pid){
 
 // ── 1) Snapshot DOC (PRIMA del sync) ─────────────────────────────────
 export function _driftBuildDocSnapshot(){
-    const state = store.state;
-    // Trasformazione PURA in lib/drift-snapshot.js (buildDocSnapshot); qui solo
-    // raccolta-dati da stato + iniezione degli helper UI (etichette) e del catalogo.
-    return buildDocSnapshot({
-        nodes: state.nodes, links: state.links, ports: state.ports,
-        // Le reti DICHIARATE: da qui escono i gateway, cioè gli indirizzi che il
-        // documento conosce senza averne il MAC (le altre interfacce degli apparati).
-        prefixes: prefixesOf(state),
+    // La costruzione e' pura e sta in lib/drift-input.js (la usa anche il server); qui solo gli helper di pagina (etichette tradotte).
+    return docInput(store.state, { buildDocSnapshot, prefixesOf, isPassiveNoIpType }, {
         portLabel: _driftPortLabel,
         nodeLabel: n => getNodeDisplayName(n) || n.name || n.id,
         cableLabel: l => l.label || _cableAutoLabel(l),
         normMac: _driftNorm,
-        // Passivo SENZA IP proprio (presa a muro / patch panel / passacavi / quadro):
-        // il MAC eventualmente stampato su di loro è del device a VALLE → fuori
-        // dall'audit di presenza (altrimenti finirebbe sempre tra gli "assenti").
-        // I passivi CON IP (PDU/ATS/media-converter) restano verificabili.
-        isPassiveNoIp: n => { const def = TYPES[n.type]; return !!(def && def.isPassive && !def.hasIP); },
     });
 }
 
@@ -149,47 +141,13 @@ function _driftUpdateStreaks(docSnap){
 // non-documentati, merge lease G1/G2) vivono lì e sono testate a tavolino. Qui:
 // solo raccolta-dati da stato/cache + iniezione di etichette i18n e predicati MAC.
 export function _driftBuildSnmpSnapshot(docSnap, reachable, arpTable){
-    const state = store.state;
-    const fdb = (typeof store._topoFdbCache === 'object' && store._topoFdbCache) ? store._topoFdbCache : {};
-    const vlanCache = (typeof store._topoFdbVlanCache === 'object' && store._topoFdbVlanCache) ? store._topoFdbVlanCache : {};
-    // Fase 2 — ARP dei router/switch L3 raccolto al Sync (store._topoArpCache, per-device):
-    // appiattito in MAC→IP (first-wins) come fonte di presenza VIVA cross-subnet. Prova
-    // che gli host sulle VLAN dietro il router sono vivi (adiacenza L3) → verde senza
-    // pingarli. Sync-derivato → disponibile ANCHE nel Sync (non solo alla Verifica).
-    const arpCache = (typeof store._topoArpCache === 'object' && store._topoArpCache) ? store._topoArpCache : {};
-    const snmpArp = {};
-    for(const dev of Object.values(arpCache)){
-        if(!dev) continue;
-        for(const [mac, ip] of Object.entries(dev)){ if(!snmpArp[mac]) snmpArp[mac] = ip; }
-    }
-    // ND discovery — Neighbor Discovery IPv6 dei router/switch L3 raccolta al Sync
-    // (store._topoNdCache, per-device): appiattita in MAC→IPv6 (first-wins). Gemella di
-    // snmpArp ma consumata SOLO come presenza VIVA cross-subnet (verde per-MAC): coglie
-    // gli host IPv6-only/ARP-invecchiato che l'ARP IPv4 non vede. Sync-derivato.
-    const ndCache = (typeof store._topoNdCache === 'object' && store._topoNdCache) ? store._topoNdCache : {};
-    const snmpNd = {};
-    for(const dev of Object.values(ndCache)){
-        if(!dev) continue;
-        for(const [mac, ip] of Object.entries(dev)){ if(!snmpNd[mac]) snmpNd[mac] = ip; }
-    }
-    return buildSnmpSnapshot({
-        nodes: state.nodes,
-        docPorts: docSnap.ports,
-        ports: state.ports,
-        // Reti DICHIARATE: danno la maschera VERA al confine di segmento, da cui
-        // dipende «assenza provata» (rosso) vs «non verificabile» (grigio).
-        // La stessa lista va a deriveProjectNetworks/annotateNetworksVerification,
-        // che confrontano le loro righe con queste chiavi.
-        prefixes: prefixesOf(state),
+    // Le cache della Sync (FDB, ARP e ND dei router, lease DHCP) le tiene la pagina; l'appiattimento ARP/ND e la costruzione stanno in
+    // lib/drift-input.js. Qui: raccolta-dati da stato/cache + iniezione di etichette i18n e predicati MAC.
+    return snmpInput(store.state, docSnap, {
+        fdb: store._topoFdbCache, vlanCache: store._topoFdbVlanCache, arpCache: store._topoArpCache, ndCache: store._topoNdCache,
+        leases: store._dhcpLeases, reachable, arpTable,
+    }, { buildSnmpSnapshot, prefixesOf }, {
         nodeLabel: n => getNodeDisplayName(n) || n.name || n.id,
-        fdb, vlanCache,
-        reachable, arpTable, snmpArp, snmpNd,
-        // Lease DHCP: fonte MAC→IP cross-VLAN (transitorio, store._dhcpLeases).
-        leases: Array.isArray(store._dhcpLeases) ? store._dhcpLeases : [],
-        // Opt-in: un lease RILASCIATO annota la voce unverified "probabilmente scollegato" (mai rosso).
-        leaseReleasedHint: !!store.state.leaseReleasedHint,
-        knownSigs: docSnap.deviceSigs,
-        rejectedAutoLinks: state.rejectedAutoLinks || [],
         normMac: _driftNorm,
         isVirtualMac: mac => (typeof win.isVirtualMac === 'function') && win.isVirtualMac(mac),
         isRandomizedMac: mac => (typeof win.isRandomizedMac === 'function') && win.isRandomizedMac(mac),
@@ -221,12 +179,7 @@ export function _driftComputeFromDoc(docSnap, opts){
     try{ snmpSnap.outletMoved = _outletDriftRows(); }catch(e){ console.warn('[verify] outlet rows:', e && e.message); snmpSnap.outletMoved = []; }
     _lastSnmpSnap = snmpSnap;   // la presenza delle VM legge gli stessi segnali di vicinato, senza ricostruirli
     if(!Array.isArray(state.driftIgnores)) state.driftIgnores = [];
-    store._driftReport = win.buildDriftReport(snmpSnap, docSnap, state.driftIgnores, {
-        downStreakN: DRIFT_DOWN_STREAK_N,
-        guestVlans: state.guestVlans || [],   // VLAN marcate guest sulla barra VLAN
-        mgmtVlans: state.mgmtVlans || [],     // VLAN di management: non-doc lì = infra + segnale sicurezza
-        endpointPortThreshold: 5,             // ≥5 MAC su una porta = uplink AP/hub/guest
-    });
+    store._driftReport = win.buildDriftReport(snmpSnap, docSnap, state.driftIgnores, reportOptions(state, DRIFT_DOWN_STREAK_N));   // soglie e VLAN: lib/drift-input.js
     return store._driftReport;
 }
 
@@ -630,11 +583,7 @@ function driftApplyIpChange(key){
     if(n.ipManual && !window.confirm(t('drift.ipManualConfirm',{ip:row.newIp}))) return;
     pushHistory();
     const oldIp = row.oldIp || '';
-    n.ip = row.newIp;
-    n.ipManual = false;                       // ora deriva dalla rete (verificata)
-    if(!n.integration) n.integration = {};
-    const ih = String(n.integration.host || '').trim();
-    if(!n.integration.hostManual && (!ih || ih === oldIp)) n.integration.host = row.newIp;
+    applyIpChange(n, oldIp, row.newIp);       // la regola e' in lib/ip-renew.js
     if(typeof logAudit === 'function') logAudit('drift-ipchange', { target: row.label || n.name || n.id, summary: `${oldIp || '?'} → ${row.newIp}` });
     markDirty(); renderAll();
     _driftDropRow(key);
@@ -690,11 +639,7 @@ function _driftAutoRenewIps(){
         if(!n || n.ipManual) continue;            // IP statico/manuale: non si tocca
         if(applied === 0) pushHistory();          // un solo punto di undo per il lotto
         const oldIp = row.oldIp || '';
-        n.ip = row.newIp;
-        n.ipManual = false;                       // deriva dalla rete (verificata)
-        if(!n.integration) n.integration = {};
-        const ih = String(n.integration.host || '').trim();
-        if(!n.integration.hostManual && (!ih || ih === oldIp)) n.integration.host = row.newIp;
+        applyIpChange(n, oldIp, row.newIp);       // la regola e' in lib/ip-renew.js
         logAudit('drift-ipchange-auto', { target: row.label || n.name || n.id, summary: `${oldIp || '?'} → ${row.newIp}` });
         _driftDropRow(row.key);
         applied++;

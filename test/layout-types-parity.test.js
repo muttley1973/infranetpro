@@ -25,7 +25,7 @@ const path   = require('node:path');
 
 const { LAYOUT_TYPES } = require('../lib/api-shape.js');
 
-const SRC = path.join(__dirname, '..', 'src', 'app-types.js');
+const SRC = path.join(__dirname, '..', 'lib', 'type-catalog.js');   // i DATI del catalogo stanno in lib/ (src/app-types.js li importa)
 
 /** I tipi marcati `isStructural:true` nel catalogo, letti dal sorgente.
  *  Per ogni occorrenza si risale alla chiave di tipo che la precede: regge anche

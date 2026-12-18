@@ -188,6 +188,8 @@ app.use(require('./server/routes/tiles'));
 // ---- Storico progetto (server/routes/history.js) ----------------------------
 app.use(require('./server/routes/history'));
 
+app.use(require('./server/routes/automation'));   // giro automatico sul server: config, stato, coda (fuori dal documento; ogni rotta passa da requireCap)
+
 // ---- Skin store (server/routes/skins.js) ------------------------------------
 app.use(require('./server/routes/skins'));
 
@@ -199,13 +201,13 @@ app.use(require('./server/routes/device-types'));
 // Session-gated (montata dopo auth.register). La chiave resta server-side.
 app.use(require('./server/routes/ai'));
 
-// ---- Sincronizzazione DCIM/IPAM (server/routes/integrations.js) -------------
-// Config (GET mascherato / PUT admin) + prova connessione + capabilities.
 // ---- Impostazioni (server/routes/settings.js) --------------------------------
 // I parametri dell'installazione (oggi: la posta per le notifiche). Solo amministratore, segreti mai in risposta.
 app.use(require('./server/routes/settings'));
 app.use(require('./server/routes/notify'));   // gli eventi che arrivano dal browser (una Verifica finita)
 
+// ---- Sincronizzazione DCIM/IPAM (server/routes/integrations.js) -------------
+// Config (GET mascherato / PUT admin) + prova connessione + capabilities.
 // Session-gated (dopo auth.register). Il token DCIM resta server-side; l'IMPORT
 // arriva in Fase B, l'EXPORT vive nel modulo a pagamento modules/dcim-export/.
 app.use(require('./server/routes/integrations'));
@@ -217,6 +219,10 @@ const { _execFileAsync, _pingHost, _normMac, _parseArpTable, _readArpMap, _readL
 const { _cleanHostname, _penFromObjectId, _vendorByObjectId, _decodeSysServices, _resolveSysObject, _resolveOsFingerprint, _classifyDiscoveredDevice, _buildDiscoveryMeta, _decorateDiscoveryRow } = require('./server/classify');
 
 // ---- Discovery: poll/discover/topology/crawl (server/routes/discovery.js) ---
+// Il giro automatico non si sovrappone al lavoro manuale: ogni richiesta che parla con la rete degli apparati si conta finche' e' aperta
+// (server/automation/activity.js; l'elenco dei percorsi e' esplicito e un test lo confronta con le rotte).
+const _activity = require('./server/automation/activity');
+app.use(_activity.NETWORK_PATHS, _activity.track);
 app.use(require('./server/routes/discovery'));
 app.use(require('./server/routes/nettools'));   // ping ×10, traceroute, DNS su un dispositivo (a mano)
 
@@ -297,7 +303,18 @@ if (require.main === module) {
     const esposto = bindWarning(HOST, process.env);
     if (esposto) { console.warn(esposto); console.log(''); }
     require('./server/notify-scheduler').start();   // la coda delle notifiche: ogni minuto vede se è ora di mandare
+    // Il giro automatico (spento di default per progetto; INFRANET_AUTOMATION=0 lo spegne del tutto). Parte SOLO da qui: mai a `require`.
+    require('./server/automation').instance().start().catch(e => console.warn('  [AUTOMAZIONE] avvio non riuscito: ' + (e && e.message)));
   });
+
+  // Chiusura ordinata (Ctrl+C, `docker stop`, chiusura della finestra): un giro automatico in volo si chiude come «stopped», cosi' alla
+  // riapertura non risulta «in corso» per sempre (V4). Sincrono: il processo sta uscendo.
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) {
+    process.on(sig, () => {
+      try { require('./server/automation').instance().stop({ reason: 'stopped' }); } catch (_) { /* si esce comunque */ }
+      process.exit(0);
+    });
+  }
 
   server.on('error', err => {
     if (err.code === 'EADDRINUSE') {

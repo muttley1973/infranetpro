@@ -12,14 +12,14 @@ const path = require('node:path');
 const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8');
 
 test('custompassive: tipo passivo da rack, senza porte e senza marca', () => {
-  const types = read('src', 'app-types.js');
+  const types = read('lib', 'type-catalog.js');   // i dati del catalogo
   const m = types.match(/custompassive:\s*\{([^}]*)\}/);
   assert.ok(m, 'il tipo non e\' in TYPES');
   assert.match(m[1], /isRack:true/);
   assert.match(m[1], /isPassive:true/);
   assert.match(m[1], /ports:0/);
   assert.match(m[1], /brand:''/);
-  assert.match(types, /custompassive: 'pas'/, 'prefisso degli id');
+  assert.match(read('src', 'app-types.js'), /custompassive: 'pas'/, 'prefisso degli id');
 });
 
 test('custompassive: nella libreria, nel nome del drop, nei colori e fuori dall\'IP', () => {

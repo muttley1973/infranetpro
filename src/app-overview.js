@@ -38,6 +38,7 @@ import { computeHealthAlerts } from '../lib/health-alerts.js';   // ⑥ Salute l
 import { portActiveFromRead } from '../lib/spare-ports.js';   // «l'SNMP la vede attiva»: una definizione sola, condivisa con l'overlay delle porte libere
 import { numericPortCeiling, findOrphanPortRefs } from '../lib/port-inventory.js';   // ① Completo: capi di cavo su porte che l'apparato non ha (piu')
 import { pduManagementPortCount } from '../lib/pdu-layout.js';   // su una PDU i pid numerici sono le porte di RETE, non le prese
+import { automationBlockEl } from './app-automation.js';   // il riquadro del giro automatico sul server (sotto le colonne)
 import { ipamByVidView, prefixesOf, prefixKey } from '../lib/ipam-model.js';   // vista per-VLAN + l'autorità prefix-first
 
 // La vista corrente e' una preferenza DELL'UTENTE su QUESTA macchina, non un
@@ -1561,6 +1562,11 @@ export function renderOverview() {
 
     // Il perimetro esplicito («cosa non sto guardando»), sotto i risultati e prima
     // della legenda: vale per tutta la Panoramica, quindi fuori dalla logica di lente.
+    // Il giro automatico sul server (proposte da decidere, ultimi giri): un riquadro a parte SOTTO le colonne, mai una riga dentro — le
+    // colonne restano di sei riquadri. Assente se il giro non e' acceso, non ha mai girato e non ha proposte.
+    const _auto = automationBlockEl();
+    if (_auto) root.appendChild(_auto);
+
     if (Array.isArray(o.blindSpots) && o.blindSpots.length) root.appendChild(_perimeterEl(o.blindSpots));
 
     const foot = _el('div', 'ov-foot');

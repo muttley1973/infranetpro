@@ -583,3 +583,18 @@ header {
 
 /* Il pallino col colore della VLAN, nel filtro VLAN della sottobarra */
 #modern-subbar .msb-vlan .msb-vlan-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+
+/* ── Giro automatico sul server: l'indicatore nella sotto-header (src/app-automation.js, `autoRunEl`) ─────────────────────────────────
+   Come .msb-autolink: vuoto = collassa. I colori dicono lo STATO (V4: un giro andato male si vede e non somiglia a uno riuscito). */
+#modern-subbar .msb-autorun { flex:0 1 auto; min-width:34px; display:inline-flex; align-items:center; gap:7px; padding:3px 10px; border-radius:6px; box-sizing:border-box; height:26px; cursor:pointer; font-size:var(--fs-xs); color:var(--text-dim); border:1px solid var(--border); background:var(--bg-panel); white-space:nowrap; }
+#modern-subbar .msb-autorun:empty { display:none; }
+#modern-subbar .msb-autorun > i { font-size:var(--fs-2xs); flex-shrink:0; }
+#modern-subbar .msb-autorun-txt { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#modern-subbar .msb-autorun.is-ok > i { color:var(--success, #3fb950); }
+#modern-subbar .msb-autorun.is-info > i, #modern-subbar .msb-autorun.is-running > i { color:var(--accent); }
+#modern-subbar .msb-autorun.is-proposals { border-color:var(--accent); color:var(--text); }
+#modern-subbar .msb-autorun.is-proposals > i { color:var(--accent); }
+#modern-subbar .msb-autorun.is-attention { border-color:var(--warn, #d29922); color:var(--text); }
+#modern-subbar .msb-autorun.is-attention > i { color:var(--warn, #d29922); }
+@media (max-width: 1100px) { #modern-subbar .msb-autorun-txt { max-width:120px; } }

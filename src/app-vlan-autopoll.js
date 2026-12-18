@@ -26,6 +26,7 @@ import { effLinkVlans, carriedVlans, parseVlanList, vlanRanges } from '../lib/vl
 import { _deviceAccessVlanPid } from './app-properties-node-devices.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { applyUiColors } from './app-search-zoom-rack.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: modale «Membership VLAN» + popover Automazioni + modale VLAN voce via event delegation
+import { automationMenuHtml } from './app-automation.js';   // la sezione «Giro sul server» del popover (ciclo benigno: solo a runtime)
 import { effAutoConfig, MONITOR_INTERVALS, fmtMonitorInterval } from '../lib/auto-monitor.js';   // config PURA del monitoraggio automatico unificato (schema nuovo + migrazione legacy + etichette)
 
 // Lo scheduler del monitoraggio automatico (poll leggero + Verifica completa, unificati)
@@ -109,6 +110,7 @@ export function renderAutomationMenu(){
         </div>
         <div class="autom-desc">${escapeHTML(cfg.depth==='full'?t('autom.depthFullDesc'):t('autom.depthLightDesc'))}</div>
       </div>
+      ${automationMenuHtml()}
       <div class="autom-sec">
         <div class="autom-grouphd"><i class="fas fa-network-wired"></i>${escapeHTML(t('autom.dhcpGroup'))}</div>
         <div class="autom-row">

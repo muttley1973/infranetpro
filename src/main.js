@@ -46,6 +46,7 @@ import './app-panel-skin.js';
 import './app-l3.js';
 import './app-drift-adopt.js';
 import './app-drift.js';
+import './app-automation.js';   // giro automatico sul server: indicatore, proposte, impostazioni
 import './app-ports.js';
 import './app-wifi.js';
 import './app-hypervisor.js';

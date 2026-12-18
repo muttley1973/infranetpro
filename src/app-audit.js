@@ -104,7 +104,7 @@ function openAuditForNode(nodeId){
 const _AUDIT_ICONS = {
     'device-add':'fa-plus', 'device-remove':'fa-trash', 'device-rename':'fa-pen',
     'cable-add':'fa-link', 'cable-remove':'fa-link-slash', 'vlan-change':'fa-tag',
-    'snmp-sync':'fa-network-wired', 'drift-apply':'fa-arrows-rotate', 'restore':'fa-clock-rotate-left',
+    'snmp-sync':'fa-network-wired', 'auto-run':'fa-robot', 'drift-apply':'fa-arrows-rotate', 'restore':'fa-clock-rotate-left',
     'project-create':'fa-folder-plus', 'project-rename':'fa-folder', 'history-clear':'fa-trash',
 };
 

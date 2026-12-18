@@ -1529,15 +1529,15 @@ test('VM: nessuna VM → nessuna riga, nessun campo, nessun tipo cambiato', () =
 // aggiunge un tipo che ospita VM di la' e non di qua, un apparato di quel tipo
 // verrebbe riclassificato a hypervisor senza motivo — e nessun altro test lo
 // vedrebbe.
-test('VM: l\'elenco dei tipi che ospitano VM combacia con app-types.js', () => {
+test('VM: l\'elenco dei tipi che ospitano VM combacia con il catalogo dei tipi (lib/type-catalog.js)', () => {
   const fs = require('node:fs');
   const path = require('node:path');
-  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app-types.js'), 'utf8');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'lib', 'type-catalog.js'), 'utf8');
   const declared = new Set();
   const re = /^\s*([a-z][\w-]*)\s*:\s*\{([^}]*)\}/gmi;
   let m;
   while ((m = re.exec(src))) { if (/hostsVms\s*:\s*true/.test(m[2])) declared.add(m[1]); }
-  assert.ok(declared.size > 0, 'la lettura di app-types.js deve trovare qualcosa');
+  assert.ok(declared.size > 0, 'la lettura del catalogo deve trovare qualcosa');
   assert.deepEqual([...declared].sort(), [...map._VM_HOST_TYPES].sort());
 });
 

@@ -305,9 +305,65 @@ test('reachabilityBudgetMs: oltre il tetto del server non cresce, e un valore sp
 test('reachabilityBudgetMs: ondata e tetto li legge il SERVER da qui — una definizione sola', () => {
   // Se la rotta riscrive «24» e «1024» a mano, il budget del client smette di descriverla e
   // nessuno se ne accorge (con ondate più piccole servirebbero più secondi).
-  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'server', 'routes', 'discovery.js'), 'utf8');
-  assert.match(src, /require\('\.\.\/\.\.\/lib\/auto-monitor\.js'\)/, 'il server importa la lib');
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'server', 'reachability-core.js'), 'utf8');   // il lavoro della rotta sta nel nucleo
+  assert.match(src, /require\('\.\.\/lib\/auto-monitor\.js'\)/, 'il server importa la lib');
   assert.match(src, /const CONC = REACHABILITY_BATCH;/, 'l\'ondata dello sweep è REACHABILITY_BATCH');
   assert.match(src, /max: REACHABILITY_MAX_IPS/, 'il tetto di IP dello sweep è REACHABILITY_MAX_IPS');
   assert.doesNotMatch(src, /const CONC = 24;/, 'niente 24 scritto a mano');
+});
+
+// ── Ganci per lo scheduler del SERVER (giro automatico): saltare con un motivo, e dire «sono bloccato» ──────────────────────────────
+// Nel browser non servono (restano opzionali, e i test sopra provano che senza ganci non cambia niente). Sul server un giro che non parte deve
+// lasciare una riga (V4): `skipReason()` → «fuori fascia»: il giro NON resta dovuto (non e' un ritardo, e' una scelta), e `onSkip(motivo)` lo dice;
+// `onBlocked()` → un altro lavoro tiene il campo: il giro resta dovuto come sempre, ma la prima volta lo si dice (una sola per «episodio»).
+test('scheduler: skipReason — fuori fascia il giro NON parte, NON resta dovuto, e lo dice una volta (onSkip)', async () => {
+  const skips = [];
+  const { clk, env, sched } = mkSched({ skipReason: () => (env2.out ? 'outside-window' : ''), onSkip: (r) => skips.push(r) });
+  const env2 = { out: true };
+  sched.start();
+  await clk.advance(5 * MIN);
+  assert.equal(env.runs, 0);
+  assert.deepEqual(skips, ['outside-window']);
+  assert.equal(sched.isDue(), false, 'saltato per scelta: non e\' un giro da recuperare');
+  await clk.advance(2 * MIN);
+  assert.deepEqual(skips, ['outside-window'], 'il controllo dei 30 secondi non lo ripete');
+  assert.ok(sched.nextAt() > clk.now(), 'il prossimo appuntamento e\' fissato');
+  env2.out = false;
+  await clk.advance(5 * MIN);
+  assert.equal(env.runs, 1, 'alla scadenza dopo, in fascia, parte');
+});
+
+test('scheduler: skipReason vale prima del blocco (fuori fascia + bloccato = saltato, non «in attesa»)', async () => {
+  const skips = [], blocked = [];
+  const { clk, env, sched } = mkSched({ skipReason: () => 'outside-window', onSkip: (r) => skips.push(r), onBlocked: () => blocked.push(1) });
+  sched.start(); env.blocked = true;
+  await clk.advance(5 * MIN);
+  assert.deepEqual(skips, ['outside-window']);
+  assert.deepEqual(blocked, []);
+  assert.equal(sched.isDue(), false);
+});
+
+test('scheduler: onBlocked — una volta per episodio (non a ogni controllo), e il giro parte appena si libera', async () => {
+  const blocked = [];
+  const { clk, env, sched } = mkSched({ onBlocked: () => blocked.push(clk.now()) });
+  sched.start(); env.blocked = true;
+  await clk.advance(5 * MIN);
+  await clk.advance(3 * MIN);             // sei controlli da 30 secondi, sempre bloccato
+  assert.equal(blocked.length, 1, 'detto UNA volta');
+  assert.equal(sched.isDue(), true, 'resta dovuto');
+  env.blocked = false;
+  await clk.advance(30000);
+  assert.equal(env.runs, 1);
+  env.blocked = true;
+  await clk.advance(5 * MIN);             // una scadenza nuova, un episodio nuovo
+  assert.equal(blocked.length, 2, 'un episodio NUOVO si dice di nuovo');
+});
+
+test('scheduler: senza i ganci nuovi il comportamento e\' quello di prima (il browser non li passa)', async () => {
+  const { clk, env, sched } = mkSched();
+  sched.start(); env.blocked = true;
+  await clk.advance(5 * MIN);
+  assert.equal(sched.isDue(), true);
+  env.blocked = false; await sched.resume();
+  assert.equal(env.runs, 1);
 });

@@ -493,3 +493,20 @@ body.view-overview #btn-overview { color: var(--accent); border-color: var(--acc
 .ov-drift-rows .drift-row { flex-wrap: wrap; }
 .ov-drift-rows .drift-row-sub { margin-left: 0; }
 .ov-drift-rows .drift-row-acts { margin-left: auto; }
+
+
+/* ── Giro automatico sul server: il riquadro sotto le colonne della Panoramica (src/app-automation.js, `automationBlockEl`) ───────── */
+#overview .ov-auto { margin:14px 0 4px; padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:var(--bg-panel); }
+#overview .ov-auto-hd { display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); margin-bottom:4px; }
+#overview .ov-auto-hd > i { color:var(--accent); }
+#overview .ov-auto-level, #overview .ov-auto-none, #overview .ov-auto-sum { color:var(--text-dim); font-size:var(--fs-xs); }
+#overview .ov-auto-state { margin:6px 0; font-size:var(--fs-sm); }
+#overview .ov-auto-state.is-attention { color:var(--warn, #d29922); }
+#overview .ov-auto-list { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+#overview .ov-auto-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:6px 8px; border:1px solid var(--border); border-radius:8px; }
+#overview .ov-auto-txt { flex:1 1 220px; min-width:0; }
+#overview .ov-auto-pre { margin-left:8px; padding:1px 7px; border-radius:99px; font-size:var(--fs-2xs); border:1px solid var(--accent); color:var(--accent); }
+#overview .ov-auto-btn { padding:3px 10px; font-size:var(--fs-xs); }
+#overview .ov-auto-hh { margin-top:10px; font-size:var(--fs-xs); color:var(--text-dim); text-transform:uppercase; letter-spacing:.04em; }
+#overview .ov-auto-hist { margin:4px 0 0; padding-left:18px; font-size:var(--fs-xs); color:var(--text-dim); }
+#overview .ov-auto-hist li.is-failed, #overview .ov-auto-hist li.is-partial { color:var(--warn, #d29922); }
