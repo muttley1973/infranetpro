@@ -81,3 +81,39 @@ test('ogni esito e ogni motivo che il modello conosce ha una chiave di testo (ne
   const keys = V.reasonKeys();
   for (const r of [...A.SKIP_REASONS, ...A.FAIL_REASONS, ...A.PARTIAL_REASONS]) assert.ok(keys.includes('auto.reason.' + r), r);
 });
+
+// ── Il giro e' SPENTO: il chip non resta sull'ultimo esito per sempre (segnalato il 18/12/2026) ───────────────────────
+// Prima, con il giro spento ma un ultimo giro nello stato, il chip diceva «Giro ok · 2 h» e il riquadro della Panoramica restava,
+// per sempre: spegnere non faceva sparire niente. Restano le proposte da decidere e, per 15 minuti, l'esito di un giro fatto a mano.
+test('spento, ultimo giro vecchio: nessun chip (non e\' una notizia)', () => {
+  const old = run('ok', '', { trigger: 'scheduled' }); old.endedAt = NOW - 2 * 3600e3;
+  assert.equal(V.chipModel(data({ config: { enabled: false }, state: { lastRun: old } }), NOW).kind, 'none');
+});
+
+test('spento, ultimo giro fallito ma vecchio: nemmeno l\'allarme resta (l\'hai spento tu)', () => {
+  const old = run('failed', 'timeout', { trigger: 'scheduled' }); old.endedAt = NOW - 5 * 3600e3;
+  assert.equal(V.chipModel(data({ config: { enabled: false }, state: { lastRun: old } }), NOW).kind, 'none');
+});
+
+test('spento, giro a mano di un attimo fa: si vede (e\' la risposta al clic), poi sparisce dopo un quarto d\'ora', () => {
+  const man = run('ok', '', { trigger: 'manual' });
+  man.endedAt = NOW - 60e3;
+  assert.equal(V.chipModel(data({ config: { enabled: false }, state: { lastRun: man } }), NOW).kind, 'ok');
+  man.endedAt = NOW - 16 * 60e3;
+  assert.equal(V.chipModel(data({ config: { enabled: false }, state: { lastRun: man } }), NOW).kind, 'none');
+});
+
+test('spento ma con proposte ancora da decidere: restano in vista', () => {
+  const old = run('ok', '', { trigger: 'scheduled' }); old.endedAt = NOW - 2 * 3600e3;
+  const m = V.chipModel(data({ config: { enabled: false }, state: { lastRun: old }, queue: { open: 2, total: 2 } }), NOW);
+  assert.equal(m.kind, 'proposals'); assert.equal(m.vars.n, 2);
+});
+
+test('un giro in corso si vede anche se la pianificazione e\' spenta', () => {
+  assert.equal(V.chipModel(data({ config: { enabled: false }, server: { running: true } }), NOW).kind, 'running');
+});
+
+test('acceso: l\'ultimo giro resta sul chip come prima', () => {
+  const old = run('ok', '', { trigger: 'scheduled' }); old.endedAt = NOW - 2 * 3600e3;
+  assert.equal(V.chipModel(data({ state: { lastRun: old } }), NOW).kind, 'ok');
+});

@@ -178,9 +178,10 @@ async function reject(id) {
 // ── Il riquadro nella Panoramica ────────────────────────────────────────────
 export function automationBlockEl() {
     if (!_allowed('automation.view') || !_data || !_data.config) return null;
-    const st = _data.state || {}, cfg = _data.config, open = _openItems();
-    if (!cfg.enabled && !st.lastRun && !open.length) return null;
+    const st = _data.state || {}, open = _openItems();
     const m = chipModel(_data, Date.now());
+    // Giro spento e niente da dire (v. lib/automation-view.js): il riquadro non c'e', invece di restare sull'ultimo giro per sempre.
+    if (m.kind === 'none' && !open.length) return null;
     const box = _el('section', 'ov-auto');
     const hd = _el('div', 'ov-auto-hd');
     const ic = _el('i', 'fas fa-robot'); ic.setAttribute('aria-hidden', 'true'); hd.appendChild(ic);
