@@ -8,6 +8,7 @@
 // Testi solo con `textContent`: qui non nasce HTML da dati del progetto.
 // ============================================================
 import { store } from './store.js';
+import { vlanPillEl } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { t } from './_bridge.js';
 
 // Le aree, nell'ordine in cui si vedono. `sections` = le chiavi `data-section` che vi finiscono.
@@ -112,6 +113,12 @@ function _listRows(items, row) {
     return rows;
 }
 const _txt = (el, sel) => _clean((el.querySelector(sel) || {}).textContent);
+// La riga di una rete: la sua VLAN (pillola) e l'occupazione (testo). `—` se non ha niente da dire.
+function _vlanOcc(r) {
+    const m = /VLAN\s+(\d+)/.exec(_txt(r, '.net-chip-vlan'));
+    const occ = _txt(r, '.net-prow-occ');
+    return m || occ ? { vlan: m ? Number(m[1]) : null, text: occ } : '—';
+}
 
 /** Le righe di un riquadro: pochi dati veri, letti da cio' che il pannello ha gia' disegnato (mai piu' di quattro). */
 function _tileRows(key, area, sections) {
@@ -145,12 +152,21 @@ function _buildTile(a, rows, flag, onPick, dropHost) {
     if (flag) head.append(_el('span', 'ptile-flag', t('ptile.check')));
     head.append(_icon('fa-chevron-right'));
     b.append(head);
+    // Se qualche riga ha icone a destra, le altre ne riservano il posto: il testo di tutte le righe finisce nello stesso punto.
+    const anyIcons = rows.some((x) => x[3] && x[3].length);
     for (const [label, value, tone, icons] of rows) {
         const r = _el('span', 'ptile-row');
-        const v = _el('span', 'ptile-v' + (tone ? ' ' + tone : ''), value);
-        if (tone === 'clip') v.title = value;
+        // Una riga che nomina una VLAN porta { vlan, text }: la VLAN e' una pillola, il resto (nome, occupazione) testo accanto.
+        const isV = value && typeof value === 'object';
+        const v = _el('span', 'ptile-v' + (tone ? ' ' + tone : ''), isV ? '' : value);
+        if (isV) { if (value.vlan != null) v.append(vlanPillEl(value.vlan, { size: 'xs' })); if (value.text) v.append(_el('span', 'ptile-vt' + (value.addr ? ' ptile-addr' : ''), value.text)); }
+        if (tone === 'clip') v.title = String(isV ? value.text : value);
         for (const [cls, name] of icons || []) { const i = _el('i', cls); i.setAttribute('role', 'img'); i.setAttribute('aria-label', name); i.title = name; v.append(i); }
-        r.append(_el('span', 'ptile-k' + (tone && !value ? ' ' + tone : ''), label), v);   // una riga senza valore (il conteggio) porta lei il colore
+        if (anyIcons && !(icons && icons.length)) { const slot = _el('i', 'fas fa-fw ptile-slot'); slot.setAttribute('aria-hidden', 'true'); v.append(slot); }
+        const isL = label && typeof label === 'object';
+        const k = _el('span', 'ptile-k' + (tone && !value ? ' ' + tone : ''), isL ? '' : label);
+        if (isL) { k.append(vlanPillEl(label.vlan, { size: 'xs' })); if (label.text) k.append(document.createTextNode(' ' + label.text)); }
+        r.append(k, v);   // una riga senza valore (il conteggio) porta lei il colore
         b.append(r);
     }
     // La zona «VM» dell'host riceve un apparato trascinato anche quando e' solo un riquadro.
@@ -386,14 +402,14 @@ function _floorRows(key, area, sections) {
     if (key === 'nets') {
         // CIDR a sinistra; a destra la sua VLAN e l'occupazione
         rows.push(..._listRows(area.querySelectorAll('.net-prow:not(.vlan-prow)'), (r) => [_txt(r, '.net-prow-cidr'),
-            [_txt(r, '.net-chip-vlan'), _txt(r, '.net-prow-occ')].filter(Boolean).join(' · ') || '—', r.classList.contains('clash') ? 'warn' : '']));
+            _vlanOcc(r), r.classList.contains('clash') ? 'warn' : '']));
     } else if (key === 'vlan') {
         // numero e nome a sinistra; a destra la rete e le icone dei tipi attivi
         rows.push(..._listRows(area.querySelectorAll('.vlan-ipam-card'), (c) => {
             const name = _clean((c.querySelector('[data-change="vlan-name"]') || {}).value);
             const net = _txt(c, '.vlan-prow-net');
             const icons = [...c.querySelectorAll('.vlan-prow-roles i')].map((i) => [i.className, i.getAttribute('aria-label') || '']);
-            return ['VLAN ' + c.dataset.vid + (name ? ' · ' + name : ''), net || (icons.length ? '' : '—'), '', icons];
+            return [{ vlan: c.dataset.vid, text: name }, net ? { text: net, addr: true } : (icons.length ? '' : '—'), '', icons];
         }));
     } else if (key === 'map') {
         const img = area.querySelector('summary .props-collapsible-preview');

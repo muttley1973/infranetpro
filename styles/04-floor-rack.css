@@ -218,7 +218,7 @@
         .lag-chip { font-size:var(--fs-2xs); padding:1px 6px; border-radius:3px; border:1px solid var(--panel-border); background:var(--bg-color); color:var(--text-main); }
         .lag-chip.self { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:700; }
         .props-toggles { display:inline-flex; gap:4px; flex-shrink:0; align-items:center; }
-        .props-toggle-btn { background:transparent; border:1px solid var(--panel-border); color:var(--text-main); padding:3px 7px; border-radius: var(--radius-sm); cursor:pointer; font-size:var(--fs-md); transition:color .12s, border-color .12s, background-color .12s, transform .12s; line-height:1; }
+        .props-toggle-btn { background:var(--btn-bg); border:1px solid var(--btn-border); color:var(--text-main); padding:3px 7px; border-radius: var(--radius-sm); cursor:pointer; font-size:var(--fs-md); transition:color .12s, border-color .12s, background-color .12s, transform .12s; line-height:1; }
         .props-toggle-btn:hover { color:var(--accent); border-color:var(--accent); background:color-mix(in srgb, var(--accent) 15%, transparent); transform:scale(1.05); }
         .props-toggle-btn.danger { color:var(--fault-color); }
         .props-toggle-btn.danger:hover { color:var(--fault-color); border-color:rgba(248,81,73,.5); background:rgba(248,81,73,.12); }
@@ -1012,6 +1012,8 @@
         body.power-link-mode .pdu-power-outlet.power-target { box-shadow:0 0 0 2px var(--idle-color); }
         /* Trascinare le prese: il segno di dove s'infila, e la presa in viaggio sbiadita. */
         .pdu-drop-mark { position:fixed; width:3px; border-radius:2px; background:var(--accent); box-shadow:0 0 6px var(--accent); z-index:9999; pointer-events:none; }
+        /* La casella che accoglie la presa rilasciata: si evidenzia lei, niente linea (la linea e' solo per AGGIUNGERE fra le caselle). */
+        .pdu-power-outlet.drop-into { outline:2px solid var(--accent); outline-offset:1px; border-radius:4px; }
         .pdu-power-outlet.dragging { opacity:.35; }
         body.pdu-dragging, body.pdu-dragging * { cursor:grabbing !important; }
         body.pdu-dragging .pdu-power-outlet:hover { transform:none; box-shadow:none; }

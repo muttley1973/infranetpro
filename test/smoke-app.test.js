@@ -619,8 +619,8 @@ test('wireless: l’interfaccia Ethernet dell’AP mostra il TRUNK (nativa + VLA
       const panel=id=>{ selType='port'; selId=id; renderProps(); return document.getElementById('props-panel').innerHTML; };
       const ap=panel('ap-1'), pc=panel('pc-1');
       return JSON.stringify({ ok:true,
-        apTrunk:/>TRUNK</.test(ap), apNative:/VLAN 10/.test(ap), apCarried:/30, 40/.test(ap),
-        pcTrunk:/>TRUNK</.test(pc), pcAccess:/VLAN 50/.test(pc) });
+        apTrunk:/>TRUNK</.test(ap), apNative:/VLAN 10[<][/]span>/.test(ap), apCarried:/VLAN 30[<][/]span>[^]*VLAN 40[<][/]span>/.test(ap),
+        pcTrunk:/>TRUNK</.test(pc), pcAccess:/VLAN 50[<][/]span>/.test(pc) });
     } catch(e){ return JSON.stringify({ ok:false, err:String(e&&e.stack||e) }); }
   })()`);
   const r = JSON.parse(out);

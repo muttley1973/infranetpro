@@ -807,7 +807,7 @@
 .ptile-pills button.id-badge-info { background:transparent; }
 .ptile-hidden, .ptile-shelf[hidden], .ptile-fields[hidden], .ptile-home[hidden], .ptile-bar[hidden], .ptile-area[hidden] { display:none !important; }
 .ptile-fields { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:8px; align-items:end; }
-.ptile-fields > .prop-group:first-child { grid-column:1 / -1; }
+.ptile-fields > .prop-group:first-child, .ptile-fields > .prop-group.prop-wide { grid-column:1 / -1; }   /* nome/id e «Utente assegnato»: a tutta riga, non un terzo */
 .ptile-fields > .prop-group > label { font-size:var(--fs-xs); }
 .ptile-color label > span:first-child { display:none !important; }
 .ptile-color label { justify-content:flex-end !important; min-height:32px; }
@@ -823,8 +823,15 @@
 .ptile-flag { color:var(--idle-color); font-size:var(--fs-xs); font-weight:600; letter-spacing:0; text-transform:none; }
 .ptile-row { display:flex; justify-content:space-between; gap:10px; margin-top:3px; font-size:var(--fs-sm); }
 .ptile-k { color:var(--text-muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.ptile-v i { margin-left:8px; color:var(--accent); }
-.ptile-v i:first-child { margin-left:0; }
+/* L'icona (casa, telefono…) sta a destra del testo con un respiro; la pallina DENTRO una pillola VLAN non e' un'icona di riga. */
+.ptile-v > i { margin-left:12px; color:var(--accent); display:inline-block; width:1.25em; text-align:center; }
+.ptile-v > i.ptile-slot { visibility:hidden; }
+/* il testo accanto alla pillola VLAN (occupazione): colonna a larghezza fissa, cosi' le pillole di tutte le righe si allineano */
+.ptile-vt { display:inline-block; min-width:4.6em; margin-left:8px; text-align:right; font-variant-numeric:tabular-nums; }
+/* Gli indirizzi (CIDR, IP) stanno in una colonna a larghezza fissa e a sinistra: si leggono in verticale ottetto per ottetto. */
+.ptile-vt.ptile-addr { min-width:9.4em; text-align:left; }
+/* La pillola VLAN ha la stessa larghezza in tutte le righe (VLAN 1 come VLAN 99). */
+.ptile-v .vlan-pill, .ptile-k .vlan-pill { min-width:6em; justify-content:flex-start; }
 .ptile-v { min-width:0; text-align:right; overflow-wrap:anywhere; }
 .ptile-v.warn, .ptile-k.warn { color:var(--idle-color); font-weight:600; }
 .ptile-v.crit { color:var(--fault-color); font-weight:600; }
@@ -858,8 +865,8 @@
    l'azione principale, rosso se toglie. La classe è `row-btn`, da sola o accanto a quella di base (`toolbar-btn`, `panel-skin-btn`). ═══ */
 .row-btn.row-btn, #props-panel .row-btn.row-btn { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:36px; box-sizing:border-box; padding:6px 10px; border-radius:10px; font-family:var(--font-ui); font-size:var(--fs-sm); font-weight:600; line-height:1.35; text-align:center; white-space:normal; box-shadow:none; cursor:pointer; }
 .row-btn.row-btn:hover, .row-btn.row-btn:active { transform:none; box-shadow:none; }
-.row-btn.row-btn:not(.primary) { background:var(--surface-2); border:1px solid var(--panel-border); color:var(--text-main); }
-.row-btn.row-btn:not(.primary):hover { background:var(--surface-hover); border-color:var(--accent); }
+.row-btn.row-btn:not(.primary) { background:var(--btn-bg); border:1px solid var(--btn-border); color:var(--text-main); }
+.row-btn.row-btn:not(.primary):hover { background:var(--btn-bg-hover); border-color:var(--btn-border-hover); }
 .row-btn.row-btn.primary { background:var(--accent); border:1px solid var(--accent); color:#000; }
 .row-btn.row-btn.primary:hover { background:#00bced; }
 .row-btn.row-btn > i { color:var(--accent); margin:0; }

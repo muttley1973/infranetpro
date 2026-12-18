@@ -690,11 +690,11 @@ body.spare-mode .port-led.spare-suspect {
 .l3-svi-intro { font-size: var(--fs-xs); color: var(--text-muted); margin: 0 2px 6px; }
 .l3-svi-row { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--radius-md); font-size: var(--fs-sm); }
 .l3-svi-row:hover { background: var(--surface-hover); }
-.l3-svi-vlan { font-weight: 700; flex-shrink: 0; min-width: 62px; }
+.l3-svi-vlan { font-weight: 700; flex-shrink: 0; min-width: 84px; }   /* la pillola «VLAN 100» sta intera, e le righe si allineano */
 .l3-svi-name { color: var(--text-main); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Indirizzo + rete su una riga sola: in IPv6 sono due stringhe lunghe, quindi la
    cella si accorcia con l'ellissi invece di spingere fuori il nome. */
-.l3-svi-gw { color: var(--text-muted); font-size: var(--fs-xs); margin-left: auto; min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.l3-svi-gw { color: var(--text-muted); font-size: var(--fs-xs); flex: 0 0 46%; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* gli indirizzi: una colonna, tutti a sinistra */
 .l3-svi-sub { opacity: .7; }
 /* La porta da cui esce la rete: è una DICHIARAZIONE della porta (modalità L3 +
    rete scelta), quindi porta l'ambra di tutto ciò che si dichiara a mano. */
@@ -721,7 +721,7 @@ body.spare-mode .port-led.spare-suspect {
    spingendo le colonne di destra fuori dalla modale. */
 .l3-row {
     display: grid;
-    grid-template-columns: minmax(140px, 1.5fr) 76px minmax(90px, 1fr) minmax(130px, 1.4fr) minmax(90px, 1fr) 100px;
+    grid-template-columns: minmax(140px, 1.5fr) 96px minmax(90px, 1fr) minmax(130px, 1.4fr) minmax(90px, 1fr) 100px;
     align-items: center; gap: 6px; padding: 7px 8px; border-radius: var(--radius-md); font-size: var(--fs-lg);
 }
 .l3-row:hover { background: var(--surface-hover); }
@@ -943,10 +943,15 @@ body.spare-mode .port-led.spare-suspect {
 .drift-net-presence { font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .drift-net-presence.ok { color: #3fb950; }
 .drift-net-presence.blind { color: #8b949e; }
-.drift-net-unver { margin: 0 0 4px 22px; }
-.drift-net-unver-head { cursor: pointer; font-size: var(--fs-sm); color: #8b949e; padding: 3px 6px; display: inline-flex; align-items: center; gap: 6px; user-select: none; list-style: none; }
-.drift-net-unver-head::-webkit-details-marker { display: none; }
-.drift-net-unver-body { padding-left: 6px; }
+.drift-net-unver-head { cursor: pointer; font-family: inherit; font-size: var(--fs-sm); color: #8b949e; background: none; border: 0; padding: 0 2px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; }
+.drift-net-unver-head:hover { color: var(--text-main); }
+/* Colonne delle righe-rete: stessa larghezza minima per tutte, cosi' tag · device · non verificati · frase cadono negli stessi punti. */
+.drift-net-cidr { min-width: 9.6em; }
+.drift-net-row .drift-net-tag { min-width: 6.5em; text-align: center; box-sizing: content-box; }
+.drift-net-meta { min-width: 4.8em; }
+.drift-net-unver-head, .drift-net-unver-slot { min-width: 8.6em; }
+.drift-net-unver-body { margin: 0 0 4px 22px; padding-left: 6px; }
+.drift-net-unver-body[hidden] { display: none; }
 .drift-net-orphan { margin-top: 6px; }
 .drift-net-orphan-head { font-size: var(--fs-sm); color: #8b949e; padding: 4px 8px; display: flex; align-items: center; gap: 6px; }
 .adopt-modal { display: flex; flex-direction: column; max-height: 80vh; }

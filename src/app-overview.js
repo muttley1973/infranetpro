@@ -17,6 +17,7 @@
 // ============================================================
 import { t, expose, buildSpareReport, deriveProjectNetworks, computeDeviceCapabilities, computeFleetCapabilities } from './_bridge.js';
 import { store } from './store.js';
+import { vlanPillEl } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { TYPES, _frontPanelSfpGroups } from './app-types.js';
 import { _isLeafEndpoint } from './app-autolink.js';
 import { nodeById, getNodeByPortId, getNodeDisplayName, _linksForPort, switchRightTab, _showToast } from './app.js';
@@ -802,16 +803,18 @@ function _hasDetail(secKey, r) {
     return (Array.isArray(r.items) && r.items.length > 0) || !!r.drill || !!(_REPORT_CTA[secKey + ':' + r.key] || {}).always || _hasLocationPanel(secKey, r);
 }
 
-function _rowEl(secKey, r) {
+function _rowEl(secKey, r, info) {
     // Cliccabile se ha un elenco (drill-down nativo) OPPURE è una riga-categoria del
     // Drift (B3): il suo dettaglio riusa le righe+azioni dell'overlay (store._driftReport).
-    const clickable = _hasDetail(secKey, r);
+    // Nella Sintesi (`info`) ogni riquadro e' cliccabile e PORTA ALLA SCHEDA corrispondente (col dettaglio aperto, se ce l'ha):
+    // la Sintesi non apre dettagli, li apre la scheda a tutto schermo.
+    const clickable = info || _hasDetail(secKey, r);
     const el = document.createElement(clickable ? 'button' : 'div');
     const st = _tileStatus(r);
     el.className = 'ov-r s-' + st.tone + (r.prov === 'none' ? ' is-missing' : '');
     if (clickable) {
         el.type = 'button';
-        el.dataset.act = 'overview-row';
+        el.dataset.act = info ? 'overview-tab' : 'overview-row';
         el.dataset.sec = secKey;
         el.dataset.key = r.key;
     }
@@ -896,7 +899,9 @@ function _itemLi(it) {
     else if (goNet) { inner.type = 'button'; inner.dataset.act = 'overview-goto-net'; inner.dataset.net = goNet; }
     else if (goVlan) { inner.type = 'button'; inner.dataset.act = 'overview-goto-vlan'; inner.dataset.vid = goVlan; }
     else if (aN) { inner.type = 'button'; inner.dataset.act = 'overview-goto'; inner.dataset.id = aId; }
-    inner.appendChild(_el('span', null, aN ? (getNodeDisplayName(aN) || aId) : String(aId != null ? aId : '')));
+    // Una riga che nomina una VLAN (it.vid) la mostra come pillola, non come testo «VLAN 10».
+    if (!aN && it.vid != null) inner.appendChild(vlanPillEl(it.vid, { size: 'sm' }));
+    else inner.appendChild(_el('span', null, aN ? (getNodeDisplayName(aN) || aId) : String(aId != null ? aId : '')));
     // Il secondo capo, risolto a nome (l'altro estremo di un LAG/cavo dedotto).
     if (bId) {
         const bN = nodeById(bId);
@@ -914,9 +919,11 @@ function _itemLi(it) {
     //    come «nessuna seconda fonte», che è esattamente il caso. La precedenza fra i
     //    due motori resta quella del pannello, decisa in un posto solo.
     // ⚠️ E il colore non si sceglie qui: lo dà `.cty-<grado>` dai token.
+    // Le pastiglie di una riga stanno in UN contenitore: e' una colonna sola, cosi' le righe si allineano (styles/11-overview.css).
+    const pills = _el('span', 'ov-pills');
     if (it.proof && typeof certaintyForCable === 'function') {
         const _c = certaintyForCable(it.proof, null);
-        if (_c.grade) inner.appendChild(_ctyPill(_c.grade, _c.source));
+        if (_c.grade) pills.appendChild(_ctyPill(_c.grade, _c.source));
     }
     // Provenienza per-voce: la lib dà il token, la parola la mette qui — mai
     // stringhe di interfaccia dentro la lib.
@@ -936,14 +943,15 @@ function _itemLi(it) {
     //    è quello che li rende una lista sola — ma mai il nome di un grado.
     if (it.tag) {
         const _p = (typeof certaintyOf === 'function') ? certaintyOf('prov', it.tag) : { grade: null };
-        if (_p.grade) { inner.appendChild(_ctyPill(_p.grade, null)); }
+        if (_p.grade) { pills.appendChild(_ctyPill(_p.grade, null)); }
         else {
             const tag = _el('span', 'cty-pill ov-tag p-' + it.tag);
             tag.appendChild(_el('span', 'cty-dot'));
             tag.appendChild(_el('span', null, t('ov.prov.' + it.tag)));
-            inner.appendChild(tag);
+            pills.appendChild(tag);
         }
     }
+    if (pills.firstChild) inner.appendChild(pills);
     // Alcune voci portano un TOKEN di metrica invece di un numero nudo (la lente
     // «Salute», il debito PoE, le date del ciclo di vita): la parola la mette qui
     // — la lib resta senza stringhe d'interfaccia. `l` è il nome grezzo (volume,
@@ -1020,7 +1028,7 @@ function _wantsVlanCta(secKey, key) {
 // nel modulo PROPRIETARIO del report (app-spare/app-l3/app-wifi), non qui.
 const _REPORT_CTA = {
     'margin:freePorts':  { act: 'overview-spare-report', label: 'ov.cta.spareReport' },
-    'complete:gateways': { act: 'overview-l3-report',    label: 'ov.cta.l3Report' },
+    'complete:gateways': { act: 'overview-l3-report',    label: 'ov.cta.l3Report', always: true },   // anche col tile grigio («nessuna subnet dichiarata»): la finestra dei gateway resta raggiungibile
     // Descrizioni di porta: un REPORT, non un riquadro — la Panoramica ha un contratto di
     // layout (sei per colonna) e questa convenzione e' facoltativa. Vive in app-port-desc.
     // `always`: la riga e' apribile anche con ZERO cavi — le descrizioni stanno sulle porte, e un
@@ -1252,7 +1260,7 @@ function _deltaChipEl(deltaN) {
     return chip;
 }
 
-function _sectionEl(secKey, num, sec, deltaN) {
+function _sectionEl(secKey, num, sec, deltaN, info) {
     const col = _el('section', 'ov-col');
     col.dataset.sec = secKey;
     const h2 = document.createElement('h2');
@@ -1277,7 +1285,7 @@ function _sectionEl(secKey, num, sec, deltaN) {
     const urgent = sec.headline ? sec.headline.key : null;
     for (const r of sec.rows) {
         if (metaKeys.indexOf(r.key) !== -1) continue;   // gia' in cima alla colonna
-        const el = _rowEl(secKey, r);
+        const el = _rowEl(secKey, r, info);
         // Evidenzia il punto d'ingresso SOLO se e' davvero un problema — warn o
         // «non dichiarato» (s-none): la lib ripiega sulla prima voce quando non
         // c'e' nulla che non va, e mettere la barra su «166 porte libere» direbbe
@@ -1292,7 +1300,7 @@ function _sectionEl(secKey, num, sec, deltaN) {
     col.appendChild(rows);
     // Un dettaglio per riga con elenco (drill-down nativo) o per riga-categoria del
     // Drift (B3: il suo drill-down riusa le righe+azioni dell'overlay).
-    for (const r of sec.rows) if (_hasDetail(secKey, r)) col.appendChild(_detailEl(secKey, r));
+    if (!info) for (const r of sec.rows) if (_hasDetail(secKey, r)) col.appendChild(_detailEl(secKey, r));
     return col;
 }
 
@@ -1543,9 +1551,9 @@ export function renderOverview() {
     } else {
         const cols = _el('div', 'ov-cols');
         const builders = {
-            complete: () => _sectionEl('complete', 1, o.complete, dl && dl.complete),
-            truth: () => _sectionEl('truth', 2, o.truth, dl && dl.truth),
-            margin: () => _sectionEl('margin', 3, o.margin, dl && dl.margin),
+            complete: () => _sectionEl('complete', 1, o.complete, dl && dl.complete, true),
+            truth: () => _sectionEl('truth', 2, o.truth, dl && dl.truth, true),
+            margin: () => _sectionEl('margin', 3, o.margin, dl && dl.margin, true),
         };
         for (const key of _SUMMARY_SECTIONS) cols.appendChild(builders[key]());
         root.appendChild(cols);
@@ -1727,6 +1735,8 @@ expose({ renderOverview, toggleOverview, setOverview, restoreOverviewView, build
 registerClickActions({
     'overview-toggle': () => toggleOverview(),
     'overview-row': (el) => _toggleRow(el),
+    // Dalla Sintesi alla scheda della colonna: la riga cliccata ci arriva gia' aperta (_open la ri-applica al disegno).
+    'overview-tab': (el) => { _open.set(el.dataset.sec, el.dataset.key); _setLens(el.dataset.sec); },
     'overview-detail-close': (el) => { const c = el.closest('.ov-col'); if (c) _closeIn(c); },
     'overview-goto': (el) => _gotoNode(el.dataset.id),
     'overview-goto-link': (el) => _gotoLink(el.dataset.lid),

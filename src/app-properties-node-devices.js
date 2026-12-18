@@ -15,6 +15,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
+import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml, _buildNetAccessHtml, _powerLiveHtml, renderProps } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount,  pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
@@ -883,14 +884,11 @@ export function _floorAccessVlanRow(n, pid){
     pid = pid || _deviceAccessVlanPid(n);
     const pi  = (store.state.ports && store.state.ports[pid]) || {};
     const eff = (typeof _effPortVlan === 'function') ? _effPortVlan(pid) : 1;
-    const name = (store.state.vlanNames && store.state.vlanNames[eff]) ? escapeHTML(store.state.vlanNames[eff]) : '';
-    const col  = (store.state.vlanColors && store.state.vlanColors[eff]) || '#6e7681';
     // VLAN dettata da monte (propagata su run passivo) → sola lettura + rimando.
     if(pi.vlanProp != null){
         const hint = (typeof t === 'function') ? t('f.vlanDerived') : 'effettiva — assegnata a monte';
         return `<div style="display:flex;align-items:center;gap:7px;padding:5px 7px;background:var(--bg-color);border:1px solid var(--panel-border);border-radius:4px;font-size:var(--fs-lg)">
-            <span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
-            <b>VLAN ${eff}</b>${name?`<span style="color:var(--text-muted)">— ${name}</span>`:''}
+            ${vlanPillHtml(eff,{size:'md',name:true})}
             <span style="font-size:var(--fs-2xs);color:var(--text-muted);margin-left:auto;white-space:nowrap"><i class="fas fa-circle-info" style="margin-right:3px"></i>${hint}</span>
           </div>`;
     }
@@ -898,7 +896,7 @@ export function _floorAccessVlanRow(n, pid){
     const tip = (typeof t === 'function') ? t('f.vlanEndpointTip') : 'VLAN access del device (override di porta). Lo switch a monte, se presente, può prevalere.';
     const ovrCls = (pi.vlanOvr != null) ? 'ovr' : '';
     return `<div style="display:flex;align-items:center;gap:7px">
-        <span style="display:inline-block;width:11px;height:11px;border-radius:50%;background:${col};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
+        ${vlanPillHtml(eff,{size:'lg'})}
         <input type="number" min="1" max="4094" class="${ovrCls}" style="flex:1"
                value="${escapeHTML(pi.vlanOvr != null ? pi.vlanOvr : '')}" placeholder="${eff}"
                data-tip="${tip}"
@@ -1109,7 +1107,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='pc'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="PC-MARIO, WS-01" data-change="floor-id"></div>
-                    <div class="prop-group"><label>${t('f.assignedUser')}</label><input value="${escapeHTML(n.assignedUser||'')}" placeholder="Mario Rossi" data-change="update-n" data-nfield="assignedUser"></div>
+                    <div class="prop-group prop-wide"><label>${t('f.assignedUser')}</label><input value="${escapeHTML(n.assignedUser||'')}" placeholder="Mario Rossi" data-change="update-n" data-nfield="assignedUser"></div>
                     ${(_floorNet = _buildNetAccessHtml(n, d, {}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-pc')?'open':''} data-toggle="props-section" data-section="device-pc"><summary class="props-collapsible-head"><span><i class="fas fa-desktop"></i> ${t('dev.pc')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('field.brand')}</label><select data-change="update-n" data-nfield="brand" data-ncoerce="stropt">
@@ -1147,7 +1145,7 @@ export function _nodeDeviceChainHtml(n, d){
             }
             if(n.type==='mobile'){
                 h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input value="${escapeHTML(n.name||'')}" placeholder="PHONE-MARIO, IPAD-01" data-change="floor-id"></div>
-                    <div class="prop-group"><label>${t('f.assignedUser')}</label><input value="${escapeHTML(n.assignedUser||'')}" placeholder="Mario Rossi" data-change="update-n" data-nfield="assignedUser"></div>
+                    <div class="prop-group prop-wide"><label>${t('f.assignedUser')}</label><input value="${escapeHTML(n.assignedUser||'')}" placeholder="Mario Rossi" data-change="update-n" data-nfield="assignedUser"></div>
                     ${(_floorNet = _buildNetAccessHtml(n, d, {ipPlaceholder:'192.168... (se IP)'}), '')}
                     <details class="props-collapsible props-primary" ${_propsSectionIsOpen('device-mobile')?'open':''} data-toggle="props-section" data-section="device-mobile"><summary class="props-collapsible-head"><span><i class="fas ${escapeHTML(d.icon)}"></i> ${t('dev.mobile')}</span>${_buildDeviceBrandModelPreview(n)}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">
                     <div class="prop-group"><label>${t('f.formFactor')}</label><select data-change="update-n" data-nfield="formFactor" data-ncoerce="stropt">

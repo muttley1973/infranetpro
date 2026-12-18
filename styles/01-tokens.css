@@ -55,6 +55,11 @@
             --surface-hover: #243140;             /* hover su superficie */
             --hairline:      rgba(255,255,255,.08); /* separatori/bordi sottili interni */
             --accent-soft:   rgba(0,212,255,.12);  /* tint dell'accent ciano (selezione/hover tenui) */
+            /* Il fondo di TUTTI i tasti (non pieni): l'azzurrino del tasto Wi-Fi — accent al 7%, bordo al 20%; al passaggio del mouse 14% e 40%. */
+            --btn-bg:           color-mix(in srgb, var(--accent) 7%, transparent);
+            --btn-border:       color-mix(in srgb, var(--accent) 20%, transparent);
+            --btn-bg-hover:     color-mix(in srgb, var(--accent) 14%, transparent);
+            --btn-border-hover: color-mix(in srgb, var(--accent) 40%, transparent);
             /* L'accent quando fa da TESTO sopra `--accent-soft` (bottoni `.soft`).
                Qui coincide con l'accent perche' sul fondo scuro regge da solo: ciano
                su tinta ciano al 12% sopra `--surface-2` misura 7,73:1. Esiste come

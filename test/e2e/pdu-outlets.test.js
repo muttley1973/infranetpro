@@ -54,8 +54,10 @@ test('PDU: le prese si trascinano, si aggiungono e si tolgono', { skip: SKIP }, 
       await page.waitForTimeout(400);
       const da = await centro(1), a = await centro(3);
       await page.mouse.move(da.x, da.y); await page.mouse.down();
-      await page.mouse.move(a.x + a.w * 0.4, a.y, { steps: 8 });
+      // oltre il bordo dell'ultima casella, ancora dentro la PDU: spazio FRA le caselle, non dentro una
+      await page.mouse.move(a.x + a.w / 2 + 6, a.y, { steps: 8 });
       assert.equal(await page.locator('.pdu-drop-mark').count(), 1, 'il segno di inserimento');
+      assert.equal(await page.locator('.pdu-power-outlet.drop-into').count(), 0, 'nessuna casella evidenziata');
       await page.mouse.up();
       assert.equal(await page.locator('.pdu-drop-mark').count(), 0);
       assert.deepEqual(await prese(), [['P1', '', ''], ['P2', '', ''], ['P3', '', ''], ['P4', '', 'sw']]);
@@ -76,6 +78,40 @@ test('PDU: le prese si trascinano, si aggiungono e si tolgono', { skip: SKIP }, 
       assert.equal(await numero(), 5);
       assert.equal(await cella(2).locator('.po-svg').count(), 1, 'si vede il suo disegno');
       assert.equal(await page.locator('.pdu-drop-mark').count(), 0);
+    });
+
+
+    await t.test('dentro la casella di una presa NON c\'e\' la linea: la tessera prende quel posto, la presa spostata fa lo scambio', async () => {
+      await page.evaluate(() => switchRightTab('rack')); await page.waitForTimeout(300);
+      const prima = (await prese()).length;
+      // una tessera rilasciata sul CENTRO della casella 0 ne cambia il tipo e non ne aggiunge
+      await page.click('[data-act="lib-tab"][data-tab="rear"]'); await page.waitForTimeout(300);
+      const tessera = page.locator('#sidebar-left .rear-tile[data-type="rear:outlet:eaton-c39"]');
+      await tessera.scrollIntoViewIfNeeded();
+      const b = await cella(0).boundingBox(), dev = await page.locator('#rack-chassis .rack-device[data-id="pdu"]').boundingBox();
+      await tessera.dragTo(page.locator('#rack-chassis .rack-device[data-id="pdu"]'), { targetPosition: { x: b.x + b.width / 2 - dev.x, y: b.y + b.height / 2 - dev.y } });
+      await page.waitForTimeout(300);
+      assert.equal((await prese()).length, prima, 'nessuna presa in piu\'');
+      assert.equal((await prese())[0][1], 'eaton-c39', 'la presa 0 ha il tipo della tessera');
+      assert.equal(await page.locator('.pdu-drop-mark').count(), 0);
+      assert.equal(await page.locator('.pdu-power-outlet.drop-into').count(), 0);
+      await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+      assert.equal((await prese())[0][1], '', 'un solo passo di annulla');
+      // una presa trascinata sulla casella di un'altra: niente linea, la casella si evidenzia, e al rilascio si scambiano
+      await page.evaluate(() => switchRightTab('rack')); await page.waitForTimeout(300);
+      const prima2 = await prese();
+      const da = await centro(1), su = await centro(3);
+      await page.mouse.move(da.x, da.y); await page.mouse.down();
+      await page.mouse.move(su.x, su.y, { steps: 8 });
+      assert.equal(await page.locator('.pdu-drop-mark').count(), 0, 'sopra una casella non c\'e\' la linea azzurra');
+      assert.equal(await page.locator('.pdu-power-outlet.drop-into').count(), 1, 'la casella che accoglie e\' evidenziata');
+      await page.mouse.up();
+      assert.equal(await page.locator('.pdu-power-outlet.drop-into').count(), 0);
+      const dopo = await prese();
+      assert.equal(dopo.length, prima2.length, 'lo scambio non cambia il numero');
+      assert.equal(dopo[3][2], prima2[1][2], 'il cavo della presa spostata ora sta al posto 3');
+      await page.keyboard.press('Control+z'); await page.waitForTimeout(300);
+      assert.deepEqual(await prese(), prima2);
     });
 
     await t.test('Canc toglie la presa scelta; una presa che alimenta qualcuno no', async () => {

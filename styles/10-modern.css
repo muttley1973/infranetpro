@@ -74,11 +74,11 @@ header {
 /* ---- TOOLBAR BUTTONS: raggio + hover puliti; primari con glow ---- */
 .toolbar-btn {
     border-radius: var(--radius-lg);
-    border-color: var(--hairline);
+    border-color: var(--btn-border);
 }
 .toolbar-btn:hover {
-    background: var(--surface-hover);
-    border-color: rgba(255,255,255,.18);
+    background: var(--btn-bg-hover);
+    border-color: var(--btn-border-hover);
 }
 /* Salva e i .primary restano come nell'originale (nessun override colore/glow):
    l'enfasi "azione attiva" vive solo su Verifica (#btn-drift, vedi Step 8). */
@@ -435,7 +435,7 @@ header {
     border-color: transparent;
     box-shadow: none;
 }
-.project-bar .toolbar-btn:hover { background: var(--surface-hover); }
+.project-bar .toolbar-btn:hover { background: var(--btn-bg-hover); }
 .project-bar .toolbar-btn.danger:hover { background: rgba(248,81,73,.12); }
 .project-bar #project-select {
     border: 1px solid var(--hairline);
@@ -580,3 +580,6 @@ header {
 ::-webkit-scrollbar-thumb { background: #2b323c; border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background: #3d444d; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* Il pallino col colore della VLAN, nel filtro VLAN della sottobarra */
+#modern-subbar .msb-vlan .msb-vlan-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }

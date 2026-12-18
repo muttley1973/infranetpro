@@ -22,6 +22,7 @@ import { neighborDriftInput } from './app-neighbors.js';   // vicini non piu' ri
 import { DOWN_STREAK_N, forgetPortMeasure, nextDownStreak, clearPortOverrides } from '../lib/port-state.js';   // lib pura importata ESM: soglia anti-flap + avanzamento e scadenza delle misure di porta
 import { TYPES, _frontPanelPortLabel } from './app-types.js';   // catalogo tipi: distingue gli elementi passivi dall'audit di presenza
 import { escapeHTML, normalizeMacAddress, postJsonWithDeadline } from './app-util.js';
+import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { nodeById, markDirty, getNodeByPortId, getNodeDisplayName, pushHistory, logAudit, _cableAutoLabel, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -841,7 +842,7 @@ export function _driftRowHtml(cat, r){
         main = `<span class="drift-row-main">${esc(r.label || r.mac)}</span><span class="drift-row-sub">${esc(r.mac)} — ${t('drift.notSeen')}</span>`;
         actions = `${ignBtn}${invBtn}`;
     } else if(cat === 'undocumented' || cat === 'undocumentedEndpoint'){
-        const vlanStr = r.vlan != null ? ` · VLAN ${esc(r.vlan)}` : '';
+        const vlanStr = r.vlan != null ? ` · ${vlanPillHtml(r.vlan,{size:'xs'})}` : '';
         // Trasparenza: un tag per ogni segnale BYOD scattato → "perché è nascosto".
         // Etichetta in linguaggio comune (capibile dai non-tecnici); il dettaglio
         // tecnico preciso sta nel tooltip nativo (title=). Infra → reasons vuoto.
@@ -1012,8 +1013,9 @@ export function _driftNetworksSection(rep){
         n.observed === false ? `<span class="drift-net-presence blind"><i class="fas fa-plug-circle-xmark"></i> ${t('net.presenceBlind')}</span>` : '';
     // Drill-down: i device non verificabili RIUSANO la riga drift (azioni ignora/
     // investiga/spiega intatte), ora sotto la loro rete invece che in una sezione a sé.
+    // «N non verificati» sta NELLA riga della rete (un tasto accanto a «N device»); l'elenco si apre sotto, nascosto finche' non si clicca.
     const unverHtml = n => n.unverifiedCount > 0
-        ? `<details class="drift-net-unver"><summary class="drift-net-unver-head"><i class="fas fa-plug-circle-xmark"></i> ${t('net.unverifiedGroup',{n:n.unverifiedCount})}</summary><div class="drift-net-unver-body">${n.unverifiedDevices.map(r => _driftRowHtml('unverified', r)).join('')}</div></details>`
+        ? `<div class="drift-net-unver-body" hidden>${n.unverifiedDevices.map(r => _driftRowHtml('unverified', r)).join('')}</div>`
         : '';
     const rowsHtml = _rowInfo.map(({ n, decl }) => {
         const m = META[n.status] || META.open;
@@ -1027,6 +1029,7 @@ export function _driftNetworksSection(rep){
             <span class="drift-net-cidr"><i class="fas ${m.i}" style="color:${m.c}"></i> ${esc(n.cidr)}</span>
             ${tag}
             <span class="drift-net-meta">${esc(meta)}</span>
+            ${n.unverifiedCount > 0 ? `<button type="button" class="drift-net-unver-head" data-act="drift-net-unver" aria-expanded="false"><i class="fas fa-plug-circle-xmark"></i> ${t('net.unverifiedGroup',{n:n.unverifiedCount})}</button>` : '<span class="drift-net-unver-slot"></span>'}
             <span class="drift-net-hint">${esc(m.hint(n))}</span>
             ${presenceHtml(n)}
             ${scanBtn}
@@ -1204,6 +1207,7 @@ registerClickActions({
     'drift-apply-outlet': (el) => driftApplyOutlet(el.dataset.key),
     'drift-apply-identity': (el) => driftApplyIdentity(el.dataset.key),
     'drift-scan-net':    (el) => _driftScanNetwork(el.dataset.cidr),
+    'drift-net-unver':   (el) => { const body = el.closest('.drift-net-item')?.querySelector('.drift-net-unver-body'); if(!body) return; body.hidden = !body.hidden; el.setAttribute('aria-expanded', body.hidden ? 'false' : 'true'); },
     'drift-explain':     (el) => aiExplainDrift(el.dataset.cat, el.dataset.key),   // «Spiega» con l'assistente AI
 });
 registerChangeActions({

@@ -167,6 +167,10 @@ function _vlanFilterEl() {
   const lbl = (vid === FILTER_ROUTED)
     ? t('legend.routedLink')
     : 'VLAN ' + ((typeof _vlanLabel === 'function') ? _vlanLabel(vid) : String(vid));
+  // Il colore che la VLAN ha in legenda, davanti al nome: lo stesso pallino della pillola della VLAN (src/app-vlan-pill.js). Il filtro «instradato» non e' una VLAN.
+  if (vid !== FILTER_ROUTED && store.state.vlanColors && store.state.vlanColors[String(vid)]) {
+    const dot = document.createElement('i'); dot.className = 'vlan-dot msb-vlan-dot'; dot.style.background = store.state.vlanColors[String(vid)]; wrap.appendChild(dot);
+  }
   const txt = document.createElement('span'); txt.className = 'msb-vlan-txt'; txt.textContent = lbl;
   wrap.appendChild(txt);
   const x = document.createElement('i'); x.className = 'fas fa-times msb-vlan-x'; wrap.appendChild(x);

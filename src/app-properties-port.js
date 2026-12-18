@@ -16,6 +16,7 @@ import { expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { vlanRanges } from '../lib/vlan-trunk.js';
 import { escapeHTML, normalizePortStatus, hasPortStatus, hasPortVlan } from './app-util.js';
+import { vlanPillHtml, vlanPillsHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { DOWN_STREAK_N, portShade, portStatusSource, stpBlockedState } from '../lib/port-state.js';   // lib pura importata ESM: la stessa misura che colora il LED
 import { nodeById, getNodeByPortId, getPortNodeId, _isRadioPid, _enableManualValueInProps } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { TYPES, _portIsCage } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
@@ -261,11 +262,12 @@ export function _renderPortProps(panel){
         const spdDisplay=effSpeed!=null?(effSpeed>=1000?`${(effSpeed/1000).toFixed(effSpeed%1000?1:0)}G`:`${effSpeed}M`):'';
         const spdPh=pi.speed!=null?(pi.speed>=1000?`${(pi.speed/1000).toFixed(pi.speed%1000?1:0)}G`:`${pi.speed}M`):t('pnl.dev.phSpeedEg');
         const snmpParts=[];
-        if(pi.ifName) snmpParts.push(pi.ifName);
-        if(pi.alias&&pi.alias!==pi.ifName) snmpParts.push(pi.alias);
-        if(pi.speed) snmpParts.push(pi.speed>=1000?`${(pi.speed/1000).toFixed(pi.speed%1000?1:0)}G`:`${pi.speed}M`);
-        if(pi.vlan&&pi.vlan>1) snmpParts.push(`VLAN ${_vlanLabel(pi.vlan)}`);
-        if(pi.lagId&&pi.lagId>0) snmpParts.push(`LAG ${pi.lagId}`);
+        // Le parti sono HTML (la VLAN e' una pillola): ogni valore si escapa qui, dove nasce.
+        if(pi.ifName) snmpParts.push(escapeHTML(pi.ifName));
+        if(pi.alias&&pi.alias!==pi.ifName) snmpParts.push(escapeHTML(pi.alias));
+        if(pi.speed) snmpParts.push(escapeHTML(pi.speed>=1000?`${(pi.speed/1000).toFixed(pi.speed%1000?1:0)}G`:`${pi.speed}M`));
+        if(pi.vlan&&pi.vlan>1) snmpParts.push(vlanPillHtml(pi.vlan,{size:'xs'}));
+        if(pi.lagId&&pi.lagId>0) snmpParts.push(escapeHTML(`LAG ${pi.lagId}`));
         // Lo STATO MISURATO, a parole. Va qui e non nella tendina sotto perché quella
         // è la DICHIARAZIONE dell'utente e non gliela riscrive nessuno (manual-first):
         // questa riga dice «SNMP», cioè cosa risponde l'apparato, ed è il posto dove
@@ -309,7 +311,7 @@ export function _renderPortProps(panel){
             const sep = (snmpParts.length || portShade(pi, DOWN_STREAK_N) || pi.operWait) ? ' &middot; ' : '';
             return `${sep}<span data-tip="${escapeHTML(t(w === 'broken' ? 'port.stpBrokenTip' : 'port.stpBlockedTip'))}" style="background:rgba(110,118,129,.12);border:1px solid var(--panel-border);color:var(--text-muted);border-radius:3px;padding:1px 6px">STP ${escapeHTML(w)}</span>`;
         };
-        const snmpBar=(snmpParts.length||portShade(pi,DOWN_STREAK_N)||pi.operWait||_stpBlk)?`<div class="snmp-bar" style="margin:0 0 10px"><span class="sb">SNMP</span>${escapeHTML(snmpParts.join(' · '))}${_shadeChip()}${_operWaitChip()}${_stpChip()}</div>`:'';
+        const snmpBar=(snmpParts.length||portShade(pi,DOWN_STREAK_N)||pi.operWait||_stpBlk)?`<div class="snmp-bar" style="margin:0 0 10px"><span class="sb">SNMP</span>${snmpParts.join(' · ')}${_shadeChip()}${_operWaitChip()}${_stpChip()}</div>`:'';
         const rst=(f,lbl)=>pi[f]!=null?`<button class="toolbar-btn" style="padding:2px 6px;margin:0;font-size:var(--fs-2xs)" data-tip="${escapeHTML(t('pnl.dev.restoreField',{field:lbl}))}" data-act="port-clear-render" data-pid="${escapeHTML(pid)}" data-pfield="${escapeHTML(f)}">↺</button>`:'';
         // Select dello STATO dichiarabile. Una sola definizione, usata sia dallo
         // switchport sia dalla tappa passiva: due copie delle stesse cinque voci
@@ -468,8 +470,8 @@ export function _renderPortProps(panel){
                     if(_tk && _tk.mode==='trunk'){
                         const _tg = _tk.vlans.filter(v => v !== _tk.native);
                         const _inner = `<span style="background:#0e2233;border:1px solid #2d6a9f;border-radius:4px;padding:1px 8px;font-weight:700;color:#5ba3f5">TRUNK</span>`
-                          + ` <span style="color:var(--text-muted)">${t('cable.trunkNative')}</span> <b>VLAN ${_tk.native}</b>`
-                          + (_tg.length ? ` <span style="color:var(--text-muted)">· ${t('cable.trunkCarried')}</span> <b>${escapeHTML(_tg.join(', '))}</b>` : '');
+                          + ` <span style="color:var(--text-muted)">${t('cable.trunkNative')}</span> ${vlanPillHtml(_tk.native,{size:'sm'})}`
+                          + (_tg.length ? ` <span style="color:var(--text-muted)">· ${t('cable.trunkCarried')}</span> ${vlanPillsHtml(_tg,{size:'sm',max:6})}` : '');
                         // VoIP: la VLAN VOCE (taggata) è una proprietà dell'interfaccia → editabile QUI;
                         // la nativa/dati arriva dallo switch a monte (resta nel badge read-only sopra).
                         const _voiceRow = (portNode && portNode.type==='voip') ? (()=>{
@@ -482,7 +484,7 @@ export function _renderPortProps(panel){
                         })() : '';
                         return `${_vlanSectionOpen('TRUNK · ' + t('cable.trunkNative') + ' ' + _tk.native)}<div class="prop-group">${_roBox(_inner)}</div>${_voiceRow}${_vlanSectionClose()}`;
                     }
-                    return `${_vlanSectionOpen('VLAN ' + effVlan)}<div class="prop-group">${(typeof _floorAccessVlanRow==='function')?_floorAccessVlanRow(portNode,pid):_roBox('VLAN '+effVlan)}</div>${_vlanSectionClose()}`;
+                    return `${_vlanSectionOpen('VLAN ' + effVlan)}<div class="prop-group">${(typeof _floorAccessVlanRow==='function')?_floorAccessVlanRow(portNode,pid):_roBox(vlanPillHtml(effVlan,{size:'sm'}))}</div>${_vlanSectionClose()}`;
                 }
                 // Campo VLAN/nativa editabile (scrive il PVID = vlanOvr). Riutilizzato
                 // sia dalle porte passive sia dallo switchport (con label diversa).
@@ -566,13 +568,10 @@ export function _renderPortProps(panel){
                      </span>`
                   : _isTrunk
                   ? `<span style="background:#0e2233;border:1px solid #2d6a9f;border-radius:4px;padding:2px 10px;font-size:var(--fs-sm);font-weight:700;color:#5ba3f5">TRUNK</span>
-                     <span style="margin-left:6px;font-size:var(--fs-md);color:var(--text-muted)">${t('cable.trunkNative')}&nbsp;<b style="color:var(--text-main)">VLAN ${effVlan}</b></span>
-                     ${_tagged.length?`<span style="margin-left:6px;font-size:var(--fs-md);color:var(--text-muted)">· ${t('cable.trunkCarried')}&nbsp;<b style="color:var(--text-main)">${escapeHTML(_tagged.join(', '))}</b></span>`:''}
+                     <span style="margin-left:6px;font-size:var(--fs-md);color:var(--text-muted)">${t('cable.trunkNative')}&nbsp;${vlanPillHtml(effVlan,{size:'sm'})}</span>
+                     ${_tagged.length?`<span style="margin-left:6px;font-size:var(--fs-md);color:var(--text-muted)">· ${t('cable.trunkCarried')}&nbsp;${vlanPillsHtml(_tagged,{size:'sm',max:6})}</span>`:''}
                      ${_fromSnmp?`<span style="margin-left:6px;font-size:var(--fs-2xs);color:#5ba3f5"><i class="fas fa-satellite-dish"></i> SNMP</span>`:''}`
-                  : `<span style="display:inline-flex;align-items:center;gap:6px">
-                       <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${_color};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
-                       <b>VLAN ${effVlan}</b>${_vlanName?`<span style="color:var(--text-muted)">— ${_vlanName}</span>`:''}
-                     </span>`;
+                  : vlanPillHtml(effVlan,{size:'md',name:true});
                 // Il riassunto che resta a fisarmonica chiusa: la stessa cosa che dice il badge, in una riga.
                 const _vlanPreview = _isRouted ? t('legend.routedLink')
                     : _isTrunk ? 'Trunk · ' + t('cable.trunkNative') + ' ' + effVlan

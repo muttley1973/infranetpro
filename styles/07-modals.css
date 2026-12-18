@@ -641,6 +641,23 @@
                          padding:2px 9px 2px 7px; border-radius:var(--radius-pill);
                          background:var(--surface-2); border:1px solid var(--hairline); }
         .net-chip-vlan .vlan-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+        /* La pillola della VLAN in tutta l'app (src/app-vlan-pill.js): la stessa forma di .net-chip-vlan, in tre misure scelte dal contesto.
+           md = quella del pannello; sm = dentro una scheda o una riga; xs = dentro una frase. */
+        .vlan-pill { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; vertical-align:middle;
+                     font-size:var(--fs-sm); font-weight:600; color:var(--text-main); line-height:1.5;
+                     padding:2px 9px 2px 7px; border-radius:var(--radius-pill);
+                     background:var(--surface-2); border:1px solid var(--hairline); }
+        .vlan-pill .vlan-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+        /* lg = accanto a un campo da compilare: alta quanto il campo */
+        .vlan-pill.vp-lg { font-size:var(--fs-lg); padding:5px 13px 5px 11px; gap:8px; }
+        .vlan-pill.vp-lg .vlan-dot { width:10px; height:10px; }
+        .vlan-pill.vp-sm { font-size:var(--fs-xs); padding:1px 8px 1px 6px; gap:5px; }
+        .vlan-pill.vp-sm .vlan-dot { width:7px; height:7px; }
+        .vlan-pill.vp-xs { font-size:var(--fs-2xs); padding:0 7px 0 5px; gap:4px; }
+        .vlan-pill.vp-xs .vlan-dot { width:6px; height:6px; }
+        .vlan-pill-name { color:var(--text-muted); font-weight:400; margin-left:6px; }
+        .vlan-pill-more { color:var(--text-muted); font-size:var(--fs-xs); margin-left:4px; }
+        .vlan-pills { display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; }
         .net-chip-occ { color:var(--text-muted); font-variant-numeric:tabular-nums; }
         .net-chip-x { background:none; border:0; padding:2px 5px; color:var(--text-muted); cursor:pointer; border-radius:50%; line-height:1; }
         .net-chip-x:hover { color:var(--fault-color); background:rgba(248,81,73,.12); }

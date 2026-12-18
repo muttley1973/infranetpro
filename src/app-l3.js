@@ -13,6 +13,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
+import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { getNodeDisplayName, _ipamUsageForPrefix, getNodeByPortId } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: voce menu Report + report L3 (template dinamico) via event delegation
 import { _propsSectionIsOpen } from './app-properties.js';   // ritiro ponte: builder pannello (ex win.*)
@@ -266,12 +267,11 @@ export function _l3SviSectionHtml(nodeId){
     const items = dev.nets.map(v => {
             const r = rowByCidr.get(v.cidr) || {};
             const port = portByCidr.get(v.cidr) || '';
-            const color = r.color || '#8b949e';
             const wrn = Array.isArray(r.warnings) ? r.warnings : [];
             const badKey = wrn.includes('gatewayFamilyMismatch') ? 'pnl.feat.gwFamilyMismatch'
                 : wrn.includes('gatewayOutOfSubnet') ? 'pnl.feat.gwOutOfSubnet' : '';
             return `<div class="l3-svi-row">
-                <span class="l3-svi-vlan" style="color:${esc(color)}">${v.vid != null ? `VLAN ${Number(v.vid)}` : '—'}</span>
+                <span class="l3-svi-vlan">${v.vid != null ? vlanPillHtml(v.vid,{size:'sm'}) : '—'}</span>
                 <span class="l3-svi-name">${esc(r.name || '')}${port ? ` <span class="l3-svi-port">${esc(port)}</span>` : ''}</span>
                 <span class="l3-svi-gw">${esc(v.gateway || '—')}${v.cidr ? ` <span class="l3-svi-sub">${esc(v.cidr)}</span>` : ''}${badKey ? ` <span class="l3-svi-warn" data-tip="${esc(t(badKey))}">⚠</span>` : ''}</span>
               </div>`;
@@ -336,7 +336,7 @@ function _l3HygieneHtml(audit, esc){
     // La riga nomina i PREFISSI, non le VLAN: una rete senza VLAN non ha un numero
     // da citare, e due prefissi della stessa VLAN che si intersecano non si
     // distinguerebbero. La VLAN va in coda al prefisso, e solo se c'è.
-    const netLabel = x => `<b>${esc(x.cidr)}</b>${x.vlan != null ? ` (VLAN ${+x.vlan})` : ''}`;
+    const netLabel = x => `<b>${esc(x.cidr)}</b>${x.vlan != null ? ` ${vlanPillHtml(x.vlan,{size:'xs'})}` : ''}`;
     for(const o of audit.subnetOverlaps){
         rows.push(`<div ${rs}>⚠ ${t(o.identical?'l3.overlapRowSame':'l3.overlapRow',{sa:netLabel(o.a), sb:netLabel(o.b)})}</div>`);
     }
@@ -363,8 +363,8 @@ function _l3HygieneHtml(audit, esc){
         const chi = (v.where || []).map(String);
         const testa = chi.slice(0, 3).join(', ') + (chi.length > 3 ? ` +${chi.length - 3}` : '');
         rows.push(`<div ${rs}>⚠ ${chi.length
-            ? t('l3.vlanOutsidePlanRow', { vlan:`<b>VLAN ${+v.vlan}</b>`, where: esc(testa) })
-            : t('l3.vlanOutsidePlanRowBare', { vlan:`<b>VLAN ${+v.vlan}</b>` })}</div>`);
+            ? t('l3.vlanOutsidePlanRow', { vlan:vlanPillHtml(v.vlan,{size:'xs'}), where: esc(testa) })
+            : t('l3.vlanOutsidePlanRowBare', { vlan:vlanPillHtml(v.vlan,{size:'xs'}) })}</div>`);
     }
     // ⭐ E in fondo cio' che NON e' stato controllato. Senza questa riga una lista
     // vuota diceva due cose opposte con la stessa faccia — «ho guardato, e' pulito»
@@ -423,7 +423,7 @@ function openL3Report(){
         : r.warnings.includes('gatewayReserved') ? 'pnl.feat.gwReserved' : '';
     const renderRow = r => `<div class="l3-row${r.warnings.length ? ' has-warn' : ''}">
         <span class="l3-row-sub">${r.cidr ? esc(r.cidr) : `<span class="l3-st-none" data-tip="${esc(t('l3.vlanNoNet'))}">—</span>`}${!r.cidrValid && r.cidr ? ` <span class="l3-svi-warn" data-tip="${esc(t('pnl.feat.invalidCidr'))}">⚠</span>` : ''}</span>
-        <span class="l3-row-vlan" style="color:${esc(r.color || '#8b949e')}">${r.vid != null ? `VLAN ${Number(r.vid)}` : '<span class="l3-st-none">—</span>'}</span>
+        <span class="l3-row-vlan">${r.vid != null ? vlanPillHtml(r.vid,{size:'sm'}) : '<span class="l3-st-none">—</span>'}</span>
         <span class="l3-row-name">${esc(r.name || '')}</span>
         <span class="l3-row-gw">${esc(r.gateway || '—')}${gwWarn(r) ? ` <span class="l3-svi-warn" data-tip="${esc(t(gwWarn(r)))}">⚠</span>` : ''}</span>
         <span class="l3-row-dev">${r.nodeName ? esc(r.nodeName) : '<span class="l3-st-none">—</span>'}</span>

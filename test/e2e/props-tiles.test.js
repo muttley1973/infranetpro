@@ -160,8 +160,10 @@ test('Proprietà a riquadri: aree, pillole in testata e trascinamento sul ripian
       const tile = (k) => page.locator('#props-panel .ptile[data-area="' + k + '"]');
       assert.match(await tile('nets').innerText(), /192\.0\.2\.0\/24/, 'il riquadro dice quali reti');
       // le stesse informazioni delle righe dentro l'area: rete, VLAN, occupazione e icone dei tipi attivi
-      assert.match(await tile('nets').innerText(), /VLAN 10 · \d+\/254/);
-      assert.match(await tile('vlan').innerText(), /VLAN 10 · Uffici\s+192\.0\.2\.0\/24/, 'e quali VLAN, col nome e la rete');
+      assert.match(await tile('nets').innerText(), /VLAN 10\s*\d+\/254/);
+      assert.equal(await tile('nets').locator('.vlan-pill').count(), 1, 'la VLAN della rete e\' una pillola');
+      assert.match(await tile('vlan').innerText(), /VLAN 10\s*Uffici\s+192\.0\.2\.0\/24/, 'e quali VLAN, col nome e la rete');
+      assert.ok(await tile('vlan').locator('.vlan-pill').count() >= 1, 'ogni VLAN e\' una pillola');
       assert.equal(await tile('vlan').locator('[aria-label="VLAN di management"]').count(), 1);
       const quante = await page.evaluate(() => Object.keys(state.vlanColors).length);
       assert.equal(await tile('vlan').locator('.ptile-row').count(), quante, 'una riga per VLAN');

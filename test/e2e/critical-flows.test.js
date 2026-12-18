@@ -10849,8 +10849,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(!v.stateHasView, 'nessuna traccia della vista dentro state');
       assert.equal(await dirty(), false, 'guardare la Panoramica non sporca il documento');
 
-      // Dettaglio IN LOCO: si apre nella colonna e la panoramica resta tutta lì.
+      // Dalla Sintesi un riquadro porta alla SCHEDA della sua colonna, con il dettaglio gia' aperto (la Sintesi non apre dettagli sul posto).
       await page.click('.ov-col[data-sec="complete"] .ov-r[data-key="name"]');
+      await page.waitForSelector('#overview .ov-cols-single .ov-detail.is-open');
       const d = await page.evaluate(() => {
         const col = document.querySelector('.ov-col[data-sec="complete"]');
         const det = col.querySelector('.ov-detail.is-open');
@@ -10869,7 +10870,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       });
       assert.ok(d.open, 'il dettaglio si apre');
       assert.ok(d.items.some((x) => /10\.7\.0\.11/.test(x)), 'elenca il device che si chiama come il suo IP');
-      assert.equal(d.numbersVisible, 18, 'tutti i numeri restano visibili: mai un overlay');
+      assert.equal(d.numbersVisible, d.rowsTotal, 'tutti i numeri della scheda restano visibili: mai un overlay');
       assert.equal(d.rowsVisible, d.rowsTotal, 'nessuna riga viene nascosta per far posto');
       assert.ok(!d.bodyScrolls, 'tutto in una schermata');
 
@@ -10884,7 +10885,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.equal(after.tab, 'props', 'e il pannello si apre dove il dato si corregge');
       assert.equal(await dirty(), false, 'nemmeno il salto al dispositivo sporca il documento');
 
-      await page.evaluate(() => { localStorage.removeItem('infranet.view'); });
+      await page.evaluate(() => { localStorage.removeItem('infranet.view'); localStorage.removeItem('infranet.ov.lens'); });
       const errs = pageErrors.slice(errBefore);
       assert.equal(errs.length, 0, 'nessun errore JS: ' + errs.join(' | '));
     });
@@ -10908,6 +10909,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       });
       await page.click('#btn-overview');
       await page.waitForSelector('#overview .ov-col', { timeout: 8000 });
+      // Dalla Sintesi ogni riquadro porta alla sua scheda: la questione «apre un elenco?» si guarda nella scheda Verifica.
+      await page.click('#overview .ov-lens-btn[data-lens="truth"]');
+      await page.waitForSelector('#overview .ov-cols-single');
       const c = await page.evaluate(() => {
         const rows = [...document.querySelectorAll('#overview .ov-col[data-sec="truth"] .ov-r')]
           .filter((r) => /SNMP/i.test(r.querySelector('.ov-t')?.textContent || ''));
@@ -10942,7 +10946,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(/3/.test(doss.sub) && !/verificabil/i.test(doss.sub), 'il dossier dice i non osservati e non il vecchio «non verificabili»: ' + doss.sub);
       // Torna alla vista di prima: la Panoramica e' una preferenza locale, non una modifica.
       await page.click('#btn-overview');
-      await page.evaluate(() => { localStorage.removeItem('infranet.view'); });
+      await page.evaluate(() => { localStorage.removeItem('infranet.view'); localStorage.removeItem('infranet.ov.lens'); });
       const errs = pageErrors.slice(errBefore);
       assert.equal(errs.length, 0, 'nessun errore JS: ' + errs.join(' | '));
     });

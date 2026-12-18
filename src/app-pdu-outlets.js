@@ -16,7 +16,7 @@ import { renderProps } from './app-properties.js';
 import { isReadOnly } from './app-viewer-lock.js';
 import { _ensureNodeSpec } from './app-types.js';
 import { MAX_PDU_OUTLETS, DEFAULT_PDU_OUTLETS, hasPowerOutlets, rendersOutletGrid, nodeField, normalizePduOutletCount, pduOutletSource, pduOutletConnection } from '../lib/pdu-layout.js';
-import { fullOutletList, moveOutlet, insertOutlet, removeOutlet, insertionIndex } from '../lib/power-outlet.js';
+import { fullOutletList, moveOutlet, insertOutlet, setOutletType, swapOutlets, outletIndexAt, removeOutlet, insertionIndex } from '../lib/power-outlet.js';
 
 const THRESHOLD_PX = 5;   // sotto, e' un clic sulla presa
 
@@ -63,15 +63,29 @@ function _apply(node, change){
 // ── Il segno di dove cadra' ─────────────────────────────────────────────────
 const _cellsOf = (nodeId) => [...document.querySelectorAll('.pdu-power-outlet')].filter(c => c.dataset.pduNode === String(nodeId) && c.offsetParent !== null);
 
-export function hideOutletMark(){ document.querySelectorAll('.pdu-drop-mark').forEach(e => e.remove()); }
+export function hideOutletMark(){
+    document.querySelectorAll('.pdu-drop-mark').forEach(e => e.remove());
+    document.querySelectorAll('.pdu-power-outlet.drop-into').forEach(c => c.classList.remove('drop-into'));
+}
 
-// Mostra il segno per un rilascio in (x, y) sull'apparato e ritorna il posto; -1 = il puntatore non e' su di lui.
-function _markAt(node, x, y){
+// Mostra il segno per un rilascio in (x, y) sull'apparato. Due casi, mai insieme:
+//  · il puntatore e' DENTRO una casella (lo spazio neutro che indica una presa): quella casella si evidenzia, nessuna linea,
+//    e il rilascio va SU quella presa (`into`);
+//  · e' nello spazio fra le caselle: la linea azzurra dice dove si AGGIUNGE (`at`).
+// Ritorna { at, into }; at = -1 e into = -1 se il puntatore non e' sull'apparato.
+function _markAt(node, x, y, skipIndex){
     const cells = _cellsOf(node.id);
     const dev = cells.length ? cells[0].closest('.rack-device') : null;
     const box = dev && dev.getBoundingClientRect();
-    if(!box || x < box.left || x > box.right || y < box.top - 4 || y > box.bottom + 4){ hideOutletMark(); return -1; }
+    if(!box || x < box.left || x > box.right || y < box.top - 4 || y > box.bottom + 4){ hideOutletMark(); return { at: -1, into: -1 }; }
     const rects = cells.map(c => c.getBoundingClientRect());
+    const into = outletIndexAt(rects, x, y);
+    if(into >= 0){
+        document.querySelectorAll('.pdu-drop-mark').forEach(e => e.remove());
+        cells.forEach((c, i) => c.classList.toggle('drop-into', i === into && i !== skipIndex));
+        return { at: -1, into };
+    }
+    cells.forEach(c => c.classList.remove('drop-into'));
     const at = insertionIndex(rects, x, y);
     let mark = document.querySelector('.pdu-drop-mark');
     if(!mark){ mark = document.createElement('div'); mark.className = 'pdu-drop-mark'; document.body.appendChild(mark); }
@@ -79,7 +93,7 @@ function _markAt(node, x, y){
     mark.style.left = ((at < rects.length ? r.left - 2 : r.right + 1) - 1) + 'px';
     mark.style.top = (r.top - 3) + 'px';
     mark.style.height = (r.height + 6) + 'px';
-    return at;
+    return { at, into: -1 };
 }
 
 const _nodeUnder = (x, y) => {
@@ -101,10 +115,12 @@ export function dropOutletTile(x, y, type){
     const node = _nodeUnder(x, y);
     if(!node || !hasPowerOutlets(node.type)){ _showToast(t('pdu.drag.onlyPdu'), 'warn'); return; }
     const count = _count(node);
-    if(count >= MAX_PDU_OUTLETS){ _showToast(t('pdu.drag.full', { n: count }), 'warn'); return; }
-    const at = count ? _markAt(node, x, y) : 0;
+    const spot = count ? _markAt(node, x, y) : { at: 0, into: -1 };
     hideOutletMark();
-    _apply(node, (list) => insertOutlet(list, at < 0 ? list.length : at, type));
+    // Rilasciata DENTRO la casella di una presa: prende quel posto (cambia il tipo), non aggiunge niente.
+    if(spot.into >= 0){ _apply(node, (list) => setOutletType(list, spot.into, type)); return; }
+    if(count >= MAX_PDU_OUTLETS){ _showToast(t('pdu.drag.full', { n: count }), 'warn'); return; }
+    _apply(node, (list) => insertOutlet(list, spot.at < 0 ? list.length : spot.at, type));
 }
 
 // ── Spostare una presa ──────────────────────────────────────────────────────
@@ -131,7 +147,8 @@ function _move(e){
         if(cell) cell.classList.add('dragging');
     }
     const node = nodeById(d.nodeId);
-    d.at = node ? _markAt(node, e.clientX, e.clientY) : -1;
+    const spot = node ? _markAt(node, e.clientX, e.clientY, d.from) : { at: -1, into: -1 };
+    d.at = spot.at; d.into = spot.into;
 }
 
 function _up(){
@@ -140,14 +157,17 @@ function _up(){
     _end();
     if(!d.moved){ d.onClick(); return; }
     const node = nodeById(d.nodeId);
-    if(node && d.at >= 0 && d.at !== d.from && d.at !== d.from + 1) _apply(node, (list) => moveOutlet(list, d.from, d.at));
+    if(!node) return;
+    // Rilasciata dentro la casella di un'altra presa: le due si scambiano il posto. Fra le caselle: si riordina dove dice la linea.
+    if(d.into >= 0){ if(d.into !== d.from) _apply(node, (list) => swapOutlets(list, d.from, d.into)); return; }
+    if(d.at >= 0 && d.at !== d.from && d.at !== d.from + 1) _apply(node, (list) => moveOutlet(list, d.from, d.at));
 }
 
 /** Il tasto giu' su una presa: se non si muove e' un clic (`onClick`), se si muove la presa si sposta. */
 export function armOutletDrag(e, cell, onClick){
     if(isReadOnly()){ onClick(); return; }
     if(_drag) _end();
-    _drag = { nodeId: cell.dataset.pduNode, from: _cellsOf(cell.dataset.pduNode).indexOf(cell), x0: e.clientX, y0: e.clientY, moved: false, at: -1, onClick };
+    _drag = { nodeId: cell.dataset.pduNode, from: _cellsOf(cell.dataset.pduNode).indexOf(cell), x0: e.clientX, y0: e.clientY, moved: false, at: -1, into: -1, onClick };
     window.addEventListener('pointermove', _move);
     window.addEventListener('pointerup', _up);
     window.addEventListener('pointercancel', _end);

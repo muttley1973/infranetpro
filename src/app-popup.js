@@ -8,6 +8,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, normalizePortStatus, hasPortStatus } from './app-util.js';
+import { vlanPillHtml, vlanPillsHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { nodeById, getNodeByPortId, getPortNodeId, renderCables, _showToast, switchRightTab, _linksForPort, getRackById, _getLinkPhysicalView } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderTopoOverlay } from './app-topology-overlay.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { setPropsSectionState } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -234,12 +235,12 @@ export function showPop(e,pid){
 
     // SNMP info bar
     const snmpParts=[];
-    if(pi.ifName) snmpParts.push(pi.ifName);
-    if(pi.alias&&pi.alias!==pi.ifName) snmpParts.push(pi.alias);
-    if(pi.speed){ snmpParts.push(pi.speed>=1000?`${(pi.speed/1000).toFixed(pi.speed%1000?1:0)}G`:`${pi.speed}M`); }
-    if(pi.vlan&&pi.vlan>1) snmpParts.push(`VLAN ${pi.vlan}`);
-    if(pi.lagId&&pi.lagId>0) snmpParts.push(`LAG ${pi.lagId}`);
-    const snmpBar=snmpParts.length?`<div class="snmp-bar"><span class="sb">SNMP</span>${escapeHTML(snmpParts.join(' · '))}</div>`:'';
+    if(pi.ifName) snmpParts.push(escapeHTML(pi.ifName));
+    if(pi.alias&&pi.alias!==pi.ifName) snmpParts.push(escapeHTML(pi.alias));
+    if(pi.speed){ snmpParts.push(escapeHTML(pi.speed>=1000?`${(pi.speed/1000).toFixed(pi.speed%1000?1:0)}G`:`${pi.speed}M`)); }
+    if(pi.vlan&&pi.vlan>1) snmpParts.push(vlanPillHtml(pi.vlan,{size:'xs'}));
+    if(pi.lagId&&pi.lagId>0) snmpParts.push(escapeHTML(`LAG ${pi.lagId}`));
+    const snmpBar=snmpParts.length?`<div class="snmp-bar"><span class="sb">SNMP</span>${snmpParts.join(' · ')}</div>`:'';
 
     // Velocità display
     const spdDisplay=effSpeed!=null?(effSpeed>=1000?`${(effSpeed/1000).toFixed(effSpeed%1000?1:0)}G`:`${effSpeed}M`):'';
@@ -317,10 +318,7 @@ ${(()=>{
 </div>`
             : `<div class="port-row">
   <label>${t('pnl.misc.nativeVlan')}</label>
-  <span style="display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--text-main)">
-    <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${store.state.vlanColors[effVlan]||'#aaa'};flex-shrink:0"></span>
-    VLAN ${effVlan}${store.state.vlanNames[effVlan]?' — '+escapeHTML(store.state.vlanNames[effVlan]):''}
-  </span>
+  ${vlanPillHtml(effVlan,{size:'sm',name:true})}
   <span></span>
 </div>`;
         return `<div class="port-row">
@@ -331,7 +329,7 @@ ${(()=>{
 ${vlanNativaRow}
 <div class="port-row">
   <label>${t('pnl.misc.trunkVlan')}</label>
-  <span style="font-family:monospace;font-size:var(--fs-sm);color:var(--text-main)">${vlanStr||`<span style="color:var(--text-muted);font-style:italic">${t('pnl.misc.seeCable')}</span>`}</span>
+  <span style="font-family:monospace;font-size:var(--fs-sm);color:var(--text-main)">${vlanStr?vlanPillsHtml(vlanStr,{size:'xs',max:6}):`<span style="color:var(--text-muted);font-style:italic">${t('pnl.misc.seeCable')}</span>`}</span>
   <span></span>
 </div>`;
     } else {
@@ -347,10 +345,7 @@ ${vlanNativaRow}
         } else {
             return `<div class="port-row">
   <label>VLAN</label>
-  <span style="display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--text-main)">
-    <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${store.state.vlanColors[effVlan]||'#aaa'};flex-shrink:0"></span>
-    VLAN ${effVlan}${store.state.vlanNames[effVlan]?' — '+escapeHTML(store.state.vlanNames[effVlan]):''}
-  </span>
+  ${vlanPillHtml(effVlan,{size:'sm',name:true})}
   <span></span>
 </div>`;
         }
@@ -842,9 +837,9 @@ function _showFloorLinkTip(ev,td){
     const tip=document.getElementById('topo-tip'); if(!tip) return;
     const modeBadge = td.mode==='trunk'
         ? `<span style="background:#0e2233;border:1px solid #2d6a9f;border-radius:4px;padding:1px 7px;font-size:var(--fs-2xs);font-weight:700;color:#5ba3f5">TRUNK</span>`
-          + (td.trunkVlans ? `<span style="color:var(--text-muted);font-size:var(--fs-2xs);margin-left:6px">VLAN ${escapeHTML(td.trunkVlans)}</span>` : '')
+          + (td.trunkVlans ? `<span style="margin-left:6px">${vlanPillsHtml(td.trunkVlans,{size:'xs',max:4})}</span>` : '')
         : `<span style="background:#10241a;border:1px solid #2c6a45;border-radius:4px;padding:1px 7px;font-size:var(--fs-2xs);font-weight:700;color:#5fbf83">ACCESS</span>`
-          + `<span style="color:var(--text-muted);font-size:var(--fs-2xs);margin-left:6px">VLAN ${escapeHTML(td.vlan)}</span>`;
+          + `<span style="margin-left:6px">${vlanPillHtml(td.vlan,{size:'xs'})}</span>`;
     // device + porta su UN'UNICA riga ("device porta → device porta").
     let h=`<div class="topotip-header">
         <span class="topotip-proto" style="background:${td.color}">${escapeHTML(td.nodeType)}</span>

@@ -14,6 +14,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, uid, normalizeMacAddress } from './app-util.js';
+import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { markFilledFromRead } from '../lib/field-provenance.js';   // la regola: un nodo nato da una lettura marca i campi che questa ha scritto
 import { markDirty, pushHistory, renderCables, _showToast, _invalidateIdx, _nextNodeId } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -124,7 +125,7 @@ function _adoptShowModal(){
         <td><input type="checkbox" class="adopt-chk" data-idx="${i}"></td>
         <td class="adopt-mac">${esc(c.mac)}</td>
         <td>${esc(c.vendor || '—')}</td>
-        <td>${c.vlan != null ? esc(c.vlan) : '—'}</td>
+        <td>${c.vlan != null ? vlanPillHtml(c.vlan,{size:'xs'}) : '—'}</td>
         <td class="adopt-seen">${esc(c.seenOn || '—')}</td>
         <td><select class="adopt-type" data-idx="${i}">${_adoptTypeOptions(c.typeDefault)}</select></td>
     </tr>`).join('');

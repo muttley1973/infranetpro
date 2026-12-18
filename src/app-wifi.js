@@ -16,6 +16,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
+import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { nodeById, markDirty, getNodeByPortId, getPortNodeId, getNodeDisplayName, pushHistory, _showToast, _invalidateIdx, _linksForPort, _nodeRadios, _isRadioPid, setNodeRadioCount } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*) + (ASSE B coda) numero radio
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: voce menu Report + (coda) pannello wireless via event delegation
 import { propagateVlans, _ensureVlanColor, _getLinkTrunk } from './app-vlan-autopoll.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -322,12 +323,10 @@ export function _radioIfacesHtml(n){
         <label><i class="fas fa-wifi"></i> ${esc(_t('radio.trunkVlans'))}</label>
         <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:3px">
           ${_allVlans.map(v => {
-              const col = _vc[v] || '#6e7681';
               const ss = _ssidByVlan[v];
               const _add = ss ? '' : `<button data-act="radio-add-ssid-vlan" data-nid="${n.id}" data-vlan="${v}" data-tip="${esc(_t('radio.createSsid'))}" style="border:0;background:transparent;color:var(--active-color);cursor:pointer;padding:0 0 0 2px;font-size:var(--fs-2xs);line-height:1"><i class="fas fa-plus-circle"></i></button>`;
-              return `<span style="display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid var(--panel-border);font-size:var(--fs-2xs);white-space:nowrap">
-                  <span style="width:9px;height:9px;border-radius:50%;background:${col};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
-                  <b>VLAN ${v}</b><span style="color:var(--text-muted)">${ss ? esc(ss) : esc(_t('radio.unassigned'))}</span>${_add}
+              return `<span style="display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-2xs);white-space:nowrap">
+                  ${vlanPillHtml(v,{size:'xs'})}<span style="color:var(--text-muted)">${ss ? esc(ss) : esc(_t('radio.unassigned'))}</span>${_add}
                 </span>`;
           }).join('')}
         </div></div>` : '';
@@ -357,7 +356,7 @@ function _wifiInheritedRO(info){
     return `<div class="wifi-cfg">
         <div class="prop-grid2">
           <div class="prop-group"><label>SSID</label>${ro(esc(c.ssid || '—'))}</div>
-          <div class="prop-group"><label>VLAN</label>${ro(esc(c.vlan || '—'))}</div>
+          <div class="prop-group"><label>VLAN</label>${ro(c.vlan ? vlanPillHtml(c.vlan,{size:'sm'}) : '—')}</div>
         </div>
         ${bits.length ? `<div class="prop-group"><label>Wi-Fi</label>${ro(esc(bits.join(' · ')))}</div>` : ''}
         <div class="radio-hint" style="margin-top:6px"><i class="fas fa-circle-info"></i> ${esc(_t('radio.clientInherit'))} <b>${esc(name)}</b></div>
@@ -438,8 +437,6 @@ function _openBssMenu(linkId, node){
     const _t = t;
     const named = (typeof win.apSsidList === 'function') ? win.apSsidList(node) : [];
     if(!named.length) return;
-    const state = store.state;
-    const vc = (typeof state !== 'undefined' && state.vlanColors) ? state.vlanColors : {};
     let ov = document.getElementById('bss-menu-overlay');
     if(!ov){
         ov = document.createElement('div'); ov.id = 'bss-menu-overlay'; ov.className = 'drift-overlay';
@@ -447,11 +444,9 @@ function _openBssMenu(linkId, node){
         ov.addEventListener('mousedown', e => { if(e.target === ov) _closeBssMenu(); });
     }
     const rows = named.map(s => {
-        const col = (s.vlan && vc[s.vlan]) || '#6e7681';
         const band = s.band ? ` · ${esc(_WIFI_BAND_LABELS[s.band] || s.band)}` : '';
         return `<button class="bss-pick" data-act="bss-pick" data-lid="${esc(linkId)}" data-sid="${esc(s.id)}" style="display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:1px solid var(--panel-border);background:rgba(255,255,255,.03);border-radius:7px;padding:9px 11px;margin-top:6px;cursor:pointer;color:var(--text-main)">
-            <span style="width:11px;height:11px;border-radius:50%;background:${col};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
-            <b>${esc(s.ssid)}</b>${s.vlan ? `<span style="color:var(--text-muted)">VLAN ${s.vlan}${band}</span>` : ''}</button>`;
+            <b>${esc(s.ssid)}</b>${s.vlan ? vlanPillHtml(s.vlan,{size:'xs'}) : ''}${s.vlan && band ? `<span style="color:var(--text-muted)">${band}</span>` : ''}</button>`;
     }).join('');
     ov.innerHTML = `<div class="drift-modal" style="max-width:340px"><div class="drift-head"><span><i class="fas fa-wifi"></i> ${esc(_t('radio.pickBss'))}</span>`
         + `<button class="toolbar-btn" data-act="bss-menu-close" data-tip="${esc(_t('common.close'))}"><i class="fas fa-times"></i></button></div>`

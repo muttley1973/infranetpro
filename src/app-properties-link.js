@@ -8,6 +8,7 @@ import { vlanRanges } from '../lib/vlan-trunk.js';
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
+import { vlanPillHtml, vlanPillsHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { getNodeByPortId, getNodeDisplayName, getWallPortLabel, _getLinkPhysicalView, _enableManualValueInProps, _activatePropsTab, _cableAutoLabel, promoteLinkToManual, setCableLabel, setLinkProp, deleteLink } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderProps, _propsSectionIsOpen, _buildPropsHeader, _propsToggleButtonsHtml } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { TYPES, _frontPanelPortLabel, _frontPanelIsUplink } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
@@ -214,7 +215,9 @@ export function _renderLinkProps(panel){
         // Qui sotto resta la sola forma ACCESS: la lettura del trunk (nativa +
         // trasportate) ripeteva parola per parola i due campi della sezione, e le
         // pastiglie colorate la dicono meglio di una riga di testo.
-        const vlanBadge = `<span style="display:inline-flex;align-items:center;gap:6px">
+        // Una VLAN vera e' una pillola; «instradato» o un testo del modello restano il segno col suo colore.
+        const _plainVlan = !_pl || _pl.kind === 'vlan';
+        const vlanBadge = _plainVlan ? vlanPillHtml(_vlMostrata,{size:'md',name:true}) : `<span style="display:inline-flex;align-items:center;gap:6px">
                  <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${escapeHTML(vlDotColor)};flex-shrink:0;border:1px solid rgba(255,255,255,.18)"></span>
                  <b>${_pl ? escapeHTML(_pl.text) : `VLAN ${vl}`}</b>${vlanName?`<span style="color:var(--text-muted)">— ${vlanName}</span>`:''}
                </span>`;
@@ -331,7 +334,7 @@ export function _renderLinkProps(panel){
         // Anteprima della fisarmonica chiusa: la risposta in una riga sola — quella
         // che il MODELLO da' al cavo, col suo colore davanti. Il CSS di casa la
         // nasconde da sola quando la sezione si apre, cosi' non si ripete mai.
-        const _vlanPreview = `<span class="props-collapsible-preview"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${escapeHTML((_pl && _pl.color) || vlDotColor)};border:1px solid rgba(255,255,255,.18);margin-right:6px"></span>${escapeHTML(_pl ? _pl.text : `VLAN ${vl}`)}</span>`;
+        const _vlanPreview = _plainVlan ? `<span class="props-collapsible-preview">${vlanPillHtml(_vlMostrata,{size:'xs'})}</span>` : `<span class="props-collapsible-preview"><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${escapeHTML((_pl && _pl.color) || vlDotColor)};border:1px solid rgba(255,255,255,.18);margin-right:6px"></span>${escapeHTML(_pl ? _pl.text : `VLAN ${vl}`)}</span>`;
 
         const _linkDeleteTip = l.autoLinked ? t('cable.delTipAuto') : t('cable.delTip');
         panel.innerHTML=`
@@ -389,7 +392,7 @@ export function _renderLinkProps(panel){
                 ? `<input type="number" min="1" max="4094" value="${tk.native}" ${lockAttr}
                      data-change="link-native-vlan" data-lid="${escapeHTML(l.id)}"
                      data-tip="${t('cable.trunkNativeTip')}">`
-                : `<div style="padding:4px 0;font-size:var(--fs-sm);color:var(--text-muted)">VLAN ${tk.native} <span style="font-size:var(--fs-2xs)">· ${t('cable.trunkNativeUpstream')}</span></div>`}
+                : `<div style="padding:4px 0;font-size:var(--fs-sm);color:var(--text-muted)">${vlanPillHtml(tk.native,{size:'sm'})} <span style="font-size:var(--fs-2xs)">· ${t('cable.trunkNativeUpstream')}</span></div>`}
             </div>
             <div class="prop-group" id="trunk-vlans-group">
               <label style="display:flex;align-items:center;gap:5px">
@@ -398,7 +401,7 @@ export function _renderLinkProps(panel){
               </label>
               ${_vlanPills(tk.vlans)}
               ${tk.derived ? `
-              <div class="trunk-derived"><i class="fas fa-wand-magic-sparkles"></i> ${t('cable.trunkAuto')}: <b>${escapeHTML(vlanRanges(tk.vlans))}</b></div>
+              <div class="trunk-derived"><i class="fas fa-wand-magic-sparkles"></i> ${t('cable.trunkAuto')}: ${vlanPillsHtml(tk.vlans,{size:'sm',max:8})}</div>
               <div style="font-size:var(--fs-2xs);color:var(--text-muted);margin:4px 0 6px">${t('cable.trunkAutoNote')}</div>
               <input type="text" value="" placeholder="${escapeHTML(vlanRanges(tk.vlans))}"
                 style="width:100%" ${lockAttr}
