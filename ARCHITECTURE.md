@@ -124,6 +124,7 @@ lib/ip-renew.js, lib/drift-input.js, lib/project-ctx.js, lib/type-catalog.js  Pu
 src/app-automation.js   What is seen: the indicator, the proposals box in the Overview, Apply (mandatory "before" snapshot, undo point, History line, no save of its own) and the Automations popover settings.
 server/oidc-providers.js  The catalogue of sign-in providers (Microsoft, Google, AWS, generic OpenID, Authentik, Keycloak, Okta): what each one needs and its issuer.
 server/oidc.js        Sign-in with the providers: discovery + JWKS (cached), Authorization Code with PKCE, id_token check (RS256/ES256 only), group→role mapping, account by (issuer, sub). State lives on the server, one use, 10 minutes; the answer to the callback is a self-refreshing page, not a 302 (a cross-site redirect would not carry the Strict session cookie).
+server/secret-keep.js  Credentials never pass through a non-administrator: when a technician saves the whole project (the `project.save` permission), the SNMP secrets of every device and VM already in the document are put back, new ones stay empty.
 lib/permissions-overrides.js  The administrator's choices over the permissions registry: only the differences are kept, the admin column never changes, unknown entries are dropped; `effective()` is what the server gate (auth.requireCap) reads.
 server/notify-queue.js The notice QUEUE and its round (data/notify-state.json): plans delivery with lib/notify-rules.js, builds ONE message,
                        sends on every enabled channel, removes the notices when at least one took them; failures are logged per channel.
@@ -2443,7 +2444,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,937 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,981 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
