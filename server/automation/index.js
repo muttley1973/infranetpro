@@ -16,6 +16,7 @@ const S = require('../../lib/automation-schedule');
 const { createMonitorScheduler } = require('../../lib/auto-monitor');
 const { runPresenceRound } = require('./round');
 const { noteRun } = require('./audit');
+const { makeNotifier } = require('./notice');
 
 const MIN = 60000;
 
@@ -25,6 +26,7 @@ function createAutomation(env) {
   const catchups = new Map();    // progetto → timer del recupero
   let busyPid = null;            // il progetto che sta girando ADESSO (uno solo)
   let started = false;
+  const notifier = makeNotifier(env, env.store);
   const uid = () => 'r' + env.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
   const readConfig = (pid) => A.validateConfig(env.store.readAutomation(pid, 'config') || {}).config;
@@ -38,7 +40,7 @@ function createAutomation(env) {
   });
   const recordSkip = (pid, reason, trigger) =>
     setState(pid, s => A.skipRun(s, { id: uid(), trigger, reason, now: env.now() }))
-      .then(() => noteRun(env.store, pid, { outcome: 'skipped', reason, trigger, now: env.now() }))   // solo se e' un PROBLEMA (non fuori fascia / lavoro manuale)
+      .then(() => noteRun(env.store, pid, { outcome: 'skipped', reason, trigger, now: env.now() }, notifier))   // solo se e' un PROBLEMA (non fuori fascia / lavoro manuale)
       .catch(e => log(`[AUTOMAZIONE] progetto ${pid}: non riesco a scrivere lo stato: ${e && e.message}`));
 
   async function runGuarded(pid, trigger) {
@@ -81,7 +83,7 @@ function createAutomation(env) {
         const before = readState(pid);
         if (before && before.running) {
           await setState(pid, s => A.recoverInterrupted(s, { now: t, reason: 'interrupted' }));
-          noteRun(env.store, pid, { outcome: 'failed', reason: 'interrupted', trigger: before.running.trigger, now: t });
+          noteRun(env.store, pid, { outcome: 'failed', reason: 'interrupted', trigger: before.running.trigger, now: t }, notifier);
         }
         const c = readConfig(pid);
         if (!c.enabled) continue;
@@ -114,7 +116,7 @@ function createAutomation(env) {
         const s = readState(busyPid);
         if (s && s.running) {
           env.store.saveAutomation(busyPid, 'state', A.recoverInterrupted(s, { now: env.now(), reason: (opts && opts.reason) || 'stopped' }));
-          noteRun(env.store, busyPid, { outcome: 'failed', reason: (opts && opts.reason) || 'stopped', trigger: s.running.trigger, now: env.now() });
+          noteRun(env.store, busyPid, { outcome: 'failed', reason: (opts && opts.reason) || 'stopped', trigger: s.running.trigger, now: env.now() }, notifier);
         }
       } catch (e) { log(`[AUTOMAZIONE] chiusura: ${e && e.message}`); }
     }
@@ -162,6 +164,9 @@ function realEnv() {
     enabled: () => process.env.INFRANET_AUTOMATION !== '0',
     catchupDelayMs: () => 2 * MIN + Math.random() * 8 * MIN,   // 2-10 minuti: niente raffica all'avvio
     log: (m) => console.log('  ' + m),
+    // gli avvisi del giro entrano nella coda delle notifiche (partono quando le regole lo permettono); la lingua dei testi e' quella del server
+    notify: (e) => require('../notify-queue').enqueueEvent(e),
+    lang: () => (/^en/i.test(process.env.LANG || process.env.LANGUAGE || '') ? 'en' : 'it'),
   };
 }
 function instance() { if (!_instance) _instance = createAutomation(realEnv()); return _instance; }

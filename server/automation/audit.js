@@ -9,8 +9,10 @@
 const { foldAudit, buildAuditEntry } = require('../../lib/audit-log');
 const A = require('../../lib/automation-state');
 
-function noteRun(store, projectId, run) {
+// `notifier` (opzionale, server/automation/notice.js): lo stesso giro andato male diventa anche un avviso in coda, se le regole lo vogliono.
+function noteRun(store, projectId, run, notifier) {
   if (!run || !A.isAlarming(run.outcome, run.reason)) return false;
+  if (notifier) { try { notifier.onRun(projectId, run); } catch (_) { /* un avviso non fa fallire il giro */ } }
   try {
     const entry = buildAuditEntry({
       ts: new Date(run.now).toISOString(), user: 'automazione', action: 'auto-run', target: run.trigger || '',

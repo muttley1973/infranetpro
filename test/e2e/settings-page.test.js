@@ -132,11 +132,14 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
 
     // regole: quando avvisare
     assert.equal(await p.locator('#set-rule-verify').isChecked(), true, 'di default la Verifica avvisa');
+    assert.equal(await p.locator('#set-rule-auto-props').isChecked(), true, 'di default il giro automatico avvisa delle proposte');
+    assert.equal(await p.locator('#set-rule-auto-failed').isChecked(), true, 'di default il giro automatico avvisa se va male');
     assert.equal(await p.locator('#set-rule-daily-wrap').isVisible(), false, 'l\'ora del messaggio del giorno si vede solo con «uno al giorno»');
     await p.selectOption('#set-rule-mode', 'daily');
     assert.equal(await p.locator('#set-rule-daily-wrap').isVisible(), true);
     await p.fill('#set-rule-dailyAt', '07:30');
     await p.fill('#set-rule-max', '3');
+    await p.uncheck('#set-rule-auto-failed');
     await p.check('#set-rule-quiet');
     assert.equal(await p.locator('#set-rule-quiet-wrap').isVisible(), true);
     await p.click('[data-act="settings-rules-save"]');
@@ -149,6 +152,8 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     assert.equal(await p.inputValue('#set-rule-dailyAt'), '07:30');
     assert.equal(await p.inputValue('#set-rule-max'), '3');
     assert.equal(await p.locator('#set-rule-quiet').isChecked(), true);
+    assert.equal(await p.locator('#set-rule-auto-failed').isChecked(), false, 'l\'interruttore spento resta spento');
+    assert.equal(await p.locator('#set-rule-auto-props').isChecked(), true);
 
     // Telegram: stessa forma della posta, il token non torna
     const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';

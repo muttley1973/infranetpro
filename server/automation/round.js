@@ -22,6 +22,7 @@ const { reachabilityBudgetMs } = require('../../lib/auto-monitor');
 const { DOWN_STREAK_N } = require('../../lib/port-state');
 const mac = require('../../lib/mac-class');
 const { noteRun } = require('./audit');
+const { makeNotifier } = require('./notice');
 
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const deps = { buildDocSnapshot, buildSnmpSnapshot, prefixesOf, isPassiveNoIpType };
@@ -99,9 +100,10 @@ async function runPresenceRound(env, a) {
   if (!began.started) return { outcome: 'skipped', reason: 'previous-running', runId };
 
   const secrets = _secretsOf(proj.state || {});
+  const notifier = makeNotifier(env, env.store);
   const finish = async (outcome, reason, extra) => {
     const r = await setState(s => A.finishRun(s, Object.assign({ id: runId, outcome, reason, now: now(), secrets, steps }, extra)));
-    noteRun(env.store, pid, { outcome, reason, trigger, now: now(), detail: r.lastRun && r.lastRun.detail, secrets });   // solo se non e' andato bene (la Storia ritrova cio' che conta)
+    noteRun(env.store, pid, { outcome, reason, trigger, now: now(), detail: r.lastRun && r.lastRun.detail, secrets }, notifier);   // solo se non e' andato bene (la Storia ritrova cio' che conta)
     return r;
   };
 
@@ -156,6 +158,7 @@ async function runPresenceRound(env, a) {
     let merged;
     await update('queue', A.emptyQueue, q => { merged = A.mergeProposals(q, proposals, { now: now(), runId, complete, ignored: ignores }); return merged.queue; });
     step('propose', tProp, true);
+    if (merged.added > 0) notifier.onProposals(pid, merged.added, now());   // avviso: proposte nuove da guardare
 
     const results = sweep.results || {};
     const aliveN = Object.values(results).filter(r => r && r.alive).length;

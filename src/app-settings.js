@@ -311,6 +311,8 @@ function _rulesState(state) {
 
 function _fillRules(rules, state) {
     $('set-rule-verify').checked = !!(rules.events && rules.events['verify.changes']);
+    $('set-rule-auto-props').checked = !!(rules.events && rules.events['automation.proposals']);
+    $('set-rule-auto-failed').checked = !!(rules.events && rules.events['automation.failed']);
     $('set-rule-mode').value = rules.mode || 'immediate';
     $('set-rule-dailyAt').value = rules.dailyAt || '08:00';
     $('set-rule-max').value = rules.maxPerDay || '';
@@ -327,7 +329,7 @@ async function saveRules() {
     _rmsg('');
     try {
         const payload = {
-            events: { 'verify.changes': chk('set-rule-verify') },
+            events: { 'verify.changes': chk('set-rule-verify'), 'automation.proposals': chk('set-rule-auto-props'), 'automation.failed': chk('set-rule-auto-failed') },
             mode: val('set-rule-mode'),
             dailyAt: val('set-rule-dailyAt'),
             maxPerDay: val('set-rule-max'),
