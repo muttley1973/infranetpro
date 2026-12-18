@@ -140,6 +140,14 @@ app.get('/vendor/leaflet/:file', (req, res) => {
   res.sendFile(path.join(LEAFLET_ROOT, req.params.file));
 });
 
+// Loghi dei provider di accesso (Okta, Keycloak, Authentik: Simple Icons, CC0; il marchio resta dei proprietari). Piccoli SVG, usati come SAGOMA
+// (mask-image) e mai inseriti nella pagina. Pubblici perché li usa anche la pagina di login. Solo nomi semplici, nessun traversal.
+const LOGHI_ROOT = path.join(ROOT, 'vendor', 'loghi');
+app.get('/vendor/loghi/:file', (req, res) => {
+  if (!/^[a-z]+\.svg$/.test(req.params.file)) return res.status(404).end();
+  res.sendFile(path.join(LOGHI_ROOT, req.params.file));
+});
+
 // ---- REST API v1 (server/routes/api-v1.js) ---------------------------------
 // Read-only, gate a TOKEN Bearer. Montata PRIMA dell'auth di sessione: la
 // superficie esterna NON passa dal requireAuth globale, si autentica solo col

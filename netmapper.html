@@ -201,10 +201,6 @@
         <button class="toolbar-btn" id="btn-audit" data-act="report-audit" data-i18n-tip="report.audit" data-tip="Storia modifiche">
             <i class="fas fa-clock-rotate-left"></i><span class="btn-label" data-i18n="report.auditLabel"> Storia</span>
         </button>
-        <button class="toolbar-btn icon-only" id="btn-assistant" data-act="assistant-open"
-                data-i18n-tip="assistant.toolbarTip" data-tip="Impostazioni assistente (admin) · la chat si apre dalla tab «Assistente» o col tasto A">
-            <i class="fas fa-robot"></i><span class="btn-label" data-i18n="assistant.label"> Assistente</span>
-        </button>
         <div id="automation-menu-wrap" style="position:relative">
             <button class="toolbar-btn icon-only" id="btn-automation" data-act="automation-menu-toggle" data-i18n-tip="autom.tip" data-tip="Automazioni di rete: polling SNMP in background e rinnovo automatico IP (DHCP)">
                 <i class="fas fa-arrows-rotate"></i><span class="btn-label" data-i18n="autom.label"> Automazioni</span><i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);margin-left:4px;opacity:.6"></i>
@@ -229,7 +225,7 @@
                     <i class="fas fa-shield-halved"></i> <span data-i18n="user.manage">Utenti e accessi</span>
                 </button>
                 <button class="user-menu-item admin-only" data-act="settings-open">
-                    <i class="fas fa-sliders"></i> <span data-i18n="set.menu">Impostazioni</span>
+                    <i class="fas fa-gear"></i> <span data-i18n="set.menu">Impostazioni</span>
                 </button>
                 <button class="user-menu-item admin-only" data-act="change-password">
                     <i class="fas fa-key"></i> <span data-i18n="user.changePw">Cambia password</span>
@@ -559,7 +555,7 @@
                     <!-- Stato: NON configurato -->
                     <div id="ai-empty">
                         <div class="ai-head">
-                            <span class="ai-head-title"><i class="fas fa-robot"></i> <span data-i18n="assistant.title">Assistente</span></span>
+                            <span class="ai-head-left"><span class="ai-head-title"><i class="fas fa-robot"></i> <span data-i18n="assistant.title">Assistente</span></span><button type="button" class="ai-gear ai-head-gear admin-only" data-act="ai-settings-open" data-i18n-aria="assistant.configure" data-i18n-tip="assistant.configure" aria-label="Configura l'assistente" data-tip="Configura l'assistente"><i class="fas fa-gear"></i></button></span>
                             <span class="ai-chip ai-chip-off" data-i18n-tip="assistant.chipOffTip" data-tip="L'assistente non è ancora configurato"><i class="fas fa-circle-half-stroke"></i> <span data-i18n="assistant.chipOff">Non configurato</span></span>
                         </div>
                         <div class="ai-empty">
@@ -574,7 +570,7 @@
                     <!-- Stato: configurato (chat) — mostrato da app-ai.js quando abilitato -->
                     <div id="ai-chat" style="display:none">
                         <div class="ai-head">
-                            <span class="ai-head-title"><i class="fas fa-robot"></i> <span data-i18n="assistant.title">Assistente</span></span>
+                            <span class="ai-head-left"><span class="ai-head-title"><i class="fas fa-robot"></i> <span data-i18n="assistant.title">Assistente</span></span><button type="button" class="ai-gear ai-head-gear admin-only" data-act="ai-settings-open" data-i18n-aria="assistant.configure" data-i18n-tip="assistant.configure" aria-label="Configura l'assistente" data-tip="Configura l'assistente"><i class="fas fa-gear"></i></button></span>
                             <span class="ai-head-actions">
                                 <span class="ai-chip" id="ai-chip-status"></span>
                                 <button type="button" id="ai-clear-btn" class="ai-gear danger" data-act="ai-clear" data-i18n-aria="assistant.clear" data-i18n-tip="assistant.clear" aria-label="Pulisci chat" style="display:none"><i class="fas fa-trash"></i></button>
@@ -812,7 +808,7 @@
 <div id="settings-overlay" class="tool-modal-overlay" data-act="settings-backdrop">
   <div id="settings-modal" class="tool-modal" style="width:680px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="tool-modal-header um-header">
-      <h3 id="settings-title"><i class="fas fa-sliders"></i><span data-i18n="set.title">Impostazioni</span></h3>
+      <h3 id="settings-title"><i class="fas fa-gear"></i><span data-i18n="set.title">Impostazioni</span></h3>
       <button class="toolbar-btn" data-act="settings-close" style="padding:4px 8px"><i class="fas fa-times"></i></button>
     </div>
     <div class="um-tabs">
@@ -903,7 +899,7 @@
       </div>
       <!-- ===== Pane ACCESSO (SSO) ===== -->
       <div class="um-pane" id="set-pane-sso">
-        <p class="set-intro" data-i18n="set.ssoIntro">Chi entra dal provider aziendale (OpenID Connect) ottiene il ruolo che i suoi gruppi danno qui sotto; senza un ruolo non entra. L'accesso locale con nome utente e password resta sempre.</p>
+        <p class="set-intro" data-i18n="set.ssoIntro">Chi entra con un provider (Microsoft, Google, AWS o un OpenID) ottiene il ruolo che le regole di quel provider danno qui sotto; senza un ruolo non entra. L'accesso locale con nome utente e password resta sempre.</p>
         <div id="set-sso-card"></div>
         <div id="set-mfa" style="margin-top:12px"></div>
       </div>

@@ -10138,9 +10138,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       //    (data-act) sono USCITE da window e sono cablate nel DOM.
       const api = await page.evaluate(() => ({
         openAssistant: typeof openAssistant,
-        gone: ['openAssistantOrSettings', 'openAiSettings', 'aiClearChat', 'aiSend', 'aiCfgSave', 'aiCfgPreview']
+        gone: ['openAiSettings', 'aiClearChat', 'aiSend', 'aiCfgSave', 'aiCfgPreview']
           .filter((n) => typeof window[n] !== 'undefined'),
-        acts: ['assistant-open', 'ai-settings-open', 'ai-clear', 'ai-send', 'ai-cfg-save', 'ai-cfg-preview']
+        acts: ['ai-settings-open', 'ai-clear', 'ai-send', 'ai-cfg-save', 'ai-cfg-preview']
           .filter((k) => !!document.querySelector('[data-act="' + k + '"]')),
       }));
       assert.equal(api.openAssistant, 'function', 'openAssistant resta pubblicata (shortcut «A» / entry toolbar)');

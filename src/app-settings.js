@@ -13,7 +13,7 @@
 import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { loadMfa } from './app-settings-mfa.js';
-import { loadSso } from './app-settings-sso.js';
+import { loadSso, ssoName } from './app-settings-sso.js';
 import { loadPerm } from './app-settings-perm.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
 
@@ -406,11 +406,12 @@ function _what(e) {
     if (am) return t('set.log.mfa.' + am[1]) + (am[1] === 'reset' && (e.fields || [])[0] ? ': ' + String(e.fields[0]).replace(/^user:/, '') : '');
     const as = /^access\.sso\.(save|test|created|role|login)$/.exec(e.what || '');
     if (as) {
-        if (as[1] === 'test') return e.ok ? t('set.log.sso.testOk') : t('set.log.sso.testFail', { code: t('set.sso.testErr.' + (e.code || 'network')) });
-        if (as[1] === 'save') { const bits = (e.fields || []).map((f) => t('set.field.sso.' + f)); for (const x of (e.secrets || [])) bits.push(t(/removed$/.test(x) ? 'set.log.secretRemoved' : 'set.log.secretReplaced')); return t('set.log.sso.save') + (bits.length ? ': ' + bits.join(', ') : ''); }
-        if (as[1] === 'role') return t('set.log.sso.role') + ((e.fields || [])[0] ? ': ' + t('set.sso.role.' + e.fields[0]) : '');
-        if (as[1] === 'login') return t('set.log.sso.denied');
-        return t('set.log.sso.created');
+        const via = e.channel ? ' · ' + ssoName(e.channel) : '';
+        if (as[1] === 'test') return (e.ok ? t('set.log.sso.testOk') : t('set.log.sso.testFail', { code: t('set.sso.testErr.' + (e.code || 'network')) })) + via;
+        if (as[1] === 'save') { const bits = (e.fields || []).map((f) => t('set.field.sso.' + String(f).split(':').pop())); for (const x of (e.secrets || [])) bits.push(t(/removed$/.test(x) ? 'set.log.secretRemoved' : 'set.log.secretReplaced')); return t('set.log.sso.save') + via + (bits.length ? ': ' + bits.join(', ') : ''); }
+        if (as[1] === 'role') return t('set.log.sso.role') + via + ((e.fields || [])[0] ? ': ' + t('set.sso.role.' + e.fields[0]) : '');
+        if (as[1] === 'login') return t('set.log.sso.denied') + via;
+        return t('set.log.sso.created') + via;
     }
     if (e.what === 'access.permissions.save') return t('set.log.perm.save') + ((e.fields || []).length ? ': ' + e.fields.map((f) => { const m = /^(.+):(technician|viewer):(on|off)$/.exec(f); return m ? t('set.perm.cap.' + m[1]) + ' · ' + t(m[2] === 'viewer' ? 'set.sso.role.viewer' : 'set.sso.role.technician') + ' ' + t(m[3] === 'on' ? 'set.perm.on' : 'set.perm.off') : (f === 'reset' ? t('set.perm.reset') : f); }).join(', ') : '');
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');

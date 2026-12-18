@@ -24,7 +24,7 @@ import { registerClickActions } from './app-delegation.js';
 import { TYPES } from './app-types.js';   // catalogo tipi per computeSubbarStats (snmpDown)
 import { ipamByVidView } from '../lib/ipam-model.js';   // vista per-VLAN derivata dai prefissi dichiarati
 
-// Apre la tab «Assistente» (pulsante toolbar + shortcut «A»). Se il pannello
+// Apre la tab «Assistente» (shortcut «A»). Se il pannello
 // destro è collassato lo ri-espande PRIMA dello switch, altrimenti l'utente non
 // vedrebbe alcun feedback (come fanno gli shortcut R/P nel keydown di app.js).
 function openAssistant(){
@@ -33,22 +33,10 @@ function openAssistant(){
     switchRightTab('ai');
 }
 
-// Dal pulsante «Configura» dell'empty-state: apre «Impostazioni» sulla
-// scheda AI. Il pulsante è .admin-only → mostrato solo agli amministratori.
+// Dal pulsante «Configura» dell'empty-state e dall'ingranaggio accanto al titolo del pannello: apre «Impostazioni» sulla
+// scheda AI. I due pulsanti sono .admin-only → mostrati solo agli amministratori.
 function openAiSettings(){
     openSettings('ai');
-}
-
-// Pulsante robot in toolbar (a destra di «Report»). Per gli ADMIN è l'accesso
-// rapido alle Impostazioni dell'assistente (scheda «Utenti e accessi» → AI):
-// sostituisce l'ingranaggio rimosso dalla testata della chat e garantisce che
-// le impostazioni restino SEMPRE raggiungibili (anche solo per spegnerlo).
-// Per i viewer (la config è admin-only) apre la chat. La conversazione resta
-// comunque apribile da tutti: tab «Assistente» del pannello destro o tasto «A».
-function openAssistantOrSettings(){
-    const isAdmin = !!(store._currentUser && store._currentUser.role === 'admin');
-    if (isAdmin) { openAiSettings(); return; }
-    openAssistant();
 }
 
 // ── L0: scheda config «Assistente AI» nel modale «Utenti e accessi» ──────────
@@ -703,7 +691,6 @@ expose({ openAssistant, _aiCfgLoad, _aiPanelOpen, aiExplain, _aiBuildSummary });
 // onclick inline. Queste 6 funzioni escono da expose(): non le legge nessun altro
 // modulo (chiamate interne restano in module-scope). Vedi [[frontend-architettura-stato]].
 registerClickActions({
-    'assistant-open':  () => openAssistantOrSettings(),
     'ai-settings-open': () => openAiSettings(),
     'ai-clear':        () => aiClearChat(),
     'ai-send':         () => aiSend(),

@@ -24,16 +24,16 @@ const { PAST_OFF_ACTS, VIEWER_OFF_ACTS, pastBlocksEvent, viewerBlocksEvent } = r
 const { TM_SCALES } = require('../lib/time-machine.js');
 const { _i18nDict } = require('../lib/i18n.js');
 
-test('la regola del PASSATO: stesse liste del visualizzatore, piu\' quattro comandi', () => {
+test('la regola del PASSATO: stesse liste del visualizzatore, piu\' tre comandi', () => {
   assert.ok(Object.isFrozen(PAST_OFF_ACTS));
-  assert.deepStrictEqual(PAST_OFF_ACTS.slice().sort(), ['assistant-open', 'snap-create', 'snap-restore', 'storia-clear']);
+  assert.deepStrictEqual(PAST_OFF_ACTS.slice().sort(), ['snap-create', 'snap-restore', 'storia-clear']);
   assert.ok(!PAST_OFF_ACTS.includes('toggle-topology'), 'la topologia si VEDE anche nel passato (cablaggio e vicini salvati nella fotografia): a non partire e solo il suo aggiornamento, che interroga la rete di adesso');
   for (const a of PAST_OFF_ACTS) assert.ok(!VIEWER_OFF_ACTS.includes(a), a + ': un visualizzatore non e\' bloccato dalla stessa riga (il suo server lo rifiuta)');
   for (const a of PAST_OFF_ACTS) assert.strictEqual(pastBlocksEvent('click', a, false), true, a + ' si ferma nel passato, anche fuori dal pannello');
   for (const a of PAST_OFF_ACTS) assert.strictEqual(viewerBlocksEvent('click', a, false), false, a + ' per il visualizzatore resta com\'era');
   for (const a of VIEWER_OFF_ACTS) assert.strictEqual(pastBlocksEvent('click', a, false), true, a + ' vale anche nel passato');
   assert.strictEqual(pastBlocksEvent('click', 'overview-toggle', false), false, 'la navigazione resta viva');
-  assert.strictEqual(pastBlocksEvent('change', 'assistant-open', false), false, 'l\'elenco in piu\' vale solo sul click');
+  assert.strictEqual(pastBlocksEvent('change', 'snap-create', false), false, 'l\'elenco in piu\' vale solo sul click');
   assert.strictEqual(pastBlocksEvent('input', 'qualunque', true), true, 'dentro il pannello tutto cio\' che non e\' consentito si ferma');
 });
 

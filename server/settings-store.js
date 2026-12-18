@@ -20,6 +20,7 @@ const { normalizeRules, isHHMM, isMaxPerDay, MODES } = require('../lib/notify-ru
 const { isTelegramToken, isTelegramChat, parseWebhookUrl } = require('./notifiers');
 const { FORMATS } = require('../lib/notify-format.js');
 const { parseProviderUrl, ROLE_RANK } = require('./oidc');
+const providers = require('./oidc-providers');
 const perms = require('../lib/permissions.js');
 const permOv = require('../lib/permissions-overrides.js');
 
@@ -75,40 +76,61 @@ function _normalizeWebhook(raw) {
   };
 }
 
-// L'accesso con il provider aziendale (OIDC). Il segreto del client è un SEGRETO (stessa regola della password della posta).
-// roleMap: per ciascun ruolo di InfraNet, i valori del claim (es. nomi di gruppo) che lo danno; defaultRole '' = chi non corrisponde non entra.
+// L'accesso con i provider (OpenID Connect): Microsoft, Google, AWS e gli OpenID (generico, Authentik, Keycloak, Okta).
+// `publicUrl` è UNA per tutti (l'indirizzo di ritorno è uno solo); ogni provider ha il suo client, il suo segreto (SEGRETO: stessa regola della
+// password della posta; le sue regole (gruppi→ruoli, domini ammessi, ruolo di ripiego). Defaul-deny: senza una
+// regola che dia un ruolo, nessuno entra. Un file con la forma vecchia (un provider solo, in cima) diventa il provider «oidc».
 const SSO_ROLES = Object.freeze(['admin', 'technician', 'viewer']);
-const SSO_FIELDS = Object.freeze(['enabled', 'issuer', 'clientId', 'publicUrl', 'scopes', 'roleClaim', 'roleMap', 'defaultRole', 'label']);
-function _list(v) {
+const SSO_PROVIDER_FIELDS = Object.freeze(['enabled', 'clientId', 'label', 'scopes', 'roleClaim', 'roleMap', 'defaultRole', 'allowedDomains', 'issuer', 'tenant', 'region', 'poolId']);
+function _list(v, lower) {
   const arr = Array.isArray(v) ? v : (typeof v === 'string' ? v.split(/[\n,]+/) : []);
   const out = [];
-  for (const x of arr) { const t = typeof x === 'string' ? x.trim().slice(0, 200) : ''; if (t && !out.includes(t)) out.push(t); }
+  for (const x of arr) { let t = typeof x === 'string' ? x.trim().slice(0, 200) : ''; if (lower) t = t.toLowerCase(); if (t && !out.includes(t)) out.push(t); }
   return out.slice(0, 50);
+}
+function _normalizeSsoProvider(id, raw) {
+  const p = providers.CATALOG[id];
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  const map = (r.roleMap && typeof r.roleMap === 'object') ? r.roleMap : {};
+  const out = {
+    enabled: r.enabled === true,
+    clientId: _str(r.clientId, 200),
+    clientSecret: typeof r.clientSecret === 'string' ? r.clientSecret.slice(0, 500) : '',
+    label: _str(r.label, 60),
+    scopes: _str(r.scopes, 200).replace(/[^\w .:/-]/g, ''),
+    roleClaim: _str(r.roleClaim, 100).replace(/[^\w.:/-]/g, '') || p.defaults.roleClaim,
+    roleMap: { admin: _list(map.admin), technician: _list(map.technician), viewer: _list(map.viewer) },
+    defaultRole: ROLE_RANK[r.defaultRole] ? r.defaultRole : '',
+    allowedDomains: _list(r.allowedDomains, true).map((d) => d.replace(/^@/, '')),
+  };
+  for (const f of p.fields) {
+    if (f === 'issuer') { const u = parseProviderUrl(r.issuer); out.issuer = u ? u.href.replace(/\/+$/, '') : ''; }
+    else out[f] = _str(r[f], 100);
+  }
+  return out;
 }
 function _normalizeSso(raw) {
   const r = (raw && typeof raw === 'object') ? raw : {};
-  const iss = parseProviderUrl(r.issuer), pub = parseProviderUrl(r.publicUrl);
-  const map = (r.roleMap && typeof r.roleMap === 'object') ? r.roleMap : {};
-  return {
-    enabled: r.enabled === true,
-    issuer: iss ? iss.href.replace(/\/+$/, '') : '',
-    clientId: _str(r.clientId, 200),
-    clientSecret: typeof r.clientSecret === 'string' ? r.clientSecret.slice(0, 500) : '',
-    publicUrl: pub ? (pub.origin + pub.pathname).replace(/\/+$/, '') : '',
-    scopes: _str(r.scopes, 200).replace(/[^\w .:/-]/g, '') || 'openid profile email',
-    roleClaim: _str(r.roleClaim, 100).replace(/[^\w.:/-]/g, '') || 'groups',
-    roleMap: { admin: _list(map.admin), technician: _list(map.technician), viewer: _list(map.viewer) },
-    defaultRole: ROLE_RANK[r.defaultRole] ? r.defaultRole : '',
-    label: _str(r.label, 60),
-  };
+  const pub = parseProviderUrl(r.publicUrl);
+  const src = (r.providers && typeof r.providers === 'object') ? r.providers : (r.issuer !== undefined || r.clientId !== undefined ? { oidc: r } : {});
+  const out = { publicUrl: pub ? (pub.origin + pub.pathname).replace(/\/+$/, '') : '', providers: {} };
+  for (const id of providers.IDS) out.providers[id] = _normalizeSsoProvider(id, src[id]);
+  return out;
 }
-function _maskSso(x) {
+function _maskSsoProvider(x) {
   const out = Object.assign({}, x);
   delete out.clientSecret;
   out.clientSecretSet = !!x.clientSecret;
   return out;
 }
-function _ssoUsable(x) { return !!(x.issuer && x.clientId && x.publicUrl); }
+function _ssoCatalog() {
+  return providers.IDS.map((id) => ({ id, group: providers.CATALOG[id].group, fields: providers.CATALOG[id].fields.slice(), defaults: Object.assign({}, providers.CATALOG[id].defaults) }));
+}
+function _maskSso(x) {
+  const out = { publicUrl: x.publicUrl, providers: {}, catalog: _ssoCatalog() };
+  for (const id of providers.IDS) out.providers[id] = _maskSsoProvider(x.providers[id]);
+  return out;
+}
 
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
@@ -254,37 +276,63 @@ function setPermissions(patch, actor) {
   return { settings: _permsView(next) };
 }
 
-/** L'SSO COMPLETO (col segreto del client) per chi lo usa lato server. Mai nelle risposte. `override` = campi del form non ancora salvati (segreto vuoto = quello salvato). */
-function getSsoForUse(override) {
+/** L'SSO COMPLETO (con i segreti dei client) per chi lo usa lato server. Mai nelle risposte. */
+function getSsoForUse() { return _read().sso; }
+
+/** Un provider COMPLETO per la «Prova»: i campi del modulo non ancora salvati sopra quelli salvati (segreto vuoto = quello salvato). */
+function getSsoProviderForTest(id, override, publicUrlOverride) {
+  if (!providers.isProviderId(id)) return null;
   const cur = _read().sso;
-  if (!override || typeof override !== 'object') return cur;
-  const merged = Object.assign({}, cur);
-  for (const k of SSO_FIELDS) if (override[k] !== undefined) merged[k] = override[k];
-  if (typeof override.clientSecret === 'string' && override.clientSecret !== '') merged.clientSecret = override.clientSecret;
-  return _normalizeSso(merged);
+  const merged = Object.assign({}, cur.providers[id]);
+  if (override && typeof override === 'object') {
+    for (const k of SSO_PROVIDER_FIELDS) if (override[k] !== undefined) merged[k] = override[k];
+    if (typeof override.clientSecret === 'string' && override.clientSecret !== '') merged.clientSecret = override.clientSecret;
+  }
+  const pub = typeof publicUrlOverride === 'string' && publicUrlOverride.trim() ? _normalizeSso({ publicUrl: publicUrlOverride }).publicUrl : cur.publicUrl;
+  return { cfg: _normalizeSsoProvider(id, merged), publicUrl: pub };
 }
 
-/**
- * Salva l'SSO. Il segreto: non mandato = invariato; '' = tolto; una stringa = sostituito. Un indirizzo che non è https (o http su questo
- * computer) → error 'issuer' / 'publicUrl'. Accendere senza emittente, client id e indirizzo pubblico → error 'incomplete'.
- */
-function setSso(patch, actor) {
+/** Salva l'indirizzo pubblico di InfraNet (uno per tutti i provider). Non valido → error 'publicUrl'. */
+function setSsoShared(patch, actor) {
   const p = (patch && typeof patch === 'object') ? patch : {};
-  if (p.issuer !== undefined && String(p.issuer).trim() !== '' && !parseProviderUrl(p.issuer)) return { error: 'issuer' };
   if (p.publicUrl !== undefined && String(p.publicUrl).trim() !== '' && !parseProviderUrl(p.publicUrl)) return { error: 'publicUrl' };
   const state = _read();
   const cur = state.sso;
+  if (p.publicUrl === undefined) return { settings: _maskSso(cur) };
+  const next = _normalizeSso({ publicUrl: p.publicUrl, providers: cur.providers });
+  if (!next.publicUrl) for (const id of providers.IDS) if (next.providers[id].enabled) return { error: 'incomplete' };   // niente indirizzo = nessun provider può restare acceso
+  const changed = next.publicUrl !== cur.publicUrl;
+  state.sso = next;
+  _write(state);
+  if (changed) logEvent({ by: actor, what: 'access.sso.save', fields: ['publicUrl'] });
+  return { settings: _maskSso(next) };
+}
+
+/**
+ * Salva UN provider. Il segreto: non mandato = invariato; '' = tolto; una stringa = sostituito. Un indirizzo non https (se non su questo
+ * computer) → error 'issuer'. Accendere un provider incompleto, o senza indirizzo pubblico → error 'incomplete' (con `field`: cosa manca).
+ */
+function setSsoProvider(id, patch, actor) {
+  if (!providers.isProviderId(id)) return { error: 'provider' };
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  if (p.issuer !== undefined && String(p.issuer).trim() !== '' && !parseProviderUrl(p.issuer)) return { error: 'issuer' };
+  const state = _read();
+  const cur = state.sso.providers[id];
   const next = Object.assign({}, cur);
   const fields = [], secrets = [];
-  for (const k of SSO_FIELDS) if (p[k] !== undefined) next[k] = k === 'roleMap' ? Object.assign({}, cur.roleMap, p.roleMap && typeof p.roleMap === 'object' ? p.roleMap : {}) : p[k];
+  for (const k of SSO_PROVIDER_FIELDS) if (p[k] !== undefined) next[k] = k === 'roleMap' ? Object.assign({}, cur.roleMap, p.roleMap && typeof p.roleMap === 'object' ? p.roleMap : {}) : p[k];
   if (typeof p.clientSecret === 'string' && p.clientSecret !== cur.clientSecret) { next.clientSecret = p.clientSecret; secrets.push(p.clientSecret === '' ? 'clientSecret:removed' : 'clientSecret:replaced'); }
-  const norm = _normalizeSso(next);
-  if (norm.enabled && !_ssoUsable(norm)) return { error: 'incomplete' };
-  for (const k of SSO_FIELDS) if (JSON.stringify(norm[k]) !== JSON.stringify(cur[k])) fields.push(k);
-  state.sso = norm;
+  const norm = _normalizeSsoProvider(id, next);
+  if (norm.enabled) {
+    if (!state.sso.publicUrl) return { error: 'incomplete', field: 'publicUrl' };
+    const rt = providers.resolve(id, norm);
+    if (rt.error) return { error: 'incomplete', field: rt.error };
+  }
+  for (const k of SSO_PROVIDER_FIELDS) if (norm[k] !== undefined && JSON.stringify(norm[k]) !== JSON.stringify(cur[k])) fields.push(id + ':' + k);
+  state.sso.providers[id] = norm;
   _write(state);
-  if (fields.length || secrets.length) logEvent({ by: actor, what: 'access.sso.save', fields, secrets });
-  return { settings: _maskSso(norm) };
+  if (fields.length || secrets.length) logEvent({ by: actor, what: 'access.sso.save', fields, secrets, channel: id });
+  return { settings: _maskSso(state.sso) };
 }
 
 /** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
@@ -393,4 +441,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { effectiveRegistry, setPermissions, getSettings, getSsoForUse, setSso, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

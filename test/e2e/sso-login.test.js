@@ -55,26 +55,39 @@ test('SSO: configurazione dalle Impostazioni, pulsante nel login, giro dal provi
     await p.locator('[data-act="user-menu-toggle"]').click();
     await p.locator('[data-act="settings-open"]').click();
     await p.locator('#set-tab-sso').click();
-    await p.locator('.set-acc[data-acc="sso"] > .set-acc-hd').click();   // la riga del provider parte chiusa
-    await p.locator('#set-sso-issuer').waitFor();
-    // acceso senza dati: la pagina lo rifiuta con un messaggio
-    await p.locator('#set-sso-enabled').check();
-    await p.locator('[data-act="settings-sso-save"]').click();
-    await p.locator('#set-sso-msg.err').waitFor();
-    await p.locator('#set-sso-issuer').fill(base);
-    await p.locator('#set-sso-clientId').fill(CLIENT);
-    await p.locator('#set-sso-secret').fill(SECRET);
-    await p.locator('#set-sso-publicUrl').fill(url);
-    await p.locator('#set-sso-role-admin').fill('capi');
-    await p.locator('#set-sso-role-technician').fill('tecnici\nassistenza');
+    // la scheda Accesso: l'indirizzo pubblico, poi un provider per riga (7), tutti chiusi e spenti
+    await p.locator('#set-sso-shared-publicUrl').waitFor();
+    assert.equal(await p.locator('#set-sso-card .set-acc').count(), 7);
+    assert.equal(await p.locator('#set-sso-card .set-acc.open').count(), 0);
+    for (const id of ['microsoft', 'google', 'aws', 'oidc', 'authentik', 'keycloak', 'okta']) assert.equal(await p.locator('.set-acc[data-acc="sso-' + id + '"]').count(), 1, id);
+    await p.locator('#set-sso-shared-publicUrl').fill(url);
     assert.equal(await p.locator('#set-sso-redirect').innerText(), url + '/api/auth/oidc/callback');
-    await p.locator('[data-act="settings-sso-test"]').click();
-    await p.locator('#set-sso-msg.ok').waitFor();
-    await p.locator('[data-act="settings-sso-save"]').click();
-    await p.locator('#set-sso-msg.ok').waitFor();
-    assert.match(await p.locator('#set-sso-chip').innerText(), /Pronto|Ready/);
+    await p.locator('.set-acc[data-acc="sso-oidc"] > .set-acc-hd').click();
+    // acceso senza dati: la pagina dice cosa manca
+    await p.locator('#set-sso-oidc-enabled').check();
+    await p.locator('[data-act="settings-sso-save"][data-prov="oidc"]').click();
+    await p.locator('#set-sso-oidc-msg.err').waitFor();
+    assert.match(await p.locator('#set-sso-oidc-msg').innerText(), /manca|need/i);
+    await p.locator('#set-sso-oidc-issuer').fill(base);
+    await p.locator('#set-sso-oidc-clientId').fill(CLIENT);
+    await p.locator('#set-sso-oidc-secret').fill(SECRET);
+    await p.locator('#set-sso-oidc-role-admin').fill('capi');
+    await p.locator('#set-sso-oidc-role-technician').fill('tecnici\nassistenza');
+    await p.locator('[data-act="settings-sso-test"][data-prov="oidc"]').click();
+    await p.locator('#set-sso-oidc-msg.ok').waitFor();
+    await p.locator('[data-act="settings-sso-save"][data-prov="oidc"]').click();
+    await p.locator('#set-sso-oidc-msg.ok').waitFor();
+    assert.match(await p.locator('#set-sso-oidc-chip').innerText(), /Pronto|Ready/);
+    assert.match(await p.locator('#set-acc-sum-sso-oidc').innerText(), /127\.0\.0\.1/, 'il riepilogo segue');
+    // Microsoft: serve il tenant, e lo dice
+    await p.locator('.set-acc[data-acc="sso-microsoft"] > .set-acc-hd').click();
+    await p.locator('#set-sso-microsoft-enabled').check();
+    await p.locator('#set-sso-microsoft-clientId').fill('x');
+    await p.locator('[data-act="settings-sso-save"][data-prov="microsoft"]').click();
+    await p.locator('#set-sso-microsoft-msg.err').waitFor();
+    assert.match(await p.locator('#set-sso-microsoft-msg').innerText(), /tenant/i);
     // il segreto non resta nella pagina: «già impostato», il campo è sparito
-    assert.equal(await p.locator('#set-sso-secret').isVisible(), false);
+    assert.equal(await p.locator('#set-sso-oidc-secret').isVisible(), false);
     assert.ok(!(await p.locator('#set-sso-card').innerHTML()).includes(SECRET));
     assert.ok(!(await (await p.request.get(url + '/api/settings')).text()).includes(SECRET));
 
@@ -82,8 +95,9 @@ test('SSO: configurazione dalle Impostazioni, pulsante nel login, giro dal provi
     const mk = async () => { const c = await browser.newContext(); return { c, page: await c.newPage() }; };
     const a = await mk();
     await a.page.goto(url + '/login.html');
-    await a.page.locator('#btn-sso').waitFor({ state: 'visible' });
-    await Promise.all([a.page.waitForURL((u) => !/login|authorize|oidc/.test(u.pathname), { timeout: 15000 }), a.page.locator('#btn-sso').click()]);
+    await a.page.locator('.btn-sso[data-provider="oidc"]').waitFor({ state: 'visible' });
+    assert.equal(await a.page.locator('.btn-sso').count(), 1, 'solo i provider accesi');
+    await Promise.all([a.page.waitForURL((u) => !/login|authorize|oidc/.test(u.pathname), { timeout: 15000 }), a.page.locator('.btn-sso[data-provider="oidc"]').click()]);
     const me = await (await a.c.request.get(url + '/api/auth/me')).json();
     assert.deepEqual([me.user.username, me.user.role], ['giulia', 'technician']);
     await a.c.close();
@@ -92,7 +106,7 @@ test('SSO: configurazione dalle Impostazioni, pulsante nel login, giro dal provi
     claims = { sub: 'u-2', preferred_username: 'ospite', groups: ['altro'] };
     const b = await mk();
     await b.page.goto(url + '/login.html');
-    await b.page.locator('#btn-sso').click();
+    await b.page.locator('.btn-sso[data-provider="oidc"]').click();
     await b.page.locator('#err-msg.visible').waitFor();
     assert.match(await b.page.locator('#err-text').innerText(), /ruolo|role/);
     assert.equal((await b.c.request.get(url + '/api/auth/me')).status(), 401);

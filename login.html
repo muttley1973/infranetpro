@@ -212,6 +212,11 @@
              border: 1px solid var(--panel-border); border-radius: 10px; color: var(--text-main); font-size: 0.9rem; font-weight: 600;
              text-decoration: none; background: transparent; transition: border-color .15s, color .15s; }
   .btn-sso:hover { border-color: var(--accent); color: var(--accent); }
+  #sso-list { display: flex; flex-direction: column; gap: 8px; }
+  .btn-sso .sso-ic { font-size: 1.1rem; width: 1.3em; text-align: center; flex: none; }
+  .btn-sso .sso-ic.sso-microsoft { color: #00a4ef; } .btn-sso .sso-ic.sso-google { color: #4285f4; } .btn-sso .sso-ic.sso-aws { color: #ff9900; }
+  .btn-sso .sso-ic.sso-oidc { color: #f78c40; } .btn-sso .sso-ic.sso-authentik { color: #fd4b2d; } .btn-sso .sso-ic.sso-okta { color: #2f9bdc; } .btn-sso .sso-ic.sso-keycloak { color: #8b98a5; }
+  .btn-sso .sso-logo { display: inline-block; width: 1.1em; height: 1.1em; background: currentColor; -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
   .mfa-intro { font-size: 0.85rem; color: var(--text-main); margin: 0 0 14px; line-height: 1.45; }
   .mfa-hint { font-size: 0.72rem; color: var(--text-muted); margin: 0 0 16px; line-height: 1.45; }
   .mfa-back { display: block; width: 100%; margin-top: 10px; background: transparent; border: 0; color: var(--text-muted);
@@ -272,7 +277,7 @@
       </button>
       <div class="sso-wrap" id="sso-wrap" style="display:none">
         <div class="sso-or"><span data-i18n="ssoOr">oppure</span></div>
-        <a class="btn-sso" id="btn-sso" href="/api/auth/oidc/start"><i class="fas fa-building-shield"></i> <span id="btn-sso-text" data-i18n="ssoBtn">Accedi con l'account aziendale</span></a>
+        <div id="sso-list"></div>
       </div>
     </form>
 
@@ -331,6 +336,7 @@ const I18N = {
     mfaCode: 'Codice', mfaSubmit: 'Verifica', mfaBack: '← Torna alla password',
     mfaHint: 'Hai perso il telefono? Scrivi uno dei codici di recupero (XXXX-XXXX-XXXX): vale una volta sola.',
     ssoOr: 'oppure', ssoBtn: 'Accedi con l’account aziendale',
+    ssoBtn_microsoft: 'Accedi con Microsoft', ssoBtn_google: 'Accedi con Google', ssoBtn_aws: 'Accedi con AWS', ssoBtn_oidc: 'Accedi con l’account aziendale', ssoBtn_authentik: 'Accedi con Authentik', ssoBtn_keycloak: 'Accedi con Keycloak', ssoBtn_okta: 'Accedi con Okta',
     sso_off: 'L’accesso aziendale non è attivo.', sso_state: 'Accesso aziendale scaduto o interrotto: riprova.',
     sso_idp: 'Il provider ha rifiutato l’accesso.', sso_token: 'Il provider non ha completato l’accesso: riprova.',
     sso_idtoken: 'La risposta del provider non è valida.', sso_nonce: 'La risposta del provider non è valida.',
@@ -353,6 +359,7 @@ const I18N = {
     mfaCode: 'Code', mfaSubmit: 'Verify', mfaBack: '← Back to password',
     mfaHint: 'Lost your phone? Type one of your recovery codes (XXXX-XXXX-XXXX): it works once.',
     ssoOr: 'or', ssoBtn: 'Sign in with your company account',
+    ssoBtn_microsoft: 'Sign in with Microsoft', ssoBtn_google: 'Sign in with Google', ssoBtn_aws: 'Sign in with AWS', ssoBtn_oidc: 'Sign in with your company account', ssoBtn_authentik: 'Sign in with Authentik', ssoBtn_keycloak: 'Sign in with Keycloak', ssoBtn_okta: 'Sign in with Okta',
     sso_off: 'Company sign-in is not turned on.', sso_state: 'Company sign-in expired or was interrupted: try again.',
     sso_idp: 'The provider refused the sign-in.', sso_token: 'The provider did not complete the sign-in: try again.',
     sso_idtoken: 'The provider’s answer is not valid.', sso_nonce: 'The provider’s answer is not valid.',
@@ -394,11 +401,26 @@ applyLang();
     e.classList.add('visible');
     history.replaceState(null, '', location.pathname);
   }
+  const MARK = { microsoft: 'fab fa-microsoft', google: 'fab fa-google', aws: 'fab fa-aws', oidc: 'fab fa-openid' };
+  const LOGO = { authentik: 1, keycloak: 1, okta: 1 };
+  // Un pulsante per ogni provider ACCESO (l'elenco lo dà il server: id ed etichetta, mai altro). Il testo si scrive come testo, mai come HTML.
   fetch('/api/auth/oidc/config').then((r) => r.json()).then((c) => {
-    if (!c || !c.enabled) return;
+    if (!c || !c.enabled || !Array.isArray(c.providers) || !c.providers.length) return;
+    const list = document.getElementById('sso-list');
+    c.providers.forEach((p) => {
+      if (!/^[a-z]+$/.test(p.id)) return;
+      const a = document.createElement('a');
+      a.className = 'btn-sso'; a.dataset.provider = p.id; a.href = '/api/auth/oidc/start?provider=' + encodeURIComponent(p.id);
+      let ic;
+      if (LOGO[p.id]) { ic = document.createElement('i'); ic.className = 'sso-ic sso-' + p.id + ' sso-logo'; ic.style.setProperty('--logo', 'url(/vendor/loghi/' + p.id + '.svg)'); }
+      else { ic = document.createElement('i'); ic.className = 'sso-ic sso-' + p.id + ' ' + (MARK[p.id] || 'fas fa-key'); }
+      ic.setAttribute('aria-hidden', 'true');
+      const sp = document.createElement('span');
+      if (p.label) sp.textContent = p.label; else { sp.setAttribute('data-i18n', 'ssoBtn_' + p.id); sp.textContent = t('ssoBtn_' + p.id); }
+      a.appendChild(ic); a.appendChild(sp); list.appendChild(a);
+    });
     document.getElementById('sso-wrap').style.display = '';
-    if (c.label) { const b = document.getElementById('btn-sso-text'); b.removeAttribute('data-i18n'); b.textContent = c.label; }
-  }).catch(() => { /* senza pulsante si entra con la password */ });
+  }).catch(() => { /* senza pulsanti si entra con la password */ });
 })();
 
 let mfaTicket = null;

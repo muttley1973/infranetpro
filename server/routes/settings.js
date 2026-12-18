@@ -8,8 +8,8 @@
 //    • POST /api/settings/notifications/mail/test  → «Prova»: manda UN messaggio di prova con i campi del modulo, SENZA salvare
 //    • PUT  /api/settings/notifications/telegram | webhook, e POST …/telegram|webhook/test → lo stesso per gli altri due canali (il token e l'URL
 //      sono segreti: stessa regola della password — non tornano mai, non mandati = invariati, '' = tolti)
-//    • PUT  /api/settings/sso, POST /api/settings/sso/test → l'accesso con il provider aziendale (OIDC); il segreto del client come gli altri segreti;
-//      «Prova» legge il documento di scoperta e le chiavi del provider e dice l'indirizzo di ritorno da registrare, SENZA salvare
+//    • PUT  /api/settings/sso (l'indirizzo pubblico), PUT /api/settings/sso/providers/:id e POST …/:id/test → l'accesso con i provider (OpenID Connect);
+//      il segreto del client come gli altri segreti; «Prova» legge scoperta e chiavi del provider e dice l'indirizzo di ritorno, SENZA salvare
 //    • PUT  /api/settings/permissions → la tabella dei permessi per ruolo (le scelte sopra il registro; la colonna amministratore non si cambia)
 //    • GET  /api/settings/log                      → il registro: chi ha cambiato cosa e quando (mai i valori dei segreti)
 //
@@ -116,32 +116,41 @@ router.post('/api/settings/notifications/:channel(telegram|webhook)/test', expre
   }
 });
 
-// ── Accesso con il provider aziendale (OIDC) ─────────────────────────────────
+// ── Accesso con i provider (OpenID Connect) ───────────────────────────────────
+// L'indirizzo pubblico di InfraNet è uno per tutti; ogni provider ha le sue rotte: salva e «Prova».
 router.put('/api/settings/sso', express.json({ limit: '20kb' }), (req, res) => {
-  const out = store.setSso(req.body, _who(req));
+  const out = store.setSsoShared(req.body, _who(req));
   if (out.error) return res.status(400).json({ ok: false, error: out.error });
   res.json({ ok: true, settings: out.settings });
 });
 
-let _testingSso = false;
+router.put('/api/settings/sso/providers/:id', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setSsoProvider(req.params.id, req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error, field: out.field });
+  res.json({ ok: true, settings: out.settings });
+});
+
+const _testingSso = new Set();
 const _probe = oidcMod.createOidc({ getConfig: () => store.getSsoForUse() });
 
-router.post('/api/settings/sso/test', express.json({ limit: '20kb' }), async (req, res) => {
-  if (_testingSso) return res.status(429).json({ ok: false, error: 'busy' });
+router.post('/api/settings/sso/providers/:id/test', express.json({ limit: '60kb' }), async (req, res) => {
+  const id = req.params.id;
   const body = (req.body && typeof req.body === 'object') ? req.body : {};
-  const cfg = store.getSsoForUse(body.config);
-  _testingSso = true;
+  const t = store.getSsoProviderForTest(id, body.config, body.publicUrl);
+  if (!t) return res.status(404).json({ ok: false, error: 'provider' });
+  if (_testingSso.has(id)) return res.status(429).json({ ok: false, error: 'busy' });
+  _testingSso.add(id);
   try {
-    const r = await _probe.probe(cfg);
-    store.logEvent({ by: _who(req), what: 'access.sso.test', ok: true });
+    const r = await _probe.probe(id, t.cfg, t.publicUrl);
+    store.logEvent({ by: _who(req), what: 'access.sso.test', ok: true, channel: id });
     res.json({ ok: true, redirectUri: r.redirectUri, keys: r.keys, host: r.endpointHost });
   } catch (e) {
     const code = (e && e.code && oidcMod.CODES.includes(e.code)) ? e.code : 'network';
-    store.logEvent({ by: _who(req), what: 'access.sso.test', ok: false, code });
+    store.logEvent({ by: _who(req), what: 'access.sso.test', ok: false, code, channel: id });
     // il codice, e quale pezzo (indirizzo, scoperta, chiavi): mai il testo grezzo del provider
     res.json({ ok: false, code, part: e && e.message && /^[\w-]{1,40}$/.test(e.message) ? e.message : undefined });
   } finally {
-    _testingSso = false;
+    _testingSso.delete(id);
   }
 });
 

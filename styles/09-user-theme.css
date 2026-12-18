@@ -1132,3 +1132,10 @@ html[data-theme="light"] { --ch-mail:#0969da; --ch-telegram:#0a7fb8; --ch-webhoo
 .set-acc.open > .set-acc-hd .set-acc-chev { transform:rotate(90deg); }
 .set-acc > .set-acc-body { display:none; padding:12px 14px 14px; border-top:1px solid var(--hairline); }
 .set-acc.open > .set-acc-body { display:block; }
+
+/* ---- Impostazioni › Accesso: un provider per riga — i colori dei marchi, le sagome degli SVG (src/app-settings-sso.js) ---- */
+.set-acc-ic.sso-microsoft { --ch:#00a4ef; } .set-acc-ic.sso-google { --ch:#4285f4; } .set-acc-ic.sso-aws { --ch:#ff9900; }
+.set-acc-ic.sso-oidc { --ch:#f78c40; } .set-acc-ic.sso-authentik { --ch:#fd4b2d; } .set-acc-ic.sso-keycloak { --ch:#8b98a5; } .set-acc-ic.sso-okta { --ch:#2f9bdc; }
+.set-logo { display:inline-block; width:1em; height:1em; background:currentColor; -webkit-mask:var(--logo) center / contain no-repeat; mask:var(--logo) center / contain no-repeat; }
+.set-acc-hd .set-logo { width:1.15em; height:1.15em; }
+h4.set-sub:first-child { margin-top:0; }

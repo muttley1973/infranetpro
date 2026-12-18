@@ -111,17 +111,18 @@ const cookieStr = (cs) => cs.join('; ');
 const users = () => JSON.parse(fs.readFileSync(UF, 'utf8'));
 
 async function adminCookie() { const r = await request('POST', '/api/auth/login', { body: { username: 'admin', password: 'adminpw' } }); return cookieStr(r.cookies); }
-async function configure(patch) {
+const PUBLIC = () => 'http://127.0.0.1:' + port;
+async function configure(patch, id) {
   const ck = await adminCookie();
-  const r = await request('PUT', '/api/settings/sso', { cookie: ck, body: patch });
-  return r;
+  await request('PUT', '/api/settings/sso', { cookie: ck, body: { publicUrl: PUBLIC() } });
+  return request('PUT', '/api/settings/sso/providers/' + (id || 'oidc'), { cookie: ck, body: patch });
 }
-const BASE = () => ({ enabled: true, issuer: idpBase, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, publicUrl: 'http://127.0.0.1:' + port, roleClaim: 'groups', roleMap: { admin: 'infra-admins', technician: 'infra-tech\ninfra-ops', viewer: 'infra-view' }, defaultRole: '' });
+const BASE = () => ({ enabled: true, issuer: idpBase, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, roleClaim: 'groups', roleMap: { admin: 'infra-admins', technician: 'infra-tech\ninfra-ops', viewer: 'infra-view' }, defaultRole: '' });
 
 // Il «browser»: /start → (provider) → /callback. `claims` = cosa il provider dirà dell'utente. Ritorna la risposta del callback.
 async function sso(claims, over) {
   over = over || {};
-  const st = await request('GET', '/api/auth/oidc/start');
+  const st = await request('GET', '/api/auth/oidc/start?provider=' + (over.provider || 'oidc'));
   if (st.status !== 302) return { start: st };
   const loc = new URL(st.location);
   seen.authorize.push(loc);
@@ -143,41 +144,53 @@ after(() => { if (server) server.close(); if (idp) idp.close(); fs.rmSync(TMP, {
 
 test('spento: il pulsante non c\'è e /start rimanda al login con «off»', async () => {
   const c = await request('GET', '/api/auth/oidc/config');
-  assert.deepEqual(c.json, { ok: true, enabled: false, label: '' });
-  const s = await request('GET', '/api/auth/oidc/start');
-  assert.deepEqual([s.status, s.location], [302, '/login?sso=off']);
+  assert.deepEqual(c.json, { ok: true, enabled: false, providers: [] });
+  for (const q of ['', '?provider=oidc', '?provider=google', '?provider=__proto__']) {
+    const s = await request('GET', '/api/auth/oidc/start' + q);
+    assert.deepEqual([s.status, s.location], [302, '/login?sso=off'], q);
+  }
 });
 
 test('⑦ le impostazioni: indirizzi non sicuri rifiutati, acceso solo se completo, segreto mai in chiaro', async () => {
   const ck = await adminCookie();
-  const put = (b) => request('PUT', '/api/settings/sso', { cookie: ck, body: b });
+  const put = (b, id) => request('PUT', '/api/settings/sso/providers/' + (id || 'oidc'), { cookie: ck, body: b });
+  const shared = (b) => request('PUT', '/api/settings/sso', { cookie: ck, body: b });
   assert.equal((await put({ issuer: 'http://idp.example.com' })).json.error, 'issuer', 'http fuori da questo computer no');
   assert.equal((await put({ issuer: 'javascript:alert(1)' })).json.error, 'issuer');
-  assert.equal((await put({ publicUrl: 'ftp://x' })).json.error, 'publicUrl');
-  assert.equal((await put({ enabled: true })).json.error, 'incomplete');
+  assert.equal((await shared({ publicUrl: 'ftp://x' })).json.error, 'publicUrl');
+  assert.equal((await put({ enabled: true })).json.error, 'incomplete', 'senza indirizzo pubblico né emittente');
+  assert.equal((await put({ enabled: true }, 'nonesiste')).json.error, 'provider');
+  assert.equal((await shared({ publicUrl: PUBLIC() })).status, 200);
+  const miss = await put({ enabled: true, clientId: 'x' });
+  assert.deepEqual([miss.json.error, miss.json.field], ['incomplete', 'issuer'], 'dice cosa manca');
+  assert.equal((await put({ enabled: true, clientId: 'x' }, 'microsoft')).json.field, 'tenant');
+  assert.equal((await put({ enabled: true, clientId: 'x', tenant: 'common' }, 'microsoft')).json.field, 'tenant', 'common non va: ogni directory firma con un emittente suo');
   const r = await put(BASE());
   assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.settings.clientSecretSet, true);
-  assert.deepEqual(r.json.settings.roleMap.technician, ['infra-tech', 'infra-ops']);
+  assert.equal(r.json.settings.providers.oidc.clientSecretSet, true);
+  assert.deepEqual(r.json.settings.providers.oidc.roleMap.technician, ['infra-tech', 'infra-ops']);
+  assert.equal(r.json.settings.catalog.length, 7);
   const g = await request('GET', '/api/settings', { cookie: ck });
   assert.ok(!g.text.includes(CLIENT_SECRET) && !r.text.includes(CLIENT_SECRET), 'il segreto non torna');
-  assert.equal(g.json.settings.sso.clientSecretSet, true);
-  assert.equal((await request('PUT', '/api/settings/sso', { body: {} })).status, 401);
+  assert.equal(g.json.settings.sso.providers.oidc.clientSecretSet, true);
+  assert.equal((await request('PUT', '/api/settings/sso/providers/oidc', { body: {} })).status, 401);
   const vw = await request('POST', '/api/auth/login', { body: { username: 'mario.rossi', password: 'localpw99' } });
-  assert.equal((await request('PUT', '/api/settings/sso', { cookie: cookieStr(vw.cookies), body: {} })).status, 403, 'solo l\'amministratore');
-  assert.deepEqual((await request('GET', '/api/auth/oidc/config')).json, { ok: true, enabled: true, label: '' });
+  assert.equal((await request('PUT', '/api/settings/sso/providers/oidc', { cookie: cookieStr(vw.cookies), body: {} })).status, 403, 'solo l\'amministratore');
+  assert.deepEqual((await request('GET', '/api/auth/oidc/config')).json, { ok: true, enabled: true, providers: [{ id: 'oidc', label: '' }] });
 });
 
 test('«Prova»: legge scoperta e chiavi e dice l\'indirizzo di ritorno; un provider che non c\'è dà un codice, mai il testo grezzo', async () => {
   const ck = await adminCookie();
-  const r = await request('POST', '/api/settings/sso/test', { cookie: ck, body: {} });
+  const url = '/api/settings/sso/providers/oidc/test';
+  const r = await request('POST', url, { cookie: ck, body: {} });
   assert.equal(r.json.ok, true, r.text);
-  assert.equal(r.json.redirectUri, 'http://127.0.0.1:' + port + '/api/auth/oidc/callback');
+  assert.equal(r.json.redirectUri, PUBLIC() + '/api/auth/oidc/callback');
   assert.equal(r.json.keys, 1);
-  const bad = await request('POST', '/api/settings/sso/test', { cookie: ck, body: { config: { issuer: 'http://127.0.0.1:1' } } });
+  const bad = await request('POST', url, { cookie: ck, body: { config: { issuer: 'http://127.0.0.1:1' } } });
   assert.equal(bad.json.ok, false);
   assert.equal(bad.json.code, 'network');
   assert.ok(!bad.text.includes(CLIENT_SECRET));
+  assert.equal((await request('POST', '/api/settings/sso/providers/nonesiste/test', { cookie: ck, body: {} })).status, 404);
 });
 
 test('① il giro felice: PKCE, Basic al provider, sessione vera col ruolo dai gruppi; pagina che riparte, non un 302', async () => {
@@ -198,7 +211,7 @@ test('① il giro felice: PKCE, Basic al provider, sessione vera col ruolo dai g
   assert.ok(seen.tokenAuth[seen.tokenAuth.length - 1].startsWith('Basic '), 'il segreto va solo nell\'intestazione Basic');
   assert.ok(!seen.tokenBody[seen.tokenBody.length - 1].includes(CLIENT_SECRET));
   const rec = users().find((x) => x.username === 'anna');
-  assert.deepEqual(rec.sso, { issuer: idpBase, sub: 'sub-1' });
+  assert.deepEqual(rec.sso, { issuer: idpBase, sub: 'sub-1', provider: 'oidc' });
   // ④ nessuna password nota
   assert.equal((await request('POST', '/api/auth/login', { body: { username: 'anna', password: '' } })).status, 400);
   assert.equal((await request('POST', '/api/auth/login', { body: { username: 'anna', password: 'qualunque-cosa' } })).status, 401);
@@ -297,7 +310,7 @@ test('⑤ il segreto del client non è mai nel registro né nel file utenti; l\'
   const log = fs.readFileSync(path.join(TMP, 'settings-log.json'), 'utf8');
   assert.ok(!log.includes(CLIENT_SECRET));
   assert.ok(!fs.readFileSync(UF, 'utf8').includes(CLIENT_SECRET));
-  const sv = JSON.parse(log).find((e) => e.what === 'access.sso.save');
+  const sv = JSON.parse(log).find((e) => e.what === 'access.sso.save' && e.secrets);
   assert.ok(sv && Array.isArray(sv.fields) && sv.secrets.includes('clientSecret:replaced'));
   const l = await request('POST', '/api/auth/login', { body: { username: 'mario.rossi', password: 'localpw99' } });
   assert.equal(l.status, 200, 'la password locale funziona ancora');
