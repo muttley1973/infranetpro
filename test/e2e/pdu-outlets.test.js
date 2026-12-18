@@ -13,6 +13,7 @@ test('PDU: le prese si trascinano, si aggiungono e si tolgono', { skip: SKIP }, 
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
   try {
     const page = await (await browser.newContext({ viewport: { width: 1600, height: 950 } })).newPage();
+    await page.addInitScript(() => localStorage.setItem('infranet.palette.strip.v1', '0'));   // si prova con la libreria intera
     const errs = []; page.on('pageerror', (e) => errs.push(String(e)));
     await page.goto(srv.baseURL);
     await page.waitForFunction(() => window.currentProjectId > 0 && typeof nodeById === 'function');

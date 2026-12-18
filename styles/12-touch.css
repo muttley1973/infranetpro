@@ -37,7 +37,8 @@ html, body { overscroll-behavior: none; }
     /* I divisori misurano 6px: per un dito sono invisibili. La parte che si vede
        resta la stessa; cresce la zona che risponde. */
     #sidebar-divider, #floor-rack-divider { width: 18px; }
-    #sidebar-collapse-btn, #rack-collapse-btn { width: 30px; height: 60px; font-size: var(--fs-md); }
+    #sidebar-collapse-btn, #sidebar-expand-btn, #rack-collapse-btn { width: 30px; height: 60px; font-size: var(--fs-md); }
+    #sidebar-divider { --lib-arrow-gap: 34px; }
 
     .zoom-btn { min-width: 44px; min-height: 44px; }
     .zoom-label { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }

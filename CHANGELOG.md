@@ -4,6 +4,15 @@
 
 ### Added
 
+- **The element library starts as a narrow strip.** The strip keeps the group names and a group opens its own list over
+  the map. Two arrows on its edge widen it to the full library, narrow it, or hide it altogether. The choice is
+  remembered in the browser.
+- **Notices are collected under the header.** A box next to the Auto-link one shows the latest message and a count, red
+  for an error; a click opens the list downwards. Notices never expire. While a window covers the bar they also appear at
+  the top right. The path on the left keeps its room: the two boxes shorten first.
+- **One look across the app:** tabs
+  are underlined everywhere, each certainty grade has its own shape besides its colour, empty History lists say what
+  will appear there, and the Dashboard section «Conformance» is now «Verify», with one word for work to do.
 - **A device with several addresses stays one device.** A core switch with a gateway per VLAN answered a scan as four devices when the SNMP community was wrong or missing. **Discover** now also reads what the SNMPv3 discovery says without credentials (engine ID, number of restarts, start time) and folds the rows that are the same running agent; rows with an empty or different value, or with different names, stay apart. The device remembers its addresses, so a later scan of one network only finds it as *already there* and does not move its main address. For the cases no reading can decide, tick the rows and press **They are the same device**; the **+N** badge splits them again.
 - **A network port on the back can be one of the device's real ports.** On a rear *Network* element, **Which port it is** picks a data or MGMT port the device already has (shown with its interface name, as imported from NetBox or read by SNMP, and where it is cabled). The element then lights with the port's state, carries its number, says where it goes on hover, and a click opens the port. It is not a second port: cables, Sync and exports are those of the port, the front panel is unchanged, and an element left unlinked is a drawing as before.
 - **PDU and UPS outlets are dragged.** In the rack, drag an outlet to move it: its cable, type and group go with it (names written by hand stay, automatic `P3` names follow the position). The *Modules* library has an **Outlets** group under *Power*: drop a tile on a PDU or a UPS and the outlet slips in where the blue mark says. **Del** removes the chosen outlet, unless it feeds a device. Six more outlet types, with NetBox names: Eaton C39, HDOT Cx and NEMA L5-20R, L5-30R, L6-20R, L6-30R.

@@ -268,7 +268,19 @@
          non e' attiva (body.view-overview). -->
     <main id="overview" role="region" data-i18n-aria="ov.label" aria-label="Dashboard"></main>
     <div id="export-area">
-        <aside id="sidebar-left">
+        <aside id="sidebar-left" class="strip">
+            <!-- La libreria «a striscia» (src/app-palette-strip.js): è quella di partenza; le frecce del divisorio la
+                 allargano, la riducono o la fanno sparire. Un gruppo apre il SUO elenco sopra la mappa: sono le stesse
+                 tessere, non una copia. -->
+            <nav id="lib-strip" data-i18n-aria="palette.title" aria-label="Libreria elementi">
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="search" aria-expanded="false"><i class="fas fa-magnifying-glass" aria-hidden="true"></i><span data-i18n="libstrip.search">Cerca</span></button>
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="ambienti" aria-expanded="false"><i class="far fa-square" aria-hidden="true"></i><span data-i18n="libstrip.rooms">Ambienti</span></button>
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="floor_net" aria-expanded="false"><i class="fas fa-diagram-project" aria-hidden="true"></i><span data-i18n="libstrip.net">Rete</span></button>
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="floor_endpoints" aria-expanded="false"><i class="fas fa-laptop" aria-hidden="true"></i><span data-i18n="libstrip.endpoint">Endpoint</span></button>
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="rack_passive" aria-expanded="false" data-i18n-aria="pgroup.rack_passive" aria-label="Rack · Passivi"><i class="fas fa-layer-group" aria-hidden="true"></i><span data-i18n="libstrip.passive">Passivi</span></button>
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="rack_active" aria-expanded="false" data-i18n-aria="pgroup.rack_active" aria-label="Rack · Attivi"><i class="fas fa-server" aria-hidden="true"></i><span data-i18n="libstrip.active">Attivi</span></button>
+                <button type="button" class="lib-strip-btn" data-act="lib-strip" data-val="rear" aria-expanded="false"><i class="fas fa-puzzle-piece" aria-hidden="true"></i><span data-i18n="lib.tab.rear">Moduli</span></button>
+            </nav>
             <div class="sidebar-section" style="flex:1;overflow-y:auto">
                 <div class="sidebar-palette-head">
                     <h3 class="sidebar-title" data-i18n="palette.title">Libreria elementi</h3>
@@ -375,9 +387,12 @@
 
         </aside>
 
-        <div id="sidebar-divider" data-tip="Trascina per ridimensionare · Clic per nascondere/mostrare palette">
-            <div id="sidebar-collapse-btn" data-act="sidebar-toggle" data-tip="Nascondi/mostra palette">
-                <i class="fas fa-chevron-left" id="sidebar-collapse-icon"></i>
+        <div id="sidebar-divider" data-i18n-tip="palette.dividerTip" data-tip="Trascina per ridimensionare · Le frecce stringono o allargano la libreria">
+            <div id="sidebar-collapse-btn" data-act="sidebar-toggle" data-val="-1" data-i18n-tip="palette.narrower" data-tip="Stringi la libreria" data-tip-pos="right">
+                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+            </div>
+            <div id="sidebar-expand-btn" data-act="sidebar-toggle" data-val="1" data-i18n-tip="palette.wider" data-tip="Allarga la libreria" data-tip-pos="right">
+                <i class="fas fa-chevron-right" aria-hidden="true"></i>
             </div>
         </div>
 

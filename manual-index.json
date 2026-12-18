@@ -3,7 +3,7 @@
   "manual": "2.19.0",
   "pages": {
     "it": 91,
-    "en": 94
+    "en": 95
   },
   "chapters": {
     "installazione": {
@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "d024d12500",
+      "stamp": "0cf350ff51",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -59,7 +59,7 @@
       "en": {
         "title": "Device types",
         "desc": "Over 30 ready-made types, split between rack appliances and floor plan endpoints.",
-        "page": 14
+        "page": 15
       }
     },
     "planimetria": {
@@ -73,7 +73,7 @@
       "en": {
         "title": "The floor plan",
         "desc": "Set the physical scene: import the building plan, position devices, create rooms.",
-        "page": 17
+        "page": 18
       }
     },
     "rack": {
@@ -87,7 +87,7 @@
       "en": {
         "title": "The rack",
         "desc": "The realistic 19″ cabinet front: units, ports, available capacity, gateway.",
-        "page": 22
+        "page": 23
       }
     },
     "cavi": {
@@ -101,7 +101,7 @@
       "en": {
         "title": "Cables, connections and wireless",
         "desc": "Clear connections at a glance, the cable editor, the complete physical path and Wi-Fi \"wave\" associations.",
-        "page": 27
+        "page": 28
       }
     },
     "vlan": {
@@ -115,7 +115,7 @@
       "en": {
         "title": "Networks, VLANs and colours",
         "desc": "One colour per VLAN: cables colour themselves automatically and the network is readable at a glance.",
-        "page": 35
+        "page": 36
       }
     },
     "stato-porte": {
@@ -129,7 +129,7 @@
       "en": {
         "title": "Port states and presence",
         "desc": "LEDs, the SNMP stripe and the dimming of devices that have disappeared from the network.",
-        "page": 39
+        "page": 40
       }
     },
     "snmp": {
@@ -143,7 +143,7 @@
       "en": {
         "title": "SNMP: discovery and synchronisation",
         "desc": "Letting the network speak for itself — with SNMP v1, v2c and v3, even without credentials on the first pass.",
-        "page": 43
+        "page": 44
       }
     },
     "topologia": {
@@ -157,12 +157,12 @@
       "en": {
         "title": "Automatic topology",
         "desc": "The L1/L2 cross-check: the app draws discovered neighbours and proposes cables to create.",
-        "page": 52
+        "page": 53
       }
     },
     "flusso": {
       "num": 12,
-      "stamp": "7d0b64c654",
+      "stamp": "3608fd22a7",
       "it": {
         "title": "Il flusso di lavoro",
         "desc": "Non una linea retta, ma un loop di manutenzione : scopri, documenta, verifica.",
@@ -171,7 +171,7 @@
       "en": {
         "title": "The workflow",
         "desc": "Not a straight line, but a maintenance loop : discover, document, verify.",
-        "page": 54
+        "page": 55
       }
     },
     "assistente": {
@@ -185,12 +185,12 @@
       "en": {
         "title": "AI assistant (advisory)",
         "desc": "Query your documented network in plain language — your data stays yours.",
-        "page": 56
+        "page": 57
       }
     },
     "verifica": {
       "num": 14,
-      "stamp": "4ba5dc88d4",
+      "stamp": "f4f58399e5",
       "it": {
         "title": "Verifica documentazione (Drift)",
         "desc": "Smetti di sperare che la doc sia giusta: l'app ti dice esattamente dove non lo è.",
@@ -199,12 +199,12 @@
       "en": {
         "title": "Documentation check (Drift)",
         "desc": "Stop hoping the doc is right: the app tells you exactly where it is not.",
-        "page": 59
+        "page": 60
       }
     },
     "dashboard": {
       "num": 15,
-      "stamp": "44229c4a36",
+      "stamp": "e4579e7fd2",
       "it": {
         "title": "Dashboard (vista di sintesi)",
         "desc": "Tre domande, una schermata: cosa manca, cosa non corrisponde più, quanto puoi ancora crescere.",
@@ -213,7 +213,7 @@
       "en": {
         "title": "Dashboard (summary view)",
         "desc": "Three questions, one screen: what's missing, what no longer matches, how much room is left.",
-        "page": 63
+        "page": 64
       }
     },
     "api": {
@@ -227,7 +227,7 @@
       "en": {
         "title": "REST API and automation (Ansible)",
         "desc": "Let other tools read your documentation — read-only, with a token.",
-        "page": 70
+        "page": 71
       }
     },
     "storia": {
@@ -241,7 +241,7 @@
       "en": {
         "title": "Change history",
         "desc": "Who changed what, and when. An append-only log that survives Undo.",
-        "page": 72
+        "page": 73
       }
     },
     "time-machine": {
@@ -255,7 +255,7 @@
       "en": {
         "title": "Time Machine: how the network was",
         "desc": "Scroll through time and see the project as it was: a snapshot on every Save, the differences field by field, and a way back to now that loses nothing.",
-        "page": 74
+        "page": 75
       }
     },
     "export": {
@@ -269,7 +269,7 @@
       "en": {
         "title": "Export, labels and Dossier",
         "desc": "Getting documentation out of the app: SVG floor plan, cable labels, handover dossier.",
-        "page": 77
+        "page": 78
       }
     },
     "netbox": {
@@ -283,7 +283,7 @@
       "en": {
         "title": "DCIM / IPAM import (NetBox)",
         "desc": "Build a new InfraNet project from an existing NetBox — read-only, and with no surprises.",
-        "page": 81
+        "page": 82
       }
     },
     "catalogo": {
@@ -297,7 +297,7 @@
       "en": {
         "title": "Hardware catalog, PDU and combo ports",
         "desc": "Give every device its real ports — power outlets included — without inventing them.",
-        "page": 87
+        "page": 88
       }
     },
     "multisito": {
@@ -311,7 +311,7 @@
       "en": {
         "title": "Sites and links (multi-site)",
         "desc": "The floor above the project: the company's sites, their WAN lines and the links that hold them together.",
-        "page": 90
+        "page": 91
       }
     },
     "bilingue": {
@@ -325,7 +325,7 @@
       "en": {
         "title": "Bilingual IT / EN",
         "desc": "Interface in Italian or English, with networking terms always kept in their original form.",
-        "page": 94
+        "page": 95
       }
     }
   }

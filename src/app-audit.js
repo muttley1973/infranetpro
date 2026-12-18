@@ -41,10 +41,10 @@ function _auditEnsureOverlay(){
                 // ⚠️ I tre controlli sul bordo DESTRO della finestra (chiudi, cestino, Esporta CSV) aprono il suggerimento a SINISTRA (`data-tip-pos="left"`): il
                 // suggerimento di default si centra SOPRA l'elemento e la finestra (overflow:hidden) lo taglierebbe sul bordo, come succedeva al cestino.
                 '<button class="toolbar-btn" data-act="audit-close" data-tip-pos="left" data-tip="' + _tA('common.close','Chiudi') + '"><i class="fas fa-times"></i></button></div>' +
-              '<div class="storia-tabs" style="display:flex;gap:6px;padding:8px 12px 0">' +
-                '<button class="toolbar-btn" data-act="storia-tab" data-tab="audit" id="storia-tab-audit"></button>' +
-                '<button class="toolbar-btn" data-act="storia-tab" data-tab="timeline" id="storia-tab-timeline"></button>' +
-                '<button class="toolbar-btn" data-act="storia-tab" data-tab="snapshots" id="storia-tab-snapshots"></button>' +
+              '<div class="um-tabs storia-tabs">' +
+                '<button class="um-tab" data-act="storia-tab" data-tab="audit" id="storia-tab-audit"></button>' +
+                '<button class="um-tab" data-act="storia-tab" data-tab="timeline" id="storia-tab-timeline"></button>' +
+                '<button class="um-tab" data-act="storia-tab" data-tab="snapshots" id="storia-tab-snapshots"></button>' +
                 // Il CESTINO, a destra della riga: azzera la lista della scheda in vista (il testo cambia con la scheda, v. _setClearBtn).
                 '<button class="toolbar-btn storia-clear" data-act="storia-clear" id="storia-clear" data-tip-pos="left" style="margin-left:auto"><i class="fas fa-trash" aria-hidden="true"></i></button>' +
               '</div>' +
@@ -61,6 +61,12 @@ function _auditEnsureOverlay(){
 }
 
 function _tA(key, fallback, vars){ return t(key, vars); }
+
+// La pagina vuota, una forma sola: icona, titolo, frase e (se non c'e' gia' un tasto sopra) come uscirne.
+function _emptyState(icon, titleKey, textKey, withClose){
+    const tasto = withClose ? `<button type="button" class="toolbar-btn" data-act="audit-close">${escapeHTML(t('storia.backToMap'))}</button>` : '';
+    return `<div class="empty-state"><i class="fas ${escapeHTML(icon)}" aria-hidden="true"></i><strong>${escapeHTML(t(titleKey))}</strong><span>${escapeHTML(t(textKey))}</span>${tasto}</div>`;
+}
 
 // Quante voci di giornale si disegnano in una volta. Non è un tetto sui DATI
 // (quello è AUDIT_CAP_DEFAULT, in lib/audit-log.js, ed è 10.000): è quanto ne
@@ -113,7 +119,7 @@ function _renderStoria(){
 function _setActiveTabUi(){
     ['audit','timeline','snapshots'].forEach(tab=>{
         const b = document.getElementById('storia-tab-' + tab);
-        if(b) b.classList.toggle('primary', tab === _activeTab);
+        if(b) b.classList.toggle('active', tab === _activeTab);
     });
     const tb = document.getElementById('audit-toolbar');
     if(tb) tb.style.display = (_activeTab === 'audit') ? '' : 'none';   // filtro/CSV solo per Modifiche
@@ -194,7 +200,7 @@ function _renderAuditList(){
     const q = _auditFilter.trim().toLowerCase();
     const _searchable = e => [_auditActLabel(e.action), e.target, e.summary, e.user].filter(Boolean).join(' ').toLowerCase();
     const rows = log.slice().reverse().filter(e => !q || _searchable(e).includes(q));
-    if(!log.length){ box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('audit.empty','Nessuna modifica registrata. La storia parte da ora.'))}</div>`; return; }
+    if(!log.length){ box.innerHTML = _emptyState('fa-pen-clip', 'audit.emptyTitle', 'audit.empty', true); return; }
     if(!rows.length){ box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('audit.noResults','Nessun risultato per il filtro.'))}</div>`; return; }
     // ⚠️ Il giornale arriva fino ad AUDIT_CAP_DEFAULT (10.000): disegnarlo tutto
     // vorrebbe dire 10.000 righe in un solo innerHTML. Si mostra la finestra più
@@ -378,7 +384,7 @@ async function _renderTimelineTab(){
     const rows = await fetchTimeline(_TL_VIEW_MAX);
     if(_activeTab !== 'timeline') return;
     _clearInfo.timeline = rows.length; _clearInfo.more = rows.length >= _TL_VIEW_MAX ? '+' : ''; _setClearBtn();   // «500+»: la lista ne mostra le ultime 500, il server ne ha di piu'
-    if(!rows.length){ box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('storia.tlEmpty','Nessuna verifica registrata. La linea del tempo parte dalla prossima Verifica.'))}</div>`; return; }
+    if(!rows.length){ box.innerHTML = _emptyState('fa-wave-square', 'storia.tlEmptyTitle', 'storia.tlEmpty', true); return; }
     const testa = _tlTrendHtml(rows);
     box.innerHTML = testa + rows.slice().reverse().map(e => {
         const p = _tlPrimary(e.counts);
@@ -416,7 +422,7 @@ async function _renderSnapshotsTab(notice){
     const head = `${_snapNotice(notice)}<div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <button class="toolbar-btn primary" data-act="snap-create"><i class="fas fa-camera"></i> ${escapeHTML(_tA('storia.snapCreate','Crea punto di ripristino'))}</button>
         <span class="autom-desc" style="margin:0">${escapeHTML(_tA('storia.snapHint','Le fotografie vivono fuori dal file di progetto. Ripristinare crea prima un punto di sicurezza.'))}</span></div>`;
-    if(!rows.length){ box.innerHTML = head + `<div class="drift-empty">${escapeHTML(_tA('storia.snapEmpty','Nessuna fotografia salvata. Crea un punto, oppure ne nasce uno prima delle operazioni rischiose.'))}</div>`; return; }
+    if(!rows.length){ box.innerHTML = head + _emptyState('fa-camera-retro', 'storia.snapEmptyTitle', 'storia.snapEmpty', false); return; }
     const list = rows.slice().reverse().map(m => {
         const kb = Math.max(1, Math.round((m.sizeGz || 0) / 1024));
         const badge = m.label

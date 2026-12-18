@@ -5109,6 +5109,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
     await t.test('libreria «Moduli»: una scheda a parte, le tessere si trascinano sul retro e nascono dichiarate dove si lasciano, si selezionano e si tolgono', async () => {
       const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      await p.addInitScript(() => localStorage.setItem('infranet.palette.strip.v1', '0'));   // si prova con la libreria intera
       let id = null;
       try {
         await p.goto(srv.baseURL, { waitUntil: 'load' });
@@ -5250,6 +5251,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
     await t.test('moduli sul retro: alimentatore a modulo (ingresso con la cornice, il cavo resta attaccato all\'ingresso), vassoi, schede di linea e lastre dalla libreria e dalla scheda', async () => {
       const p = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+      await p.addInitScript(() => localStorage.setItem('infranet.palette.strip.v1', '0'));   // si prova con la libreria intera
       let id = null;
       try {
         await p.goto(srv.baseURL, { waitUntil: 'load' });
@@ -12251,67 +12253,78 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }
     });
 
-    // ── I toast si IMPILANO e NON SCADONO ───────────────────────────────────
-    // Prima era un riquadro solo, riusato e a tempo: il secondo messaggio
-    // scriveva sopra il primo, che nessuno aveva ancora letto. Da qui in poi
-    // restano tutti finche' non li chiudi con la X — e questa e' la guardia
-    // della promessa: due toast convivono, sopravvivono al vecchio timer,
-    // stanno in colonna centrati, e la X chiude QUELLO su cui hai cliccato.
-    await t.test('toast: si impilano in colonna, non scadono, e la X chiude solo il suo', async () => {
+    // ── Gli avvisi si RACCOLGONO e NON SCADONO ──────────────────────────────
+    // Un riquadro nella sotto-header col numero e l'ultimo messaggio; l'elenco si apre in giu'. Restano finche'
+    // non li togli (richiesta utente, 31/08). Sopra la mappa compaiono solo se una finestra copre il riquadro.
+    await t.test('avvisi: si raccolgono nel riquadro, non scadono, la X toglie solo il suo; sopra una finestra si vedono lo stesso', async () => {
       const tp = await browser.newPage({ viewport: { width: 1500, height: 950 } });
       const erroriToast = [];
       tp.on('pageerror', (e) => erroriToast.push(String(e)));
       try {
         await tp.goto(srv.baseURL, { waitUntil: 'load' });
-        await tp.waitForFunction(() => typeof _showToast === 'function', null, { timeout: 15000 });
+        await tp.waitForFunction(() => typeof _showToast === 'function' && window.currentProjectId > 0, null, { timeout: 15000 });
+        await tp.waitForLoadState('networkidle');
+        const leggi = () => tp.evaluate(() => ({
+          numero: document.querySelector('.msb-ntc .ntc-num').textContent,
+          ultimo: document.querySelector('.msb-ntc .ntc-last').textContent,
+          colore: ['err', 'warn', 'ok'].find((k) => document.querySelector('.msb-ntc').classList.contains('ntc-' + k)),
+          righe: [...document.querySelectorAll('#toast-stack .toast .toast-msg')].map((e) => e.textContent),
+          aperto: !document.querySelector('.ntc-pop').hidden,
+          volanti: document.querySelectorAll('#toast-float .toast').length,
+        }));
 
         await tp.evaluate(() => {
-          document.getElementById('toast-stack')?.remove();   // parto da pila vuota
+          document.querySelector('.msb-ntc .ntc-clear').click();   // parto da elenco vuoto
           _showToast('PRIMO messaggio di prova', 'ok');
           _showToast('SECONDO messaggio di prova', 'warn');
         });
+        let s = await leggi();
+        assert.deepEqual([s.numero, s.ultimo, s.colore, s.volanti, s.aperto], ['2', 'SECONDO messaggio di prova', 'warn', 0, false], JSON.stringify(s));
+        assert.deepEqual(s.righe, ['PRIMO messaggio di prova', 'SECONDO messaggio di prova']);
+        // la sotto-header si ridisegna a ogni cambio: l'elenco resta quello
+        await tp.evaluate(() => { renderSubbar(); renderSubbar(); });
+        s = await leggi();
+        assert.deepEqual([s.numero, s.righe.length, await tp.$$eval('#toast-stack', (l) => l.length)], ['2', 2, 1], 'ridisegno: ' + JSON.stringify(s));
+        await tp.evaluate(() => _showToast('TERZO, un errore', 'err'));
+        assert.equal((await leggi()).colore, 'err', 'un errore in elenco fa il numero rosso');
 
-        const subito = await tp.evaluate(() => {
-          const pila = document.getElementById('toast-stack');
-          const box = [...pila.querySelectorAll('.toast')];
-          const cs = getComputedStyle(pila);
-          const centri = box.map((b) => { const r = b.getBoundingClientRect(); return Math.round(r.left + r.width / 2); });
-          return {
-            quanti: box.length,
-            colonna: cs.flexDirection === 'column',
-            centrati: centri.length === 2 && Math.abs(centri[0] - centri[1]) <= 1,
-            pilaNonClicca: cs.pointerEvents === 'none',
-            schedaTrasparente: box.length ? getComputedStyle(box[0]).pointerEvents === 'none' : false,
-            xCliccabile: box.length ? getComputedStyle(box[0].querySelector('.toast-x')).pointerEvents !== 'none' : false,
-            conX: box.every((b) => !!b.querySelector('.toast-x')),
-            testi: box.map((b) => b.querySelector('.toast-msg')?.textContent || ''),
-          };
-        });
-        assert.equal(subito.quanti, 2, 'due toast convivono (prima il secondo cancellava il primo)');
-        assert.ok(subito.colonna, 'la pila e in COLONNA');
-        assert.ok(subito.centrati, 'i due toast sono centrati sullo stesso asse');
-        assert.ok(subito.pilaNonClicca, 'il contenitore non intercetta i click sulla planimetria');
-        assert.ok(subito.schedaTrasparente, 'la SCHEDA non riceve il puntatore: una pila che non scade',
-          + ' non deve rubare i gesti sulla planimetria sotto');
-        assert.ok(subito.xCliccabile, 'ma la X sì, o non si chiuderebbe niente');
-        assert.ok(subito.conX, 'ogni toast ha la sua X');
-        assert.deepEqual(subito.testi, ['PRIMO messaggio di prova', 'SECONDO messaggio di prova'],
-          'i messaggi restano distinti e in ordine di arrivo');
+        // un clic apre in giu', il piu' recente in cima; il doppio clic non richiude
+        await tp.dblclick('.ntc-btn');
+        assert.equal((await leggi()).aperto, true);
+        const cime = await tp.$$eval('#toast-stack .toast', (r) => r.map((e) => Math.round(e.getBoundingClientRect().top)));
+        assert.ok(cime[2] < cime[1] && cime[1] < cime[0], 'il piu\' recente sta in cima: ' + cime);
+        assert.ok(await tp.evaluate(() => { const r = document.querySelector('#toast-stack .toast:last-child').getBoundingClientRect(); return !!document.elementFromPoint(r.left + 40, r.top + 8).closest('.ntc-pop'); }), 'l\'elenco sta SOPRA la barra della mappa');
 
-        // Il vecchio riquadro spariva dopo 5,5s nel caso PIU LUNGO: qui si aspetta
-        // oltre quella soglia apposta. E l attesa e il punto, non un ritardo inutile.
+        // non scadono: il vecchio riquadro a tempo spariva dopo 5,5s nel caso piu' lungo
         await tp.waitForTimeout(6200);
-        const dopo = await tp.evaluate(() => document.querySelectorAll('#toast-stack .toast').length);
-        assert.equal(dopo, 2, 'dopo 6,2s ci sono ancora tutti e due: non scadono');
-
-        // La X chiude SOLO il suo: resta il secondo, non il primo.
+        assert.equal((await leggi()).numero, '3', 'dopo 6,2s ci sono ancora tutti');
         await tp.click('#toast-stack .toast:first-child .toast-x');
-        const resta = await tp.evaluate(() => {
-          const box = [...document.querySelectorAll('#toast-stack .toast')];
-          return { quanti: box.length, testo: box[0]?.querySelector('.toast-msg')?.textContent || '' };
-        });
-        assert.equal(resta.quanti, 1, 'la X ne chiude uno solo');
-        assert.equal(resta.testo, 'SECONDO messaggio di prova', 'chiude QUELLO su cui hai cliccato');
+        s = await leggi();
+        assert.deepEqual(s.righe, ['SECONDO messaggio di prova', 'TERZO, un errore'], 'la X toglie QUELLO su cui hai cliccato');
+        assert.equal(s.aperto, true);
+
+        await tp.keyboard.press('Escape');
+        assert.equal((await leggi()).aperto, false);
+        await tp.click('.ntc-btn');
+        await tp.mouse.click(600, 600);
+        assert.equal((await leggi()).aperto, false, 'un clic sulla mappa richiude');
+
+        // una finestra copre il riquadro: il messaggio si vede anche sopra la finestra, e resta nell'elenco
+        await tp.click('#btn-discover');
+        await tp.waitForSelector('#disc-overlay', { state: 'visible' });
+        await tp.waitForTimeout(400);
+        await tp.evaluate(() => _showToast('QUARTO, a finestra aperta', 'ok'));
+        s = await leggi();
+        assert.deepEqual([s.volanti, s.numero], [1, '3'], JSON.stringify(s));
+        const dove = await tp.evaluate(() => { const b = document.querySelector('#toast-float .toast'), r = b.getBoundingClientRect(); return { alto: r.top, destra: window.innerWidth - r.right, visto: !!document.elementFromPoint(r.right - 18, r.top + 14).closest('#toast-float'), trasparente: getComputedStyle(b).pointerEvents === 'none' }; });
+        assert.ok(dove.alto < 160 && dove.destra <= 24 && dove.visto && dove.trasparente, 'in alto a destra, sopra la finestra, senza rubare i clic: ' + JSON.stringify(dove));
+        await tp.evaluate(() => closeDiscovery());
+        await tp.waitForFunction(() => !document.querySelector('#toast-float'), null, { timeout: 4000 });
+        assert.equal((await leggi()).numero, '3', 'chiusa la finestra il messaggio resta nell\'elenco');
+
+        await tp.click('.ntc-btn');
+        await tp.click('.ntc-clear');
+        assert.equal(await tp.isVisible('.ntc-btn'), false, 'vuoto, il riquadro non c\'e\'');
 
         assert.deepEqual(erroriToast, [], 'nessun errore JS: ' + erroriToast.join(' | '));
       } finally {

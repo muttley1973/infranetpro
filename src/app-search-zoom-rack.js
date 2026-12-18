@@ -5,6 +5,7 @@
 // Estratto da app.js — migrato a modulo ESM (src/).
 // I globali legacy si leggono via win.*; t (i18n) dal ponte.
 // ============================================================
+import { stepPaletteStrip } from './app-palette-strip.js';   // libreria intera <-> striscia
 import { isShelfHidden, shelfRackOf, openShelfRack } from './app-shelf.js';   // cicli benigni: uso solo a runtime
 import { shelfOf } from '../lib/shelf.js';
 import { expose, t } from './_bridge.js';
@@ -458,14 +459,15 @@ export function toggleRackPanel(){
 // col dito non si muovevano affatto. `grow` e' il verso: +1 se trascinare a destra
 // allarga il pannello (palette), -1 se lo restringe (rack, che sta a destra).
 // Il pannello sta fra `min` px e `maxFrac` della finestra.
-function wireDividerDrag({ dividerId, collapseBtnId, panelId, grow, min, maxFrac }){
+function wireDividerDrag({ dividerId, panelId, grow, min, maxFrac }){
     let dragging=false, pid=null, startX=0, startW=0;
     document.addEventListener('pointerdown', e=>{
         if(e.button>0) return;   // solo tasto principale (o contatto): il destro non ridimensiona
         const d=document.getElementById(dividerId);
         if(!d) return;
-        const onDivider = e.target===d || (d.contains(e.target) && !e.target.closest('#'+collapseBtnId));
+        const onDivider = e.target===d || (d.contains(e.target) && !e.target.closest('[data-act]'));   // le frecce non trascinano
         if(!onDivider) return;
+        if(document.getElementById(panelId).matches('.strip, .off')) return;   // striscia e libreria sparita hanno una sola misura
         dragging=true; pid=e.pointerId;
         startX=e.clientX;
         startW=document.getElementById(panelId).getBoundingClientRect().width;
@@ -492,23 +494,16 @@ function wireDividerDrag({ dividerId, collapseBtnId, panelId, grow, min, maxFrac
     document.addEventListener('pointerup', end);
     document.addEventListener('pointercancel', end);
 }
-wireDividerDrag({ dividerId:'floor-rack-divider', collapseBtnId:'rack-collapse-btn', panelId:'rack-view',    grow:-1, min:260, maxFrac:0.65 });
+wireDividerDrag({ dividerId:'floor-rack-divider', panelId:'rack-view',    grow:-1, min:260, maxFrac:0.65 });
 
 // ---- Resize/collapse divider sidebar sx ↔ floor (orizzontale) ---------------
-let _sidebarCollapsed = false;
-
-function toggleSidebarPanel(){
-    const sb = document.getElementById('sidebar-left');
-    const ic = document.getElementById('sidebar-collapse-icon');
-    const dv = document.getElementById('sidebar-divider');
-    _sidebarCollapsed = !_sidebarCollapsed;
-    sb.classList.toggle('collapsed', _sidebarCollapsed);
-    if(ic) ic.className = _sidebarCollapsed ? 'fas fa-chevron-right' : 'fas fa-chevron-left';
-    if(dv) dv.title = _sidebarCollapsed ? 'Clic per mostrare palette' : 'Trascina per ridimensionare · Clic per nascondere palette';
+// Le due frecce stringono o riallargano la libreria di un passo: intera, striscia, sparita (src/app-palette-strip.js).
+function toggleSidebarPanel(el){
+    stepPaletteStrip(Number(el.dataset.val));
     setTimeout(renderCables, 280);
 }
 
-wireDividerDrag({ dividerId:'sidebar-divider',    collapseBtnId:'sidebar-collapse-btn', panelId:'sidebar-left', grow:+1, min:180, maxFrac:0.45 });
+wireDividerDrag({ dividerId:'sidebar-divider',    panelId:'sidebar-left', grow:+1, min:180, maxFrac:0.45 });
 
 // ============================================================
 // PALETTE UI
@@ -1068,7 +1063,7 @@ registerClickActions({
     'palette-expand':      (el) => setPaletteGroupsExpanded(el.dataset.val === '1'),
     'palette-filter-clear': () => clearPaletteFilter(),
     'palette-group':       (el) => togglePaletteGroup(el.dataset.group),
-    'sidebar-toggle':      () => toggleSidebarPanel(),
+    'sidebar-toggle':      (el) => toggleSidebarPanel(el),
     'zoom-floor':          (el) => zoomFloor(parseFloat(el.dataset.delta)),
     'floor-fit':           () => { if(fitFloor()) markDirty(); },
     'zoom-rack':           (el) => zoomRack(parseFloat(el.dataset.delta)),

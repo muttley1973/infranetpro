@@ -40,6 +40,7 @@ test('E2E tocco: pan, pinch, tap e divisori col dito (tablet, Chrome emulato)', 
   // Un tablet in orizzontale: la palette, la mappa e il pannello destro tutti visibili.
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
   const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('infranet.palette.strip.v1', '0'));   // si prova con la libreria intera
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });

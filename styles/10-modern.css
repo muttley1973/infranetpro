@@ -462,14 +462,10 @@ header {
     height:40px; padding:0 16px; background:#090c11;
     border-bottom:1px solid var(--hairline); flex-shrink:0; position:relative; z-index:90;
 }
-/* ZONA SINISTRA: breadcrumb. Mostra il nome progetto PER INTERO quando c'e' spazio;
-   solo il nome si accorcia (icona, "InfraNet Pro", separatori e "Planimetria" restano
-   sempre interi), con ellissi unicamente se la barra e' davvero stretta.
-   flex-basis:0 (come la zona DESTRA .msb-stats): le due fasce laterali crescono in modo
-   SIMMETRICO, cosi' l'elemento centrale (il chip del filtro VLAN) resta
-   davvero centrato nella barra. Con basis:auto il breadcrumb si seminava con la
-   larghezza del nome e sbilanciava il centro (il chip finiva schiacciato a destra). */
-#modern-subbar .msb-crumb { flex:1 1 0; display:flex; align-items:center; gap:8px; font-size:var(--fs-xs); color:var(--text-muted); font-weight:500; min-width:0; overflow:hidden; }
+/* ZONA SINISTRA: breadcrumb. Ha la precedenza: quando lo spazio non basta si accorciano prima i due riquadri al centro
+   (Auto-link e Avvisi), e il percorso resta leggibile fino a meta' barra; oltre, solo il nome si accorcia (icona,
+   "InfraNet Pro", separatori e vista restano interi). */
+#modern-subbar .msb-crumb { flex:1 0 auto; max-width:48%; display:flex; align-items:center; gap:8px; font-size:var(--fs-xs); color:var(--text-muted); font-weight:500; min-width:0; overflow:hidden; }
 #modern-subbar .msb-crumb > i,
 #modern-subbar .msb-crumb > span { flex-shrink:0; white-space:nowrap; }
 #modern-subbar .msb-crumb i { color:#4d5560; font-size:var(--fs-2xs); }
@@ -499,7 +495,7 @@ header {
 /* ZONA DESTRA: statistiche progetto. Ingrandite al 120% (16/10, a richiesta: «ingrandisci del 120%»):
    testo 1,2 × --fs-xs (15,6 px dal 17/12, prima 14,4), numeri 16 px, icona 11,2 → ~13 px
    (--fs-sm), pallino 8 → 10 px, spazi 6 → 7 e 18 → 22 px. La barra e' alta 40 px: ci sta con margine. */
-#modern-subbar .msb-stats { flex:1 1 0; display:flex; align-items:center; justify-content:flex-end; gap:22px; }
+#modern-subbar .msb-stats { flex:1 0 auto; display:flex; align-items:center; justify-content:flex-end; gap:22px; }
 #modern-subbar .msb-stat { display:inline-flex; align-items:center; gap:7px; font-size:calc(var(--fs-xs) * 1.2); color:var(--text-muted); white-space:nowrap; }   /* 15,6 px: ingrandite al 120% a richiesta, fuori dalla scala di proposito */
 #modern-subbar .msb-stat > i { color:#5b6570; font-size:var(--fs-sm); }
 #modern-subbar .msb-stat b { color:var(--text-main); font-weight:700; font-size:16px; }
@@ -521,9 +517,38 @@ header {
 
 /* Esito ultimo auto-link (riga informativa persistente, tono neutro): appare dopo
    un Sync/import che ha eseguito l'auto-link; :empty -> collassa. Diagnostica nel title. */
-#modern-subbar .msb-autolink { flex:0 0 auto; display:inline-flex; align-items:center; gap:7px; padding:3px 10px; border-radius:6px; font-size:var(--fs-xs); white-space:nowrap; cursor:default; background:rgba(255,255,255,.03); color:var(--text-muted); border:1px solid var(--panel-border); }
+#modern-subbar .msb-autolink { flex:0 1 auto; min-width:34px; display:inline-flex; align-items:center; gap:7px; padding:3px 10px; border-radius:6px; font-size:var(--fs-xs); white-space:nowrap; cursor:default; background:rgba(255,255,255,.03); color:var(--text-muted); border:1px solid var(--panel-border); }
 #modern-subbar .msb-autolink:empty { display:none; }
 #modern-subbar .msb-autolink > i { font-size:var(--fs-2xs); flex-shrink:0; color:var(--accent); opacity:.75; }
+#modern-subbar .msb-autolink-txt { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+
+/* Avvisi (src/app-notices.js): lo stesso riquadro dell'Auto-link, col numero; l'elenco si apre verso il basso. */
+#modern-subbar .msb-ntc { position:relative; flex:0 1 auto; min-width:62px; display:flex; }
+#modern-subbar .msb-ntc.is-empty { display:none; }
+#modern-subbar.ntc-open { z-index:800; }   /* l'elenco passa sopra la barra della mappa */
+#modern-subbar .ntc-btn { display:inline-flex; align-items:center; gap:7px; min-width:0; max-width:100%; padding:2px 6px 2px 10px; border-radius:6px; font:inherit; font-size:var(--fs-xs); white-space:nowrap; cursor:pointer; background:rgba(255,255,255,.03); color:var(--text-muted); border:1px solid var(--panel-border); }
+#modern-subbar .ntc-btn:hover, #modern-subbar .ntc-btn[aria-expanded="true"] { color:var(--text-main); border-color:var(--accent); }
+#modern-subbar .ntc-btn:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+#modern-subbar .ntc-btn > i { font-size:var(--fs-2xs); flex-shrink:0; color:var(--accent); opacity:.75; }
+#modern-subbar .ntc-last { min-width:0; max-width:250px; overflow:hidden; text-overflow:ellipsis; }
+#modern-subbar .ntc-num { flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; min-width:17px; height:17px; padding:0 4px; border-radius:9px; font-size:var(--fs-2xs); font-weight:700; background:var(--accent); color:#05232b; }
+#modern-subbar .ntc-warn .ntc-num { background:#f0b429; color:#2b1f02; }
+#modern-subbar .ntc-err .ntc-num { background:#f85149; color:#fff; }
+#modern-subbar .ntc-pop { position:absolute; top:calc(100% + 6px); left:50%; transform:translateX(-50%); width:420px; max-width:calc(100vw - 32px); background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,.5); text-align:left; }
+#modern-subbar .ntc-pop[hidden] { display:none; }
+#modern-subbar .ntc-head { display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-bottom:1px solid var(--panel-border); color:var(--text-main); font-size:var(--fs-xs); }
+#modern-subbar .ntc-clear { background:none; border:0; padding:2px 4px; cursor:pointer; font:inherit; font-weight:600; color:var(--accent); }
+#modern-subbar .ntc-scroll { max-height:60vh; overflow-y:auto; overscroll-behavior:contain; }
+/* il piu' recente in cima, nell'ordine di arrivo nel documento */
+#toast-stack { display:flex; flex-direction:column-reverse; }
+#toast-stack .toast { display:grid; grid-template-columns:16px 1fr auto auto; gap:9px; align-items:start; padding:8px 8px 8px 12px; background:none; border:0; border-bottom:1px solid var(--panel-border); border-radius:0; box-shadow:none; animation:none; pointer-events:auto; backdrop-filter:none; -webkit-backdrop-filter:none; white-space:normal; }
+#toast-stack .toast:first-child { border-bottom:0; }
+#toast-stack .toast::before { content:"\f05a"; font-family:"Font Awesome 6 Free"; font-weight:900; color:var(--accent); padding-top:2px; }
+#toast-stack .toast-ok::before { content:"\f058"; color:#3fb950; }
+#toast-stack .toast-warn::before { content:"\f071"; color:#f0b429; }
+#toast-stack .toast-err::before { content:"\f057"; color:#f85149; }
+#toast-stack .toast-msg { min-width:0; overflow-wrap:anywhere; }
+#toast-stack .toast-when { color:var(--text-muted); white-space:nowrap; padding-top:2px; }
 
 /* Filtro VLAN attivo: chip centrato (spostato qui dal #status-cluster dell'header).
    Stessa grammatica del vecchio .status-chip.s-info (tono info/accent); :empty -> collassa. */
@@ -534,13 +559,18 @@ header {
 #modern-subbar .msb-vlan > i { font-size:var(--fs-2xs); flex-shrink:0; }
 #modern-subbar .msb-vlan .msb-vlan-x { font-size:var(--fs-2xs); opacity:.7; }
 
+/* I riquadri al centro della barra hanno TUTTI la stessa altezza (richiesta: «devono essere alte uguali»): quello
+   degli Avvisi, col tondo del numero, usciva diverso dall'Auto-link. Sta dopo le regole di ciascuno. */
+#modern-subbar .msb-autolink, #modern-subbar .msb-warn, #modern-subbar .msb-vlan, #modern-subbar .ntc-btn { box-sizing:border-box; height:26px; padding-top:0; padding-bottom:0; }
+
 /* Stretto: nascondi il breadcrumb e le etichette-parola delle statistiche
    (restano icone e valori). */
 @media (max-width:1200px){
-    #modern-subbar .msb-crumb { display:none; }
     #modern-subbar .msb-stat-l { display:none; }
 }
 @media (max-width:820px){
+    #modern-subbar .msb-crumb { display:none; }
+    #modern-subbar .ntc-last { display:none; }
     #modern-subbar .msb-warn-txt { display:none; }
     #modern-subbar .msb-autolink { display:none; }
 }

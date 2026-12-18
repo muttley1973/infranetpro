@@ -63,6 +63,7 @@ async function avvia(opts) {
   // più largo di Segoe UI: un testo che a Windows ci sta può toccare il vicino. Verdana ha misure vicine a DejaVu e c'è su Windows.
   if (process.env.E2E_FONT) await ctx.addInitScript((f) => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = ':root{--font-ui:' + f + ' !important}'; document.head.appendChild(s); }); }, JSON.stringify(process.env.E2E_FONT) + ', sans-serif');
   const page = await ctx.newPage();
+  await page.addInitScript(() => localStorage.setItem('infranet.palette.strip.v1', '0'));   // si prova con la libreria intera
   const errs = [];
   page.on('pageerror', (e) => errs.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
@@ -790,7 +791,7 @@ test(`E2E Storia: il CESTINO azzera la lista della scheda in vista (Modifiche, V
     await page.click('#storia-clear');
     assert.match(await confermaTesto(), /righe: 2/, 'la conferma dice QUANTE righe');
     await page.click('#modal-ok');
-    await page.waitForFunction(() => /Nessuna verifica/.test(document.getElementById('storia-body').innerText), null, { timeout: 5000 });
+    await page.waitForFunction(() => /nessuna verifica/i.test(document.getElementById('storia-body').innerText), null, { timeout: 5000 });
     assert.ok(await page.evaluate(() => document.getElementById('storia-clear').disabled), 'lista vuota: il cestino e spento');
     assert.strictEqual(await (await fetch(c.srv.baseURL + '/api/projects/' + c.pid + '/history/timeline')).json().then((d) => d.entries.length), 0, 'sul server la timeline e vuota');
     g = giornale();
@@ -805,7 +806,7 @@ test(`E2E Storia: il CESTINO azzera la lista della scheda in vista (Modifiche, V
     const t3 = await confermaTesto();
     assert.ok(/totale: 4/.test(t3) && /con nome: 1/.test(t3), 'la conferma dice quante sono e quante hanno un nome: ' + t3);
     await page.click('#modal-ok');
-    await page.waitForFunction(() => /Nessuna fotografia/.test(document.getElementById('storia-body').innerText), null, { timeout: 5000 });
+    await page.waitForFunction(() => /nessuna fotografia/i.test(document.getElementById('storia-body').innerText), null, { timeout: 5000 });
     assert.strictEqual(await (await fetch(c.srv.baseURL + '/api/projects/' + c.pid + '/history/snapshots')).json().then((d) => d.snapshots.length), 0, 'sul server non ne resta nessuna');
     assert.strictEqual(fs.readdirSync(require('node:path').join(dir, 'snapshots')).filter((x) => /\.json\.gz$/.test(x)).length, 0, 'e nemmeno un blob su disco');
     assert.strictEqual(giornale().length, 3, 'e una terza traccia');

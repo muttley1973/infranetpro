@@ -125,23 +125,24 @@
            ⚠️ `max-height` + `overflow-y`: la pila cresce verso l'alto e senza un
            tetto i toast piu' vecchi finirebbero fuori schermo, dove nessuno puo'
            piu' chiuderli. Oltre i 60vh si scorre: niente viene buttato via. */
-        #toast-stack {
-            position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
-            display: flex; flex-direction: column; align-items: center; gap: 8px;
+        #toast-float {
+            /* Solo quando una finestra copre il riquadro «Avvisi» (src/app-notices.js). In alto a destra, sotto le due
+               barre: in basso al centro coprivano il tasto principale delle finestre */
+            position: fixed; top: 104px; right: 16px; width: min(340px, calc(100vw - 32px));
+            display: flex; flex-direction: column; align-items: stretch; gap: 8px;
             max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
-            padding: 2px; z-index: 2000; pointer-events: none;
+            padding: 2px; z-index: 9000; pointer-events: none;
         }
         .toast {
             pointer-events: none;
             display: flex; align-items: flex-start; gap: 8px;
-            max-width: min(680px, 92vw);
             background: var(--panel-bg); border: 1px solid var(--panel-border);
             border-radius: var(--radius-md); padding: 7px 8px 7px 18px;
             font-size: var(--fs-xs); line-height: 1.5; color: var(--text-main);
             box-shadow: 0 4px 14px rgba(0,0,0,.4);
             animation: toast-in .22s ease-out;
         }
-        @keyframes toast-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
         .toast-msg { flex: 1 1 auto; padding-top: 2px; }
         .toast-x {
@@ -154,6 +155,7 @@
         .toast-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
         .toast-ok   { border-color: var(--active-color); }
         .toast-warn { border-color: #e3b341; }
+        .toast-err  { border-color: #f85149; }
 
         /* Legenda topology — stessa estetica dei tile della libreria elementi:
            sfondo scuro var(--surface-2), border-radius 4px (rettangolare leggero),

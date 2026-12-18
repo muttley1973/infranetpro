@@ -97,6 +97,11 @@
         .cty-undeclared .cty-dot, .cty-unread .cty-dot,
         .cty-mark.cty-undeclared, .cty-mark.cty-unread { background:transparent;
             box-shadow:inset 0 0 0 1px currentColor; }
+        /* Ogni grado ha anche una FORMA, cosi' non lo dice solo il colore: dichiarato quadrato · misurato tondo ·
+           dedotto mezzo tondo · contraddetto rombo · le due assenze anello. */
+        .cty-declared .cty-dot, .cty-mark.cty-declared { border-radius:1px; }
+        .cty-derived .cty-dot, .cty-mark.cty-derived { background:linear-gradient(90deg, currentColor 50%, transparent 50%); box-shadow:inset 0 0 0 1px currentColor; }
+        .cty-contradicted .cty-dot, .cty-mark.cty-contradicted { border-radius:0; clip-path:polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
         /* LA LEGENDA — una volta in cima al blocco, non una spiegazione per campo.
            E' la mossa che ripaga: le ~1.030 parole del pannello dicevano in forme
            diverse la stessa cosa (chi ha scritto questo valore, quanto e' vecchio,

@@ -57,18 +57,16 @@ body.view-overview #export-area { display: none; }
    Controllo segmentato sobrio, in cima alla Panoramica. Non compete con la
    toolbar: è una scelta di VISTA locale, non un'azione. */
 .ov-lens-switch {
-    flex: 0 0 auto; display: inline-flex; flex-wrap: wrap; gap: 2px; align-self: flex-start; max-width: calc(100% - 2 * var(--space-7, 16px));
-    margin: var(--space-6, 12px) var(--space-7, 16px) 0; padding: 2px;
-    border: 1px solid var(--panel-border); border-radius: var(--radius-md, 8px);
-    background: var(--surface-1);
+    flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 20px; align-self: stretch;
+    margin: var(--space-4, 8px) var(--space-7, 16px) 0; border-bottom: 1px solid var(--panel-border);
 }
 .ov-lens-btn {
-    cursor: pointer; font: inherit; font-size: var(--fs-md); font-weight: 500;
+    cursor: pointer; font: inherit; font-size: var(--fs-md); font-weight: 600;
     color: var(--text-muted); background: transparent; border: 0;
-    border-radius: var(--radius-sm); padding: 4px 14px;
+    border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 2px;
 }
 .ov-lens-btn:hover { color: var(--text-main); }
-.ov-lens-btn.is-active { color: var(--text-main); background: var(--surface-hover); font-weight: 600; }
+.ov-lens-btn.is-active { color: var(--accent); border-bottom-color: var(--accent); }
 .ov-lens-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* ── Verdetto grande della lente DR: «X di Y in piedi» ───────────── */
 /* ⚠️ `.ov-dr-verdict` NON esiste più: era il secondo verdetto, scritto a mano
@@ -242,9 +240,12 @@ button.ov-r:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 
 /* pallino di PROVENIENZA: ogni numero dichiara da dove viene (paletto ②) */
 .ov-d { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 auto; background: var(--inactive-color); }
-.ov-d.p-declared { background: var(--accent); }
+.ov-d.p-declared { background: var(--accent); border-radius: 1px; }
 .ov-d.p-measured { background: var(--active-color); }
-.ov-d.p-derived  { background: var(--derived-color); }
+.ov-d.p-derived  { background: linear-gradient(90deg, var(--derived-color) 50%, transparent 50%); box-shadow: inset 0 0 0 1px var(--derived-color); }
+/* Lo stato di un riquadro ha anche una FORMA: triangolo = da fare, rombo = guasto */
+.ov-r.s-warn .ov-st::before, .ov-r.s-bad .ov-st::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 5px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.ov-r.s-bad .ov-st::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 /* ⚠️ Le due assenze si disegnano UGUALI (anello vuoto): a distinguerle e la
    PAROLA, non un colore nuovo. */
 .ov-d.p-unread,
@@ -326,18 +327,18 @@ button.ov-r:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .ov-detail li .ov-mac.is-none { color: var(--inactive-color); font-family: inherit; }
 /* dettaglio a SCHEDE (es. «In rack» / «Fuori rack»): le sub-header in testa
    dividono lo spazio in due; cliccandone una si vede la sua lista. */
-.ov-detail .ov-tabs { display: flex; gap: 6px; flex: 0 0 auto; margin-bottom: 8px; }
+.ov-detail .ov-tabs { display: flex; gap: 14px; flex: 0 0 auto; margin-bottom: 8px; border-bottom: 1px solid var(--panel-border); }
 .ov-detail .ov-tab {
     flex: 1 1 0; min-width: 0; cursor: pointer; font: inherit;
     font-size: var(--fs-sm); font-weight: 600; letter-spacing: .5px; text-transform: uppercase;
-    color: var(--text-muted); background: var(--surface-2);
-    border: 1px solid var(--panel-border); border-radius: var(--radius-md);
-    padding: 5px 8px; text-align: center;
+    color: var(--text-muted); background: transparent;
+    border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    padding: 5px 2px; text-align: center;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.ov-detail .ov-tab:hover { border-color: var(--accent); }
+.ov-detail .ov-tab:hover { color: var(--text-main); }
 .ov-detail .ov-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ov-detail .ov-tab.is-active { color: var(--accent); border-color: var(--accent); background: var(--surface-hover); }
+.ov-detail .ov-tab.is-active { color: var(--accent); border-bottom-color: var(--accent); }
 .ov-detail .ov-tab-panel { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; overflow: hidden; }
 .ov-detail .ov-tab-panel[hidden] { display: none; }
 .ov-detail .ov-tab-panel > ul {

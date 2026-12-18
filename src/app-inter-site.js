@@ -3081,7 +3081,7 @@ function _renderFooter() {
   host.innerHTML = `${drop}
     ${(a && !ro) ? `<button type="button" class="um-btn ms-add-btn" data-act="${escapeHTML(a[0])}"><i class="fas fa-plus"></i> ${escapeHTML(t(a[1]))}</button>` : ''}
     ${ro ? `<span class="org-note">${escapeHTML(t('org.readOnly'))}</span>`
-    : `<button class="um-btn primary" data-act="org-save"${(_st.saving || !_st.dirty) ? ' disabled' : ''}>
+    : `<button class="um-btn${_st.dirty ? ' primary' : ''}" data-act="org-save"${(_st.saving || !_st.dirty) ? ' disabled' : ''}>
         <i class="fas ${_st.saving ? 'fa-spinner fa-spin' : 'fa-floppy-disk'}"></i> ${escapeHTML(_st.dirty ? t('org.save') : t('org.saved'))}</button>`}`;
 }
 

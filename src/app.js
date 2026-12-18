@@ -1812,6 +1812,7 @@ store._rightTab = 'rack';   // 'rack' | 'props' (var: letto bare da app-pointer/
 // Import+re-export: import per i call-site interni (shortcut P, ecc.) e re-export per i
 // consumatori ESM (switchRightTab 6, _enableManualValueInProps 5, _activatePropsTab 3, ...).
 import { switchRightTab, _activatePropsTab, _clearPropsTab, _enableManualValueInProps } from "./app-props-tabs.js";
+import { addNotice } from './app-notices.js';
 export { switchRightTab, _activatePropsTab, _clearPropsTab, _enableManualValueInProps };
 
 function _cleanupPduNetworkPorts(n){
@@ -2243,57 +2244,12 @@ export function deleteLink(id){
 // Topologia: sessione, pulsante, discoverTopology, grafo, applyTopologyToProject: lib/app-topology-discover.js (R7)
 
 // ---- Toast ------------------------------------------------------------------
-
-// I toast NON SCADONO: restano finche' non li chiudi con la X (richiesta utente,
-// 31/08). Prima era UN riquadro solo, riusato e a tempo: due messaggi ravvicinati
-// significavano che il primo non lo leggeva nessuno — il secondo gli scriveva sopra
-// e ne resettava il timer. Ora si IMPILANO in colonna, centrati in basso, e la pila
-// si svuota solo per mano di chi legge.
-// ⚠️ NIENTE terzo argomento di durata: c'era, ed era passato da 58 punti con valori
-// da 2500 a 12000 ms. Lasciarlo avrebbe voluto dire 58 numeri che non fanno piu'
-// niente — e un numero che non fa niente si legge come un numero che fa qualcosa.
-// La guardia e2e «i toast si impilano e non scadono» tiene ferma la promessa.
-// ⚠️ Al puntatore la pila e' TRASPARENTE: `pointer-events:none` sul contenitore e
-// sulle schede, `auto` solo sulla X (CSS in 08-topology.css). Non e' un dettaglio:
-// una pila che non scade resta li', e con le schede cliccabili si mangia i gesti
-// sulla planimetria sotto — misurato, l'e2e del pan trovava 0px invece di -120.
-// Un solo listener delegato sulla pila, non uno per toast.
-function _toastStack(){
-    let s = document.getElementById('toast-stack');
-    if (s) return s;
-    s = document.createElement('div');
-    s.id = 'toast-stack';
-    s.setAttribute('role', 'status');
-    s.setAttribute('aria-live', 'polite');
-    s.addEventListener('click', (e) => {
-        const x = e.target && e.target.closest && e.target.closest('.toast-x');
-        if (x) { const box = x.closest('.toast'); if (box) box.remove(); }
-    });
-    document.body.appendChild(s);
-    return s;
-}
-
+// I messaggi NON SCADONO (richiesta utente, 31/08). Si raccolgono nel riquadro «Avvisi» della sotto-header
+// (src/app-notices.js); in alto a destra compaiono solo quando una finestra copre quel riquadro.
+// ⚠️ NIENTE terzo argomento di durata: c'era, ed era passato da 58 punti con valori da 2500 a 12000 ms, che non facevano
+// piu' niente — e un numero che non fa niente si legge come un numero che fa qualcosa.
 export function _showToast(msg, type=''){
-    const pila = _toastStack();
-    const box = document.createElement('div');
-    box.className = 'toast' + (type ? ' toast-' + type : '');
-    const testo = document.createElement('span');
-    testo.className = 'toast-msg';
-    testo.textContent = msg;
-    const chiudi = document.createElement('button');
-    chiudi.type = 'button';
-    chiudi.className = 'toast-x';
-    const etichetta = (typeof t === 'function') ? t('common.close') : 'Chiudi';
-    chiudi.setAttribute('aria-label', etichetta);
-    chiudi.setAttribute('data-tip', etichetta);
-    chiudi.innerHTML = '<i class="fas fa-times"></i>';
-    box.appendChild(testo);
-    box.appendChild(chiudi);
-    pila.appendChild(box);
-    // La pila cresce verso l'alto e si ferma a 60vh: oltre, scorre. Nessun toast
-    // viene buttato via in silenzio — se non ci sta, si raggiunge scorrendo.
-    pila.scrollTop = pila.scrollHeight;
-    return box;
+    return addNotice(msg, type);
 }
 
 

@@ -83,12 +83,12 @@ test('i due numeri si dicono insieme, nell\'ordine: dispositivi e poi porte', ()
   assert.ok(a > 0 && b > a, 'dispositivi prima delle porte: ' + r.status);
 });
 
-test('invariati: «cieca» e «da decidere» (la correzione non li tocca)', () => {
+test('invariati: «cieca» e «da fare» (la correzione non li tocca)', () => {
   const cieca = rigaVerifica(verifica({ consistent: 0, unverified: 5 }, 'blind', 5));
   assert.match(cieca.status, /^nulla verificabile · verificato /, cieca.status);
   assert.equal(cieca.tone, 'warn');
   const diffs = rigaVerifica(verifica({ stateDrift: 2, consistent: 4 }, 'discrepancies', 6));
-  assert.match(diffs.status, /^2 da decidere · verificato /, diffs.status);
+  assert.match(diffs.status, /^2 da fare · verificato /, diffs.status);
   assert.equal(diffs.tone, 'warn');
 });
 

@@ -217,7 +217,7 @@ test('Un posto diverso non e\' ripristinabile: la riga Posizione lo dice, e «Ap
     ], { racks: [{ id: 'r1', name: 'Rack A', sizeU: 42 }, { id: 'r2', name: 'Rack B', sizeU: 42 }] });
     await apri(page);
     const riga = () => page.evaluate(() => document.querySelector('#overview .ov-r[data-key="drLocation"]').textContent.replace(/\s+/g, ' ').trim());
-    assert.match(await riga(), /1 da riverificare|1 to recheck/, 'SW-CORE: il progetto e l\'apparato non dicono lo stesso posto');
+    assert.match(await riga(), /1 da verificare|1 to check/, 'SW-CORE: il progetto e l\'apparato non dicono lo stesso posto');
     assert.match(await page.evaluate(() => document.querySelector('.ov-dr-big').textContent.replace(/\s+/g, ' ').trim()), /^1/, 'solo SW-OK e\' ripristinabile: SW-CORE ha un posto che si contraddice, SW-NORACK non ne ha');
     await page.click('#overview [data-act="decl-adopt"][data-nid="sw1"]');
     await aspetta(page, () => /^2/.test(document.querySelector('.ov-dr-big').textContent.trim()));

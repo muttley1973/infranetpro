@@ -39,7 +39,7 @@ test('E2E Dashboard: una voce per scheda, ognuna a pieno schermo, e la Sintesi r
     assert.equal(barra.rotellina, 0, 'la rotellina non c\'e\' piu\'');
     assert.equal(barra.attiva, 'summary');
     assert.deepEqual(barra.sezioni, ['complete', 'truth', 'margin'], 'la Sintesi affianca le tre schede di sempre');
-    assert.deepEqual(barra.testi.slice(1, 4), ['LAN', 'Conformità', 'Espansione']);
+    assert.deepEqual(barra.testi.slice(1, 4), ['LAN', 'Verifica', 'Espansione']);
 
     for (const voce of VOCI.slice(1)) {
       await page.click(`#overview .ov-lens-btn[data-lens="${voce}"]`);

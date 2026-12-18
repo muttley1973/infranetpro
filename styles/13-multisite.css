@@ -187,7 +187,7 @@ body.view-multisite .ms-dock:not([hidden]) { display:flex; }
 .ms-tab { display:inline-flex; align-items:center; gap:7px; padding:0 13px; background:transparent; border:0; border-bottom:2px solid transparent;
           color:var(--text-muted); font:600 var(--fs-sm) var(--font-ui); cursor:pointer; white-space:nowrap; }
 .ms-tab:hover { color:var(--text-main); }
-.ms-tab.active { color:var(--text-main); font-weight:700; border-bottom-color:var(--accent); }
+.ms-tab.active { color:var(--accent); font-weight:700; border-bottom-color:var(--accent); }
 .ms-tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
 .ms-count { display:inline-block; padding:0 7px; border-radius:var(--radius-pill); background:var(--surface-hover); color:var(--text-main); font:600 var(--fs-2xs)/1.6 var(--font-ui); }
 

@@ -68,6 +68,13 @@
         .um-tab { padding:10px 2px; margin-bottom:-1px; background:none; border:none; border-bottom:2px solid transparent; color:var(--text-muted); font-size:var(--fs-md); font-family:inherit; cursor:pointer; display:flex; align-items:center; gap:7px; }
         .um-tab:hover { color:var(--text-main); }
         .um-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+        .um-tabs.storia-tabs { padding:0 14px; }
+        .storia-tabs .storia-clear { margin:auto 0 auto auto; }
+        /* La pagina vuota: la stessa ovunque */
+        .empty-state { display:flex; flex-direction:column; align-items:center; gap:8px; padding:24px 16px; text-align:center; }
+        .empty-state > i { font-size:var(--fs-2xl); color:var(--text-muted); }
+        .empty-state > strong { font-size:var(--fs-title); color:var(--text-main); }
+        .empty-state > span { font-size:var(--fs-xs); color:var(--text-muted); max-width:42ch; }
         .um-pane { display:none; }
         .um-pane.active { display:block; }
         /* Reveal one-time del token appena generato */
