@@ -58,7 +58,7 @@ test('Giro automatico: indicatore, riquadro con le proposte, Applica con fotogra
     await p.evaluate(() => document.dispatchEvent(new CustomEvent('inp:project-loaded')));
     await p.waitForSelector('#modern-subbar .msb-autorun.is-attention');
     const chip = await p.locator('#modern-subbar .msb-autorun').innerText();
-    assert.match(chip, /fallito|failed/i, 'dice che e\' fallito: ' + chip);
+    assert.match(chip, /fallit[ao]|failed/i, 'dice che e\' fallito: ' + chip);
     assert.match(chip, /nessuna risposta|no answer/i, 'e perche\': ' + chip);
 
     // ── 2) la Panoramica ha il riquadro con le due proposte ────────────────────────────────────────────────────
@@ -66,7 +66,7 @@ test('Giro automatico: indicatore, riquadro con le proposte, Applica con fotogra
     await p.waitForSelector('#overview .ov-auto');
     assert.equal(await p.locator('#overview .ov-auto-row').count(), 2);
     assert.equal(await p.locator('#overview .ov-col').count() > 0, true, 'le colonne ci sono ancora (il riquadro sta sotto)');
-    assert.match(await p.locator('#overview .ov-auto-hist').innerText(), /fallito|failed/i, 'gli ultimi giri si leggono');
+    assert.match(await p.locator('#overview .ov-auto-hist').innerText(), /fallit[ao]|failed/i, 'gli ultimi giri si leggono');
 
     // ── 3) Applica sulla proposta buona: fotografia «prima», documento VIVO cambiato, annulla, ETag intatto ───────────
     const nSnap0 = (await get('/api/projects/' + pid + '/history/snapshots')).snapshots.length;

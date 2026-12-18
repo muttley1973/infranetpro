@@ -29,7 +29,7 @@ after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 test('automationEvent: proposte con il numero, giro andato male con un motivo noto, il resto niente', () => {
   const p1 = R.automationEvent('proposals', { project: 'Lab', added: 1, at: 5 }, 'it');
-  assert.deepEqual([p1.type, p1.severity, p1.title, p1.project, p1.at], ['automation.proposals', 'warn', 'Il giro automatico ha preparato 1 proposta', 'Lab', 5]);
+  assert.deepEqual([p1.type, p1.severity, p1.title, p1.project, p1.at], ['automation.proposals', 'warn', 'La verifica automatica ha preparato 1 proposta', 'Lab', 5]);
   assert.match(R.automationEvent('proposals', { added: 3 }, 'en').title, /prepared 3 proposals/);
   assert.equal(R.automationEvent('proposals', { added: 0 }, 'it'), null, 'nessuna proposta nuova: niente da dire');
   const f = R.automationEvent('run', { project: 'Lab', outcome: 'failed', reason: 'timeout' }, 'it');
@@ -71,7 +71,7 @@ test('giro con una proposta nuova: un evento col nome del progetto, senza indiri
   const r1 = await runPresenceRound(mkEnv(pcMoved, ev), { projectId: id, trigger: 'manual' });
   assert.equal(r1.counts.proposals, 1);
   assert.equal(ev.length, 1);
-  assert.deepEqual([ev[0].type, ev[0].project, ev[0].title], ['automation.proposals', 'Sede Roma', 'Il giro automatico ha preparato 1 proposta']);
+  assert.deepEqual([ev[0].type, ev[0].project, ev[0].title], ['automation.proposals', 'Sede Roma', 'La verifica automatica ha preparato 1 proposta']);
   assert.ok(!/10\.0\.0|PC-1|SW-1|AA:BB/i.test(JSON.stringify(ev[0])), 'niente indirizzi né nomi di apparati nell\'avviso');
   await runPresenceRound(mkEnv(pcMoved, ev), { projectId: id, trigger: 'manual' });
   assert.equal(ev.length, 1, 'la proposta c\'era già: non è nuova, non si avvisa di nuovo');

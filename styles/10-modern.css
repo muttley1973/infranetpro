@@ -585,9 +585,9 @@ header {
 #modern-subbar .msb-vlan .msb-vlan-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 
 
-/* ── Giro automatico sul server: l'indicatore nella sotto-header (src/app-automation.js, `autoRunEl`) ─────────────────────────────────
+/* ── Verifica automatica sul server: l'indicatore nella sotto-header (src/app-automation.js, `autoRunEl`) ─────────────────────────────────
    Come .msb-autolink: vuoto = collassa. I colori dicono lo STATO (V4: un giro andato male si vede e non somiglia a uno riuscito). */
-#modern-subbar .msb-autorun { flex:0 1 auto; min-width:34px; display:inline-flex; align-items:center; gap:7px; padding:3px 10px; border-radius:6px; box-sizing:border-box; height:26px; cursor:pointer; font-size:var(--fs-xs); color:var(--text-dim); border:1px solid var(--border); background:var(--bg-panel); white-space:nowrap; }
+#modern-subbar .msb-autorun { flex:0 1 auto; min-width:34px; display:inline-flex; align-items:center; gap:7px; padding:3px 10px; border-radius:6px; box-sizing:border-box; height:26px; cursor:pointer; font-size:var(--fs-xs); color:var(--text-muted); border:1px solid var(--panel-border); background:rgba(255,255,255,.03); white-space:nowrap; }   /* stesso riquadro arrotondato e stessi colori dell'Auto-link (richiesta 18/12/2026: il chip era senza bordo) */
 #modern-subbar .msb-autorun:empty { display:none; }
 #modern-subbar .msb-autorun > i { font-size:var(--fs-2xs); flex-shrink:0; }
 #modern-subbar .msb-autorun-txt { min-width:0; overflow:hidden; text-overflow:ellipsis; }
