@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "cd2d03e8d8",
+      "stamp": "0041a52076",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -190,7 +190,7 @@
     },
     "verifica": {
       "num": 14,
-      "stamp": "f4f58399e5",
+      "stamp": "b6d89068ce",
       "it": {
         "title": "Verifica documentazione (Drift)",
         "desc": "Smetti di sperare che la doc sia giusta: l'app ti dice esattamente dove non lo è.",

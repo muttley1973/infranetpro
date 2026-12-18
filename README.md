@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="6,699 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C699%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="6,937 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C937%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -210,6 +210,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
 - Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups. Outlets are dragged: move one with its cable, drop a new one from the library (17 connector types), remove it with Del.
+- **A round that runs by itself on the server** (the free *Presence* level): with the page closed, the server checks that every documented IP still answers and prepares **proposals** for devices whose address changed — nothing reaches the document until someone approves. Interval of 1, 6, 12 or 24 hours and a time window on the server's clock, **Run now**, one round at a time and never over manual work; a sub-header indicator, a proposals box in the Overview and **Apply** with a mandatory "before" snapshot and an undo point. Off by default, per project.
 - **A Settings window** (user menu, administrators only): **notifications** by mail (SMTP), **Telegram** or a **generic webhook** (JSON, Slack/Mattermost, Discord, Teams), with a **Test** button per channel and rules for when to notify (right away, hourly, daily; a daily maximum; quiet hours). When a Verify finds something new, one message goes out with everything waiting; nothing is lost if it is outside the hours. Passwords, tokens and webhook addresses stay on the server and never come back to the browser or into a log. The AI assistant's configuration lives here too, and so does **how people sign in** — a six-digit code from an authenticator app as a second factor, and sign-in through the company's OpenID Connect provider with a group-to-role mapping — and a **permissions table** (which role may do which protected action).
 - **Power cables are objects.** Click the cable from a PDU or UPS outlet to a device's inlet and its card opens: type (C13–C14…), length, colour and note, written by you and never guessed, and **Restore** to put the recorded connection back. The connection stays written on the outlet; the cable record only adds data and stable ids. The cables are a chapter of the PDF dossier, a CSV, part of the JSON export and the REST API, and **labels** (one per cable, two lines, CSV or PDF on Avery / Dymo / a generic grid, with a copies field).
 - A declared life-cycle status (planned, in service, out of service…) that changes how silence is read: a planned device that stays quiet is expected, not a fault.
@@ -579,7 +580,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **934** of them.
-- `npm test` runs the full regression suite (currently **6,699 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **190 flows**).
+- `npm test` runs the full regression suite (currently **6,937 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.

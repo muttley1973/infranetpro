@@ -116,6 +116,12 @@ server/mailer.js       A minimal SMTP client (TLS / STARTTLS / none; AUTH PLAIN/
 server/notifiers.js    Telegram (Bot API) and the generic webhook over https/http; no redirect followed; codes, never the token or the URL.
 server/totp.js         RFC 6238 codes (HMAC-SHA1, 30 s, ±1 step, replay-proof by step), Base32, the otpauth address, recovery codes (stored as sha256).
 server/mfa.js          The second sign-in factor: a signed 5-minute ticket after the password (bound to user + epoch, 5 tries), /api/auth/login/mfa and /api/auth/mfa/*; the secret never leaves the server.
+server/automation/       The round that runs by itself on the server (the free "Presence" level): index.js is the runner (start/stop, one round at a time in the whole process, the schedule), round.js is the round itself (reads the project from disk, sweeps the DOCUMENTED IPs, compares, writes proposals), activity.js counts manual network work so a round never lands on top of it, audit.js writes a History line only for rounds that went wrong. Nothing is written into the project document.
+server/routes/automation.js  Config, state and queue of the round, per project, outside the document (history/<id>/automation*.json); every route behind `requireCap`.
+server/reachability-core.js  The reachability sweep (ping → ARP → TCP) as a function, so the round and POST /api/reachability share it.
+lib/automation-schedule.js, lib/automation-state.js, lib/automation-view.js  Pure: the time window and next runs (server clock, DST), the model of config/state/queue with their limits, and what the sub-header indicator says.
+lib/ip-renew.js, lib/drift-input.js, lib/project-ctx.js, lib/type-catalog.js  Pure pieces moved out of the page so the server can use them: the one "IP changed" rule (Verify, automatic renew, proposals), the two frames Verify compares, the project index, the device-type catalogue.
+src/app-automation.js   What is seen: the indicator, the proposals box in the Overview, Apply (mandatory "before" snapshot, undo point, History line, no save of its own) and the Automations popover settings.
 server/oidc-providers.js  The catalogue of sign-in providers (Microsoft, Google, AWS, generic OpenID, Authentik, Keycloak, Okta): what each one needs and its issuer.
 server/oidc.js        Sign-in with the providers: discovery + JWKS (cached), Authorization Code with PKCE, id_token check (RS256/ES256 only), group→role mapping, account by (issuer, sub). State lives on the server, one use, 10 minutes; the answer to the callback is a self-refreshing page, not a 302 (a cross-site redirect would not carry the Strict session cookie).
 lib/permissions-overrides.js  The administrator's choices over the permissions registry: only the differences are kept, the admin column never changes, unknown entries are dropped; `effective()` is what the server gate (auth.requireCap) reads.
@@ -2437,7 +2443,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,699 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,937 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
