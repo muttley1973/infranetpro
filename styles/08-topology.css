@@ -130,7 +130,7 @@
                barre: in basso al centro coprivano il tasto principale delle finestre */
             position: fixed; top: 104px; right: 16px; width: min(340px, calc(100vw - 32px));
             display: flex; flex-direction: column; align-items: stretch; gap: 8px;
-            max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
+            max-height: 60vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
             padding: 2px; z-index: 9000; pointer-events: none;
         }
         .toast {

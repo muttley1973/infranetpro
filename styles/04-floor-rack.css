@@ -1332,13 +1332,13 @@
 .shelf-dev-ports{grid-column:3;display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,11px)}
 .shelf-dev-ports .port{width:11px;height:11px;font-size:var(--fs-2xs)}
 .shelf-dev.vlan-dim{opacity:.18;pointer-events:none}
-/* Sulla scheda del ripiano gli anelli di stato stanno DENTRO (due pixel: il bordo più una riga interna): un alone fuori dalla scheda viene tagliato dal
-   ripiano. Stessi colori degli altri stati. */
-.shelf-tile.shelf-dev.selected{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent),inset 0 0 6px rgba(0,212,255,.45)}
-.shelf-tile.shelf-dev.node-absent{border-color:var(--fault-color);box-shadow:inset 0 0 0 1px var(--fault-color),inset 0 0 7px rgba(248,81,73,.6)}
-.shelf-tile.shelf-dev.snmp-fault{border-color:var(--probe-warn);box-shadow:inset 0 0 0 1px var(--probe-warn),inset 0 0 7px rgba(240,136,62,.6)}
-.shelf-tile.shelf-dev.node-absent-expected{border-color:var(--inactive-color);box-shadow:inset 0 0 0 1px var(--inactive-color);opacity:.7}
-.shelf-tile.shelf-dev.node-status-conflict{border-color:var(--idle-color);box-shadow:inset 0 0 0 1px var(--idle-color),inset 0 0 7px rgba(245,166,35,.5)}
+/* Sulla scheda del ripiano l'anello di stato è UN filetto solo (il bordo) e l'alone sta DENTRO: un alone fuori dalla scheda viene tagliato dal
+   ripiano. Prima c'era anche una seconda riga interna: a certe scale dello schermo si leggeva come un doppio filetto. Stessi colori degli altri stati. */
+.shelf-tile.shelf-dev.selected{border-color:var(--accent);box-shadow:inset 0 0 6px rgba(0,212,255,.45)}
+.shelf-tile.shelf-dev.node-absent{border-color:var(--fault-color);box-shadow:inset 0 0 7px rgba(248,81,73,.6)}
+.shelf-tile.shelf-dev.snmp-fault{border-color:var(--probe-warn);box-shadow:inset 0 0 7px rgba(240,136,62,.6)}
+.shelf-tile.shelf-dev.node-absent-expected{border-color:var(--inactive-color);opacity:.7}
+.shelf-tile.shelf-dev.node-status-conflict{border-color:var(--idle-color);box-shadow:inset 0 0 7px rgba(245,166,35,.5)}
 /* Selezionata con uno stato: fuori il colore della selezione, dentro resta quello dello stato. */
 .shelf-tile.shelf-dev.selected{border-color:var(--accent)}
 .shelf-tile.shelf-dev.selected.node-absent-expected{opacity:1}

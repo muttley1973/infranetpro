@@ -460,14 +460,15 @@ function _drawTopoPair(p, svg, NS, isDark, els){
 // ---- Badge alert sul rack con cavi INTRA-rack inferiti ------------------------
 // La topology mostra solo le connessioni inter-rack: i cavi inferiti dentro lo
 // stesso rack non avrebbero rappresentazione, quindi badge giallo "!" in alto a
-// destra → l'utente capisce di dover entrare nella rack view di quel rack.
+// SINISTRA (a destra sta il totale degli apparati, e il "!" lo copriva) → l'utente
+// capisce di dover entrare nella rack view di quel rack.
 function _drawRackAlert(a, svg, NS, isDark, els){
     const rackEl = els?.racks.get(a.rackId);
     if(!rackEl) return;
     const hw = rackEl.offsetWidth / 2;
     const hh = rackEl.offsetHeight / 2;
-    // Badge in alto a destra del rack icon
-    const cx = a.x + hw - 4;
+    // Badge in alto a sinistra del rack icon
+    const cx = a.x - hw + 4;
     const cy = a.y - hh + 4;
     const g = document.createElementNS(NS, 'g');
     g.setAttribute('class', 'topo-rack-alert');
