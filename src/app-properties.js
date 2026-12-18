@@ -270,19 +270,15 @@ export function _buildInventoryFieldsHtml(n, d){
     const _copiato = (f) => fieldSource(n, f, inventory[f], { lenient: f === 'brand' }) === 'measured';
     const _ctyCoppie = [[n.brand, inventory.brand], [n.model, inventory.model],
         [n.serialNumber, inventory.serialNumber], [n.firmwareVer, inventory.firmwareVer]];
-    return _ctyLegendHtml(_ctyCoppie) + `<div class="prop-row2">
+    return _ctyLegendHtml(_ctyCoppie) + `
         <div class="prop-group"><label>${t('field.brand')}${_ctyMark(n.brand, inventory.brand, _copiato('brand'))}</label><input value="${escapeHTML(n.brand||'')}" placeholder="${placeholders.brand}" data-change="node-field" data-field="brand"></div>
         <div class="prop-group"><label>${t('field.model')}${_ctyMark(n.model, inventory.model, _copiato('model'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.model||'')}" placeholder="${placeholders.model}" data-change="node-field" data-field="model">${_lockBtn('model',!!n.modelManual,'id')}</div></div>
-    </div>
-    <div class="prop-row2">
         <div class="prop-group"><label>${t('field.serial')}${_ctyMark(n.serialNumber, inventory.serialNumber, _copiato('serialNumber'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.serialNumber||'')}" placeholder="${placeholders.serialNumber}" data-change="node-field" data-field="serialNumber">${_lockBtn('serialNumber',!!n.serialNumberManual,'id')}</div></div>
         <div class="prop-group"><label>Firmware / OS${_ctyMark(n.firmwareVer, inventory.firmwareVer, _copiato('firmwareVer'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.firmwareVer||'')}" placeholder="${placeholders.firmwareVer}" data-change="node-field" data-field="firmwareVer">${_lockBtn('firmwareVer',!!n.firmwareVerManual,'id')}</div></div>
-    </div>
     <div class="prop-group"><label>${t('field.status')}</label><div style="display:flex;gap:5px;align-items:center"><select style="flex:1" data-tip="${t('field.statusTip')}" data-change="node-field-manual" data-field="status">${statusOpts}</select>${_lockBtn('status',!!n.statusManual,true)}</div></div>
-    <div class="prop-row2">
         <div class="prop-group"><label>${t('field.warranty')}</label><input type="date" value="${escapeHTML(n.warrantyUntil||'')}" data-tip="${t('field.warrantyTip')}" data-change="node-field" data-field="warrantyUntil"></div>
         <div class="prop-group"><label>${t('field.eol')}</label><input type="date" value="${escapeHTML(n.eolDate||'')}" data-tip="${t('field.eolTip')}" data-change="node-field" data-field="eolDate"></div>
-    </div>` + _buildDcimSourceHtml(n) + _buildIdentityStaleHtml(n) + _buildStatusFindingHtml(n);
+    ` + _buildDcimSourceHtml(n) + _buildIdentityStaleHtml(n) + _buildStatusFindingHtml(n);
     // ⚠️ CONCATENAZIONE, non interpolazione dentro il template: `${...}` che torna
     // stringa vuota lascia comunque il newline e l'indentazione della riga, e il
     // golden render — che confronta l'output byte a byte — segnalerebbe 20 diff di
