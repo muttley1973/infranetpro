@@ -16,6 +16,7 @@ const rateLimit = require('express-rate-limit');
 const ipKeyGenerator = rateLimit.ipKeyGenerator;
 const { atomicWriteFile, readJsonWithBak, PRIVATE_MODE, hardenBackup, listProjects } = require('./server/projects-store');
 const { createGate } = require('./lib/concurrency-gate.js');
+const { createMfa } = require('./server/mfa');   // il secondo fattore (codice a tempo): server/mfa.js
 
 // Override via INFRANET_USERS_FILE: tiene gli account su un volume dati persistente
 // (es. /data/users.json in Docker); default invariato su bare-metal.
@@ -361,6 +362,36 @@ function loginPage(req, res) {
 // (bcryptjs lavora a fette di <=100 ms): il costo in CPU e' lo stesso, ma il server
 // resta vivo. Express 4 non raccoglie le promesse rifiutate di un handler: l'errore si
 // prende QUI, o la richiesta resta appesa.
+// Apre la sessione di un utente già riconosciuto (password, e secondo fattore se c'è).
+// Anti session-fixation: si RIGENERA l'id di sessione al passaggio da anonimo ad autenticato, così un id piantato prima del login
+// (via cookie preimpostato) non sopravvive all'accesso. Solo DOPO la rigenerazione si scrive l'utente.
+function _openSession(req, res, user, loginEpoch) {
+  req.session.regenerate(regenErr => {
+    if (regenErr) return res.status(500).json({ ok: false, error: 'Errore sessione' });
+    // L'epoca CORRENTE entra nella sessione nuova; quelle già aperte restano all'epoca in cui sono nate e, se è passata,
+    // muoiono alla prossima richiesta.
+    req.session.user = { id: user.id, username: user.username, role: user.role, epoch: loginEpoch };
+    req.session.save(err => {
+      if (err) return res.status(500).json({ ok: false, error: 'Errore sessione' });
+      res.json({ ok: true, user: _publicUser(req.session.user) });
+    });
+  });
+}
+
+// Il secondo fattore: il suo giro (biglietto, codici, iscrizione) sta in server/mfa.js; qui solo le prese su ciò che è di auth.js.
+const mfa = createMfa({
+  secret: SESSION_SECRET,
+  loadUsers: () => loadUsers(), saveUsers: (u) => saveUsers(u),
+  openSession: (req, res, user, epoch) => _openSession(req, res, user, epoch),
+  checkPassword: async (user, password) => {
+    const cmp = await _withBcryptSlot(() => bcrypt.compare(password, user.passwordHash));
+    return cmp.busy ? null : cmp.value;
+  },
+  epochOf: (id) => _epochOf(id), bumpEpoch: (id) => _bumpEpoch(id),
+  requireAdmin: (req, res, next) => requireAdmin(req, res, next),
+  log: (entry) => { try { require('./server/settings-store').logEvent(entry); } catch (_) { /* il registro non deve mai fermare un accesso */ } },
+});
+
 async function loginApi(req, res) {
   try {
     const { username, password } = req.body ?? {};
@@ -384,19 +415,10 @@ async function loginApi(req, res) {
       return res.status(401).json({ ok: false, error: 'Credenziali non valide' });
     }
 
-    // Anti session-fixation: si RIGENERA l'id di sessione al passaggio da anonimo
-    // ad autenticato, così un id piantato prima del login (via cookie preimpostato)
-    // non sopravvive all'accesso. Solo DOPO la rigenerazione si scrive l'utente.
-    req.session.regenerate(regenErr => {
-      if (regenErr) return res.status(500).json({ ok: false, error: 'Errore sessione' });
-      // L'epoca CORRENTE entra nella sessione nuova; quelle già aperte restano
-      // all'epoca in cui sono nate e, se è passata, muoiono alla prossima richiesta.
-      req.session.user = { id: user.id, username: user.username, role: user.role, epoch: loginEpoch };
-      req.session.save(err => {
-        if (err) return res.status(500).json({ ok: false, error: 'Errore sessione' });
-        res.json({ ok: true, user: _publicUser(req.session.user) });
-      });
-    });
+    // Con il secondo fattore attivo la password NON basta: niente sessione, un biglietto firmato (5 minuti) per il passo dopo
+    // (POST /api/auth/login/mfa, server/mfa.js). Chi non lo ha acceso entra come sempre.
+    if (mfa.hasMfa(user)) return res.json({ ok: true, mfa: 'required', ticket: mfa.makeTicket(user, loginEpoch) });
+    _openSession(req, res, user, loginEpoch);
   } catch (e) {
     console.error('[auth] login:', e && e.message);
     if (!res.headersSent) res.status(500).json({ ok: false, error: 'Errore interno' });
@@ -420,6 +442,7 @@ function meApi(req, res) {
   const user = _publicUser(req.session.user);
   const record = loadUsers().find(u => u.id === req.session.user.id);
   user.dashboardSections = _validDashboardSections((record && record.dashboardSections) || req.session.user.dashboardSections);
+  user.mfa = mfa.hasMfa(record);   // il secondo fattore di QUESTO account: sì/no (mai il segreto)
   if (user.role === 'technician') user.editProjects = editableProjects(user);
   res.json({ ok: true, user, version: APP_VERSION,
              passwordGenerated: _hasGeneratedPassword(req.session.user.id) });
@@ -519,8 +542,8 @@ async function changeOwnPassword(req, res) {
 // ---- User CRUD (admin only) -------------------------------------------------
 
 function listUsers(req, res) {
-  const users = loadUsers().map(({ id, username, role, createdAt, editProjects }) =>
-    ({ id, username, role, createdAt, ...(role === 'technician' && { editProjects: editProjects || [] }) }));
+  const users = loadUsers().map(({ id, username, role, createdAt, editProjects, mfa: m }) =>
+    ({ id, username, role, createdAt, mfa: !!(m && m.enabled), ...(role === 'technician' && { editProjects: editProjects || [] }) }));
   res.json(users);
 }
 
@@ -662,6 +685,7 @@ function register(app) {
   // API auth — pubbliche
   app.post('/api/auth/login',  loginIpLimiter, loginLimiter, loginApi);
   app.post('/api/auth/logout', logoutApi);
+  mfa.registerPublic(app);   // il secondo passo del login: POST /api/auth/login/mfa
 
   // Tutto il resto richiede autenticazione
   app.use(requireAuth);
@@ -670,6 +694,7 @@ function register(app) {
   app.get('/api/auth/me', meApi);
   app.put('/api/auth/preferences', dashboardPreferencesApi);
   app.post('/api/auth/password', changeOwnPassword);   // cambio password proprio (ogni ruolo)
+  mfa.registerPrivate(app);   // iscrizione / spegnimento del proprio secondo fattore, e il reset dell'amministratore
 
   // API utenti — solo admin
   app.get   ('/api/auth/users',     requireAdmin, listUsers);

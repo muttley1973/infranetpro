@@ -114,6 +114,8 @@ server/settings-store.js  The «Settings» parameters (data/settings.json, 0600)
 server/mailer.js       A minimal SMTP client (TLS / STARTTLS / none; AUTH PLAIN/LOGIN) and the message builder; errors are short CODES,
                        the password never reaches a message; without encryption the password goes only to this computer.
 server/notifiers.js    Telegram (Bot API) and the generic webhook over https/http; no redirect followed; codes, never the token or the URL.
+server/totp.js         RFC 6238 codes (HMAC-SHA1, 30 s, ±1 step, replay-proof by step), Base32, the otpauth address, recovery codes (stored as sha256).
+server/mfa.js          The second sign-in factor: a signed 5-minute ticket after the password (bound to user + epoch, 5 tries), /api/auth/login/mfa and /api/auth/mfa/*; the secret never leaves the server.
 server/notify-queue.js The notice QUEUE and its round (data/notify-state.json): plans delivery with lib/notify-rules.js, builds ONE message,
                        sends on every enabled channel, removes the notices when at least one took them; failures are logged per channel.
 server/notify-scheduler.js  The once-a-minute tick (unref'd; started at listen).

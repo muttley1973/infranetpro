@@ -3,7 +3,7 @@
 //
 // Schede: Notifiche · Accesso (SSO) · Assistente AI · Permessi · Prova e registro. Per ora lavorano la posta (con «Prova»), l'Assistente
 // AI (spostato qui dagli «Utenti e accessi»: le sue rotte e il suo modulo server non cambiano) e il registro; SSO e Permessi dicono
-// onestamente che non ci sono ancora.
+// onestamente che non ci sono ancora (l'Accesso ha già il secondo fattore: src/app-settings-mfa.js).
 //
 // I SEGRETI: la password della posta non torna mai dal server (`passwordSet`, sì/no). Nel modulo c'è «già impostata» con
 // Sostituisci / Togli; il campo password si vede solo se la si sta cambiando, e non si rilegge mai.
@@ -12,6 +12,7 @@
 // ============================================================
 import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
+import { loadMfa } from './app-settings-mfa.js';
 
 const TABS = ['notif', 'sso', 'ai', 'perm', 'log'];
 const OVERLAY = 'settings-overlay';
@@ -381,6 +382,8 @@ function _what(e) {
         for (const s of (e.secrets || [])) bits.push(t(/removed$/.test(s) ? 'set.log.secretRemoved' : 'set.log.secretReplaced'));
         return t('set.log.chSave') + ' · ' + t('set.ch.' + m[1]) + (bits.length ? ': ' + bits.join(', ') : '');
     }
+    const am = /^access\.mfa\.(enabled|disabled|reset|recovery-used)$/.exec(e.what || '');
+    if (am) return t('set.log.mfa.' + am[1]) + (am[1] === 'reset' && (e.fields || [])[0] ? ': ' + String(e.fields[0]).replace(/^user:/, '') : '');
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
@@ -420,6 +423,7 @@ export function settingsSwitchTab(name) {
         if (pane) pane.classList.toggle('active', tn === name);
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
+    if (name === 'sso') loadMfa();
     if (name === 'log') loadLog();
 }
 

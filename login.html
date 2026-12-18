@@ -205,6 +205,13 @@
   .lang-switch button:hover { color: var(--text-main); border-color: var(--text-muted); }
   .lang-switch button.active { background: var(--accent); color: #04141a; border-color: var(--accent); }
 
+  .mfa-intro { font-size: 0.85rem; color: var(--text-main); margin: 0 0 14px; line-height: 1.45; }
+  .mfa-hint { font-size: 0.72rem; color: var(--text-muted); margin: 0 0 16px; line-height: 1.45; }
+  .mfa-back { display: block; width: 100%; margin-top: 10px; background: transparent; border: 0; color: var(--text-muted);
+              font-size: 0.78rem; cursor: pointer; padding: 6px; }
+  .mfa-back:hover { color: var(--accent); }
+  #mfa-code { letter-spacing: .12em; }
+
   @keyframes spin { to { transform: rotate(360deg); } }
   .fa-spin-inline { animation: spin .7s linear infinite; }
 </style>
@@ -257,6 +264,25 @@
         <span id="btn-text" data-i18n="signin">Accedi</span>
       </button>
     </form>
+
+    <!-- Secondo passo: compare solo se l'account ha il secondo fattore acceso e la password era giusta. -->
+    <form id="mfa-form" onsubmit="doMfa(event)" style="display:none">
+      <p class="mfa-intro" data-i18n="mfaIntro">Inserisci il codice a 6 cifre della tua app di autenticazione.</p>
+      <div class="form-group">
+        <label for="mfa-code" data-i18n="mfaCode">Codice</label>
+        <div class="input-wrap">
+          <i class="fas fa-shield-alt"></i>
+          <input type="text" id="mfa-code" name="mfa-code" inputmode="text" autocomplete="one-time-code"
+                 placeholder="123456" maxlength="20" spellcheck="false" autocapitalize="off">
+        </div>
+      </div>
+      <p class="mfa-hint" data-i18n="mfaHint">Hai perso il telefono? Scrivi uno dei codici di recupero (XXXX-XXXX-XXXX): vale una volta sola.</p>
+      <button type="submit" class="btn-login" id="btn-mfa">
+        <i class="fas fa-sign-in-alt" id="btn-mfa-icon"></i>
+        <span id="btn-mfa-text" data-i18n="mfaSubmit">Verifica</span>
+      </button>
+      <button type="button" class="mfa-back" id="mfa-back" onclick="mfaBack()" data-i18n="mfaBack">← Torna alla password</button>
+    </form>
   </div>
 
   <div class="login-footer">
@@ -290,6 +316,12 @@ const I18N = {
     signin: 'Accedi', signingIn: 'Accesso in corso…',
     badCreds: 'Credenziali non valide',
     netErr: 'Errore di rete. Controlla che il server sia attivo.',
+    mfaIntro: 'Inserisci il codice a 6 cifre della tua app di autenticazione.',
+    mfaCode: 'Codice', mfaSubmit: 'Verifica', mfaBack: '← Torna alla password',
+    mfaHint: 'Hai perso il telefono? Scrivi uno dei codici di recupero (XXXX-XXXX-XXXX): vale una volta sola.',
+    mfaBad: 'Codice non valido.',
+    mfaExpired: 'Accesso scaduto: rifai il login.',
+    mfaLocked: 'Troppi codici sbagliati: rifai il login.',
     license: 'Licenza', freeSw: 'software libero, senza garanzia',
     manual: 'Manuale (IT/EN)',
     srcCode: 'Codice sorgente', viewLic: 'Vedi licenza', commLic: 'Licenza commerciale',
@@ -299,6 +331,12 @@ const I18N = {
     signin: 'Sign in', signingIn: 'Signing in…',
     badCreds: 'Invalid credentials',
     netErr: 'Network error. Check that the server is running.',
+    mfaIntro: 'Enter the 6-digit code from your authenticator app.',
+    mfaCode: 'Code', mfaSubmit: 'Verify', mfaBack: '← Back to password',
+    mfaHint: 'Lost your phone? Type one of your recovery codes (XXXX-XXXX-XXXX): it works once.',
+    mfaBad: 'Invalid code.',
+    mfaExpired: 'Sign-in expired: log in again.',
+    mfaLocked: 'Too many wrong codes: log in again.',
     license: 'License', freeSw: 'free software, no warranty',
     manual: 'Manual (IT/EN)',
     srcCode: 'Source code', viewLic: 'View license', commLic: 'Commercial license',
@@ -321,6 +359,50 @@ function setLang(l) {
 }
 document.querySelectorAll('.lang-switch button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyLang();
+
+let mfaTicket = null;
+function showMfa(on) {
+  document.getElementById('login-form').style.display = on ? 'none' : '';
+  document.getElementById('mfa-form').style.display = on ? '' : 'none';
+  document.getElementById('err-msg').classList.remove('visible');
+  if (on) { const c = document.getElementById('mfa-code'); c.value = ''; c.focus(); }
+  else { mfaTicket = null; document.getElementById('password').value = ''; document.getElementById('username').focus(); }
+}
+function mfaBack() { showMfa(false); }
+const MFA_ERR = { 'mfa-bad': 'mfaBad', 'mfa-expired': 'mfaExpired', 'mfa-locked': 'mfaLocked' };
+
+async function doMfa(e) {
+  e.preventDefault();
+  const btn  = document.getElementById('btn-mfa');
+  const icon = document.getElementById('btn-mfa-icon');
+  const txt  = document.getElementById('btn-mfa-text');
+  const err  = document.getElementById('err-msg');
+  const errT = document.getElementById('err-text');
+  btn.disabled = true;
+  icon.className = 'fas fa-spinner fa-spin-inline';
+  txt.textContent = t('signingIn');
+  err.classList.remove('visible');
+  try {
+    const res = await fetch('/api/auth/login/mfa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticket: mfaTicket, code: document.getElementById('mfa-code').value.trim() }),
+    });
+    const data = await res.json();
+    if (data.ok) { window.location.href = '/'; return; }
+    errT.textContent = MFA_ERR[data.code] ? t(MFA_ERR[data.code]) : (data.error || t('mfaBad'));
+    err.classList.add('visible');
+    if (data.code === 'mfa-expired' || data.code === 'mfa-locked') { showMfa(false); err.classList.add('visible'); }
+    else { document.getElementById('mfa-code').value = ''; document.getElementById('mfa-code').focus(); }
+  } catch (_) {
+    errT.textContent = t('netErr');
+    err.classList.add('visible');
+  } finally {
+    btn.disabled = false;
+    icon.className = 'fas fa-sign-in-alt';
+    txt.textContent = t('mfaSubmit');
+  }
+}
 
 async function doLogin(e) {
   e.preventDefault();
@@ -345,7 +427,10 @@ async function doLogin(e) {
       }),
     });
     const data = await res.json();
-    if (data.ok) {
+    if (data.ok && data.mfa === 'required' && data.ticket) {
+      mfaTicket = data.ticket;
+      showMfa(true);
+    } else if (data.ok) {
       window.location.href = '/';
     } else {
       errT.textContent = data.error || t('badCreds');
