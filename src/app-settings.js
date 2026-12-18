@@ -107,11 +107,67 @@ async function _json(url, opts) {
     return { status: r.status, body };
 }
 
+// ── Le regole: quando avvisare ───────────────────────────────────────────────
+function _rmsg(text, cls) {
+    const m = $('set-rules-msg');
+    if (!m) return;
+    m.textContent = text || '';
+    m.className = 'um-msg' + (cls ? ' ' + cls : '');
+}
+
+function _rulesShape() {
+    const daily = val('set-rule-mode') === 'daily';
+    const dw = $('set-rule-daily-wrap'), qw = $('set-rule-quiet-wrap');
+    if (dw) dw.style.display = daily ? '' : 'none';
+    if (qw) qw.style.display = chk('set-rule-quiet') ? '' : 'none';
+}
+
+function _rulesState(state) {
+    const c = $('set-rules-state');
+    if (!c) return;
+    const n = state && Number.isInteger(state.queued) ? state.queued : 0;
+    const last = state && state.lastSentAt ? _when(state.lastSentAt) : t('set.stateNever');
+    c.textContent = t('set.stateLine', { n, when: last });
+    c.className = 'set-chip ' + (n > 0 ? 'warn' : 'off');
+}
+
+function _fillRules(rules, state) {
+    $('set-rule-verify').checked = !!(rules.events && rules.events['verify.changes']);
+    $('set-rule-mode').value = rules.mode || 'immediate';
+    $('set-rule-dailyAt').value = rules.dailyAt || '08:00';
+    $('set-rule-max').value = rules.maxPerDay || '';
+    $('set-rule-quiet').checked = !!(rules.quiet && rules.quiet.enabled);
+    $('set-rule-qfrom').value = (rules.quiet && rules.quiet.from) || '22:00';
+    $('set-rule-qto').value = (rules.quiet && rules.quiet.to) || '07:00';
+    _rulesShape();
+    _rulesState(state);
+}
+
+async function saveRules() {
+    if (_busy) return;
+    _busy = true;
+    _rmsg('');
+    try {
+        const payload = {
+            events: { 'verify.changes': chk('set-rule-verify') },
+            mode: val('set-rule-mode'),
+            dailyAt: val('set-rule-dailyAt'),
+            maxPerDay: val('set-rule-max'),
+            quiet: { enabled: chk('set-rule-quiet'), from: val('set-rule-qfrom'), to: val('set-rule-qto') },
+        };
+        const { status, body } = await _json('/api/settings/notifications/rules', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        if (status === 200 && body && body.ok) { _fillRules(body.rules, body.state); _rmsg(t('set.rulesSaved'), 'ok'); return; }
+        _rmsg(t('set.saveErr'), 'err');
+    } catch (_) { _rmsg(t('set.saveErr'), 'err'); }
+    finally { _busy = false; }
+}
+
 async function loadMail() {
-    _msg('');
+    _msg(''); _rmsg('');
     const { status, body } = await _json('/api/settings');
     if (status !== 200 || !body || !body.settings) { _msg(t('set.loadErr'), 'err'); return; }
     _fill(body.settings.notifications.mail);
+    if (body.settings.notifications.rules) _fillRules(body.settings.notifications.rules, body.state);
 }
 
 async function saveMail() {
@@ -158,6 +214,8 @@ function _when(iso) {
 
 function _what(e) {
     if (e.what === 'notifications.mail.test') return e.ok ? t('set.log.testOk') : t('set.log.testFail', { code: t('set.err.' + (e.code || 'protocol')) });
+    if (e.what === 'notifications.send') return e.ok ? t('set.log.sendOk', { n: e.n || 0 }) : t('set.log.sendFail', { code: t('set.err.' + (e.code || 'protocol')) });
+    if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
         for (const s of (e.secrets || [])) bits.push(t(s === 'password:removed' ? 'set.log.pwRemoved' : 'set.log.pwReplaced'));
@@ -225,8 +283,14 @@ registerClickActions({
     'settings-tab': (el) => settingsSwitchTab(el.dataset.tab),
     'settings-mail-save': () => { saveMail(); },
     'settings-mail-test': () => { testMail(); },
+    'settings-rules-save': () => { saveRules(); },
     'settings-pw-replace': () => { _pw = 'replace'; _renderPw(); const i = $('set-mail-password'); if (i) i.focus(); _markDirty(); },
     'settings-pw-clear': () => { _pw = 'clear'; _renderPw(); _markDirty(); },
 });
-registerInputActions({ 'settings-mail-dirty': () => _markDirty() });
-registerChangeActions({ 'settings-mail-dirty': () => _markDirty() });
+function _rulesMarkDirty() {
+    _rmsg('');
+    _rulesShape();
+}
+
+registerInputActions({ 'settings-mail-dirty': () => _markDirty(), 'settings-rules-dirty': () => _rulesMarkDirty() });
+registerChangeActions({ 'settings-mail-dirty': () => _markDirty(), 'settings-rules-dirty': () => _rulesMarkDirty() });

@@ -1,0 +1,24 @@
+'use strict';
+// ============================================================
+//  server/notify-scheduler.js — il metronomo delle notifiche: ogni minuto chiede alla coda se è ora di mandare (server/notify-queue.js).
+//  Parte con il server (server.js, a porta aperta) e non lo tiene vivo (`unref`). Un errore qui non ferma niente: finisce nella console,
+//  senza dati (il codice, mai un segreto). Un giro non riparte se il precedente non è finito.
+// ============================================================
+const queue = require('./notify-queue');
+
+const EVERY_MS = 60 * 1000;
+let _timer = null;
+
+async function _run() {
+  try { await queue.tick(); } catch (e) { console.warn('  [notifiche] giro non riuscito:', e && e.code ? e.code : 'errore'); }
+}
+
+function start(everyMs) {
+  if (_timer) return;
+  _timer = setInterval(_run, everyMs || EVERY_MS);
+  if (_timer.unref) _timer.unref();
+}
+
+function stop() { if (_timer) { clearInterval(_timer); _timer = null; } }
+
+module.exports = { start, stop, EVERY_MS };

@@ -22,6 +22,7 @@ import { neighborDriftInput } from './app-neighbors.js';   // vicini non piu' ri
 import { DOWN_STREAK_N, forgetPortMeasure, nextDownStreak, clearPortOverrides } from '../lib/port-state.js';   // lib pura importata ESM: soglia anti-flap + avanzamento e scadenza delle misure di porta
 import { TYPES, _frontPanelPortLabel } from './app-types.js';   // catalogo tipi: distingue gli elementi passivi dall'audit di presenza
 import { escapeHTML, normalizeMacAddress, postJsonWithDeadline } from './app-util.js';
+import { notifyVerifyDone } from './app-notify.js';   // «una Verifica è finita»: l'avviso per posta lo decide il server
 import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { nodeById, markDirty, getNodeByPortId, getNodeDisplayName, pushHistory, logAudit, _cableAutoLabel, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -243,6 +244,7 @@ function _driftPersistSnapshot(){
     // driftBannerKind è un bare-global (lib/drift-report.js via <script>), come già
     // usato in _renderDriftReport: nessuna nuova lettura dal ponte win.*.
     const kind = (typeof driftBannerKind === 'function') ? driftBannerKind(rep.counts, rep) : null;
+    const prevVerify = store.state.lastVerify || null;   // per l'avviso: «cosa è cambiato rispetto a prima»
     store.state.lastVerify = {
         at: Date.now(),
         counts: Object.assign({}, rep.counts),   // conteggi a chiavi note (dimensione fissa)
@@ -255,6 +257,7 @@ function _driftPersistSnapshot(){
     // creando un NUOVO oggetto SENZA questo flag → non si spaccia per Verifica (evita la
     // desync «mai eseguita» + differenze vive, e la contaminazione di lastVerify.counts).
     rep._fromVerify = true;
+    notifyVerifyDone(prevVerify, store.state.lastVerify);
 }
 
 // ── Proof-state persistente (spec Proof-State unificato §3.1, §6) ────

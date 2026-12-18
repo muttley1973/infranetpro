@@ -196,6 +196,7 @@ app.use(require('./server/routes/ai'));
 // ---- Impostazioni (server/routes/settings.js) --------------------------------
 // I parametri dell'installazione (oggi: la posta per le notifiche). Solo amministratore, segreti mai in risposta.
 app.use(require('./server/routes/settings'));
+app.use(require('./server/routes/notify'));   // gli eventi che arrivano dal browser (una Verifica finita)
 
 // Session-gated (dopo auth.register). Il token DCIM resta server-side; l'IMPORT
 // arriva in Fase B, l'EXPORT vive nel modulo a pagamento modules/dcim-export/.
@@ -287,6 +288,7 @@ if (require.main === module) {
     // HOST fuori dal loopback = il server e' raggiungibile dalla rete: lo si dice, una volta (server/bind-warning.js).
     const esposto = bindWarning(HOST, process.env);
     if (esposto) { console.warn(esposto); console.log(''); }
+    require('./server/notify-scheduler').start();   // la coda delle notifiche: ogni minuto vede se è ora di mandare
   });
 
   server.on('error', err => {

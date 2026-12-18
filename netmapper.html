@@ -836,6 +836,33 @@
       <!-- ===== Pane NOTIFICHE ===== -->
       <div class="um-pane active" id="set-pane-notif">
         <p class="set-intro" data-i18n="set.notifIntro">Le notifiche ti dicono quando un giro, una verifica o un salvataggio automatico non va. Ogni canale ha il suo stato e la sua prova. Oggi c'è la posta; Telegram e webhook arrivano dopo.</p>
+        <div class="set-card" id="set-rules">
+          <div class="set-card-head">
+            <span class="set-card-title"><i class="fas fa-list-check"></i> <span data-i18n="set.rulesTitle">Quando avvisare</span></span>
+            <span class="set-chip off" id="set-rules-state">—</span>
+          </div>
+          <label class="ai-cfg-check"><input type="checkbox" id="set-rule-verify" data-change="settings-rules-dirty"> <span data-i18n="set.ruleVerify">Verifica: quando compaiono nuove differenze fra il documento e la rete, e quando rientrano</span></label>
+          <div class="set-grid">
+            <label class="set-f"><span data-i18n="set.ruleMode">Frequenza</span>
+              <select id="set-rule-mode" class="ai-cfg-input" data-change="settings-rules-dirty">
+                <option value="immediate" data-i18n="set.modeImmediate">Subito</option>
+                <option value="hourly" data-i18n="set.modeHourly">Al più uno all'ora</option>
+                <option value="daily" data-i18n="set.modeDaily">Uno al giorno</option>
+              </select></label>
+            <label class="set-f" id="set-rule-daily-wrap"><span data-i18n="set.ruleDailyAt">Il messaggio del giorno, dopo le</span><input type="time" id="set-rule-dailyAt" class="ai-cfg-input" data-change="settings-rules-dirty"></label>
+            <label class="set-f"><span data-i18n="set.ruleMax">Massimo messaggi in 24 ore</span><input type="number" id="set-rule-max" class="ai-cfg-input" min="1" max="200" data-input="settings-rules-dirty"></label>
+          </div>
+          <label class="ai-cfg-check"><input type="checkbox" id="set-rule-quiet" data-change="settings-rules-dirty"> <span data-i18n="set.ruleQuiet">Orari silenziosi: gli avvisi aspettano</span></label>
+          <div class="set-grid" id="set-rule-quiet-wrap">
+            <label class="set-f"><span data-i18n="set.ruleQuietFrom">Dalle</span><input type="time" id="set-rule-qfrom" class="ai-cfg-input" data-change="settings-rules-dirty"></label>
+            <label class="set-f"><span data-i18n="set.ruleQuietTo">Alle</span><input type="time" id="set-rule-qto" class="ai-cfg-input" data-change="settings-rules-dirty"></label>
+          </div>
+          <div class="ai-cfg-hint"><i class="fas fa-circle-info"></i> <span data-i18n="set.rulesHint">Un avviso non si perde: fuori orario o oltre il massimo resta in attesa e parte appena si può. Se la posta non funziona, lo dice il registro («Prova e registro»).</span></div>
+          <div class="um-row" style="margin-top:10px">
+            <button class="um-btn primary" id="set-rules-save" data-act="settings-rules-save"><i class="fas fa-floppy-disk"></i> <span data-i18n="set.rulesSave">Salva le regole</span></button>
+          </div>
+          <div class="um-msg" id="set-rules-msg" role="status"></div>
+        </div>
         <div class="set-card" id="set-mail">
           <div class="set-card-head">
             <span class="set-card-title"><i class="fas fa-envelope"></i> <span data-i18n="set.mailTitle">Posta (SMTP)</span></span>

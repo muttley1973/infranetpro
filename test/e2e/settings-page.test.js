@@ -104,11 +104,32 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     await p.waitForSelector('#set-mail-msg.err');
     assert.match(await p.locator('#set-mail-msg').innerText(), /non risponde/);
 
+    // regole: quando avvisare
+    assert.equal(await p.locator('#set-rule-verify').isChecked(), true, 'di default la Verifica avvisa');
+    assert.equal(await p.locator('#set-rule-daily-wrap').isVisible(), false, 'l\'ora del messaggio del giorno si vede solo con «uno al giorno»');
+    await p.selectOption('#set-rule-mode', 'daily');
+    assert.equal(await p.locator('#set-rule-daily-wrap').isVisible(), true);
+    await p.fill('#set-rule-dailyAt', '07:30');
+    await p.fill('#set-rule-max', '3');
+    await p.check('#set-rule-quiet');
+    assert.equal(await p.locator('#set-rule-quiet-wrap').isVisible(), true);
+    await p.click('[data-act="settings-rules-save"]');
+    await p.waitForSelector('#set-rules-msg.ok');
+    assert.match(await p.locator('#set-rules-state').innerText(), /0 in attesa · ultimo messaggio: mai/);
+    // salvate davvero: riaprendo la finestra le regole sono quelle
+    await p.click('[data-act="settings-close"]');
+    await p.click('[data-act="user-menu-toggle"]'); await p.click('[data-act="settings-open"]'); await aperta().waitFor();
+    await p.waitForFunction(() => document.getElementById('set-rule-mode').value === 'daily');
+    assert.equal(await p.inputValue('#set-rule-dailyAt'), '07:30');
+    assert.equal(await p.inputValue('#set-rule-max'), '3');
+    assert.equal(await p.locator('#set-rule-quiet').isChecked(), true);
+
     // registro
     await p.click('[data-act="settings-tab"][data-tab="log"]');
     await p.waitForSelector('.set-log-row');
     const log = await p.locator('#set-log-list').innerText();
     assert.match(log, /Posta salvata/);
+    assert.match(log, /Regole salvate: frequenza/);
     assert.match(log, /Prova della posta riuscita/);
     assert.match(log, /Prova della posta fallita/);
     assert.ok(!log.includes(SEGRETO));

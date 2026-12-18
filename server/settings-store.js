@@ -16,6 +16,7 @@ const fs = require('fs');
 const path = require('path');
 const { atomicWriteFile, readJsonWithBak } = require('./projects-store');
 const { parseRecipients, isEmail } = require('./mailer');
+const { normalizeRules, isHHMM, isMaxPerDay, MODES } = require('../lib/notify-rules.js');
 
 const FILE = process.env.INFRANET_SETTINGS_FILE || path.join(__dirname, '..', 'data', 'settings.json');
 const LOG_FILE = process.env.INFRANET_SETTINGS_LOG_FILE || (process.env.INFRANET_SETTINGS_FILE
@@ -49,7 +50,7 @@ function _normalizeMail(raw) {
 
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
-  return { notifications: { mail: _normalizeMail(raw.notifications && raw.notifications.mail) } };
+  return { notifications: { mail: _normalizeMail(raw.notifications && raw.notifications.mail), rules: normalizeRules(raw.notifications && raw.notifications.rules) } };
 }
 
 function _write(state) {
@@ -69,8 +70,11 @@ function _maskMail(m) {
 
 function getSettings() {
   const s = _read();
-  return { notifications: { mail: _maskMail(s.notifications.mail) } };
+  return { notifications: { mail: _maskMail(s.notifications.mail), rules: s.notifications.rules } };
 }
+
+/** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
+function getRules() { return _read().notifications.rules; }
 
 /** La posta COMPLETA (con la password), per chi la usa lato server. Mai nelle risposte. `override` = campi del form non ancora salvati. */
 function getMailForSend(override) {
@@ -91,7 +95,7 @@ function _log() {
   return Array.isArray(v) ? v : [];
 }
 
-/** Aggiunge una riga al registro. `entry` = { by, what, fields?, secrets?, ok?, code? } — mai valori. */
+/** Aggiunge una riga al registro. `entry` = { by, what, fields?, secrets?, ok?, code?, n? } — mai valori. */
 function logEvent(entry) {
   const e = entry || {};
   const rec = {
@@ -103,6 +107,7 @@ function logEvent(entry) {
   if (Array.isArray(e.secrets)) rec.secrets = e.secrets.filter((f) => typeof f === 'string').slice(0, 10);
   if (typeof e.ok === 'boolean') rec.ok = e.ok;
   if (e.code) rec.code = _str(e.code, 40);
+  if (Number.isInteger(e.n) && e.n >= 0) rec.n = e.n;
   const list = _log();
   list.push(rec);
   const dir = path.dirname(LOG_FILE);
@@ -142,7 +147,34 @@ function setMail(patch, actor) {
   state.notifications.mail = norm;
   _write(state);
   if (fields.length || secrets.length) logEvent({ by: actor, what: 'notifications.mail.save', fields, secrets });
-  return { settings: { notifications: { mail: _maskMail(norm) } }, changed: { fields, secrets } };
+  return { settings: { notifications: { mail: _maskMail(norm), rules: state.notifications.rules } }, changed: { fields, secrets } };
 }
 
-module.exports = { getSettings, getMailForSend, setMail, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+/** Aggiorna le regole con i campi forniti (il resto resta com'è). Ritorna { rules, changed }. */
+function setRules(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  const state = _read();
+  const cur = state.notifications.rules;
+  const next = normalizeRules({
+    events: Object.assign({}, cur.events, p.events && typeof p.events === 'object' ? p.events : {}),
+    // un valore non valido non cambia quello di prima (non torna al predefinito)
+    mode: MODES.includes(p.mode) ? p.mode : cur.mode,
+    dailyAt: isHHMM(p.dailyAt) ? p.dailyAt : cur.dailyAt,
+    maxPerDay: isMaxPerDay(p.maxPerDay) ? p.maxPerDay : cur.maxPerDay,
+    quiet: {
+      enabled: p.quiet && typeof p.quiet.enabled === 'boolean' ? p.quiet.enabled : cur.quiet.enabled,
+      from: p.quiet && isHHMM(p.quiet.from) ? p.quiet.from : cur.quiet.from,
+      to: p.quiet && isHHMM(p.quiet.to) ? p.quiet.to : cur.quiet.to,
+    },
+  });
+  const fields = [];
+  for (const k of ['mode', 'dailyAt', 'maxPerDay']) if (next[k] !== cur[k]) fields.push('rules.' + k);
+  for (const k of Object.keys(next.events)) if (next.events[k] !== cur.events[k]) fields.push('rules.event:' + k);
+  for (const k of ['enabled', 'from', 'to']) if (next.quiet[k] !== cur.quiet[k]) fields.push('rules.quiet.' + k);
+  state.notifications.rules = next;
+  _write(state);
+  if (fields.length) logEvent({ by: actor, what: 'notifications.rules.save', fields });
+  return { rules: next, changed: fields };
+}
+
+module.exports = { getSettings, getRules, setRules, getMailForSend, setMail, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

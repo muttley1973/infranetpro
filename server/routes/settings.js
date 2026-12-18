@@ -4,6 +4,7 @@
 //
 //    • GET  /api/settings                          → i parametri, MASCHERATI (mai un segreto: solo `passwordSet`)
 //    • PUT  /api/settings/notifications/mail       → salva la posta (un campo non mandato non cambia; la password solo se mandata)
+//    • PUT  /api/settings/notifications/rules      → le regole: quali avvisi, ogni quanto, quanti al giorno, orari silenziosi
 //    • POST /api/settings/notifications/mail/test  → «Prova»: manda UN messaggio di prova con i campi del modulo, SENZA salvare
 //    • GET  /api/settings/log                      → il registro: chi ha cambiato cosa e quando (mai i valori dei segreti)
 //
@@ -14,6 +15,7 @@ const express = require('express');
 const auth = require('../../auth');
 const store = require('../settings-store');
 const mailer = require('../mailer');
+const queue = require('../notify-queue');
 
 const router = express.Router();
 router.use('/api/settings', auth.requireAdmin);
@@ -21,7 +23,7 @@ router.use('/api/settings', auth.requireAdmin);
 const _who = (req) => (req.session && req.session.user && (req.session.user.username || req.session.user.id)) || '?';
 
 router.get('/api/settings', (req, res) => {
-  res.json({ ok: true, settings: store.getSettings() });
+  res.json({ ok: true, settings: store.getSettings(), state: queue.getState() });
 });
 
 router.get('/api/settings/log', (req, res) => {
@@ -32,6 +34,11 @@ router.put('/api/settings/notifications/mail', express.json({ limit: '20kb' }), 
   const out = store.setMail(req.body, _who(req));
   if (out.error) return res.status(400).json({ ok: false, error: out.error, bad: out.bad });
   res.json({ ok: true, settings: out.settings });
+});
+
+router.put('/api/settings/notifications/rules', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setRules(req.body, _who(req));
+  res.json({ ok: true, rules: out.rules, state: queue.getState() });
 });
 
 // «Prova» in corso: uno alla volta (un amministratore che preme dieci volte non fa partire dieci connessioni).
