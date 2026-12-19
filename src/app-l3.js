@@ -10,6 +10,7 @@
 // e _parseCidrInfo/_ipInCidr (cidr.js <script>) via win.; globali legacy app.js
 // via win. (state, getNodeDisplayName, escapeHTML, updateVlanIpam,
 // _ipamUsageForVlan, _propsSectionIsOpen, setPropsSectionState, closeReportMenu).
+import { csvSafe } from '../lib/csv-safe.js';   // una cella che il foglio di calcolo non esegue
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
@@ -455,7 +456,7 @@ function l3ExportCsv(){
     rep.rows.forEach(r => rows.push([
         r.cidr, r.vid == null ? '' : r.vid, r.name, r.gateway, r.nodeName || '', r.status, r.usedCount, r.dns, noteOf(r),
     ]));
-    const esc = v => { const s = String(v == null ? '' : v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const esc = v => { const s = csvSafe(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');

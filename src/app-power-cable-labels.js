@@ -9,6 +9,7 @@
 // scheda del cavo («Stampa etichetta», quel cavo) o dalla scheda stessa (tutti i cavi); il «registro completo dei cavi» (la vecchia voce
 // «Cavi di alimentazione (CSV)» del menu) è un formato in più, solo qui. Esportare non scrive nel progetto.
 // ============================================================
+import { csvSafe } from '../lib/csv-safe.js';   // una cella che il foglio di calcolo non esegue
 import { t } from './_bridge.js';
 import { store } from './store.js';
 import { _showToast } from './app.js';
@@ -180,7 +181,7 @@ function _download(blob, name){
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-const _cell = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+const _cell = (v) => '"' + csvSafe(v).replace(/"/g, '""') + '"';
 
 function _close(){ if(typeof window.closeLabelExportOptions === 'function') window.closeLabelExportOptions(); }
 

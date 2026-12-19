@@ -140,7 +140,8 @@ export function rearPointerDown(e){
     if(e.button === 0 && onAway){
         e.preventDefault(); e.stopPropagation();
         const target = nodeById(onAway.dataset.xlNode);
-        if(target) selectAndFocusNode(target);
+        if(target) selectAndFocusNode(target);   // si va sull'altro strato…
+        openPowerCableAt(onAway.dataset.pdu, Number.parseInt(onAway.dataset.outlet, 10));   // …e si apre la scheda del cavo (prima non c'era modo)
         return true;
     }
     if(e.button === 0) clearRearCable();

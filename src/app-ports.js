@@ -18,8 +18,8 @@
 import { win, expose, t } from './_bridge.js';
 import { normalizeTransceiver } from '../lib/port-transceiver.js';   // il modulo dichiarato in un alloggiamento: un vocabolario chiuso
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
-import { escapeHTML, uid, normalizePortStatus, hasPortStatus, hasPortVlan, portAnchorEl } from './app-util.js';   // portAnchorEl: il LED della porta, non il primo controllo del pannello con lo stesso data-pid
-import { nodeById, markDirty, getNodeByPortId, getPortNodeId, pushHistory, renderCables, _patchPanelOffset } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { escapeHTML, uid, normalizePortStatus, hasPortStatus, hasPortVlan, portAnchorEl, isValidVlanId } from './app-util.js';   // portAnchorEl: il LED della porta, non il primo controllo del pannello con lo stesso data-pid
+import { nodeById, markDirty, getNodeByPortId, getPortNodeId, pushHistory, renderCables, _patchPanelOffset, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { isPatchLike } from './app-types.js';   // la famiglia dei pannelli passivi: numerazione in serie
 import { radioLabelForPid } from '../lib/radio.js';   // il nome di una radio sta sul modello, non nel pid
 import { forgetFromRead } from '../lib/field-provenance.js';   // la regola: scrivere/ripristinare a mano toglie la provenienza «copiato dalla lettura»
@@ -548,6 +548,13 @@ function setPortField(pid, field, val){
     // che non torna ci pensa l'avviso nel pannello (e domani l'audit IPAM), non
     // un campo che si rifiuta di ricordare quello che gli hai scritto.
     if(field === 'ip') val = String(val == null ? '' : val).trim();
+    // Una VLAN va da 1 a 4094: «4095», «-3», «0» entravano nella barra filtro e nell'elenco VLAN del progetto e ci restavano.
+    if(field === 'vlanOvr' && !(val === null || val === undefined || val === '') && !isValidVlanId(val)){
+        _showToast(t('msg.ui.vlanRange'), 'warn');
+        _refreshPortRow(pid);
+        renderProps();
+        return;
+    }
     // L'MTU è un intero positivo o niente (campo svuotato o valore che non è un MTU).
     if(field === 'mtu'){ const n = Number(val); val = (Number.isInteger(n) && n > 0 && n <= 65536) ? n : ''; }
     // Il modulo dichiarato e' uno dei quattro del vocabolario chiuso (lib/port-transceiver.js) o niente: mai un valore inventato.
@@ -561,8 +568,6 @@ function setPortField(pid, field, val){
         propagateVlans();
         store.highPath.clear();
         trace(pid);
-        store.selType = null;
-        store.selId = null;
         requestAnimationFrame(function(){
             renderCables();
             if(store._lastPopPid===pid && document.getElementById('popup').style.display!=='none'){
@@ -593,8 +598,6 @@ function clearPortField(pid, field){
         propagateVlans();
         store.highPath.clear();
         trace(pid);
-        store.selType = null;
-        store.selId = null;
         renderCables();
         _refreshPortRow(pid);
         if(store._lastPopPid===pid && document.getElementById('popup').style.display!=='none'){
@@ -622,6 +625,13 @@ function setPortSpeed(pid, valStr){
     const s = valStr.trim().toUpperCase();
     if(!s){
         clearPortField(pid, 'speedOvr');
+        return;
+    }
+    // «pippo» o «-5G» non cancellano la velocita' di prima: si dice e il campo torna com'era
+    if(!/^\d+([.,]\d+)?\s*[GM]?B?(PS|\/S)?$/.test(s) || !(parseFloat(s) > 0)){
+        _showToast(t('msg.ui.speedFormat'), 'warn');
+        _refreshPortRow(pid);
+        renderProps();
         return;
     }
     let mbps;

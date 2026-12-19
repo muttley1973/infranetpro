@@ -60,7 +60,7 @@ function _mgmtBuildUrl(protoId, ip){
 }
 // Schemi che «Apri» accetta: quelli della lista protocolli più http/https.
 // Tutto il resto (javascript:, data:, …) non è un management URL: è codice.
-function _mgmtSchemes(){
+export function _mgmtSchemes(){
     return ['http', 'https'].concat(MGMT_PROTOCOLS.map(p => p.scheme));
 }
 

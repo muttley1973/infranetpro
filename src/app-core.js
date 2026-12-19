@@ -94,6 +94,18 @@ function _serverSu() {
     _avvisoServer = null;
 }
 
+// La sessione scaduta (8 ore, o server riavviato) si dice negli Avvisi, con cosa fare: la pagina NON va al login da sola, perche' si
+// perderebbero le modifiche. Si toglie quando una richiesta torna a riuscire.
+let _avvisoSessione = null;
+function _sessioneScaduta() {
+    if (!_avvisoSessione) _avvisoSessione = _showToast(t('msg.ui.sessionExpired'), 'err');
+}
+function _sessioneTornata() {
+    const x = _avvisoSessione && _avvisoSessione.querySelector && _avvisoSessione.querySelector('.toast-x');
+    if (x) x.click();
+    _avvisoSessione = null;
+}
+
 async function apiFetch(path, opts={}) {
     // `onResponse` non è un'opzione di fetch: si sfila prima, o finirebbe
     // nell'init della richiesta. Serve a leggere le INTESTAZIONI (l'ETag del
@@ -113,6 +125,8 @@ async function apiFetch(path, opts={}) {
         // scritto per ultimo, ed è l'informazione che serve a decidere.
         if (typeof onResponse === 'function') onResponse(res);
         if (_ritorno) _serverSu();
+        if (res.status === 401 && !String(path).includes('/api/auth/')) _sessioneScaduta();
+        else if (res.ok && _avvisoSessione) _sessioneTornata();
         if (!res.ok) {
             const err = await res.json().catch(()=>({error:'Server error'}));
             const e = new Error(err.error || `HTTP ${res.status}`);
@@ -374,7 +388,7 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
         // Autosave silenzioso: non rubare lo schermo con un alert; _isDirty resta
         // true (non abbiamo raggiunto _clearDirty) → il prossimo edit riprova.
         if (opts.quiet) { console.warn('[autosave] salvataggio fallito:', e && e.message); return; }
-        showOutcome(t('msg.ui.saveFailed',{message: e instanceof TypeError ? t('msg.net.serverDown') : e.message}), 'err');   // server giu': in parole, non «Failed to fetch»
+        showOutcome(t('msg.ui.saveFailed',{message: e instanceof TypeError ? t('msg.net.serverDown') : (e.status === 401 ? t('msg.net.sessionDown') : e.message)}), 'err');   // server giu': in parole, non «Failed to fetch»
     }
 }
 

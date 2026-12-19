@@ -236,12 +236,12 @@ function _drawAway(rov, vp, allRows){
         if(r.sameRack || r.inletIndex < 0 || !r.holderRack) continue;
         const el = inletEl(r.nodeId, r.inletIndex);
         const holder = _nodeById(r.pduId);
-        if(el && holder) items.push({ el, dir: 'out', goto: String(r.pduId), name: String(holder.name || holder.id) + ' · ' + _outletLabel(holder, r.outlet), rack: _rackName(r.holderRack) });
+        if(el && holder) items.push({ el, dir: 'out', goto: String(r.pduId), pdu: String(r.pduId), outlet: r.outlet, name: String(holder.name || holder.id) + ' · ' + _outletLabel(holder, r.outlet), rack: _rackName(r.holderRack) });
     }
     for(const r of outletsAway(store.state, store.state.currentRack)){
         const pduEl = rackDeviceEl(r.pduId);
         const cell = pduEl ? pduEl.querySelectorAll('.pdu-power-outlet')[r.outlet] : null;
-        if(cell) items.push({ el: cell, dir: 'in', goto: String(r.nodeId), name: r.nodeName + (r.portName ? ' · ' + r.portName : ''), rack: _rackName(r.nodeRack) });
+        if(cell) items.push({ el: cell, dir: 'in', goto: String(r.nodeId), pdu: String(r.pduId), outlet: r.outlet, name: r.nodeName + (r.portName ? ' · ' + r.portName : ''), rack: _rackName(r.nodeRack) });
     }
     const chassis = document.getElementById('rack-chassis');
     const edge = chassis ? chassis.getBoundingClientRect().right - vp.left + 12 : null;
@@ -262,6 +262,7 @@ function _drawAway(rov, vp, allRows){
         g.setAttribute('class', 'power-xl');
         g.setAttribute('transform', 'translate(' + edge + ' ' + yEnd + ')');
         g.dataset.xlNode = it.goto;
+        g.dataset.pdu = it.pdu; g.dataset.outlet = String(it.outlet);   // quale cavo e': il clic ne apre anche la scheda
         g.innerHTML = '<circle r="8"/><path d="' + (it.dir === 'out' ? 'M-3 0H3M0 -3L3 0L0 3' : 'M3 0H-3M0 -3L-3 0L0 3') + '"/>';
         const gt = document.createElementNS(SVG_NS, 'title');
         gt.textContent = tip;

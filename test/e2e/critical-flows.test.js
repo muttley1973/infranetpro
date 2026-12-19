@@ -6133,11 +6133,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal(await p.locator('.power-xl').count(), 1, 'con una freccia sul bordo');
         assert.match(await p.locator('.power-xl title').textContent(), /SRV-01.*PSU 1/s, 'e il suggerimento dice a chi va');
         assert.equal(await p.locator('.power-cable:not(.xlayer)').count(), 0, 'nessun cavo intero: l\'altro capo non e\' su questo foglio');
-        // un clic sulla freccia porta di la': sullo strato dell'apparato, selezionato
+        // un clic sulla freccia porta di la', sullo strato dell'apparato, e apre la scheda del cavo (prima la scheda non si poteva aprire)
         await p.click('.power-xl'); await p.waitForTimeout(400);
         s = await stato();
         assert.equal(s.corrente, 'r1', 'il clic porta allo strato davanti');
-        assert.equal(await p.evaluate(() => selId), 'srv1', 'e seleziona l\'apparato');
+        assert.equal(await p.evaluate(() => selType), 'power-cable', 'si apre la scheda del cavo');
+        assert.match(await p.locator('#props-panel').textContent(), /SRV-01[\s\S]*PDU-A|PDU-A[\s\S]*SRV-01/, 'con i due capi');
         // dall'altro lato lo stesso cavo: l'ingresso del server e' segnato e rimanda al PDU
         await p.evaluate(() => switchRightTab('rack')); await p.waitForTimeout(300);
         assert.equal(await p.locator('.rear-inlet.xlayer').count(), 1, 'l\'ingresso collegato all\'altro strato e\' segnato');

@@ -134,6 +134,7 @@ export function setCableLabel(id, val){
 export function setLinkProp(id, key, val){
     const l=state.links.find(x=>x.id===id); if(!l) return;
     let v=typeof val==='string'?val.trim():val;
+    if(key==='length' && v!=='' && v!=null && !(Number(v) >= 0)){ _showToast(t('msg.ui.negative'), 'warn'); renderProps(); return; }   // un cavo non e' lungo -3 m
     if(key==='isPermanent') v = (v==='permanent') ? true : (v==='patch') ? false : null;
     if(key==='installedAt' || key==='installedBy') v = typeof v==='string' ? v.trim() : v;
     const same = (v===''||v===null||v===undefined)

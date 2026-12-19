@@ -195,7 +195,7 @@ function exportLabelsCSV(fields){
     if(!cols.length) cols.push({h:'etichetta',v:r=>(r.label||'').replace(/→/g,'->')});
     const rows=[cols.map(c=>c.h)];
     _cableLabelRows().forEach(r=>rows.push(cols.map(c=>c.v(r))));
-    const csv='﻿'+rows.map(r=>r.map(c=>`"${String(c==null?'':c).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const csv='﻿'+rows.map(r=>r.map(c=>`"${String(csvSafe(c)).replace(/"/g,'""')}"`).join(',')).join('\r\n');   // csvSafe: lib/csv-safe.js, niente formule nel foglio
     const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob);

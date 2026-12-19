@@ -15,6 +15,7 @@
 //   • dal ponte:      buildSpareReport (spare-ports) · t (i18n)
 //   • legacy (win.*): state, TYPES, _isLeafEndpoint, _frontPanelSfpGroups,
 //                     _linksForPort, getNodeDisplayName, escapeHTML
+import { csvSafe } from '../lib/csv-safe.js';   // una cella che il foglio di calcolo non esegue
 import { expose, t, buildSpareReport } from './_bridge.js';
 import { portActiveFromRead } from '../lib/spare-ports.js';   // «l'SNMP la vede attiva»: una definizione sola, condivisa con la Dashboard
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
@@ -165,7 +166,7 @@ function spareExportCsv(){
     ]));
     rep.racks.forEach(r => r.devices.forEach(d => push(r.name, d)));
     rep.unracked.forEach(d => push('(fuori rack)', d));
-    const esc = v => { const s = String(v == null ? '' : v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const esc = v => { const s = csvSafe(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const csv = '﻿' + rows.map(r => r.map(esc).join(';')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');

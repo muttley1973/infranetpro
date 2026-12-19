@@ -1654,7 +1654,7 @@ export function _nodeDeviceChainHtml(n, d){
                         <option value="tor"          ${selected(n.swRole,'tor')}>Top-of-Rack (ToR)</option>
                     </select></div>
                     <div class="prop-group"><label>${t('f.poeBudget')}</label>
-                        <input type="number" min="0" max="10000" value="${n.swPoeBudgetW||0}" data-change="update-n" data-nfield="swPoeBudgetW" data-ncoerce="intdef" data-ndef="0"></div>
+                        <input type="number" min="0" max="10000" value="${n.swPoeBudgetW||0}" data-change="update-n" data-nfield="swPoeBudgetW" data-ncoerce="int" data-ndef="0" data-nmin="0" data-nmax="10000"></div>
                 </div></details>`;
             }
             if(n.type==='router'){

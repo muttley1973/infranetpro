@@ -96,6 +96,10 @@ A server that checks by itself, sign-in your way, a technician you can trust, an
 
 ### Fixed
 
+- **An expired session says what to do.** «Sign in again in another tab, then press Save» appears in the notices; the page does not go to the login by itself, so your changes stay.
+- **The power cable card opens from the other rack layer too.** With the PDU on the rear layer and the devices in front, clicking the arrow goes there and now opens the cable card.
+- **Smaller security fixes.** Readable CSV exports no longer let a name that starts with `=` run as a formula in a spreadsheet; the «Open» link of a VM refuses a `javascript:` address like the device's does; the NetBox address is sent to administrators only; a project a technician imports from NetBox is assigned to them.
+- **Values out of range are refused.** A port or SSID VLAN outside 1–4094, a port speed that is not one, an IPv6 address that is not one, a negative cable length or PoE budget, an SNMP port or timeout out of range; and changing a port's VLAN no longer drops the selection.
 - **An L3 switch is recognised as the gateway of its networks.** SVI addresses were read and thrown away at every Verify, and «who routes this network» did not look at the addresses Discover had saved: on a switch with four SVIs, three networks came out without a device. Verify and Sync now keep every address of a device, and the gateway is resolved from them when only one device has it.
 - **«The server is not answering» is in the notices under the header**, like every other message, instead of a banner at the bottom: it goes away by itself when the server answers again (no reload, which would lose unsaved changes), and it is translated.
 - **CSV import reads `rackU` and `sizeU`.** The header was lower-cased and both columns were ignored; an occupied position is not overlapped, and a number out of range (ports -5 or 100000) keeps the row out and says which.

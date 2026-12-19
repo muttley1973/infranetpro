@@ -690,8 +690,10 @@ export function bindEventsOnce() {
             const raw = (el.value || '').trim();
             if (!raw) { updateN('ip6', ''); updateN('ip6Manual', false); return; }
             const canon = canonicalizeIpv6(raw);
-            if (canon) el.value = canon;
-            updateN('ip6', canon || raw);
+            // come l'IPv4: un indirizzo che non lo e' si rifiuta subito (prima restava a video e il server lo svuotava al salvataggio)
+            if (!canon) { showAlert(t('net.ipNotAddress')); const n = nodeById(selId); el.value = (n && n.ip6) || ''; renderAll(); return; }
+            el.value = canon;
+            updateN('ip6', canon);
             updateN('ip6Manual', true);   // editato a mano → bloccato (come ipManual)
         },
     });

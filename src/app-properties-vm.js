@@ -32,6 +32,8 @@
 // Il riassunto riflette i soli valori DICHIARATI della sezione, e se non c'e' niente dice
 // «vuoto» in grigio corsivo: mai un valore inventato.
 // ============================================================
+import { isSafeMgmtUrl } from '../lib/mgmt-url.js';
+import { _mgmtSchemes } from './app-management.js';
 import { t } from './_bridge.js';
 import { V3_AUTH, V3_PRIV, V3_LEVELS, V3_DEFAULTS } from '../lib/snmp-v3.js';   // le scelte SNMPv3 sono quelle del driver: un elenco solo
 import { store } from './store.js';
@@ -129,11 +131,13 @@ function _mgmtRowVm(vm, ref){
     const autoUrl = _mgmtBuildUrl(proto, vmIp);
     const primary = String(vm.mgmtUrl || '').trim() || autoUrl;
     const def     = _mgmtProtoDef(proto);
-    const off     = primary ? '' : 'opacity:.35;pointer-events:none';
+    // lo stesso vaglio del pannello dell'apparato: un «javascript:» non finisce nell'href
+    const safe    = !!primary && isSafeMgmtUrl(primary, _mgmtSchemes());
+    const off     = safe ? '' : 'opacity:.35;pointer-events:none';
     return `<div class="prop-group mgmt-block">
       <label style="display:flex;align-items:center;justify-content:space-between">
         <span>Management</span>
-        <a href="${_esc(primary)}" ${ref} data-act="vm-mgmt-open" class="mgmt-open-btn" style="${off}"
+        <a href="${safe ? _esc(primary) : '#'}" ${ref} data-act="vm-mgmt-open" class="mgmt-open-btn" style="${off}"
            data-tip="${_esc(t('pnl.misc.openOn', { label: def.label, ip: vmIp || '?' }))}">
           <i class="fas fa-external-link-alt" style="font-size:var(--fs-2xs);margin-right:3px"></i>${_esc(t('pnl.misc.open', { label: def.label }))}
         </a>

@@ -15,7 +15,7 @@
 
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
-import { escapeHTML } from './app-util.js';
+import { escapeHTML, isValidVlanId } from './app-util.js';
 import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { nodeById, markDirty, getNodeByPortId, getPortNodeId, getNodeDisplayName, pushHistory, _showToast, _invalidateIdx, _linksForPort, _nodeRadios, _isRadioPid, setNodeRadioCount } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*) + (ASSE B coda) numero radio
 import { registerClickActions, registerChangeActions } from './app-delegation.js';   // ASSE B: voce menu Report + (coda) pannello wireless via event delegation
@@ -105,6 +105,7 @@ function _bssOf(nodeId, radioIdx, bssId){
 function updateBssCfg(nodeId, radioIdx, bssId, field, value){
     const bss = _bssOf(nodeId, radioIdx, bssId); if(!bss) return;
     const v = String(value == null ? '' : value).trim();
+    if(field === 'vlan' && v && !isValidVlanId(v)){ _showToast(t('msg.ui.vlanRange'), 'warn'); renderProps(); return; }   // 5000, -7: fuori da 1–4094
     if(v) bss[field] = (field === 'vlan') ? (parseInt(v, 10) || '') : v;
     else delete bss[field];
     if(field === 'vlan'){

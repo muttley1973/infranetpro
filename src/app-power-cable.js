@@ -7,6 +7,7 @@
 //   · il collegamento «vivo» sta SULLA PRESA (`connectionOvr`) e la scheda lo legge da lì: non c'è una seconda copia;
 //   · i dati del cavo sono scritti dalla persona in `state.powerCables`, e il record nasce solo alla prima scrittura;
 //   · «Ripristina» rimette SULLA PRESA la coppia registrata, e non tocca altro.
+import { csvSafe } from '../lib/csv-safe.js';   // una cella che il foglio di calcolo non esegue
 import { t } from './_bridge.js';
 import { store } from './store.js';
 import { nodeById, markDirty, getNodeDisplayName, _showToast } from './app.js';
@@ -156,7 +157,7 @@ function _words(){
 }
 
 // Una cella del CSV: sempre fra virgolette, le virgolette raddoppiate (come l'export etichette).
-function _csvCell(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+function _csvCell(v){ return '"' + csvSafe(v).replace(/"/g, '""') + '"'; }
 
 /** Il CSV dei cavi di alimentazione: una riga per cavo, la stessa che vede il PDF (lib/power-cable-report.js). */
 export function powerCablesCsv(state){

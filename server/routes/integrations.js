@@ -455,8 +455,11 @@ function _proposedName(nb) {
   return 'Importazione DCIM';
 }
 
-router.get('/api/integrations/dcim/config', (_req, res) => {
-  res.json(dcimConfig.getConfig());
+router.get('/api/integrations/dcim/config', (req, res) => {
+  const cfg = dcimConfig.getConfig();
+  // l'indirizzo dell'istanza e' una notizia sulla rete interna: come per l'assistente AI, lo vede solo l'amministratore
+  if (req.session?.user?.role !== 'admin') cfg.url = '';
+  res.json(cfg);
 });
 
 router.put('/api/integrations/dcim/config', auth.requireAdmin, (req, res) => {
@@ -751,6 +754,7 @@ router.post('/api/integrations/dcim/import', auth.requireCap('network.netbox'), 
     const nuovo = nextId();
     await saveProject(nuovo, name, state, now, now);
     const u = req.session && req.session.user;
+    auth.assignProject(u, nuovo);   // il tecnico che importa deve poter salvare il progetto che ha creato
     _snapshotImport(nuovo, (u && (u.username || u.name)) || 'sistema', now);
     return nuovo;
   });
