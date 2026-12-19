@@ -134,7 +134,7 @@
     },
     "snmp": {
       "num": 10,
-      "stamp": "b5ee2c1c57",
+      "stamp": "d4884f08e9",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -260,15 +260,15 @@
     },
     "export": {
       "num": 19,
-      "stamp": "819ca8495b",
+      "stamp": "4fd4deb576",
       "it": {
         "title": "Export, etichette e Dossier",
-        "desc": "Far uscire la documentazione dall'app: planimetria SVG, etichette per i cavi, dossier di consegna.",
+        "desc": "Far uscire la documentazione dall'app: la planimetria vettoriale nel dossier, etichette per i cavi, dossier di consegna.",
         "page": 78
       },
       "en": {
         "title": "Export, labels and Dossier",
-        "desc": "Getting documentation out of the app: SVG floor plan, cable labels, handover dossier.",
+        "desc": "Getting documentation out of the app: the vector floor plan inside the dossier, cable labels, handover dossier.",
         "page": 79
       }
     },
