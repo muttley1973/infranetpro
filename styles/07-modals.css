@@ -708,7 +708,11 @@
            pastiglia piu' stretta («VLAN 1») sposta a destra l'inizio della sua —
            misurato dal vivo, 1359/1361/1368 px su tre righe vicine. Fissa, le
            pastiglie partono tutte dalla stessa verticale. 92px = «VLAN 4094». */
-        .net-plan { margin-top:10px; --net-roles:0px; --net-cols: minmax(0,1fr) calc(92px + var(--net-roles)) 54px 62px; --net-gap:10px; }
+        .net-plan { margin-top:10px; --net-roles:0px; --net-cols: minmax(0,1fr) calc(92px + var(--net-roles)) 54px 62px; --net-gap:10px; container-type:inline-size; }
+        /* Sotto i 460px di ELENCO (non di finestra: conta la larghezza del pannello) cade la barra, per TUTTE le righe insieme, e l'indirizzo tiene lo
+           spazio: un /25 o un IPv4 con due icone dei tipi non si tronca prima che la barra se ne sia andata. Le variabili si riscrivono sulle righe
+           (.net-pline): un contenitore non puo' stilare se' stesso. */
+        @container (max-width: 460px) { .net-pline { --net-cols: minmax(0,1fr) calc(92px + var(--net-roles)) 0 80px; --net-gap:8px; } .net-prow-bar { border:0; background:none; } }
         /* Anche il gap e' una variabile: nel ramo stretto va stretto insieme alle
            colonne, e scriverlo su .net-plan non arriverebbe qui (la griglia e' la
            riga, non il contenitore). */
