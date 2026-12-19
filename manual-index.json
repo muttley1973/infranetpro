@@ -8,7 +8,7 @@
   "chapters": {
     "installazione": {
       "num": 1,
-      "stamp": "eea5be9c9d",
+      "stamp": "83d191bc51",
       "it": {
         "title": "Requisiti e installazione",
         "desc": "Cosa serve per far girare InfraNet Pro e come metterlo in funzione in pochi minuti.",
@@ -106,7 +106,7 @@
     },
     "vlan": {
       "num": 8,
-      "stamp": "6736869933",
+      "stamp": "f53d8fadac",
       "it": {
         "title": "Reti, VLAN e colori",
         "desc": "Ogni VLAN un colore: i cavi si tingono da soli e la rete si legge a vista.",

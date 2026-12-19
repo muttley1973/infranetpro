@@ -367,6 +367,8 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 - **Plain `docker run`** — `docker build -t infranetpro .`, then run with `--network host --cap-add NET_RAW -e SESSION_SECRET=… -v infranet_data:/data`.
 - The container runs as the non-root `node` user, and every secret lives on the volume, never in an image layer.
 - **Vendor lists and hardware models updated from the app** (Settings › Catalogues) are written to `/data/catalogs`, on the volume, so they survive a new container; the copies inside the image are the fallback and are never modified.
+- **Upgrading:** `git pull`, then `docker compose up -d --build`; the volume is kept. Back it up first (see [Backup and upgrade](#backup-and-upgrade)). **If your container was created before 2.20.0, copy the organization out before you upgrade** — it used to live inside the container, not on the volume: `docker cp infranetpro:/app/data/organization.json .`, then, after the upgrade, `docker cp organization.json infranetpro:/data/organization.json`.
+- **Time zone:** the container runs in UTC unless you set `TZ` (for example `TZ=Europe/Rome`); quiet hours and the time of the automatic round follow it.
 
 | Volume path | Holds |
 |---|---|
@@ -376,8 +378,33 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 | `/data/api-tokens.json` | REST API tokens (SHA-256 hashes) |
 | `/data/ai-config.json` | AI assistant configuration, including the BYO key |
 | `/data/dcim-config.json` | DCIM/IPAM instance and token |
-| `/data/settings.json` | notification channels (mail password, Telegram token, webhook address) and rules; next to it the settings log and the notice queue |
+| `/data/settings.json` | notification channels (mail password, Telegram token, webhook address) and rules |
+| `/data/settings-log.json`, `/data/settings-notify.json`, `/data/settings-deadlines.json` | the settings log, the queue of notices waiting to go out, the expiry dates |
+| `/data/organization.json` | the organization: sites, WAN lines, inter-site links and the company logo |
+| `/data/catalogs` | vendor lists and hardware models updated from the app |
 | `/data/.session-secret` | session signing secret, when `SESSION_SECRET` is not supplied |
+
+---
+
+## Backup and upgrade
+
+Everything InfraNet Pro keeps is plain files. Copy them **while the server is stopped** (or at least not saving), and keep the copy somewhere safe: it holds credentials.
+
+| Native install (next to `server.js`) | Docker (on the volume) |
+|---|---|
+| `projects/` (projects, images, history) | `/data/projects` |
+| `skins/` | `/data/skins` |
+| `users.json`, `api-tokens.json`, `.session-secret` | `/data/users.json`, `/data/api-tokens.json`, `/data/.session-secret` |
+| `data/organization.json` (sites, WAN lines, links, logo) | `/data/organization.json` |
+| `data/settings.json`, `data/settings-log.json`, `data/notify-state.json`, `data/deadlines.json` | `/data/settings.json`, `settings-log.json`, `settings-notify.json`, `settings-deadlines.json` |
+| `data/ai-config.json`, `data/dcim-config.json` | `/data/ai-config.json`, `/data/dcim-config.json` |
+| `data/catalogs/` (lists updated from the app) | `/data/catalogs` |
+
+The names `notify-state.json` and `deadlines.json` become `settings-notify.json` and `settings-deadlines.json` in Docker: rename them when you move from one to the other.
+
+**Upgrade (native):** stop the server, `git pull`, `npm install`, start it. **Upgrade (Docker):** see [Docker](#docker). Your data is not touched by either; open the new version on a copy first if you want to be sure.
+
+**Restore:** stop the server, put the files back where they were, start it. The saved projects open as they were.
 
 ---
 
@@ -397,7 +424,9 @@ Everything is an **environment variable** — no config file.
 | `INFRANET_API_TOKENS_FILE` | `./api-tokens.json` | REST API tokens |
 | `INFRANET_AI_CONFIG_FILE` | `./data/ai-config.json` | AI configuration (holds the BYO key) |
 | `INFRANET_DCIM_CONFIG_FILE` | `./data/dcim-config.json` | DCIM/IPAM configuration (holds the token) |
+| `INFRANET_ORG_FILE` | `./data/organization.json` | The organization: sites, WAN lines, inter-site links and the company logo; the Docker image sets it to `/data/organization.json` |
 | `INFRANET_SETTINGS_FILE` | `./data/settings.json` | Settings: notification channels and rules (holds the mail password, the Telegram token, the webhook address); its log and queue sit beside it |
+| `INFRANET_DEADLINES_FILE` / `INFRANET_NOTIFY_STATE_FILE` / `INFRANET_SETTINGS_LOG_FILE` | beside the settings file | The expiry dates, the queue of notices and the settings log; by default they sit next to `INFRANET_SETTINGS_FILE` (`…-deadlines.json`, `…-notify.json`, `…-log.json`) |
 | `INFRANET_SESSION_SECRET_FILE` | `./.session-secret` | Where the auto-generated secret is kept; point it at a persistent path when the code directory is read-only |
 | `INFRANET_AI_KEY` / `INFRANET_AI_ENDPOINT` | *(unset)* | AI key from the environment (off disk); the endpoint, when set, wins over the saved one so the key cannot be redirected |
 | `INFRANET_DCIM_URL` / `INFRANET_DCIM_TOKEN` | *(unset)* | DCIM instance and token from the environment |
@@ -460,9 +489,9 @@ Plugin contract and a worked example: [ARCHITECTURE.md](ARCHITECTURE.md).
 - **admin** — full control: projects, polling, users. **viewer** — read-only, with SNMP secrets redacted.
 - **Technician** can read projects and edit rack, device, port and cable inventory in projects selected by an administrator. Open **Users and access → Manage access**, select **Technician**, tick the editable projects and save. Removing a check revokes write access on the server for open sessions too. Project creation, deletion, user management and SNMP configuration require an administrator.
 - **What a viewer sees.** The server refuses every write, and the page agrees with it: the properties panel and the automation menu open read-only (text stays selectable, so an IP or a MAC can be copied), the library and the commands that write — Undo, the projects, the rack menu, the imports, Discover — are switched off, Delete does nothing, and a drag that starts on a device scrolls the view instead of moving it. A small *Read-only* mark next to the breadcrumb says so in every view. Selecting, opening a device, panning, zooming and opening the rack keep working. The server stays the authority; the lock in the page keeps a viewer from editing, by mistake, a document that cannot be saved.
-- Users live in `users.json` (bcrypt, cost 12); login is rate-limited per address and account. Admins manage users in **Settings → Users**.
-- **Second factor (TOTP).** An account can require a six-digit code from any authenticator app after the password (user menu → **My account**, every role): ten single-use recovery codes are shown once, a code is never accepted twice, five wrong codes end the attempt, and an administrator can remove the factor from an account whose phone is lost (Settings → Sign-in). The secret and the recovery codes (stored only as hashes) never leave the server.
-- **Provider sign-in (OpenID Connect).** An administrator turns on any of Microsoft, Google, AWS Cognito, Okta, Keycloak, Authentik or a generic OpenID provider in **Settings → Sign-in** — client, secret, a group-to-role mapping and the allowed e-mail domains per provider; the login page then shows a button for each and starts an Authorization Code flow with PKCE. InfraNet verifies the ID token itself (RS256/ES256 signature from the provider's keys, issuer, audience, expiry, nonce); no matching group and no fallback role means no access. Accounts are matched by provider and subject, never by name, and have no usable password. Local sign-in always stays.
+- Users live in `users.json` (bcrypt, cost 12); login is rate-limited per address and account. Admins manage users in **Settings → Users and access**.
+- **Second factor (TOTP).** An account can require a six-digit code from any authenticator app after the password (user menu → **My account**, every role): ten single-use recovery codes are shown once, a code is never accepted twice, five wrong codes end the attempt, and an administrator can remove the factor from an account whose phone is lost (Settings → Users and access). The secret and the recovery codes (stored only as hashes) never leave the server.
+- **Provider sign-in (OpenID Connect).** An administrator turns on any of Microsoft, Google, AWS Cognito, Okta, Keycloak, Authentik or a generic OpenID provider in **Settings → Users and access** — client, secret, a group-to-role mapping and the allowed e-mail domains per provider; the login page then shows a button for each and starts an Authorization Code flow with PKCE. InfraNet verifies the ID token itself (RS256/ES256 signature from the provider's keys, issuer, audience, expiry, nonce); no matching group and no fallback role means no access. Accounts are matched by provider and subject, never by name, and have no usable password. Local sign-in always stays.
 - **Permissions.** **Users and access → Permissions** is a table of the protected actions of the permissions registry and a switch per role (the administrator column is fixed; a technician's switch still applies only to the assigned projects). Only the differences from the starting values are stored, and anything not on is forbidden.
 
 **Security hardening.** Designed for a trusted LAN behind login, bound to `127.0.0.1` by default; the code has been through an application-security audit with no critical findings, and the follow-up measures are enforced by tests.
@@ -583,7 +612,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **956** of them.
+- `npm run check` parses every JS source of the product — **958** of them.
 - `npm test` runs the full regression suite (currently **7,018 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
