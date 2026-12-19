@@ -164,7 +164,9 @@ export function markShelfOverflow(root) {
         for (const old of host.querySelectorAll(':scope > .shelf-more')) old.remove();
         const top = face.getBoundingClientRect().top;
         let cut = 0;
-        for (const tile of face.querySelectorAll('.shelf-tile')) if (tile.getBoundingClientRect().top < top - 1) cut++;
+        // Tagliata = fuori dalla faccia per piu' di META' della sua altezza: una tessera che sporge di un paio di pixel (ripiano da 1U) si vede
+        // tutta, e non e' un apparato nascosto.
+        for (const tile of face.querySelectorAll('.shelf-tile')) { const r = tile.getBoundingClientRect(); if (r.top < top - r.height / 2) cut++; }
         if (!cut) continue;
         const more = document.createElement('span');
         more.className = 'shelf-more';
