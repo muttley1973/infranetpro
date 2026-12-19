@@ -46,11 +46,14 @@ import { isContainerPrefix } from '../lib/ipam-audit.js';   // la spunta mostra 
 const _vid = (el) => +el.dataset.vid;   // il vid nel template e' numerico → ripristina il tipo
 // Le VLAN col dettaglio aperto (stato di sola vista, come le righe di «Reti»).
 const _vlanOpen = new Set();
+// Il filtro dell'elenco «Reti e VLAN»: solo vista, mai nel progetto. `mode`: all | vlanOnly (VLAN senza rete) | noVlan (reti senza VLAN).
+const _netFilter = { q: '', mode: 'all' };
 registerClickActions({
     // Adotta i «solo DHCP» di UNA rete: la chiave e' il prefisso, non la VLAN —
     // l'occupazione e' del prefisso, e una rete senza VLAN non aveva candidati.
     'adopt-from-leases':  (el) => openAdoptFromPrefix(el.dataset.key),
     'vlan-clear-all':     () => clearAllVlans(),
+    'nets-filter':        (el) => { _netFilter.mode = el.dataset.mode || 'all'; renderProps(); },
     'vlan-expand':        (el) => { const v = _vid(el); if(!_vlanOpen.delete(v)) _vlanOpen.add(v); renderProps(); },
     'nets-clear-all':     () => clearAllNetworks(),
     'net-goto':           (el) => openNetInNets(el.dataset.key),
@@ -95,6 +98,14 @@ registerChangeActions({
     'abbrev-names':    (el) => toggleAbbrevNames(el.checked),
 });
 registerInputActions({
+    // La ricerca ridisegna il pannello: il campo si rifa' da capo, quindi si rimette il fuoco e il cursore dove stavano.
+    'nets-search': (el) => {
+        _netFilter.q = el.value;
+        const at = el.selectionStart;
+        renderProps();
+        const inp = document.querySelector('[data-input="nets-search"]');
+        if(inp){ inp.focus(); try { inp.setSelectionRange(at, at); } catch(_){} }
+    },
     'bg-scale':   (el) => scaleBgImageTo(+el.value),
     'bg-opacity': (el) => setBgImageOpacity(+el.value),
 });
@@ -502,6 +513,32 @@ function _netPlanHtml(rows, usageByKey, overlaps, ctx){
     return out.join('');
 }
 
+// Il filtro dell'elenco: una rete si trova per indirizzo, nome, numero o nome della sua VLAN; una VLAN senza rete per numero o nome.
+// `mode` toglie dall'elenco il tipo di riga che non c'entra. Funzione pura: la provano i test senza il pannello.
+export function filterNetsAndVlans(state, rows, vlanOnly, filter){
+    const q = String(filter?.q || '').trim().toLowerCase();
+    const mode = filter?.mode || 'all';
+    const vlanText = (v) => v == null ? '' : `vlan ${v} ${state.vlanNames?.[v] || ''}`;
+    const hit = (txt) => !q || txt.toLowerCase().includes(q);
+    return {
+        rows: mode === 'vlanOnly' ? [] : rows.filter(p => {
+            const v = _netVid(p);
+            if(mode === 'noVlan' && v != null) return false;
+            return hit(`${p.cidr || ''} ${p.name || ''} ${vlanText(v)}`);
+        }),
+        vlanOnly: mode === 'noVlan' ? [] : vlanOnly.filter(v => hit(vlanText(v))),
+    };
+}
+
+function _netsFilterHtml(total, nNoNet, nNoVlan){
+    const pill = (mode, label, n) => `<button type="button" class="nets-fpill${_netFilter.mode === mode ? ' on' : ''}" data-act="nets-filter" data-mode="${mode}" aria-pressed="${_netFilter.mode === mode}">${escapeHTML(label)} <b>${Number(n)}</b></button>`;
+    const pills = (nNoNet || nNoVlan) ? `<div class="nets-fpills">${pill('all', t('floor.netsFilterAll'), total)}${nNoNet ? pill('vlanOnly', t('floor.netsFilterNoNet'), nNoNet) : ''}${nNoVlan ? pill('noVlan', t('floor.netsFilterNoVlan'), nNoVlan) : ''}</div>` : '';
+    return `<div class="nets-filter">
+              <div class="nets-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" data-input="nets-search" value="${escapeHTML(_netFilter.q)}" placeholder="${escapeHTML(t('floor.netsSearchPh'))}" aria-label="${escapeHTML(t('floor.netsSearchPh'))}" autocomplete="off"></div>
+              ${pills}
+            </div>`;
+}
+
 // La fisarmonica intera: «Reti» e «VLAN» in UNA sola. Va costruita DENTRO il memo IPAM per-frame: calcola l'occupazione per ogni rete,
 // e senza memo ognuna ri-scandirebbe nodi e lease.
 function _netsSectionHtml(state){
@@ -524,6 +561,11 @@ function _netsSectionHtml(state){
     const maxIcons = Math.max(0, ...[...netsOfVlan.keys()].map(v => Object.values(_vlanRoles(state, v)).filter(Boolean).length));
     const preview = `${t('floor.netsVlansCount',{n:rows.length,v:nVlans})}${overlaps.length?` · ${t('floor.netsConflicts',{n:overlaps.length})}`:''}`;
     const empty = !rows.length && !vlanOnly.length;
+    // il filtro: un modo il cui conteggio e' sceso a zero (rete cancellata) torna a «Tutte»
+    const nNoVlan = rows.filter(p => _netVid(p) == null).length;
+    if((_netFilter.mode === 'vlanOnly' && !vlanOnly.length) || (_netFilter.mode === 'noVlan' && !nNoVlan)) _netFilter.mode = 'all';
+    const shown = filterNetsAndVlans(state, rows, vlanOnly, _netFilter);
+    const nothing = !empty && !shown.rows.length && !shown.vlanOnly.length;
     return `<details class="props-collapsible props-primary" ${_propsSectionIsOpen('floor-nets')?'open':''} data-toggle="props-section" data-section="floor-nets" data-nets="${Number(rows.length)}" data-vlans="${Number(nVlans)}">
               <summary class="props-collapsible-head"><span><i class="fas fa-diagram-project"></i> ${t('floor.netsSection')}</span><span class="props-collapsible-preview${overlaps.length?' warn':''}">${preview}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
               <div class="props-collapsible-body">
@@ -531,8 +573,9 @@ function _netsSectionHtml(state){
                   ${rows.length ? `<button class="toolbar-btn" style="margin:0" data-tip="${t('floor.clearAllNetsTip')}" data-act="nets-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllNets')}</button>` : ''}
                   ${Object.keys(state.vlanColors).length ? `<button class="toolbar-btn" style="margin:0" data-tip="${t('floor.clearAllVlansTip')}" data-act="vlan-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllVlans')}</button>` : ''}
                 </div>`}
+                ${empty ? '' : _netsFilterHtml(rows.length + vlanOnly.length, vlanOnly.length, nNoVlan)}
                 <div class="net-plan" style="--net-roles:${Number(maxIcons) * 20}px">
-                  ${_netPlanHtml(rows, usageByKey, overlaps, { netsOfVlan, vlanOnly, l3rows })}
+                  ${nothing ? `<div class="nets-fnone">${escapeHTML(t('floor.netsFilterNone'))}</div>` : _netPlanHtml(shown.rows, usageByKey, overlaps, { netsOfVlan, vlanOnly: shown.vlanOnly, l3rows })}
                 </div>
                 <div class="net-addrow${bad?' bad':''}">
                   <input type="text" value="${escapeHTML(bad)}" placeholder="${t('floor.netsPh')}">

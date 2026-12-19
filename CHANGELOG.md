@@ -11,6 +11,7 @@
 
 ### Changed
 
+- **Search and filters in Networks and VLANs.** Above the list, a search box finds a network by address or name, and a VLAN by number or name; three pills with a count narrow it to **All**, **VLANs without a network** or **Networks without a VLAN** (a pill at zero is not shown). It only changes the view, nothing is written to the project.
 - **Networks and VLANs are one list, by network.** In the project context the «Networks» and «VLAN» tiles become one tile, **Networks and VLANs**: a row per network in address order, with its VLAN pill (the icons of the VLAN's active types sit before it) and the name under the address; two networks of the same VLAN one after the other share a block, and a network with no VLAN shows «none». The VLANs with no network come last, then **+ Network** and **+ VLAN**. A click opens the network and, under it, its VLAN («applies to its N networks»): no field of the old cards is lost. **Deleting a VLAN no longer deletes its networks**: they stay, without a VLAN, and **Clear all VLANs** keeps every network too. The data in the project do not change.
 
 - **The automation clock moves after Verify.** The single automation control now sits right after the **Verify** button instead of next to the search box; its panel opens towards the left. When it is on and shows the time to the next round, the buttons on its left shift by its width.

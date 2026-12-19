@@ -666,6 +666,19 @@
         .net-chip-x { background:none; border:0; padding:2px 5px; color:var(--text-muted); cursor:pointer; border-radius:50%; line-height:1; }
         .net-chip-x:hover { color:var(--fault-color); background:rgba(248,81,73,.12); }
         .net-addrow { display:flex; gap:5px; margin-top:10px; }
+        /* Ricerca e filtri dell'elenco «Reti e VLAN»: stessa taglia dei campi del pannello, pillole come gli altri chip. */
+        .nets-filter { margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+        .nets-search { display:flex; align-items:center; gap:8px; padding:0 10px; background:var(--bg-color); border:1px solid var(--panel-border); border-radius:6px; }
+        .nets-search:focus-within { border-color:var(--accent); }
+        .nets-search i { color:var(--text-muted); font-size:var(--fs-md); }
+        .nets-search input { flex:1; min-width:0; padding:6px 0; border:0; background:none; outline:none; font-size:var(--fs-lg); color:var(--text-main); }
+        .nets-fpills { display:flex; flex-wrap:wrap; gap:6px; }
+        .nets-fpill { padding:3px 10px; font-size:var(--fs-sm); color:var(--text-muted); background:none; border:1px solid var(--panel-border); border-radius:999px; cursor:pointer; }
+        .nets-fpill b { font-weight:500; font-variant-numeric:tabular-nums; }
+        .nets-fpill:hover { color:var(--text-main); }
+        .nets-fpill.on { color:var(--accent); border-color:var(--accent); background:rgba(0,212,255,.1); }
+        .nets-fpill:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+        .nets-fnone { padding:14px 6px; color:var(--text-muted); font-size:var(--fs-md); }
         /* Stessa taglia della tabella che alimenta: qui si scrive una rete, e la
            si rilegge tre righe piu' su. --fs-lg come ogni altro campo del pannello. */
         .net-addrow input { flex:1; min-width:0; padding:6px 8px; font-size:var(--fs-lg); background:var(--bg-color); border:1px solid var(--panel-border); border-radius:4px; color:var(--text-main); }
