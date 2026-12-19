@@ -250,3 +250,27 @@ test('coda su più canali: parte se ALMENO UNO riesce, e un canale rotto non nas
   await j('PUT', '/api/settings/notifications/telegram', { enabled: false });
   store.setMail({ enabled: false }, 'test');
 });
+
+test('avvisi in attesa: si leggono dal piu\' recente con soli campi sicuri, si svuotano (solo amministratore), e il registro conta senza dati', async () => {
+  queue.clearQueue();
+  queue.enqueueEvent(EV({ title: 'primo', at: at(8, 0), project: 'Lab', detail: 'uno' }), at(8, 0));
+  queue.enqueueEvent(EV({ type: 'automation.failed', severity: 'err', title: 'secondo', at: at(9, 0), project: 'Casa', detail: 'due' }), at(9, 0));
+  const l = await j('GET', '/api/settings/notifications/queue');
+  assert.equal(l.status, 200);
+  assert.deepEqual(l.body.events.map((e) => e.title), ['secondo', 'primo'], 'dal piu\' recente');
+  assert.deepEqual(Object.keys(l.body.events[0]).sort(), ['at', 'detail', 'project', 'severity', 'title', 'type'], 'solo i campi da mostrare');
+  // un visualizzatore non legge e non svuota
+  role = 'viewer';
+  try {
+    assert.ok([401, 403].includes((await j('GET', '/api/settings/notifications/queue')).status));
+    assert.ok([401, 403].includes((await j('POST', '/api/settings/notifications/queue/clear')).status));
+  } finally { role = 'admin'; }
+  assert.equal((await j('GET', '/api/settings/notifications/queue')).body.events.length, 2, 'il visualizzatore non ha toccato niente');
+  const c = await j('POST', '/api/settings/notifications/queue/clear');
+  assert.deepEqual([c.status, c.body.cleared, c.body.state.queued], [200, 2, 0]);
+  assert.equal((await j('GET', '/api/settings/notifications/queue')).body.events.length, 0);
+  const riga = store.getLog().find((e) => e.what === 'notifications.queue.clear');
+  assert.ok(riga && riga.n === 2 && riga.by === 'amministra', 'il registro dice quanti, e chi');
+  assert.ok(!JSON.stringify(riga).includes('secondo'), 'nessun testo degli avvisi nel registro');
+  assert.deepEqual((await j('POST', '/api/settings/notifications/queue/clear')).body.cleared, 0, 'svuotare una coda vuota non e\' un errore');
+});

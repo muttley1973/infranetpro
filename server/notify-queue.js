@@ -69,7 +69,25 @@ function getState() {
   return { queued: s.queue.length, lastSentAt: s.sentAt.length ? Math.max.apply(null, s.sentAt) : null };
 }
 
+/** Gli eventi in attesa, dal piu' recente, per la pagina Impostazioni. Hanno solo numeri e nomi di progetto (mai un segreto: vedi `rules.enqueue`). */
+function listEvents() {
+  const s = _read();
+  return {
+    events: s.queue.slice().reverse().map((e) => ({ type: e.type, at: e.at, project: e.project, severity: e.severity, title: e.title, detail: e.detail })),
+    dropped: s.dropped,
+  };
+}
+
 let _busy = false;
+
+/** Svuota la coda (solo gli eventi in attesa: gli istanti degli invii restano). Se un giro e' in corso dice `busy` e non tocca niente. */
+function clearQueue() {
+  if (_busy) return { busy: true, cleared: 0 };
+  const s = _read();
+  const cleared = s.queue.length;
+  if (cleared || s.dropped) { s.queue = []; s.dropped = 0; _write(s); }
+  return { busy: false, cleared };
+}
 
 const _code = (e, codes) => (e && e.code && codes.includes(e.code)) ? e.code : 'protocol';
 
@@ -132,4 +150,4 @@ async function tick(opts) {
   }
 }
 
-module.exports = { enqueueEvent, getState, tick, FILE, RETRY_MS };
+module.exports = { enqueueEvent, getState, listEvents, clearQueue, tick, FILE, RETRY_MS };

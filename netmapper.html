@@ -857,8 +857,10 @@
         <div class="set-card" id="set-rules">
           <div class="set-card-head">
             <span class="set-card-title"><i class="fas fa-list-check"></i> <span data-i18n="set.rulesTitle">Quando avvisare</span></span>
-            <span class="set-chip off" id="set-rules-state">—</span>
+            <!-- «N in attesa»: un clic apre l'elenco degli avvisi che aspettano (src/app-settings.js `_toggleQueue`); a coda vuota non e' cliccabile -->
+            <button type="button" class="set-chip off" id="set-rules-state" data-act="settings-queue-toggle" aria-expanded="false" disabled>—</button>
           </div>
+          <div class="set-queue" id="set-queue" hidden></div>
           <label class="ai-cfg-check"><input type="checkbox" id="set-rule-verify" data-change="settings-rules-dirty"> <span data-i18n="set.ruleVerify">Verifica: quando compaiono nuove differenze fra il documento e la rete, e quando rientrano</span></label>
           <label class="ai-cfg-check"><input type="checkbox" id="set-rule-auto-props" data-change="settings-rules-dirty"> <span data-i18n="set.ruleAutoProps">Giro automatico: quando prepara proposte nuove da approvare</span></label>
           <label class="ai-cfg-check"><input type="checkbox" id="set-rule-auto-failed" data-change="settings-rules-dirty"> <span data-i18n="set.ruleAutoFailed">Giro automatico: quando non va a buon fine, va a metà o non parte (un solo avviso, finché non torna a posto)</span></label>

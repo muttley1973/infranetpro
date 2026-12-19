@@ -79,7 +79,7 @@ const OSSATURA_NAVIGAZIONE = [
   'csv-backdrop', 'csv-close', 'dcim-backdrop', 'dcim-close', 'dcim-tab', 'dhcp-backdrop', 'dhcp-close', 'disc-backdrop', 'disc-close',
   'floor-fit', 'impexp-toggle', 'org-brand-toggle', 'lang-switch', 'lblexp-target', 'lib-strip', 'logout', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
   'overview-toggle', 'palette-expand', 'palette-filter-clear', 'palette-group', 'pwd-notice-dismiss', 'rack-face', 'rack-fit', 'rack-menu-toggle', 'rack-side',
-  'rack-panel-toggle', 'report-audit', 'right-tab', 'search-clear', 'settings-backdrop', 'settings-close', 'settings-tab', 'sidebar-toggle', 'ssbind-back',
+  'rack-panel-toggle', 'report-audit', 'right-tab', 'search-clear', 'settings-backdrop', 'settings-close', 'settings-queue-toggle', 'settings-tab', 'sidebar-toggle', 'ssbind-back',
   'ssbind-backdrop', 'ssbind-close', 'tk-copy', 'toggle-topology', 'tol-backdrop', 'tol-close', 'topo-crawl-backdrop', 'topo-crawl-close',
   'um-backdrop', 'um-close', 'um-switch-tab', 'user-menu-toggle', 'vm-backdrop', 'vm-close', 'zoom-floor', 'zoom-rack',
 ];

@@ -74,6 +74,18 @@ router.put('/api/settings/notifications/rules', express.json({ limit: '20kb' }),
   res.json({ ok: true, rules: out.rules, state: queue.getState() });
 });
 
+// ── Gli avvisi in attesa: si vedono e si possono svuotare (la coda non parte se nessun canale e' acceso) ──
+router.get('/api/settings/notifications/queue', (req, res) => {
+  res.json(Object.assign({ ok: true }, queue.listEvents()));
+});
+
+router.post('/api/settings/notifications/queue/clear', (req, res) => {
+  const out = queue.clearQueue();
+  if (out.busy) return res.status(409).json({ ok: false, error: 'busy' });
+  store.logEvent({ by: _who(req), what: 'notifications.queue.clear', ok: true, n: out.cleared });
+  res.json({ ok: true, cleared: out.cleared, state: queue.getState() });
+});
+
 // «Prova» in corso: uno alla volta (un amministratore che preme dieci volte non fa partire dieci connessioni).
 let _testing = false;
 

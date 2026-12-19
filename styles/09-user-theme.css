@@ -1034,6 +1034,20 @@ body.spare-mode .port-led.spare-suspect {
 .set-chip { font-size:var(--fs-2xs); padding:1px 8px; border-radius:10px; border:1px solid var(--panel-border); color:var(--text-muted); }
 .set-chip.ok { color:var(--active-color); border-color:rgba(57,211,83,.4); background:rgba(57,211,83,.1); }
 .set-chip.warn { color:var(--idle-color); border-color:rgba(245,166,35,.4); background:rgba(245,166,35,.1); }
+button.set-chip { font:inherit; font-size:var(--fs-2xs); line-height:1.6; cursor:pointer; }
+button.set-chip:disabled { cursor:default; }
+button.set-chip:not(:disabled):hover { filter:brightness(1.2); }
+/* Gli avvisi in attesa (Impostazioni › Notifiche): un elenco sotto la testata della scheda delle regole. */
+.set-queue { margin:0 0 10px; border:1px solid var(--panel-border); border-radius:var(--radius-md); overflow:hidden; }
+.set-queue-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 10px; background:var(--surface-2); border-bottom:1px solid var(--panel-border); font-size:var(--fs-xs); color:var(--text-muted); }
+.set-queue-row { display:grid; grid-template-columns:96px minmax(0,1fr); gap:2px 10px; padding:8px 10px; border-bottom:1px solid var(--hairline); font-size:var(--fs-sm); }
+.set-queue-row:last-child { border-bottom:0; }
+.set-queue-when { color:var(--text-muted); font-size:var(--fs-xs); font-variant-numeric:tabular-nums; }
+.set-queue-sub { display:block; color:var(--text-muted); font-size:var(--fs-xs); }
+.set-queue-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--idle-color); }
+.set-queue-dot.ok { background:var(--active-color); }
+.set-queue-dot.err { background:var(--fault-color); }
+.set-queue-more { padding:7px 10px; color:var(--text-muted); font-size:var(--fs-xs); }
 .set-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px 14px; margin:6px 0 12px; }
 .set-f { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); font-weight:600; min-width:0; }
 .set-f-wide { grid-column:1 / -1; }

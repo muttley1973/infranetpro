@@ -16,6 +16,7 @@ import { ssoName } from './app-settings-sso.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
 import { loadDeadlines } from './app-settings-deadlines.js';   // la scheda «Scadenze»
 import { loadCatalog } from './app-settings-catalog.js';   // la scheda «Cataloghi»
+import { showConfirm } from './app-core.js';
 
 const TABS = ['notif', 'deadlines', 'catalog', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
@@ -301,13 +302,91 @@ function _rulesShape() {
     if (qw) qw.style.display = chk('set-rule-quiet') ? '' : 'none';
 }
 
+// ── Gli avvisi in attesa: «N in attesa» apre l'elenco (quando · gravita' · titolo · progetto · dettaglio) e «Svuota» li toglie ──
+let _queueOpen = false;
+let _queueN = 0;
+const QUEUE_SHOWN = 20;
+
+function _closeQueue() {
+    _queueOpen = false;
+    const box = $('set-queue');
+    if (box) { box.hidden = true; box.textContent = ''; }
+    const c = $('set-rules-state');
+    if (c) c.setAttribute('aria-expanded', 'false');
+}
+
 function _rulesState(state) {
     const c = $('set-rules-state');
     if (!c) return;
     const n = state && Number.isInteger(state.queued) ? state.queued : 0;
     const last = state && state.lastSentAt ? _when(state.lastSentAt) : t('set.stateNever');
+    _queueN = n;
     c.textContent = t('set.stateLine', { n, when: last });
     c.className = 'set-chip ' + (n > 0 ? 'warn' : 'off');
+    c.disabled = n === 0;   // senza avvisi in attesa non c'e' nulla da aprire
+    if (n === 0) _closeQueue();
+    else {
+        const i = document.createElement('i');
+        i.className = 'fas fa-chevron-' + (_queueOpen ? 'up' : 'down');
+        c.appendChild(document.createTextNode(' ')); c.appendChild(i);
+        c.setAttribute('aria-expanded', _queueOpen ? 'true' : 'false');
+    }
+}
+
+function _queueRow(e) {
+    const row = document.createElement('div'); row.className = 'set-queue-row';
+    const when = document.createElement('span'); when.className = 'set-queue-when'; when.textContent = _when(e.at);
+    const what = document.createElement('span');
+    const dot = document.createElement('span'); dot.className = 'set-queue-dot' + (e.severity === 'ok' ? ' ok' : e.severity === 'err' ? ' err' : '');
+    what.appendChild(dot); what.appendChild(document.createTextNode(e.title || e.type));
+    const sub = [e.project, e.detail].filter(Boolean).join(' · ');
+    if (sub) { const s = document.createElement('span'); s.className = 'set-queue-sub'; s.textContent = sub; what.appendChild(s); }
+    row.appendChild(when); row.appendChild(what);
+    return row;
+}
+
+function _renderQueue(data) {
+    const box = $('set-queue');
+    if (!box) return;
+    box.textContent = '';
+    const head = document.createElement('div'); head.className = 'set-queue-head';
+    const hint = document.createElement('span'); hint.textContent = t('set.queueHint'); head.appendChild(hint);
+    const clr = document.createElement('button'); clr.type = 'button'; clr.className = 'um-btn'; clr.dataset.act = 'settings-queue-clear';
+    const ic = document.createElement('i'); ic.className = 'fas fa-trash'; clr.appendChild(ic); clr.appendChild(document.createTextNode(' ' + t('set.queueClear')));
+    head.appendChild(clr); box.appendChild(head);
+    const events = Array.isArray(data && data.events) ? data.events : [];
+    events.slice(0, QUEUE_SHOWN).forEach((e) => box.appendChild(_queueRow(e)));
+    const more = Math.max(0, events.length - QUEUE_SHOWN) ;
+    const dropped = Number.isInteger(data && data.dropped) ? data.dropped : 0;
+    const tail = [more ? t('set.queueMore', { n: more }) : '', dropped ? t('set.queueDropped', { n: dropped }) : ''].filter(Boolean).join(' · ');
+    if (tail) { const m = document.createElement('div'); m.className = 'set-queue-more'; m.textContent = tail; box.appendChild(m); }
+    box.hidden = false;
+}
+
+async function _toggleQueue() {
+    if (_queueOpen) { _closeQueue(); const i0 = $('set-rules-state') && $('set-rules-state').querySelector('i'); if (i0) i0.className = 'fas fa-chevron-down'; return; }
+    try {
+        const { status, body } = await _json('/api/settings/notifications/queue', { headers: { Accept: 'application/json' } });
+        if (status !== 200 || !body || !body.ok) { _rmsg(t('set.queueErr'), 'err'); return; }
+        _queueOpen = true;
+        _renderQueue(body);
+        const c = $('set-rules-state');
+        if (c) { c.setAttribute('aria-expanded', 'true'); const i = c.querySelector('i'); if (i) i.className = 'fas fa-chevron-up'; }
+    } catch (_) { _rmsg(t('set.queueErr'), 'err'); }
+}
+
+// showConfirm e' a RICHIAMO (non una promessa): la conferma chiama _doClearQueue.
+function _clearQueue() { showConfirm(t('set.queueConfirm', { n: _queueN }), () => { _doClearQueue(); }); }
+
+async function _doClearQueue() {
+    try {
+        const { status, body } = await _json('/api/settings/notifications/queue/clear', { method: 'POST', headers: { Accept: 'application/json' } });
+        if (status === 409) { _rmsg(t('set.queueBusy'), 'err'); return; }
+        if (status !== 200 || !body || !body.ok) { _rmsg(t('set.queueErr'), 'err'); return; }
+        _closeQueue();
+        _rulesState(body.state);
+        _rmsg(t('set.queueCleared', { n: body.cleared }), 'ok');
+    } catch (_) { _rmsg(t('set.queueErr'), 'err'); }
 }
 
 function _fillRules(rules, state) {
@@ -421,6 +500,7 @@ function _what(e) {
     const cs = /^catalog\.source\.(save|reset)$/.exec(e.what || '');
     if (cs) return t('set.log.catalog.' + cs[1]) + (cs[1] === 'save' && (e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.catalog.' + f)).join(', ') : '');
     if (e.what === 'access.permissions.save') return t('set.log.perm.save') + ((e.fields || []).length ? ': ' + e.fields.map((f) => { const m = /^(.+):(technician|viewer):(on|off)$/.exec(f); return m ? t('set.perm.cap.' + m[1]) + ' · ' + t(m[2] === 'viewer' ? 'set.sso.role.viewer' : 'set.sso.role.technician') + ' ' + t(m[3] === 'on' ? 'set.perm.on' : 'set.perm.off') : (f === 'reset' ? t('set.perm.reset') : f); }).join(', ') : '');
+    if (e.what === 'notifications.queue.clear') return t('set.log.queueClear') + (e.n != null ? ': ' + e.n : '');
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
@@ -496,6 +576,8 @@ registerClickActions({
     'settings-mail-save': () => { saveMail(); },
     'settings-mail-test': () => { testMail(); },
     'settings-rules-save': () => { saveRules(); },
+    'settings-queue-toggle': () => { _toggleQueue(); },
+    'settings-queue-clear': () => { _clearQueue(); },
     'settings-chan-save': (el) => { saveChannel(el.dataset.chan); },
     'settings-chan-test': (el) => { testChannel(el.dataset.chan); },
     'settings-chan-replace': (el) => { const ch = el.dataset.chan; _ch[ch].pw = 'replace'; _chanSecretRow(ch); const i = $(_cid(ch, 'secret')); if (i) i.focus(); _chanDirty(el); },

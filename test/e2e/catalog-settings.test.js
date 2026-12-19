@@ -29,7 +29,7 @@ test('Catalogo hardware: scheda nelle Impostazioni, sorgente salvata, rimandi da
     // ── la scheda ──
     await p.locator('[data-act="user-menu-toggle"]').click();
     await p.locator('[data-act="settings-open"]').click();
-    assert.deepEqual(await p.locator('#settings-modal .um-tab').evaluateAll((a) => a.map((e) => e.dataset.tab)), ['notif', 'catalog', 'ai', 'log'], 'le schede, col catalogo dopo le notifiche');
+    assert.deepEqual(await p.locator('#settings-modal .um-tab').evaluateAll((a) => a.map((e) => e.dataset.tab)), ['notif', 'deadlines', 'catalog', 'ai', 'log'], 'le schede, col catalogo dopo le notifiche e le scadenze');
     await p.locator('#set-tab-catalog').click();
     await p.locator('[data-act="settings-catalog-check"]').waitFor();   // la scheda si disegna due volte: subito (senza stato) e a dati letti
     assert.equal(await p.locator('#set-pane-catalog.active').count(), 1);
