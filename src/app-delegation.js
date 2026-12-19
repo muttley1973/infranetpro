@@ -148,6 +148,28 @@ export function dispatchKeydown(target, ev) { return _dispatch('keydown', target
 export function dispatchDragstart(target, ev){ return _dispatch('dragstart', target, ev); }
 export function dispatchToggle(target, ev)   { return _dispatch('toggle', target, ev); }
 
+// LA FINESTRA NON SPARISCE SE SELEZIONI UN TESTO E LASCI FUORI. Un `click` nasce sull'antenato comune di dove premi e di dove rilasci:
+// selezionando il contenuto di un campo e rilasciando sullo sfondo, il bersaglio del click e' lo SFONDO, e ogni finestra che si chiude
+// «se il click e' sullo sfondo» si chiudeva (perdendo quello che si stava scrivendo). Era gia' successo, e corretto una finestra alla volta
+// (la sincronizzazione DCIM, i report a `mousedown`): qui la regola e' UNA, per tutte — i modali statici (`data-act="…-backdrop"`, gli
+// `onclick` dei dialoghi di esportazione), il modale generico di conferma/richiesta e quelli dinamici. Un clic chiude solo se la
+// pressione E il rilascio sono avvenuti sullo sfondo stesso; altrimenti l'evento si ferma PRIMA di arrivare a chi chiude.
+// Un clic senza gesto (`detail` 0: tastiera, `el.click()` da codice) non ha nulla da controllare e passa.
+const BACKDROP_SELECTOR = '.tool-modal-overlay, .drift-overlay, #modal-overlay, [data-act$="-backdrop"]';
+function _installBackdropGuard(r) {
+    let down = null, up = null;
+    r.addEventListener('mousedown', (ev) => { down = ev.target; up = null; }, true);
+    r.addEventListener('mouseup', (ev) => { up = ev.target; }, true);
+    r.addEventListener('click', (ev) => {
+        const t = ev.target;
+        if (!t || typeof t.matches !== 'function' || !t.matches(BACKDROP_SELECTOR)) return;
+        if (!ev.detail) return;
+        if (down === t && up === t) return;
+        ev.stopImmediatePropagation();
+        ev.preventDefault();
+    }, true);
+}
+
 let _inited = false;
 /** Aggancia UNA sola volta i listener delegati sul document (idempotente). */
 export function initDelegation(root) {
@@ -160,6 +182,7 @@ export function initDelegation(root) {
     for (const type of Object.keys(_reg)) {
         r.addEventListener(_domEvent[type], (ev) => _dispatch(type, ev.target, ev), !!_capturePhase[type]);
     }
+    _installBackdropGuard(r);
     // Una rotellina sopra un campo numerico CON IL FOCUS ne cambia il valore (Chrome, Edge): chi scorre il pannello col puntatore sul
     // campo lo cambia senza accorgersene, e il «change» parte quando il campo perde il focus — per esempio con un clic su «Verifica»,
     // che e' quando un «numero di porte» e' diventato 30 «da solo» (26 + 4 tacche) e si e' bloccato a mano. Il campo lo lascia PRIMA che
