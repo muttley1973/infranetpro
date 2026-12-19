@@ -14,8 +14,9 @@ import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { ssoName } from './app-settings-sso.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
+import { loadCatalog } from './app-settings-catalog.js';   // la scheda «Catalogo hardware»
 
-const TABS = ['notif', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
+const TABS = ['notif', 'catalog', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
 
 let _saved = null;            // la posta come l'ha detta il server (senza password)
@@ -413,6 +414,8 @@ function _what(e) {
         if (as[1] === 'login') return t('set.log.sso.denied') + via;
         return t('set.log.sso.created') + via;
     }
+    const cs = /^catalog\.source\.(save|reset)$/.exec(e.what || '');
+    if (cs) return t('set.log.catalog.' + cs[1]) + (cs[1] === 'save' && (e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.catalog.' + f)).join(', ') : '');
     if (e.what === 'access.permissions.save') return t('set.log.perm.save') + ((e.fields || []).length ? ': ' + e.fields.map((f) => { const m = /^(.+):(technician|viewer):(on|off)$/.exec(f); return m ? t('set.perm.cap.' + m[1]) + ' · ' + t(m[2] === 'viewer' ? 'set.sso.role.viewer' : 'set.sso.role.technician') + ' ' + t(m[3] === 'on' ? 'set.perm.on' : 'set.perm.off') : (f === 'reset' ? t('set.perm.reset') : f); }).join(', ') : '');
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
     if (e.what === 'notifications.mail.save') {
@@ -453,6 +456,7 @@ export function settingsSwitchTab(name) {
         if (pane) pane.classList.toggle('active', tn === name);
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
+    if (name === 'catalog') loadCatalog();   // stato e sorgente del catalogo: si rileggono a ogni apertura
     if (name === 'log') loadLog();
 }
 
@@ -478,6 +482,8 @@ function _markDirty() {
 
 registerClickActions({
     'settings-open': () => openSettings('notif'),
+    // Il rimando al catalogo: dalla finestra NetBox e dal selettore dei modelli (che non hanno piu' i comandi). Chiude la finestra NetBox, se c'e'.
+    'catalog-manage': () => { const d = document.getElementById('dcim-overlay'); if (d && d.classList.contains('open')) { const x = d.querySelector('[data-act="dcim-close"]'); if (x) x.click(); } openSettings('catalog'); },
     'settings-close': () => closeSettings(),
     'settings-backdrop': (el, ev) => { if (ev.target === el) closeSettings(); },
     'settings-tab': (el) => settingsSwitchTab(el.dataset.tab),

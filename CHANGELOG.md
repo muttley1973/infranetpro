@@ -4,6 +4,7 @@
 
 ### Added
 
+- **The hardware catalogue has its own tab in Settings, and you choose where it comes from.** The CC0 catalogue (status, differences, update) is no longer hidden in the NetBox import window: it is a **Hardware catalogue** tab of Settings, with a new **Where it is downloaded from** block: a repository address (https only, no user name and password inside) with an optional branch or tag, or a folder on this computer for installations without a network. It is saved with the installation and used by the next updates; the log says which fields changed, never the values. The NetBox window and the model picker keep a line with the version and a **Manage** link that leads there.
 - **Your company on the dossier.** In the multi-site view, the button next to the name opens a panel for a **logo** (PNG, JPG or SVG, up to 500 KB; an SVG stays vector in the PDF) and a **header line**. The dossier cover shows the logo, the company name, the header line and the site of the project.
 
 ### Changed

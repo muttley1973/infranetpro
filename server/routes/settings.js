@@ -118,6 +118,13 @@ router.post('/api/settings/notifications/:channel(telegram|webhook)/test', expre
 
 // ── Accesso con i provider (OpenID Connect) ───────────────────────────────────
 // L'indirizzo pubblico di InfraNet è uno per tutti; ogni provider ha le sue rotte: salva e «Prova».
+// ── Catalogo hardware: da dove si scarica ────────────────────────────────────────────────────────────────────────────
+router.put('/api/settings/catalog', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setCatalogSource(req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  res.json({ ok: true, settings: out.settings });
+});
+
 router.put('/api/settings/sso', express.json({ limit: '20kb' }), (req, res) => {
   const out = store.setSsoShared(req.body, _who(req));
   if (out.error) return res.status(400).json({ ok: false, error: out.error });

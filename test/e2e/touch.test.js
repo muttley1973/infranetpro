@@ -611,13 +611,13 @@ test('E2E tocco: pan, pinch, tap e divisori col dito (tablet, Chrome emulato)', 
           const c = getComputedStyle(document.getElementById('btn-org'), '::after');
           return { contenuto: c.content, opacita: Number(c.opacity) };
         });
-        // Il tocco sul bottone Multisito (un tocco vero: touchStart + touchEnd) accende la vista E il fumetto del bottone.
+        // Il tocco sul bottone Organizzazione (un tocco vero: touchStart + touchEnd) accende la vista E il fumetto del bottone.
         const bo = await p2.evaluate(() => { const r = document.getElementById('btn-org').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
         await touch2('touchStart', [{ x: bo.x, y: bo.y, id: 1 }]);
         await touch2('touchEnd', []);
         await p2.waitForTimeout(600);
         const subito = await tip();
-        assert.match(subito.contenuto, /Sedi|Sites/, "col dito il fumetto del bottone c'e' (sui bottoni solo-icona e' l'unico modo di sapere cosa si e' premuto): " + JSON.stringify(subito));
+        assert.match(subito.contenuto, /[Ss]edi|[Ss]ites/, "col dito il fumetto del bottone c'e' (sui bottoni solo-icona e' l'unico modo di sapere cosa si e' premuto): " + JSON.stringify(subito));
         assert.ok(subito.opacita > 0.5, 'subito dopo il tocco il fumetto si vede: ' + JSON.stringify(subito));
         await p2.waitForSelector('body.view-multisite #ms-dock-grip', { timeout: 8000 });
         await p2.waitForSelector('#org-geo-map .leaflet-pane', { state: 'attached', timeout: 15000 });

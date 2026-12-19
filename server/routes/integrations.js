@@ -19,6 +19,7 @@ const { execFile } = require('child_process');
 const auth = require('../../auth');
 const { timestamp } = require('../../utils');
 const dcimConfig = require('../dcim-config');
+const settingsStore = require('../settings-store');   // da dove si scarica il catalogo hardware
 const capabilities = require('../dcim/capabilities');
 const { DcimClient } = require('../dcim/client');
 const { createPullCache } = require('../dcim/pull-cache');
@@ -525,6 +526,13 @@ function _runCatalogUpdater(checkOnly) {
   _catalogUpdateRunning = true;
   const script = path.join(__dirname, '..', '..', 'scripts', 'update-device-types.js');
   const args = [script, '--quiet'];
+  // Da dove si scarica lo decide l'installazione (Impostazioni › Catalogo hardware): una cartella locale, oppure un repository con un ramo.
+  const src = settingsStore.getCatalogSource();
+  if (src.mode === 'folder' && src.localDir) args.push('--input=' + src.localDir);
+  else {
+    if (src.sourceUrl) args.push('--source=' + src.sourceUrl);
+    if (src.ref) args.push('--ref=' + src.ref);
+  }
   if (checkOnly) args.push('--check');
   const env = Object.assign({}, process.env);
   if (env.Path && !env.PATH) env.PATH = env.Path;

@@ -188,77 +188,26 @@ const _wiz = {
   sede: { stato: 'off', prop: null, org: null, errore: '' },
 };
 
-let _catalogStatus = null;
-let _catalogActionBusy = '';
-
-function _renderCatalogStatus() {
+// Il catalogo hardware CC0 NON si gestisce piu' da qui: sta nelle Impostazioni › Catalogo hardware (src/app-settings-catalog.js), con
+// lo stato, i comandi e DA DOVE si scarica. Qui resta una riga con la versione e il rimando (solo l'amministratore lo segue).
+async function _loadCatalogStatus() {
   const el = _el('dcim-catalog-summary');
   if (!el) return;
-  const c = _catalogStatus;
-  if (!c) { el.innerHTML = `<i class="fas fa-spinner fa-spin"></i> ${escapeHTML(t('integrations.catalogLoading'))}`; return; }
-  if (!c.available) {
-    const actions = store._currentUser && store._currentUser.role === 'admin'
-      ? `<div class="dcim-catalog-actions">
-          <button class="um-btn" data-act="dcim-catalog-check"${_catalogActionBusy ? ' disabled' : ''}><i class="fas ${_catalogActionBusy === 'check' ? 'fa-spinner fa-spin' : 'fa-rotate'}"></i> ${escapeHTML(_catalogActionBusy === 'check' ? t('integrations.catalogChecking') : t('integrations.catalogCheck'))}</button>
-          <button class="um-btn" data-act="dcim-catalog-update"${_catalogActionBusy ? ' disabled' : ''}><i class="fas ${_catalogActionBusy === 'update' ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'}"></i> ${escapeHTML(_catalogActionBusy === 'update' ? t('integrations.catalogUpdating') : t('integrations.catalogUpdate'))}</button>
-        </div>`
-      : `<span style="margin-left:10px">${escapeHTML(t('integrations.catalogViewer'))}</span>`;
-    el.innerHTML = `<i class="fas fa-circle-info"></i> ${escapeHTML(t('integrations.catalogLegacy'))}${actions}`;
-    return;
-  }
-  const ref = String(c.generatedAt || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0] || t('integrations.catalogLocal');
-  const actions = store._currentUser && store._currentUser.role === 'admin'
-    ? `<div class="dcim-catalog-actions">
-        <button class="um-btn" data-act="dcim-catalog-check"${_catalogActionBusy ? ' disabled' : ''}><i class="fas ${_catalogActionBusy === 'check' ? 'fa-spinner fa-spin' : 'fa-rotate'}"></i> ${escapeHTML(_catalogActionBusy === 'check' ? t('integrations.catalogChecking') : t('integrations.catalogCheck'))}</button>
-        <button class="um-btn" data-act="dcim-catalog-diff"><i class="fas fa-code-compare"></i> ${escapeHTML(t('integrations.catalogDiff'))}</button>
-        <button class="um-btn" data-act="dcim-catalog-update"${_catalogActionBusy ? ' disabled' : ''}><i class="fas ${_catalogActionBusy === 'update' ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'}"></i> ${escapeHTML(_catalogActionBusy === 'update' ? t('integrations.catalogUpdating') : t('integrations.catalogUpdate'))}</button>
-      </div>`
-    : `<span style="margin-left:10px">${escapeHTML(t('integrations.catalogViewer'))}</span>`;
-  el.innerHTML = `<i class="fas fa-database" style="color:var(--success-color)"></i> <strong>${escapeHTML(t('integrations.catalogTitle'))}</strong>
-    <span style="margin-left:8px">${escapeHTML(t('integrations.catalogStats', { canonical: c.canonicalModels || 0, runtime: c.catalogModels || 0, vendors: c.catalogVendors || 0, excluded: c.excludedModels || 0 }))}</span>
-    <span style="margin-left:8px">${escapeHTML(t('integrations.catalogVersion', { version: ref }))}</span>${actions}`;
-}
-
-async function _loadCatalogStatus() {
-  _catalogStatus = null; _renderCatalogStatus();
+  el.textContent = '';
+  let c;
   try {
     const r = await fetch(API + '/catalog', { headers: { Accept: 'application/json' } });
-    _catalogStatus = r.ok ? await r.json() : { available: false };
-  } catch (_) { _catalogStatus = { available: false }; }
-  _renderCatalogStatus();
-}
-
-async function _catalogAction(action) {
-  if (_catalogActionBusy) return;
-  _catalogActionBusy = action; _renderCatalogStatus();
-  try {
-    const r = await fetch(API + '/catalog/' + action, { method: 'POST', headers: { Accept: 'application/json' } });
-    const body = await r.json().catch(() => ({}));
-    if (!r.ok || !body.ok) throw new Error(body.error || ('HTTP ' + r.status));
-    await _loadCatalogStatus();
-    if (action === 'update' && typeof window !== 'undefined' && window.dispatchEvent) {
-      window.dispatchEvent(new Event('infranet:catalog-updated'));
-    }
-    showAlert(action === 'update' ? t('integrations.catalogUpdated') : body.available ? t('integrations.catalogAvailable') : t('integrations.catalogUpToDate'));
-  } catch (e) {
-    showAlert(String((e && e.message) || e || t('integrations.catalogUpdateFail')));
+    c = r.ok ? await r.json() : null;
+  } catch (_) { c = null; }
+  const ref = c && c.available ? (String(c.generatedAt || '').match(/^\d{4}-\d{2}-\d{2}/)?.[0] || t('integrations.catalogLocal')) : '';
+  const ico = document.createElement('i'); ico.className = 'fas fa-database'; ico.setAttribute('aria-hidden', 'true');
+  el.appendChild(ico);
+  el.appendChild(document.createTextNode(' ' + (ref ? t('integrations.catalogLine', { version: ref }) : t('integrations.catalogLegacy')) + ' '));
+  if (store._currentUser && store._currentUser.role === 'admin') {
+    const link = document.createElement('button'); link.type = 'button'; link.className = 'um-btn ghost'; link.dataset.act = 'catalog-manage'; link.style.cssText = 'margin-left:8px;padding:2px 8px';
+    link.textContent = t('integrations.catalogManage');
+    el.appendChild(link);
   }
-  _catalogActionBusy = ''; _renderCatalogStatus();
-}
-
-async function _showCatalogDiff() {
-  try {
-    const r = await fetch(API + '/catalog/diff', { headers: { Accept: 'application/json' } });
-    const body = await r.json().catch(() => ({}));
-    const counts = body.diff && body.diff.counts;
-    if (!counts) return showAlert(t('integrations.catalogUpToDate'));
-    showAlert(t('integrations.catalogDiffSummary', {
-      added: counts.added || 0,
-      removed: counts.removed || 0,
-      metadata: counts.metadataChanged || 0,
-      template: counts.templateChanged || 0,
-    }));
-  } catch (_) { showAlert(t('integrations.catalogUpdateFail')); }
 }
 
 let _commitProgressTimer = null;
@@ -1242,9 +1191,6 @@ registerClickActions({
   'dcim-close': () => closeDcimSync(),
   'dcim-backdrop': (el, ev) => { if (ev.target === el && _pressOnBackdrop) closeDcimSync(); },
   'dcim-test': () => _test(),
-  'dcim-catalog-check': () => _catalogAction('check'),
-  'dcim-catalog-diff': () => _showCatalogDiff(),
-  'dcim-catalog-update': () => _catalogAction('update'),
   'dcim-save': () => { if (_wiz.commit.state !== 'running') _save(); },
   'dcim-tab': (el) => { if (_wiz.commit.state !== 'running') _showTab(el.dataset.tab); },
   'dcim-wiz-next': () => { if (_wiz.commit.state === 'idle' && _wiz.step < 3 && (_wiz.step !== 1 || _wiz.scopeMode !== 'custom' || _scopeSelectionCount() > 0)) { _wiz.step++; if (_wiz.step === 3) _runPreview(); else _renderImport(); } },

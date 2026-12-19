@@ -132,10 +132,42 @@ function _maskSso(x) {
   return out;
 }
 
+// ── Catalogo hardware: DA DOVE si scarica ───────────────────────────────────────────────────────────────────────────
+// Del catalogo CC0 e' l'INSTALLAZIONE a decidere (non il progetto): un repository git (di default quello pubblico della
+// comunita' NetBox, o una copia interna dell'azienda) con un ramo/etichetta facoltativo, oppure una CARTELLA locale
+// (le installazioni senza rete). Si salva qui, vale per tutti i progetti e per i prossimi aggiornamenti.
+// Niente segreti: un indirizzo con nome utente e password dentro si rifiuta (verrebbe salvato in chiaro).
+const CATALOG_DEFAULT_SOURCE = 'https://github.com/netbox-community/devicetype-library.git';
+function _catalogUrl(v) {
+  const x = typeof v === 'string' ? v.trim() : '';
+  if (!x) return '';
+  if (x.length > 300 || /\s/.test(x)) return null;
+  let u; try { u = new URL(x); } catch (_) { return null; }
+  if (u.protocol !== 'https:' || !u.hostname || u.username || u.password) return null;
+  return x;
+}
+function _catalogRef(v) {
+  const x = typeof v === 'string' ? v.trim() : '';
+  if (!x) return '';
+  return /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(x) ? x : null;
+}
+function _catalogDir(v) {
+  const x = typeof v === 'string' ? v.trim() : '';
+  if (!x) return '';
+  if (x.length > 400 || x.indexOf('\0') >= 0 || !path.isAbsolute(x)) return null;
+  return x;
+}
+function _normalizeCatalog(raw) {
+  const c = (raw && typeof raw === 'object') ? raw : {};
+  const url = _catalogUrl(c.sourceUrl), ref = _catalogRef(c.ref), dir = _catalogDir(c.localDir);
+  return { mode: c.mode === 'folder' ? 'folder' : 'url', sourceUrl: url || '', ref: ref || '', localDir: dir || '' };
+}
+function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
+
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
   const n = raw.notifications || {};
-  return { notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES) };
+  return { catalog: _normalizeCatalog(raw.catalog), notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES) };
 }
 
 function _write(state) {
@@ -162,7 +194,7 @@ function _maskWebhook(w) {
 
 function getSettings() {
   const all = _read(), s = all.notifications;
-  return { permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
+  return { catalog: _catalogView(all.catalog), permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
 }
 
 /** Un canale COMPLETO (con i segreti) per chi lo usa lato server; `override` = campi del modulo non ancora salvati (un segreto vuoto = quello salvato). */
@@ -338,6 +370,42 @@ function setSsoProvider(id, patch, actor) {
 }
 
 /** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
+/** La sorgente del catalogo, per chi lo aggiorna (lato server) e per la scheda. */
+function getCatalogSource() { return _catalogView(_read().catalog); }
+
+/**
+ * Salva da dove si scarica il catalogo. `patch` = { mode?: 'url'|'folder', sourceUrl?, ref?, localDir?, reset? }.
+ * Un campo non valido rifiuta TUTTO senza salvare: error 'sourceUrl' (serve https, senza nome utente e password), 'ref', 'localDir'
+ * (serve un percorso assoluto) o 'localDirMissing' (non esiste, o non e' una cartella). `reset` torna al predefinito.
+ */
+function setCatalogSource(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  const state = _read();
+  const cur = state.catalog;
+  let next;
+  if (p.reset === true) next = _normalizeCatalog({});
+  else {
+    const url = p.sourceUrl === undefined ? cur.sourceUrl : _catalogUrl(p.sourceUrl);
+    const ref = p.ref === undefined ? cur.ref : _catalogRef(p.ref);
+    const dir = p.localDir === undefined ? cur.localDir : _catalogDir(p.localDir);
+    if (url === null) return { error: 'sourceUrl' };
+    if (ref === null) return { error: 'ref' };
+    if (dir === null) return { error: 'localDir' };
+    const mode = p.mode === undefined ? cur.mode : (p.mode === 'folder' ? 'folder' : 'url');
+    if (mode === 'folder') {
+      if (!dir) return { error: 'localDir' };
+      let st; try { st = fs.statSync(dir); } catch (_) { st = null; }
+      if (!st || !st.isDirectory()) return { error: 'localDirMissing' };
+    }
+    next = { mode, sourceUrl: url, ref, localDir: dir };
+  }
+  const fields = ['mode', 'sourceUrl', 'ref', 'localDir'].filter((k) => next[k] !== cur[k]);
+  state.catalog = next;
+  _write(state);
+  if (fields.length) logEvent({ by: actor, what: p.reset === true ? 'catalog.source.reset' : 'catalog.source.save', fields });   // mai i valori: solo quali campi
+  return { settings: _catalogView(next) };
+}
+
 function getRules() { return _read().notifications.rules; }
 
 /** La posta COMPLETA (con la password), per chi la usa lato server. Mai nelle risposte. `override` = campi del form non ancora salvati. */
@@ -443,4 +511,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

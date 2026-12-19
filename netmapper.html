@@ -837,6 +837,9 @@
       <button class="um-tab active" id="set-tab-notif" data-act="settings-tab" data-tab="notif">
         <i class="fas fa-bell"></i> <span data-i18n="set.tabNotif">Notifiche</span>
       </button>
+      <button class="um-tab" id="set-tab-catalog" data-act="settings-tab" data-tab="catalog">
+        <i class="fas fa-database"></i> <span data-i18n="set.tabCatalog">Catalogo hardware</span>
+      </button>
       <button class="um-tab" id="set-tab-ai" data-act="settings-tab" data-tab="ai">
         <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
       </button>
@@ -914,6 +917,10 @@
         </div>
         <div id="set-chan-telegram"></div>
         <div id="set-chan-webhook"></div>
+      </div>
+      <!-- ===== Pane CATALOGO HARDWARE (stato, comandi e da dove si scarica: src/app-settings-catalog.js) ===== -->
+      <div class="um-pane" id="set-pane-catalog">
+        <div id="set-catalog-card"></div>
       </div>
       <!-- ===== Pane ASSISTENTE AI (L0: config + «mostra cosa esce») ===== -->
       <div class="um-pane" id="set-pane-ai">

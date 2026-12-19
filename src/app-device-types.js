@@ -26,6 +26,7 @@ let _catalog = [];
 let _byKey = {};   // "brand model" (lower) -> template
 let _bySourceSlug = {};
 let _catalogVersion = '';
+let _catalogDate = '';   // la data (aaaa-mm-gg) dell'ultimo aggiornamento del catalogo, per la riga sotto «Mostra tutti»
 let _catIndexes = null;   // indici model-core + partNumber, costruiti una volta dal catalogo
 let _listCount = {};      // quanti modelli ha ogni elenco per tipo (switch, firewall…), costruito alla prima richiesta
 let _showAllModels = false;   // «Mostra tutti i modelli»: solo della sessione, non si salva
@@ -43,7 +44,8 @@ export async function loadDeviceTypes() {
         const r = await fetch('/api/integrations/dcim/catalog', { headers: { Accept: 'application/json' } });
         const status = r.ok ? await r.json() : {};
         _catalogVersion = String(status.sourceRef || status.generatedAt || '');
-    } catch (_) { _catalogVersion = ''; }
+        _catalogDate = (String(status.generatedAt || '').match(/^\d{4}-\d{2}-\d{2}/) || [''])[0];
+    } catch (_) { _catalogVersion = ''; _catalogDate = ''; }
     _byKey = {};
     _bySourceSlug = {};
     _catalog.forEach(function (c) {
@@ -225,6 +227,11 @@ export function _deviceTypeApplyHtml(node) {
             scope = `<div class="devtype-scope" style="font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px">${escapeHTML(t('devtype.listOf', { kind: typeName(node.type), n: Number(shown) }))}</div>`;
         }
         scope += `<label class="devtype-all" style="display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px"><input type="checkbox" data-change="devtype-show-all"${_showAllModels ? ' checked' : ''}> ${escapeHTML(t('devtype.showAll', { n: Number(_catalog.length) }))}</label>`;
+    }
+    // Da dove viene l'elenco, e dove si aggiorna: il catalogo si gestisce nelle Impostazioni (solo l'amministratore); gli altri ne vedono la data.
+    if (_catalogDate) {
+        const admin = !!(store._currentUser && store._currentUser.role === 'admin');
+        scope += `<div class="devtype-cat" style="display:flex;align-items:center;gap:6px;font-size:var(--fs-sm);color:var(--text-muted);margin-top:4px"><i class="fas fa-database" aria-hidden="true"></i><span>${escapeHTML(t('devtype.catalogLine', { date: _catalogDate }))}</span>${admin ? `<button type="button" class="um-btn ghost" data-act="catalog-manage" style="padding:1px 7px;font-size:var(--fs-2xs)">${escapeHTML(t('devtype.catalogManage'))}</button>` : `<span>· ${escapeHTML(t('devtype.catalogAdmin'))}</span>`}</div>`;
     }
     return `${_recognizedModelBanner(node)}<div class="prop-group" style="margin-top:6px"><label>${t('devtype.apply')}</label>
       <input type="text" list="${escapeHTML(listId)}" placeholder="${escapeHTML(t('devtype.placeholder'))}" data-change="apply-device-type" data-tip="${escapeHTML(t('devtype.tip'))}">${_appliedTraceHtml(node, currentTemplate, stale)}${scope}
