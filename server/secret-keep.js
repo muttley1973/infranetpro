@@ -8,6 +8,7 @@
 // del documento salvato; per uno nuovo restano vuoti. Cambiare una credenziale è dell'amministratore, sempre, qualunque permesso abbia il tecnico.
 // Si lavora sul documento in arrivo (lo modifica). Le forme sono quelle di `redactSecretBag`: `node.integration`, `node.snmp`, e le stesse sulle VM.
 const { secretFields } = require('../lib/project-format');
+const { snmpTargetHost } = require('../lib/snmp-target');
 
 const BAGS = ['integration', 'snmp'];
 const _rec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -18,7 +19,19 @@ function _byId(list) {
   return m;
 }
 
+// A CHI andrebbe la credenziale: l'indirizzo SNMP dell'apparato (`integration.host`, poi `ip`) e quello del vecchio sacchetto `snmp`.
+// Se il tecnico cambia l'indirizzo, la credenziale salvata NON lo segue: la Verifica dell'amministratore la spedirebbe a chi ha scelto lui l'indirizzo.
+const _target = (item) => [snmpTargetHost(item), String(item && _rec(item.snmp) ? item.snmp.host || '' : '').trim()].join('|').toLowerCase();
+
 function _keepBags(storedItem, incoming, fields) {
+  _keepBagsInner(storedItem, incoming, fields);
+  // Indirizzo cambiato rispetto al documento salvato → nessuna credenziale ereditata: restano vuote, le rimette l'amministratore.
+  if (storedItem && _target(storedItem) !== _target(incoming)) {
+    for (const bag of BAGS) if (_rec(incoming[bag])) for (const f of fields) if (Object.prototype.hasOwnProperty.call(incoming[bag], f)) incoming[bag][f] = '';
+  }
+}
+
+function _keepBagsInner(storedItem, incoming, fields) {
   for (const bag of BAGS) {
     const had = storedItem && _rec(storedItem[bag]) ? storedItem[bag] : null;
     if (!_rec(incoming[bag])) {

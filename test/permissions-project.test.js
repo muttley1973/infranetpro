@@ -224,3 +224,24 @@ test('/api/auth/me porta i permessi effettivi (la pagina mostra solo cio\' che i
   assert.equal(me.json.permissions['project.delete'].technician, false);
   await reset(adm);
 });
+
+test('③b secret-keep: se il tecnico cambia l\'indirizzo SNMP dell\'apparato, la community salvata non lo segue', () => {
+  const stored = baseState();
+  stored.nodes[0].ip = '10.0.0.1'; stored.nodes[0].integration.host = '10.0.0.1';
+  stored.nodes[0].vms = [{ id: 'v1', ip: '10.0.0.9', integration: { host: '10.0.0.9', community: 'CVM' } }];
+  const moved = JSON.parse(JSON.stringify(stored));
+  moved.nodes[0].integration.host = '203.0.113.7'; moved.nodes[0].integration.community = '';
+  moved.nodes[0].vms[0].integration.host = '203.0.113.8'; moved.nodes[0].vms[0].integration.community = '';
+  keepSecrets(stored, moved);
+  assert.equal(moved.nodes[0].integration.community, '', 'host cambiato: nessuna community ereditata');
+  assert.equal(moved.nodes[0].vms[0].integration.community, '', 'vale anche per le VM');
+  // senza `integration.host` l'indirizzo e' l'IP del nodo: cambiarlo e' la stessa cosa
+  const s2 = baseState(); s2.nodes[0].ip = '10.0.0.1'; delete s2.nodes[0].integration.host;
+  const m2 = JSON.parse(JSON.stringify(s2)); m2.nodes[0].ip = '203.0.113.7'; delete m2.nodes[0].integration;
+  keepSecrets(s2, m2);
+  assert.notEqual((m2.nodes[0].integration || {}).community, SECRET, 'IP cambiato (e configurazione tolta): la community non resta');
+  // lo stesso indirizzo (anche con spazi e maiuscole) la tiene
+  const same = JSON.parse(JSON.stringify(stored)); same.nodes[0].integration.host = ' 10.0.0.1 '; same.nodes[0].integration.community = '';
+  keepSecrets(stored, same);
+  assert.equal(same.nodes[0].integration.community, SECRET, 'stesso indirizzo: la community resta');
+});
