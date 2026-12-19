@@ -2,7 +2,7 @@
   "version": 1,
   "manual": "2.20.0",
   "pages": {
-    "it": 95,
+    "it": 96,
     "en": 96
   },
   "chapters": {
@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "7e71ca905c",
+      "stamp": "12be5bec76",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -64,7 +64,7 @@
     },
     "planimetria": {
       "num": 5,
-      "stamp": "7afff0f16e",
+      "stamp": "51c1b84d09",
       "it": {
         "title": "La planimetria (floor plan)",
         "desc": "Posa la scena fisica: importa la piantina, posiziona gli apparati, crea le stanze.",
@@ -134,7 +134,7 @@
     },
     "snmp": {
       "num": 10,
-      "stamp": "d4884f08e9",
+      "stamp": "a7711e7b92",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -190,7 +190,7 @@
     },
     "verifica": {
       "num": 14,
-      "stamp": "1868ac4ea1",
+      "stamp": "6315d50beb",
       "it": {
         "title": "Verifica documentazione (Drift)",
         "desc": "Smetti di sperare che la doc sia giusta: l'app ti dice esattamente dove non lo è.",
@@ -260,7 +260,7 @@
     },
     "export": {
       "num": 19,
-      "stamp": "4fd4deb576",
+      "stamp": "665bff24a3",
       "it": {
         "title": "Export, etichette e Dossier",
         "desc": "Far uscire la documentazione dall'app: la planimetria vettoriale nel dossier, etichette per i cavi, dossier di consegna.",
@@ -302,14 +302,14 @@
     },
     "multisito": {
       "num": 22,
-      "stamp": "fdf101d277",
+      "stamp": "f047990e7a",
       "it": {
-        "title": "Sedi e collegamenti (multisito)",
+        "title": "Sedi e collegamenti (vista Organizzazione)",
         "desc": "Il piano sopra il progetto: le sedi dell'azienda, le loro linee WAN e i collegamenti che le tengono insieme.",
         "page": 91
       },
       "en": {
-        "title": "Sites and links (multi-site)",
+        "title": "Sites and links (Organization view)",
         "desc": "The floor above the project: the company's sites, their WAN lines and the links that hold them together.",
         "page": 92
       }
@@ -320,7 +320,7 @@
       "it": {
         "title": "Bilingue IT / EN",
         "desc": "Interfaccia in italiano o inglese, con i termini di rete che restano sempre in chiaro.",
-        "page": 95
+        "page": 96
       },
       "en": {
         "title": "Bilingual IT / EN",

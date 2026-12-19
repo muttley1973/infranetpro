@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="6,982 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C982%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="6,995 tests, 0 failing" src="https://img.shields.io/badge/tests-6%2C995%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -31,7 +31,7 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>95 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>96 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
@@ -126,7 +126,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 95 pages in Italian, 96 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 96 pages in Italian, 96 in English.</sub>
 </p>
 
 <p align="center">
@@ -213,7 +213,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
 - Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups. Outlets are dragged: move one with its cable, drop a new one from the library (17 connector types), remove it with Del.
 - **A round that runs by itself on the server** (the free *Presence* level): with the page closed, the server checks that every documented IP still answers and prepares **proposals** for devices whose address changed — nothing reaches the document until someone approves. Interval of 1, 6, 12 or 24 hours and a time window on the server's clock, **Run now**, one round at a time and never over manual work; a sub-header indicator, a proposals box in the Overview and **Apply** with a mandatory "before" snapshot and an undo point. Off by default, per project.
-- **A Settings window** (user menu, administrators only): **notifications** by mail (SMTP), **Telegram** or a **generic webhook** (JSON, Slack/Mattermost, Discord, Teams), with a **Test** button per channel and rules for when to notify (right away, hourly, daily; a daily maximum; quiet hours). When a Verify finds something new, one message goes out with everything waiting; nothing is lost if it is outside the hours. Passwords, tokens and webhook addresses stay on the server and never come back to the browser or into a log. The AI assistant's configuration lives here too, and so does **how people sign in** — a six-digit code from an authenticator app as a second factor, and sign-in through the company's OpenID Connect provider with a group-to-role mapping — and a **permissions table** (which role may do which protected action).
+- **A Settings window** (user menu, administrators only): **notifications** by mail (SMTP), **Telegram** or a **generic webhook** (JSON, Slack/Mattermost, Discord, Teams), with a **Test** button per channel and rules for when to notify (right away, hourly, daily; a daily maximum; quiet hours). When a Verify finds something new, one message goes out with everything waiting; nothing is lost if it is outside the hours. Passwords, tokens and webhook addresses stay on the server and never come back to the browser or into a log. A **hardware catalogue** tab shows the CC0 catalogue's version and lets you check, compare and update it, and choose **where it is downloaded from** (a repository, with an optional branch, or a folder on the computer — saved with the installation). The AI assistant's configuration lives here too. **How people sign in** — a six-digit code from an authenticator app as a second factor, and sign-in through the company's OpenID Connect provider with a group-to-role mapping — and a **permissions table** (which role may do which protected action) sit in **Users and access**.
 - **Power cables are objects.** Click the cable from a PDU or UPS outlet to a device's inlet and its card opens: type (C13–C14…), length, colour and note, written by you and never guessed, and **Restore** to put the recorded connection back. The connection stays written on the outlet; the cable record only adds data and stable ids. The cables are a chapter of the PDF dossier, a CSV, part of the JSON export and the REST API, and **labels** (one per cable, two lines, CSV or PDF on Avery / Dymo / a generic grid, with a copies field).
 - A declared life-cycle status (planned, in service, out of service…) that changes how silence is read: a planned device that stays quiet is expected, not a fault.
 - **VMs under their host** — hypervisor, home lab, storage array or NAS: a VM list plus a VM card (identity, network, resources, handover), several vNICs, optional SNMP polling kept apart from what you declared. The Verify run records beside the state you declared whether the network sees the VM (an answer is proof, silence is not), and a yellow icon says when the two disagree; an optional switch lets the run set the state, never over one you set by hand. A VM can declare its life cycle (planned, staged, failed, decommissioning), and the Verify run does not accuse one of vanishing from the network. Drag a discovered tile onto its host to absorb it; a machine is documented once.
@@ -222,8 +222,8 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - **Time Machine — how the project changed over time, and how it was** — a bar under the map (closed at first, open it from its tab; the rack keeps its full height): the number of nodes and cables over time, a point for every snapshot of the project, the change journal and the Verify runs. The **mouse wheel zooms the time window** around the pointer, from a year down to 15 minutes; Shift + wheel or dragging scrolls it. Click a snapshot and the page shows the project **as it was, read-only** — plan, rack and properties — with a strip under the bar and a *Changes* tab in the right panel that says what changed since, field by field (*before → after*; a click takes you to the field), with what a Sync merely filled in kept apart; *Back to now* gives the live state back, unsaved work included, and *Restore this version…* first saves the project as it is now. Snapshots are thinned, never thrown away: all of the last 48 hours, then hourly for a week, daily for three months, weekly for a year, monthly after. Administrators only.
 - Sub-header with breadcrumb, active VLAN filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
 
-**🏢 Multi-site**
-- The floor above a project: an organisation with its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
+**🏢 Organization (multi-site)**
+- The floor above a project: an organisation — with its **logo and header line, which the dossier cover shows** — and its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
 - A link answers two questions on two fields — **transport** (internet, MPLS, VPLS, VXLAN…) and **tunnel** (IPsec, GRE, WireGuard…) — and says which WAN lines carry it.
 - The map takes the place of the floor plan, with a drawer of tables under it (sites, links, WAN lines, coherence) and a tile that filters the link types; a coherence audit that keeps incoherences and gaps apart and names every check it could not run.
 - **A geographic view of the same map, on real streets:** give each site a position (typed, proposed from its address, or read from the DCIM — always chosen by you) and the sites appear as circles on an OpenStreetMap map, with their links, as a page of the dossier too. The tiles are fetched and cached by your own server, so the browser still talks to nobody; the one thing sent out is the address you press **Find** on.
@@ -295,7 +295,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~95-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~96-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -581,8 +581,8 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **943** of them.
-- `npm test` runs the full regression suite (currently **6,982 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
+- `npm run check` parses every JS source of the product — **946** of them.
+- `npm test` runs the full regression suite (currently **6,995 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.

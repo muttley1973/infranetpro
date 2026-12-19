@@ -107,7 +107,7 @@ server/routes/projects.js  Project CRUD, and the two halves of an honest save: a
 server/routes/device-types.js  GET /api/device-types -> data/device-types.json: native templates
                        (ports + frontPanel) from CC0 data via tools/import-device-types.js. "Apply
                        model" feeds the DEFAULT rack renderer — no new drawing. See tools/README.md.
-server/settings-store.js  The «Settings» parameters (data/settings.json, 0600): mail, Telegram, webhook and the notification RULES. Secrets
+server/settings-store.js  The «Settings» parameters (data/settings.json, 0600): mail, Telegram, webhook, the notification RULES and where the hardware catalogue is downloaded from (`catalog`: a repository + optional branch, or a local folder; https only, no credentials inside — a rejected value saves nothing). Secrets
                        (mail password, bot token, webhook URL) are write-only: the public shape carries "set yes/no" (and a webhook's host),
                        a save that omits a secret leaves it, '' removes it. Every save and test goes to data/settings-log.json (who,
                        when, which FIELDS — never a value). A value that is not valid keeps the previous one.
@@ -171,7 +171,7 @@ lib/                   Shared browser + test modules (the heart of the app)
                     distinguish "different axis" from "forgotten": `lag` says what a link
                     IS, and Discovery's high/mid/low say how STRONG a guess is. The
                     reasoning is in §4 (one question, one alphabet).
-  inter-site.js     The multi-site layer, ABOVE the per-site projects: an organisation with
+  inter-site.js     The multi-site layer (the «Organization» view), ABOVE the per-site projects: an organisation (with its logo and header line, shown on the dossier cover) with
                     its sites (each a projectRef — a reference, never a copy), WAN uplinks and
                     inter-site links over TWO closed vocabularies, because one field held two
                     questions and an IPsec inside an MPLS had to drop one of them: `transport`
@@ -872,8 +872,8 @@ src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state 
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
-src/app-settings.js   The Settings window: tabs, the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
-                    the log. src/app-notify.js: the browser tells the server a Verify finished (counts only).
+src/app-settings.js   The Settings window: tabs (Notifications, Hardware catalogue, AI assistant, Test and log), the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
+                    the log. src/app-settings-catalog.js: the Hardware catalogue tab — status, check / differences / update (the routes of /api/integrations/dcim/catalog) and the source form; the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
 src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come
@@ -2444,7 +2444,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,982 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **6,995 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
