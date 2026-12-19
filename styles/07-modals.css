@@ -900,9 +900,12 @@
         /* Stessa misura dei bottoni della barra (Dashboard, Scopri, Verifica): stesso carattere, stessi spazi, stesso angolo (10 px). Prima 28 px e 13 px, un filo più piccolo. */
         #autopoll-badge { gap:6px; padding:5px 8px; font-size:var(--fs-md); font-weight:600; line-height:1.4em; border-radius:var(--radius-lg); box-sizing:border-box; min-height:calc(1.4 * var(--fs-md) + 12px); }   /* = 1.4em di riga + 2×5 di spazio + 2 di bordo, come i .toolbar-btn: l'icona da sola (line-height 1) non basta */
         #autopoll-badge i { font-size:var(--fs-md); }
+        /* A riposo ha i colori dei bottoni della barra (Dashboard, Scopri, Storia): stesso fondo, stesso bordo, stesso passaggio col mouse. Acceso, parla coi colori di stato. */
+        #autopoll-badge.s-off { background:var(--btn-bg); border-color:var(--btn-border); color:var(--text-main); }
+        #autopoll-badge.s-off:hover { background:var(--btn-bg-hover); border-color:var(--btn-border-hover); filter:none; }
         #autopoll-badge.s-warn .autoctl-t { background:#d29922; color:#000; border-radius:999px; padding:0 6px; line-height:16px; font-size:var(--fs-2xs); }
-        /* il suo popover si apre verso DESTRA: il controllo sta a sinistra della barra, subito dopo la ricerca */
-        #status-cluster #automation-dropdown { left:0; right:auto; }
+        /* il suo popover si apre verso SINISTRA: il controllo sta a destra della barra, subito dopo «Verifica» */
+        #automation-menu-wrap #automation-dropdown { left:auto; right:0; }   /* il controllo sta a destra, dopo «Verifica»: il riquadro si apre verso sinistra */
         #autopoll-badge[data-tip]::after { white-space:pre-line; }   /* il suggerimento elenca i tipi accesi, uno per riga */
         .status-chip .chip-x { font-size:var(--fs-2xs); opacity:.7; }
         /* Popover "Automazioni rete" (auto-poll + rinnovo IP DHCP) */

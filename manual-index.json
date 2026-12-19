@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "5502292f8c",
+      "stamp": "199a6a80a5",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -260,7 +260,7 @@
     },
     "export": {
       "num": 19,
-      "stamp": "665bff24a3",
+      "stamp": "845cf43d0c",
       "it": {
         "title": "Export, etichette e Dossier",
         "desc": "Far uscire la documentazione dall'app: la planimetria vettoriale nel dossier, etichette per i cavi, dossier di consegna.",
@@ -302,7 +302,7 @@
     },
     "multisito": {
       "num": 22,
-      "stamp": "2067947a7c",
+      "stamp": "6a3d271a86",
       "it": {
         "title": "Sedi e collegamenti (vista Organizzazione)",
         "desc": "Il piano sopra il progetto: le sedi dell'azienda, le loro linee WAN e i collegamenti che le tengono insieme.",

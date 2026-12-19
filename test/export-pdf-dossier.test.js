@@ -209,7 +209,7 @@ test('⭐ la sola cornice (tutte le sezioni spente) è un PDF valido con coperti
   assert.ok(!/Planimetria/.test(txt), 'la planimetria, spenta, non esce');
 });
 
-test('copertina: l\'indirizzo sotto il nome dell\'azienda e\' quello della SCHEDA della sede del progetto, non un campo a parte', { skip: !deps }, async () => {
+test('copertina: azienda e sede solo sui progetti collegati a una sede, e nessun indirizzo', { skip: !deps }, async () => {
   const { buildHandoffSections } = require('../lib/handoff.js');
   const handoff = buildHandoffSections({ title: 'Dossier di consegna', project: 'Rete Prova', date: '18/10/2026', user: 'mario', devices: [], cableCount: 0, vlanCount: 0, vmCount: 0, auditLog: [] });
   const spente = Object.fromEntries(Object.keys(costante('PDF_EXPORT_DEFAULTS')).map((k) => [k, false]));
@@ -223,8 +223,33 @@ test('copertina: l\'indirizzo sotto il nome dell\'azienda e\' quello della SCHED
   fs.writeFileSync(process.env.INFRANET_ORG_FILE, JSON.stringify({ id: 'org1', name: 'Azienda Rossi', header: 'RIGA-VECCHIA-NON-VA',
     sites: [{ id: 's1', name: 'Sede Centrale', role: 'standalone', projectRef: '77', address: 'Via Roma 1, Milano' }], uplinks: [], links: [] }));
   const con = await esporta(77);
-  assert.ok(con.includes('Azienda Rossi') && con.includes('Via Roma 1, Milano'), 'nome dell\'azienda e indirizzo della sede');
+  assert.ok(con.includes('Azienda Rossi') && con.includes('Sede Centrale'), 'nome dell\'azienda e nome della sede del progetto');
+  assert.ok(!con.includes('Via Roma 1, Milano'), 'l\'indirizzo non esce');
   assert.ok(!con.includes('RIGA-VECCHIA-NON-VA'), 'un vecchio campo «intestazione» non esce piu\'');
   const senza = await esporta(78);
-  assert.ok(senza.includes('Azienda Rossi') && !senza.includes('Via Roma 1, Milano'), 'un progetto senza sede non ha indirizzo');
+  assert.ok(!senza.includes('Azienda Rossi') && !senza.includes('Sede Centrale'), 'un progetto NON collegato a una sede (la casa) non porta ne\' il nome dell\'azienda ne\' la sede');
+});
+
+test('copertina: con la spunta «marchio» tolta niente logo e niente azienda, ma la sede resta; il dialogo la legge senza farne una sezione', { skip: !deps }, async () => {
+  const { buildHandoffSections } = require('../lib/handoff.js');
+  const handoff = buildHandoffSections({ title: 'Dossier di consegna', project: 'Rete Prova', date: '18/10/2026', user: 'mario', devices: [], cableCount: 0, vlanCount: 0, vmCount: 0, auditLog: [] });
+  const spente = Object.fromEntries(Object.keys(costante('PDF_EXPORT_DEFAULTS')).map((k) => [k, false]));
+  const reportOptions = Object.assign(spente, costante('PDF_DOSSIER'));
+  const esporta = async (extra) => {
+    const r = await fetch(`${base}/api/export-pdf`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectName: 'Rete Prova', projectId: 77, lang: 'it', svg: '<svg viewBox="0 0 10 10"/>', reportData: { handoff }, reportOptions: Object.assign({}, reportOptions, extra) }) });
+    assert.equal(r.status, 200);
+    return pdfText(Buffer.from(await r.arrayBuffer()));
+  };
+  fs.writeFileSync(process.env.INFRANET_ORG_FILE, JSON.stringify({ id: 'org1', name: 'Azienda Rossi', sites: [{ id: 's1', name: 'Sede Centrale', role: 'standalone', projectRef: '77' }], uplinks: [], links: [] }));
+  const con = await esporta({ coverBrand: true });
+  assert.ok(con.includes('Azienda Rossi') && con.includes('Sede Centrale'));
+  const senzaMarchio = await esporta({ coverBrand: false });
+  assert.ok(!senzaMarchio.includes('Azienda Rossi'), 'spunta tolta: niente nome dell\'azienda');
+  assert.ok(senzaMarchio.includes('Sede Centrale'), 'la sede collegata resta scritta');
+  // il dialogo: la riga c'e', non e' una sezione (l'id non e' «pdfopt-…»), si legge come `coverBrand`, e «Seleziona tutto» non la tocca
+  assert.ok(DIALOGO.includes('id="pdf-brand"') && !/pdfopt-brand/.test(DIALOGO));
+  assert.match(/function _getPdfExportOptionsFromUi\(\)\{[\s\S]*?\n\}/.exec(EXPORT)[0], /coverBrand:\s*!!document\.getElementById\('pdf-brand'\)\?\.checked/);
+  assert.doesNotMatch(/function setPdfExportAll\(val\)\{[\s\S]*?\n\}/.exec(EXPORT)[0], /pdf-brand/);
+  for (const k of ['pdf.brand', 'pdf.brandOn', 'pdf.brandNone']) assert.ok(I18N.it[k] && I18N.en[k], k);
 });

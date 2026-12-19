@@ -107,12 +107,15 @@ router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ lim
         reportData.handoff.cover.lastRevised = _lastRevised;
       }
       // Azienda e sede: le decide il SERVER (data/organization.json), mai il corpo della richiesta.
+      // Il marchio dell'azienda esce SOLO su un progetto collegato a una sua sede: un progetto che non e' dell'organizzazione (la casa, una prova)
+      // ha la copertina senza logo e senza nome dell'azienda.
       const _cover = reportData.handoff.cover;
       let _org = {};
       try { _org = readOrganization() || {}; } catch (_) { _org = {}; }
       const _site = Number.isInteger(_pid) && _pid > 0 ? (_org.sites || []).find((x) => String(x.projectRef) === String(_pid)) : null;
-      _addCoverPage(doc, Object.assign({}, _cover, { company: _org.name || '', companyHeader: _site ? (_site.address || '') : '',   // l'indirizzo lo dice la SCHEDA della sede, non un campo a parte
-         logo: _org.logo || '', site: _site ? _site.name : '' }), _lang);
+      // `coverBrand: false` (la spunta del dialogo): per QUESTO PDF niente logo e niente nome dell'azienda; la sede resta scritta.
+      const _brand = _site && opts.coverBrand !== false;
+      _addCoverPage(doc, Object.assign({}, _cover, { company: _brand ? (_org.name || '') : '', logo: _brand ? (_org.logo || '') : '', site: _site ? _site.name : '' }), _lang);
     }
 
     if (opts.includePlanimetria && hasPlanSvg) {

@@ -172,7 +172,7 @@ lib/                   Shared browser + test modules (the heart of the app)
                     distinguish "different axis" from "forgotten": `lag` says what a link
                     IS, and Discovery's high/mid/low say how STRONG a guess is. The
                     reasoning is in §4 (one question, one alphabet).
-  inter-site.js     The multi-site layer (the «Organization» view), ABOVE the per-site projects: an organisation (with its logo, shown on the dossier cover together with the address of the project's site) with
+  inter-site.js     The multi-site layer (the «Organization» view), ABOVE the per-site projects: an organisation (with its logo, shown on the dossier cover together with the company name and the name of the project's site) with
                     its sites (each a projectRef — a reference, never a copy), WAN uplinks and
                     inter-site links over TWO closed vocabularies, because one field held two
                     questions and an IPsec inside an MPLS had to drop one of them: `transport`
@@ -2445,7 +2445,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **7,009 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **7,018 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

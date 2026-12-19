@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="7,009 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C009%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="7,018 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C018%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -223,7 +223,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Sub-header with breadcrumb, active VLAN filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
 
 **🏢 Organization (multi-site)**
-- The floor above a project: an organisation — with its **logo, which the dossier cover shows together with the address in the project's site card** — and its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
+- The floor above a project: an organisation — with its **logo, which the dossier cover shows together with the company name and the project's site — only for projects linked to a site** — and its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
 - A link answers two questions on two fields — **transport** (internet, MPLS, VPLS, VXLAN…) and **tunnel** (IPsec, GRE, WireGuard…) — and says which WAN lines carry it.
 - The map takes the place of the floor plan, with a drawer of tables under it (sites, links, WAN lines, coherence) and a tile that filters the link types; a coherence audit that keeps incoherences and gaps apart and names every check it could not run.
 - **A geographic view of the same map, on real streets:** give each site a position (typed, proposed from its address, or read from the DCIM — always chosen by you) and the sites appear as circles on an OpenStreetMap map, with their links, as a page of the dossier too. The tiles are fetched and cached by your own server, so the browser still talks to nobody; the one thing sent out is the address you press **Find** on.
@@ -584,7 +584,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **954** of them.
-- `npm test` runs the full regression suite (currently **7,009 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
+- `npm test` runs the full regression suite (currently **7,018 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.

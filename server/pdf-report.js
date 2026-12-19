@@ -993,12 +993,12 @@ function _addCoverPage(doc, cover, lang = 'it') {
      .text(String(cover.project || ''), M, 100, { width: W - logoW, lineBreak: false });
 
   if (cover.company) doc.font('Helvetica-Bold').fontSize(12).fillColor('#1e293b').text(_fit(doc, String(cover.company), W, 12), M, 162, { width: W, lineBreak: false });
-  if (cover.companyHeader) doc.font('Helvetica').fontSize(9).fillColor('#64748b').text(_fit(doc, String(cover.companyHeader), W, 9), M, 178, { width: W, lineBreak: false });
+  // Sotto il nome dell'azienda, la SEDE del progetto (se il progetto e' collegato a una sede): solo i due nomi, niente indirizzo.
+  if (cover.site) doc.font('Helvetica').fontSize(10).fillColor('#64748b').text(_fit(doc, `${_rt(L, 'cover.site')}: ${cover.site}`, W, 10), M, 178, { width: W, lineBreak: false });
 
   let y = 200;
   const meta = [
     [_rt(L, 'cover.project'), cover.project || '—'],
-    ...(cover.site ? [[_rt(L, 'cover.site'), cover.site]] : []),
     [_rt(L, 'cover.date'), cover.date || '—'],
     // "Ultima revisione" = project.updated_at (ultima modifica documentale),
     // distinta dalla data di generazione del report. Presente solo se il server

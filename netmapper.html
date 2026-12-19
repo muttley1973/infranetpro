@@ -143,13 +143,6 @@
          `display:contents` (09-user-theme.css) evita il gap doppio quando sono tutti
          spenti; i chip nascono `display:none` e li accende il JS uno per volta. -->
     <div id="status-cluster" class="status-cluster">
-        <!-- IL controllo delle automazioni, uno solo (prima: chip «Auto 29s» + bottone «Automazioni»). SEMPRE visibile: a riposo e' la sola icona ⟳,
-             acceso mostra l'icona del TIPO di giro (leggero · completo · server) e il tempo al prossimo (src/app-vlan-autopoll.js `_updateAutoPollBadge`).
-             Sta qui, subito dopo la ricerca, perche' quando cresce e' la ricerca a cedere la larghezza e i bottoni a destra non si spostano. -->
-        <div id="automation-menu-wrap" style="position:relative">
-            <button class="status-chip s-off" id="autopoll-badge" data-act="automation-menu-toggle" data-i18n-tip="autoctl.idle" data-tip="Nessuna automazione accesa · clic per le automazioni" style="display:inline-flex"><i class="fas fa-clock"></i></button>
-            <div id="automation-dropdown" class="header-menu-dropdown autom-pop" style="display:none"></div>
-        </div>
         <!-- Il badge del filtro VLAN vive ora nella sotto-header (#modern-subbar,
             src/app-subbar.js: _vlanFilterEl), centrato tra breadcrumb e statistiche. -->
     </div>
@@ -183,6 +176,13 @@
                 data-tip="Controllo completo: rilegge i dati SNMP, ricostruisce la topologia e verifica la presenza reale (ping/ARP/TCP), evidenziando differenze e cambi IP">
             <i class="fas fa-clipboard-check"></i><span class="btn-label" data-i18n="verify.label"> Verifica</span>
         </button>
+        <!-- IL controllo delle automazioni, uno solo (prima: chip «Auto 29s» + bottone «Automazioni»). SEMPRE visibile: a riposo e' la sola icona ⟳,
+             acceso mostra l'icona del TIPO di giro (leggero · completo · server) e il tempo al prossimo (src/app-vlan-autopoll.js `_updateAutoPollBadge`).
+             Sta DOPO «Verifica» (le automazioni sono il seguito del controllo): quando si accende e mostra il tempo si allarga, e a spostarsi sono i bottoni alla sua sinistra. -->
+        <div id="automation-menu-wrap" style="position:relative">
+            <button class="status-chip s-off" id="autopoll-badge" data-act="automation-menu-toggle" data-i18n-tip="autoctl.idle" data-tip="Nessuna automazione accesa · clic per le automazioni" style="display:inline-flex"><i class="fas fa-clock"></i></button>
+            <div id="automation-dropdown" class="header-menu-dropdown autom-pop" style="display:none"></div>
+        </div>
         <div class="header-sep"></div>
         <!-- «Report e analisi» è stato ASSORBITO nella Dashboard (porte libere e mappa L3
              nei drill-down dei tile, coerenza VLAN wireless come verdetto ⑤ Sicurezza).
@@ -1344,13 +1344,24 @@
            nel PDF: la casella è accesa e bloccata, e export.js lo rimette comunque nelle
            opzioni anche se qualcuno chiamasse exportPDF() senza. Tutto il resto parte
            acceso (PDF_EXPORT_DEFAULTS) e lo spegne chi non lo vuole. -->
-      <label style="display:flex;align-items:flex-start;gap:8px;margin-bottom:12px;padding:8px 10px;border:1px solid var(--panel-border);border-radius:6px">
-        <input type="checkbox" id="pdfopt-dossier" checked disabled style="margin-top:3px">
-        <span>
-          <span data-i18n="pdf.dossier">Dossier di consegna</span>
-          <small data-i18n="pdf.dossierSub" style="display:block;color:var(--text-muted)">Copertina e storia modifiche: sempre incluse</small>
-        </span>
-      </label>
+      <div style="margin-bottom:12px;padding:8px 10px;border:1px solid var(--panel-border);border-radius:6px">
+        <label style="display:flex;align-items:flex-start;gap:8px">
+          <input type="checkbox" id="pdfopt-dossier" checked disabled style="margin-top:3px">
+          <span>
+            <span data-i18n="pdf.dossier">Dossier di consegna</span>
+            <small data-i18n="pdf.dossierSub" style="display:block;color:var(--text-muted)">Copertina e storia modifiche: sempre incluse</small>
+          </span>
+        </label>
+        <!-- Il marchio dell'azienda sulla copertina: c'è solo se il progetto è collegato a una sede (lo decide il server;
+             qui si vede cosa uscirà). L'id NON è «pdfopt-…»: non è una sezione, «Seleziona tutto» non lo tocca. -->
+        <label id="pdf-brand-row" style="display:flex;align-items:flex-start;gap:8px;margin:8px 0 0 22px;padding-top:8px;border-top:1px solid var(--panel-border)">
+          <input type="checkbox" id="pdf-brand" disabled style="margin-top:3px">
+          <span>
+            <span data-i18n="pdf.brand">Logo e nome dell'azienda sulla copertina</span>
+            <small id="pdf-brand-sub" style="display:block;color:var(--text-muted)">…</small>
+          </span>
+        </label>
+      </div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px">
         <button class="toolbar-btn" style="padding:3px 8px;font-size:var(--fs-xs)" onclick="setPdfExportAll(true)" data-i18n="common.selectAll">Seleziona tutto</button>
         <button class="toolbar-btn" style="padding:3px 8px;font-size:var(--fs-xs)" onclick="setPdfExportAll(false)" data-i18n="common.deselectAll">Deseleziona tutto</button>

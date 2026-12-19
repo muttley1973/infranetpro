@@ -389,8 +389,32 @@ async function confirmLabelExport(){
     }
 }
 
+// La riga «Logo e nome dell'azienda»: dice cosa uscira' sulla copertina. Il marchio c'e' solo se il progetto aperto e' collegato a una sede
+// (`site.projectRef`); senza collegamento la casella e' spenta e bloccata. Il SERVER decide comunque: qui si legge soltanto.
+let _pdfBrandSite = null;   // la sede del progetto aperto { org, site }, o null
+async function _refreshPdfBrandRow(){
+    const cb = document.getElementById('pdf-brand'), sub = document.getElementById('pdf-brand-sub');
+    if(!cb || !sub) return;
+    cb.checked = false; cb.disabled = true; sub.textContent = '…'; _pdfBrandSite = null;
+    try {
+        const r = await fetch('/api/organization', { headers: { Accept: 'application/json' } });
+        const j = r.ok ? await r.json() : null;
+        const org = j && j.organization;
+        const pid = (typeof currentProjectId !== 'undefined' && currentProjectId != null) ? String(currentProjectId) : '';
+        const site = org && pid ? (Array.isArray(org.sites) ? org.sites : []).find(s => s && s.projectRef != null && String(s.projectRef) === pid) : null;
+        if(site){
+            _pdfBrandSite = { org: String(org.name || '').trim(), site: String(site.name || '').trim() };
+            cb.disabled = false; cb.checked = true;
+            sub.textContent = _t('pdf.brandOn', '{org} · Sede {site}', { org: _pdfBrandSite.org || '—', site: _pdfBrandSite.site });
+            return;
+        }
+    } catch(_) { /* senza risposta: si comporta come «non collegato» */ }
+    sub.textContent = _t('pdf.brandNone', 'Il progetto non è collegato a una sede: copertina senza marchio');
+}
+
 function openPdfExportOptions(){
     document.getElementById('pdf-export-overlay').classList.add('open');
+    _refreshPdfBrandRow();
     document.getElementById('pdfopt-plan').checked      = PDF_EXPORT_DEFAULTS.includePlanimetria;
     document.getElementById('pdfopt-bg').checked        = PDF_EXPORT_DEFAULTS.includeBackground;
     document.getElementById('pdfopt-inventory').checked = PDF_EXPORT_DEFAULTS.includeInventory;
@@ -447,6 +471,8 @@ function _getPdfExportOptionsFromUi(){
         includeRecovery:    !!document.getElementById('pdfopt-recovery')?.checked,
         includeWan:         !!document.getElementById('pdfopt-wan')?.checked,
         includeOverview:    !!document.getElementById('pdfopt-overview')?.checked,
+        // Non e' una sezione: dice solo se il marchio dell'azienda esce sulla copertina (se il progetto e' collegato a una sede).
+        coverBrand:         !!document.getElementById('pdf-brand')?.checked,
     };
 }
 
