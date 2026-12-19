@@ -212,6 +212,8 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     const righeComm = () => page.evaluate(() => Array.from(document.querySelectorAll('#disc-comm-list .disc-comm-row')).map((x) => ({
       rete: x.querySelector('.disc-comm-range').textContent, nota: (x.querySelector('.disc-comm-note') || {}).textContent || '', bottone: !!x.querySelector('button'),
     })));
+    // «Nuova ricerca» c'e' solo se la scansione ha mostrato i risultati: senza righe il dialogo e' ancora sul modulo
+    const nuovaRicerca = async () => { if (await page.isVisible('#disc-new-search')) await page.click('#disc-new-search'); };
     const scrivi = async (testo) => { await page.fill('#disc-subnet', testo); await page.waitForTimeout(700); };
     await page.evaluate(() => { closeDiscovery(); openDiscovery(); });
     assert.strictEqual(await page.inputValue('#disc-community'), 'public', 'il campo comune NON si precompila piu\' dal primo apparato del progetto (con piu\' community era un caso)');
@@ -245,6 +247,17 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     assert.strictEqual(await page.evaluate(() => !!document.querySelector('#disc-comm-list .disc-comm-use')), false, 'usato: il suggerimento scompare');
     assert.ok(!(await page.content()).includes(SEGRETA), 'nemmeno dopo l\'uso il valore e\' nel markup');
 
+    // UNA rete sola con la community gia' scelta («Usa la loro community»): il blocco resta (prima spariva) e la scansione parte con quella scelta
+    await scrivi('10.20.30.0/24');
+    await page.waitForFunction(() => !document.getElementById('disc-comm').hidden, null, { timeout: 10000 });   // la community scelta sopra per questa rete tiene il blocco visibile
+    assert.strictEqual(await page.evaluate(() => document.querySelector('#disc-comm-list input[data-range="10.20.30.0/24"]').value), SEGRETA);
+    log.length = 0; comms.length = 0; crawls.length = 0; falliscono.clear();
+    await scan('10.20.30.0/24', false);
+    assert.deepStrictEqual(comms, [SEGRETA], 'una rete sola: parte con la community scelta, non con «public»');
+    await nuovaRicerca();
+    await scrivi('10.20.30.0/24, 192.168.77.0/24');
+    await page.waitForFunction(() => document.querySelectorAll('#disc-comm-list .disc-comm-row').length === 2, null, { timeout: 10000 });
+
     // la scansione manda a OGNI rete la SUA community: quella scelta per la prima, quella del campo comune per l'altra
     log.length = 0; comms.length = 0; crawls.length = 0; falliscono.clear();
     r = await scan('10.20.30.0/24, 192.168.77.0/24', false);
@@ -263,11 +276,18 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     await scrivi('10.98.0.0/24, 10.99.0.0/24');
     await page.waitForFunction(() => document.querySelectorAll('#disc-comm-list .disc-comm-row').length === 2, null, { timeout: 10000 });
     await page.fill('#disc-comm-list input[data-range="10.99.0.0/24"]', 'nascosta');
-    await scrivi('10.99.0.0/24');
+    await scrivi('10.77.0.0/24');
     await page.waitForFunction(() => document.getElementById('disc-comm').hidden, null, { timeout: 10000 });
     log.length = 0; comms.length = 0; crawls.length = 0;
+    await scan('10.77.0.0/24', false);
+    assert.deepStrictEqual(comms, ['public'], 'il blocco non si vede: la community scritta prima per un\'ALTRA rete NON parte');
+    // una rete sola che ha una community scritta: il blocco resta e la sua community parte (prima spariva e la scelta si perdeva in silenzio)
+    await nuovaRicerca();
+    await scrivi('10.99.0.0/24');
+    await page.waitForFunction(() => !document.getElementById('disc-comm').hidden, null, { timeout: 10000 });
+    log.length = 0; comms.length = 0; crawls.length = 0;
     await scan('10.99.0.0/24', false);
-    assert.deepStrictEqual(comms, ['public'], 'il blocco non si vede: la community scritta prima per quella rete NON parte');
+    assert.deepStrictEqual(comms, ['nascosta'], 'una rete sola con la sua community: parte con quella');
 
     // chiudere il dialogo svuota le community per rete: non restano nella pagina
     await page.click('#disc-new-search');
@@ -277,6 +297,17 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     await page.evaluate(() => { closeDiscovery(); openDiscovery(); });
     await page.waitForFunction(() => document.querySelectorAll('#disc-comm-list .disc-comm-row').length === 2, null, { timeout: 10000 });
     assert.deepStrictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('#disc-comm-list input[data-range]')).map((x) => x.value)), ['', ''], 'chiuso e riaperto: le community per rete sono vuote');
+
+    // l'apparato AGGIUNTO prende la community della rete in cui e' stato trovato, non quella del campo comune («public»)
+    await page.evaluate(() => { state.nodes = state.nodes.filter((n) => n.ip !== '10.20.30.10'); openDiscovery(); });
+    await scrivi('10.20.30.0/24');
+    await page.waitForFunction(() => document.querySelectorAll('#disc-comm-list .disc-comm-use').length === 1, null, { timeout: 10000 });
+    await page.click('#disc-comm-list .disc-comm-use');
+    falliscono.clear();
+    await scan('10.20.30.0/24', false);
+    await page.evaluate(() => importDiscovered());
+    await page.waitForFunction(() => state.nodes.some((n) => n.ip === '10.20.30.10'), null, { timeout: 10000 });
+    assert.strictEqual(await page.evaluate(() => state.nodes.find((n) => n.ip === '10.20.30.10').integration.community), SEGRETA, 'l\'apparato aggiunto ha la community della sua rete');
 
     await page.evaluate(() => closeDiscovery());
     assert.deepStrictEqual(errs, [], 'nessun errore di pagina: ' + errs.join(' | '));

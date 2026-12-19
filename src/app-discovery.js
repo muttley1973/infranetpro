@@ -501,6 +501,9 @@ function _discAfterRangesChange(){
 let _discRangeCommunity = Object.create(null);   // rete (testo della voce) → community scritta per quella rete
 let _discPlanView = null;                        // l'ultimo piano calcolato per il testo del campo: le righe seguono le sue reti
 let _discPlanTimer = null, _discPlanSeqV = 0, _discCommSig = '';
+// La community con cui ogni indirizzo e' stato SCANSIONATO (indirizzo → community): l'import la usa per gli apparati che aggiunge, invece di
+// quella del campo comune (che con le community per rete non e' quella a cui l'apparato ha risposto). Solo in memoria, come le righe per rete.
+let _discCommByIp = new Map();
 
 function _discSchedulePlan(){
     clearTimeout(_discPlanTimer);
@@ -547,7 +550,7 @@ function _discRenderCommunityRows(){
     const box = document.getElementById('disc-comm'), list = document.getElementById('disc-comm-list');
     if(!box || !list) return;
     const rows = _discCommunityRowsData();
-    const show = rows.length >= 2 || rows.some(r => r.count > 0 && (r.distinct > 1 || r.canUse));
+    const show = rows.length >= 2 || rows.some(r => (r.count > 0 && (r.distinct > 1 || r.canUse)) || _discRangeCommunity[r.text]);   // con UNA rete il blocco resta finche' c'e' una community scritta: sparendo, la scelta veniva scartata in silenzio
     const sig = show ? rows.map(r => `${r.text}|${r.count}|${r.distinct}|${r.canUse ? 1 : 0}`).join(';') : '';
     if(sig === _discCommSig){ box.hidden = !show; return; }
     _discCommSig = sig;
@@ -560,6 +563,7 @@ function _discRenderCommunityRows(){
 // Alla chiusura del dialogo la community scritta per rete se ne va: una credenziale non resta in una pagina piu' del bisogno.
 function _discClearCommunityState(){
     _discRangeCommunity = Object.create(null);
+    _discCommByIp = new Map();
     _discPlanView = null;
     _discCommSig = '';
     clearTimeout(_discPlanTimer);
@@ -638,6 +642,7 @@ async function runDiscovery(){
         const warnings = [];
         const failed = [];
         let totalIps = 0;
+        _discCommByIp = new Map();
         const rangeOf = new Map();   // indirizzo → indice della rete che lo ha trovato (per dare al crawl la community giusta)
         const body0 = { driver, timeout, safeMode, stealth, deepScan, mdns, ignorePing, detectSnmp: !pingOnly,
             dhcpLeases: Array.isArray(store._dhcpLeases) ? store._dhcpLeases : [] };
@@ -680,6 +685,7 @@ async function runDiscovery(){
             }
             for(const w of (data.warnings || [])) if(!warnings.some(x => x.code === w.code && x.tool === w.tool)) warnings.push(w);
         }
+        for(const [ip, i] of rangeOf) _discCommByIp.set(ip, communities[i]);
         const failNote = _discFailedRangesHtml(failed);
         if(!merged.length && failed.length && failed.length === ranges.length){
             document.getElementById('disc-progress').innerHTML = `<span class="tm-err">${_dt('disc.rangesAllFailed','Nessuna rete scansionata.')}</span>${failNote}`;
@@ -717,6 +723,7 @@ async function runDiscovery(){
             for(const g of groups){
                 const seedRows = store._discResults.filter(d => d.snmpReachable && (groups.length === 1 || g.indexes.includes(rangeOf.has(d.ip) ? rangeOf.get(d.ip) : 0)));
                 await _runCrawlPhase(seedRows.map(d => d.ip), driver, g.community, timeout, ranges.join(', '));
+                for(const d of store._discResults) if(d.ip && !_discCommByIp.has(d.ip)) _discCommByIp.set(d.ip, g.community);   // i trovati dal crawl: la community del suo gruppo
             }
 
             const total = store._discResults.length;
@@ -1697,7 +1704,7 @@ async function importDiscovered(){
         // (quelli che rispondono usano d.snmpDriver concreto, v1/v2c/v3). Il dialogo
         // non ha più un selettore versione (scan universale): default v2c.
         const driver = 'snmp-v2c';
-        const community = document.getElementById('disc-community')?.value || 'public';
+        const communityDefault = document.getElementById('disc-community')?.value || 'public';
         const usedNodeIds = new Set((store.state.nodes || []).map(n => String(n.id || '')));
         let rackId = store.state.currentRack;
         if(!rackId || !store.state.racks.find(r=>r.id===rackId)){
@@ -1856,7 +1863,7 @@ async function importDiscovered(){
                 // ne' scriviamo un driver SNMP vuoto su un nodo gia' esistente.
                 if(importDriver && (!hasDriverChoice || foundExisting.integration.driver==null)){
                     foundExisting.integration.driver = importDriver;
-                    foundExisting.integration.community = foundExisting.integration.community || community;
+                    foundExisting.integration.community = foundExisting.integration.community || _discCommByIp.get(d.ip) || communityDefault;
                 }
                 foundExisting.integration.host   = foundExisting.integration.host   || d.ip || '';
                 _discIndexNode(existingIdx, foundExisting);
@@ -1869,7 +1876,7 @@ async function importDiscovered(){
             // Responder SNMP -> driver + community; non-responder -> solo host, cosi'
             // il Sync lo salta finche' l'utente non abilita SNMP a mano dal pannello.
             const integration = importDriver
-                ? { driver: importDriver, host: d.ip||'', community }
+                ? { driver: importDriver, host: d.ip||'', community: _discCommByIp.get(d.ip) || communityDefault }
                 : { host: d.ip||'' };
             let n;
             if(def.isFloor){
