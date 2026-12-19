@@ -194,7 +194,9 @@ button.ov-r:focus-visible { outline: 2px solid var(--accent); outline-offset: 1p
 .ov-r.is-missing .ov-val .ov-num { color: var(--inactive-color); font-size: 1.3rem; }
 /* Il segnale DISCRETO accanto al rapporto («15 non osservati»): una riga piccola e grigia, senza il colore
    di un allarme e senza allargare il riquadro. Se lo spazio manca scende sotto il numero, intera. */
-.ov-val .ov-note { font-size: var(--fs-sm); color: var(--text-muted); opacity: .85; flex: 0 0 auto; white-space: nowrap; margin-left: 6px; }
+/* ⚠️ Va a capo dentro il riquadro: con `nowrap` e `flex:0 0 auto` la frase («27 senza SNMP, non osservati») usciva dal bordo e restava TAGLIATA
+   a un riquadro stretto — meta' informazione con l'aria di essere tutta. */
+.ov-val .ov-note { font-size: var(--fs-sm); color: var(--text-muted); opacity: .85; flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin-left: 6px; }
 
 /* il VERDETTO: colore + PAROLA, mai il colore da solo (deuteranopia) */
 .ov-foot-row { display: flex; align-items: center; gap: 8px; }

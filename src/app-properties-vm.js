@@ -378,22 +378,23 @@ export function _renderVmProps(panel){
     // Il testo che il colore non dice: lo stato e, se c'e', la discrepanza con la rete. All'interruttore si aggiunge
     // come si usa.
     const _vtip = `${t('hv.vmState')}: ${_vlbl}${_vconf ? ' — ' + t('hv.pres.' + _vconf) : ''}`;
-    const _vsw = `${_vtip} · ${t('hv.vmStateToggle')}`;
 
     // Intestazione: lo STATO e' il fatto che si guarda per primo, quindi e' l'ICONA a sinistra del titolo a portarlo:
     // verde = acceso · rosso = spento · giallo = attenzione (la rete dice altro) · grigio = non specificato. Stessi
     // token semantici dei LED e del pallino in lista (--ok-color NON esiste). E' solo un indicatore: a cambiare lo
-    // stato e' l'INTERRUTTORE accanto alle frecce — acceso / spento, due posizioni. Non specificato non e' una terza
-    // posizione: e' l'interruttore a meta' corsa, grigio, finche' non lo muovi (un click lo dichiara acceso). Sull'icona
-    // e sull'interruttore il tooltip e l'aria-label dicono cio' che il colore non dice; la discrepanza con la rete
-    // mette inoltre un anello giallo attorno all'interruttore.
+    // stato e' il selettore Auto · On · Off accanto alle frecce. Auto = lo scrive la Verifica (`stateAuto`, o niente di
+    // dichiarato); On/Off = l'hai detto tu, e la rete puo' solo segnalare che non concorda (anello giallo).
     // L'icona va al posto dell'<i> che _buildPropsHeader scrive (condiviso da tutti i pannelli: non lo si tocca), e
     // `ICONA` e' la sua forma esatta — se cambia, l'e2e della scheda VM non trova `.vm-state-ico` e arrossisce.
     const ICONA = '<i class="fas fa-display props-selected-icon"></i>';
     const stateIcon = `<span class="vm-state-ico ${_vcls}" role="img" data-tip="${_esc(_vtip)}" aria-label="${_esc(_vtip)}">${ICONA}</span>`;
-    const stateSwitch = `<label class="toggle-sw vm-state-sw ${_esc('is-' + _vst)}${_vconf ? ' has-conflict' : ''}" data-tip="${_esc(_vsw)}">`
-        + `<input type="checkbox" ${_vst === 'running' ? 'checked' : ''} ${ref} data-change="vm-state-sw" aria-label="${_esc(_vsw)}">`
-        + `<span class="toggle-track"></span></label>`;
+    const _vmode = (!vm.state || vm.stateAuto) ? 'auto' : _vst === 'running' ? 'on' : 'off';
+    const _seg = (mode, label, tip) => `<button type="button" class="vm-mode-btn${_esc(_vmode === mode ? ' is-sel is-' + mode : '')}" ${ref} data-act="vm-state-mode" data-mode="${_esc(mode)}" aria-pressed="${_vmode === mode ? 'true' : 'false'}" data-tip="${_esc(tip)}">${_esc(label)}</button>`;
+    const stateSwitch = `<span class="vm-mode${_vconf ? ' has-conflict' : ''}" role="group" aria-label="${_esc(_vtip)}">`
+        + _seg('auto', t('hv.mode.auto'), t('hv.mode.autoTip'))
+        + _seg('on', t('hv.mode.on'), t('hv.mode.onTip'))
+        + _seg('off', t('hv.mode.off'), t('hv.mode.offTip'))
+        + `</span>`;
     const back = `<button type="button" class="toolbar-btn" data-act="vm-back" data-tip="${_esc(t('hv.vmBack', { host: hostName }))}" aria-label="${_esc(t('hv.vmBack', { host: hostName }))}"><i class="fas fa-arrow-left"></i></button>`;
     // Accento colorato nell'intestazione: logo OS dal guest-OS dichiarato.
     const osIco = osIconHtmlFor({ vmGuest: vm.guestOs }, { accent: true, size: 20 });
@@ -413,7 +414,7 @@ export function _renderVmProps(panel){
         _f(ref, 'name', t('hv.vmName'), vm.name, { ph: t('hv.vmNamePh') })
         + _f(ref, 'role', t('hv.vmRole'), vm.role, { ph: t('hv.vmRolePh') })
         + _sel(ref, 'guestOs', t('f.os'), vm.guestOs, _VM_GUEST_OS, osRef)
-        // Ciclo di vita: scala chiusa, vuoto = in servizio. L'accensione sta nell'interruttore in testata, non qui.
+        // Ciclo di vita: scala chiusa, vuoto = in servizio. L'accensione sta nel selettore in testata, non qui.
         + _sel(ref, 'status', t('hv.vmLifecycle'), vm.status, VM_LIFECYCLES.map(v => [v, t('hv.life.' + v)]), 'data-no-manual="1"'),
         _preview([_esc(vm.role), _esc(osLabel), vm.status && VM_LIFECYCLES.indexOf(vm.status) >= 0 ? _esc(t('hv.life.' + vm.status)) : '']), 'vm-identity');
 

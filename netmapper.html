@@ -143,17 +143,13 @@
          `display:contents` (09-user-theme.css) evita il gap doppio quando sono tutti
          spenti; i chip nascono `display:none` e li accende il JS uno per volta. -->
     <div id="status-cluster" class="status-cluster">
-        <!-- Freschezza del progetto (ex badge dentro il bottone Sync, ritirato): lo
-        alimenta _renderSyncFreshness in app-snmp.js. Clic → apre la Dashboard. -->
-        <button class="status-chip sync-fresh-chip" id="sync-fresh-chip" data-act="overview-toggle" style="display:none" data-i18n-tip="sync.freshChipTip" data-tip="Freschezza dati del progetto · clic per la Dashboard"></button>
-        <!-- SNMPv3 «da configurare»: è un avviso PRE-Verifica. Larghezza fissa (min-width
-        in 09-user-theme.css) perché 1, 12 o 128 device occupino lo stesso spazio; a
-        zero device esce dal flusso (aria-hidden) e non lascia cuscinetto. -->
-        <button class="status-chip s-warn" id="v3-pending-chip" data-act="v3-jump-next" data-tip="Device SNMPv3 da configurare — clic per saltare al prossimo"></button>
-        <button class="status-chip s-info" id="spare-active-badge" data-act="spare-highlight-off" data-i18n-tip="spare.badgeTip" data-tip="Porte libere evidenziate nel rack — clicca per spegnere">
-            <i class="fas fa-plug-circle-plus"></i><span data-i18n="report.spare">Porte libere</span><i class="fas fa-times chip-x"></i>
-        </button>
-        <button class="status-chip s-ok" id="autopoll-badge" data-act="automation-menu-toggle" data-i18n-tip="autopoll.tip" data-tip="Polling automatico attivo — clic per le automazioni"></button>
+        <!-- IL controllo delle automazioni, uno solo (prima: chip «Auto 29s» + bottone «Automazioni»). SEMPRE visibile: a riposo e' la sola icona ⟳,
+             acceso mostra l'icona del TIPO di giro (leggero · completo · server) e il tempo al prossimo (src/app-vlan-autopoll.js `_updateAutoPollBadge`).
+             Sta qui, subito dopo la ricerca, perche' quando cresce e' la ricerca a cedere la larghezza e i bottoni a destra non si spostano. -->
+        <div id="automation-menu-wrap" style="position:relative">
+            <button class="status-chip s-off" id="autopoll-badge" data-act="automation-menu-toggle" data-i18n-tip="autoctl.idle" data-tip="Nessuna automazione accesa · clic per le automazioni" style="display:inline-flex"><i class="fas fa-clock"></i></button>
+            <div id="automation-dropdown" class="header-menu-dropdown autom-pop" style="display:none"></div>
+        </div>
         <!-- Il badge del filtro VLAN vive ora nella sotto-header (#modern-subbar,
             src/app-subbar.js: _vlanFilterEl), centrato tra breadcrumb e statistiche. -->
     </div>
@@ -195,12 +191,6 @@
         <button class="toolbar-btn" id="btn-audit" data-act="report-audit" data-i18n-tip="report.audit" data-tip="Storia modifiche">
             <i class="fas fa-clock-rotate-left"></i><span class="btn-label" data-i18n="report.auditLabel"> Storia</span>
         </button>
-        <div id="automation-menu-wrap" style="position:relative">
-            <button class="toolbar-btn icon-only" id="btn-automation" data-act="automation-menu-toggle" data-i18n-tip="autom.tip" data-tip="Automazioni di rete: polling SNMP in background e rinnovo automatico IP (DHCP)">
-                <i class="fas fa-arrows-rotate"></i><span class="btn-label" data-i18n="autom.label"> Automazioni</span><i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);margin-left:4px;opacity:.6"></i>
-            </button>
-            <div id="automation-dropdown" class="header-menu-dropdown autom-pop" style="display:none"></div>
-        </div>
         <!-- Slot generico per le voci di menu dei moduli a pagamento (vuoto se nessun modulo).
              Niente stile inline: il layout è in CSS (.modules-nav-slot → display:contents) così
              quando è vuoto non riserva un gap nel cluster destro. -->

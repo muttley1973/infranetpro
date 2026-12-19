@@ -294,12 +294,6 @@
            regolare a destra come a sinistra, i separatori `.header-sep` cadono nel
            medesimo ritmo. Sui monitor stretti il tier ≤1420 lo riporta a 4px. */
         .header-right { gap: 6px; }
-        /* Il contatore di freschezza è un RIQUADRO: bordo visibile + angoli
-           arrotondati come i bottoni (radius-md), non una pillola senza bordo. Quando
-           il dato è fresco le classi di tono (s-ok/s-warn…) danno il loro colore al
-           bordo; su «mai» resta il bordo neutro. `header .sync-fresh-chip` (0,1,1)
-           batte sia `.status-chip` sia il pill di 10-modern. */
-        header .sync-fresh-chip { border-color: var(--panel-border); border-radius: var(--radius-md); }
         /* Slot-cluster che possono restare SENZA figli visibili — `#modules-nav-slot`
            (nessun modulo a pagamento) e `#status-cluster` (nessun chip acceso: i suoi
            QUATTRO chip — freschezza · SNMPv3 · porte libere · auto-poll — nascono
@@ -321,8 +315,6 @@
         @media (max-width: 1420px) {
             #project-select { max-width: 92px; }
             .search-panel { flex: 1 1 96px; min-width: 60px; }
-            .sync-fresh-chip { padding: 4px 9px; font-size: var(--fs-sm); }
-            .sync-fresh-chip .sync-fresh-ico { font-size: var(--fs-sm); }
             .header-right { gap: 4px; }   /* sotto i 1420 il cluster torna stretto per restare su una riga */
         }
         /* ≤1280px (schermi 1280/1152 o zoom del browser su monitor più grandi):
@@ -547,23 +539,6 @@ header .header-right [data-tip]:not([data-tip-pos]):hover::after,
 header .header-right [data-tip]:not([data-tip-pos]):focus-visible::after {
     transform: translateX(0) translateY(0);
 }
-/* Il chip di freschezza non sta in `.header-right`: e' un figlio diretto
-   dell'header, quindi CAMBIA LATO quando la barra va a capo. Sopra i 900px sta a
-   destra e va ancorato li'; sotto finisce a ridosso del bordo SINISTRO, dove
-   ancorarlo a destra lo spingerebbe fuori dall'altra parte (misurato: 152px fuori
-   a 820px, contro i 71 del centrato). Sotto la soglia resta centrato: non e'
-   perfetto, ma e' il comportamento di prima e non lo peggioriamo. */
-@media (min-width: 900px) {
-    header .sync-fresh-chip[data-tip]:not([data-tip-pos])::after {
-        left: auto;
-        right: 0;
-        transform: translateX(0) translateY(-4px);
-    }
-    header .sync-fresh-chip[data-tip]:not([data-tip-pos]):hover::after,
-    header .sync-fresh-chip[data-tip]:not([data-tip-pos]):focus-visible::after {
-        transform: translateX(0) translateY(0);
-    }
-}
 
 /* ── Drift Report (Reality Check / N1) ──────────────────────────────── */
 .drift-overlay {
@@ -660,30 +635,6 @@ body.spare-mode .port-led.spare-suspect {
     background: rgba(210,153,34,.18); color: #d29922;
     border: 1px solid rgba(210,153,34,.45); pointer-events: none;
 }
-/* Chip-contatore accanto al Sync (clic = salta al prossimo da configurare). */
-/* Il chip porta le classi `status-chip s-warn` (netmapper.html), non
-   `.v3-pending-chip`: due regole scritte per una classe che nessun elemento ha
-   mai avuto, e che `s-warn` gia' copriva con gli stessi identici valori ambra.
-   Rimosse invece di agganciarle: erano tre `!important` per non cambiare nulla. */
-/* Larghezza FISSA del chip: 1, 12 o 128 device da configurare devono occupare
-   lo stesso spazio, altrimenti il contatore che cresce sposta la toolbar come
-   faceva il chip di freschezza prima della 2.3.1. In em per seguire i
-   breakpoint che rimpiccioliscono il font. Il chip a zero resta in pagina
-   invisibile (visibility, non display) proprio per tenere il posto. */
-#v3-pending-chip { min-width: 3.6em; justify-content: center; }
-/* A ZERO device il chip non deve lasciare un cuscinetto vuoto: lo marca
-   `aria-hidden="true"` (lo mette _renderV3PendingChip in app-snmp.js) e questa regola
-   lo toglie dal flusso. ⓘ Il chip non ha più uno scomparto suo fra Scopri e Verifica:
-   dal passaggio di information design vive nella ZONA DI STATO unica (netmapper.html,
-   subito dopo la ricerca) insieme agli altri tre, e i suoi due `|` di servizio non
-   esistono più. Lì la sua comparsa la assorbe la ricerca (`flex-grow`) senza spostare
-   nessun bottone: nessuna larghezza riservata, per non tenere l'header alla larghezza
-   peggiore anche quando non c'è niente da dire. */
-/* `display:none` (non width:0): a width:0 il chip resta un item flex e i suoi DUE gap da
-   6px sopravvivono (12px) sballando il centraggio di Verifica. `!important` perché
-   _renderV3PendingChip imposta `display:inline-flex` inline (le dichiarazioni important
-   battono lo stile inline). Fuori-flusso = nessun gap, Verifica centrata 6/6. */
-#v3-pending-chip[aria-hidden="true"] { display: none !important; }
 .vlan-l3-hint { grid-column: 1/-1; font-size: var(--fs-xs); color: var(--text-muted); margin-top: 2px; line-height: 1.4; }
 .vlan-l3-hint b { color: var(--text-main); }
 .vlan-l3-hint.warn { color: #e3b341; }

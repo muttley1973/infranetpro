@@ -500,11 +500,19 @@ header {
 #modern-subbar .msb-stat > i { color:#5b6570; font-size:var(--fs-sm); }
 #modern-subbar .msb-stat b { color:var(--text-main); font-weight:700; font-size:16px; }
 #modern-subbar .msb-stat-l { color:var(--text-muted); }
-#modern-subbar .msb-dot { width:10px; height:10px; border-radius:50%; display:inline-block; flex-shrink:0; }
-#modern-subbar .msb-dot-ok   { background:#3fb950; box-shadow:0 0 6px rgba(63,185,80,.7); }
-#modern-subbar .msb-dot-warn { background:#f0b429; box-shadow:0 0 6px rgba(240,180,41,.7); }
-#modern-subbar .msb-dot-err  { background:#f85149; box-shadow:0 0 6px rgba(248,81,73,.7); }
-#modern-subbar .msb-dot-none { background:#3d444d; }
+#modern-subbar .msb-spare { background:#00d4ff1a; border:1px solid #00d4ff44; color:var(--accent); }
+#modern-subbar button.msb-v3 { background:rgba(210,153,34,.12); border:1px solid rgba(210,153,34,.45); border-radius:6px; padding:0 8px; height:24px; cursor:pointer; font-family:inherit; }
+#modern-subbar button.msb-v3 > i { color:#d29922; }
+#modern-subbar button.msb-v3 > b { color:#d29922; }
+#modern-subbar .msb-stat-age { color:var(--text-muted); display:inline-flex; align-items:center; gap:5px; }
+#modern-subbar .msb-stat > .msb-stat-age > i { color:inherit; font-size:var(--fs-xs); }
+#modern-subbar .msb-stat-link { cursor:pointer; }
+#modern-subbar .msb-stat-link:hover .msb-stat-l, #modern-subbar .msb-stat-link:hover .msb-stat-age { color:var(--text-main); }
+#modern-subbar .msb-stat > i.msb-snmp-ico { font-size:var(--fs-sm); }
+#modern-subbar .msb-stat > i.msb-snmp-ico-ok   { color:#3fb950; }
+#modern-subbar .msb-stat > i.msb-snmp-ico-warn { color:#f0b429; }
+#modern-subbar .msb-stat > i.msb-snmp-ico-err  { color:#f85149; }
+#modern-subbar .msb-stat > i.msb-snmp-ico-none { color:#5b6570; }
 
 /* Avviso Topologia "cavi non mostrati" (rack non piazzato): pill ambra, appare
    solo in vista Topologia quando c'e' qualcosa di nascosto; :empty -> collassa. */

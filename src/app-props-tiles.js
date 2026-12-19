@@ -26,6 +26,7 @@ const AREAS = [
 const FLOOR_AREAS = [
     { key: 'nets', icon: 'fa-diagram-project', sections: ['floor-nets'] },
     { key: 'vlan', icon: 'fa-network-wired', sections: ['floor-vlan'] },
+    { key: 'rules', icon: 'fa-list-check', sections: ['floor-rules'] },
     { key: 'health', icon: 'fa-heart-pulse', sections: ['floor-health'] },
     { key: 'map', icon: 'fa-map', sections: ['floor-bgimage'] },
 ];
@@ -411,6 +412,13 @@ function _floorRows(key, area, sections) {
             const icons = [...c.querySelectorAll('.vlan-prow-roles i')].map((i) => [i.className, i.getAttribute('aria-label') || '']);
             return [{ vlan: c.dataset.vid, text: name }, net ? { text: net, addr: true } : (icons.length ? '' : '—'), '', icons];
         }));
+    } else if (key === 'rules') {
+        // una riga per regola: il nome a sinistra, sì/no a destra
+        for (const r of area.querySelectorAll('.rules-row')) {
+            const c = r.querySelector('input[type="checkbox"]');
+            if (c) rows.push([_txt(r, '.rules-lb b'), t(c.checked ? 'ptile.yes' : 'ptile.no')]);
+        }
+        return rows;
     } else if (key === 'map') {
         const img = area.querySelector('summary .props-collapsible-preview');
         if (img) rows.push([t('ptile.mapImage'), _clean(img.textContent)]);

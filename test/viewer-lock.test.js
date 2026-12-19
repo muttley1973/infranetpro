@@ -79,9 +79,9 @@ const OSSATURA_NAVIGAZIONE = [
   'csv-backdrop', 'csv-close', 'dcim-backdrop', 'dcim-close', 'dcim-tab', 'dhcp-backdrop', 'dhcp-close', 'disc-backdrop', 'disc-close',
   'floor-fit', 'impexp-toggle', 'lang-switch', 'lblexp-target', 'lib-strip', 'logout', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
   'overview-toggle', 'palette-expand', 'palette-filter-clear', 'palette-group', 'pwd-notice-dismiss', 'rack-face', 'rack-fit', 'rack-menu-toggle', 'rack-side',
-  'rack-panel-toggle', 'report-audit', 'right-tab', 'search-clear', 'settings-backdrop', 'settings-close', 'settings-tab', 'sidebar-toggle', 'spare-highlight-off', 'ssbind-back',
+  'rack-panel-toggle', 'report-audit', 'right-tab', 'search-clear', 'settings-backdrop', 'settings-close', 'settings-tab', 'sidebar-toggle', 'ssbind-back',
   'ssbind-backdrop', 'ssbind-close', 'tk-copy', 'toggle-topology', 'tol-backdrop', 'tol-close', 'topo-crawl-backdrop', 'topo-crawl-close',
-  'um-backdrop', 'um-close', 'um-switch-tab', 'user-menu-toggle', 'v3-jump-next', 'vm-backdrop', 'vm-close', 'zoom-floor', 'zoom-rack',
+  'um-backdrop', 'um-close', 'um-switch-tab', 'user-menu-toggle', 'vm-backdrop', 'vm-close', 'zoom-floor', 'zoom-rack',
 ];
 
 test('OGNI azione dell\'ossatura (netmapper.html) e\' classificata: scrive (spenta al visualizzatore) o non scrive — nessuna nasce senza una decisione', () => {

@@ -112,34 +112,15 @@ export function _lastSnmpSyncTs(){
 function _hasSnmpTargets(){
     return (store.state.nodes || []).some(n => hasSnmpTarget(n));
 }
-// Chip di FRESCHEZZA (#sync-fresh-chip), autonomo nella toolbar accanto a Verifica:
-// mostra l'ETÀ dell'ultima lettura SNMP, color-coded per freschezza. Il CONTEGGIO
-// ok/tot dell'ultimo Sync NON è qui — vive nella sotto-header (salute SNMP, col
-// pallino), e replicarlo faceva del chip l'elemento più largo dell'header. L'esito
-// completo (quanti device hanno risposto) resta nel tooltip. Prima viveva DENTRO il
-// bottone Sync; da quando il Sync è stato ritirato (Verifica ⊇ Sync) è un indicatore
-// a sé, visibile in ogni vista e all'apertura, cliccabile → Panoramica. L'età
-// sopravvive a salva/riapri. Nascosto durante il sync e durante il flash del
-// risultato sul bottone Verifica (prima il ripristino immediato affiancava l'età
-// STANTIA al risultato fresco: era lo stato confondente "0/11 (11 err) · 13 gg").
-let _syncFlashUntil = 0;
+// FRESCHEZZA dei dati SNMP: l'ETÀ dell'ultima lettura vive nella sotto-barra, accanto al
+// conteggio che descrive («4/18 SNMP · 1 min», src/app-subbar.js). Prima era un chip a parte
+// nella barra in alto (ritirato: una cosa sola, due posti), e quel posto serve alla toolbar.
+// La funzione resta con lo stesso nome perché la chiamano il Sync, l'apertura del progetto e
+// la Topologia: ora ridisegna la sotto-barra (stesso schema di `renderSubbar` altrove: niente
+// import, il modulo della barra importa questo).
+let _syncFlashUntil = 0;   // finestra del risultato fresco sul bottone Verifica (la scrive il Sync più sotto)
 export function _renderSyncFreshness(){
-    const el = document.getElementById('sync-fresh-chip');
-    if(!el) return;
-    if(!_hasSnmpTargets()){ el.style.display='none'; return; }   // niente SNMP → niente chip
-    if(store._snmpSyncing || Date.now() < _syncFlashUntil){ el.style.display='none'; return; }
-    const res = store.state.lastSnmpSyncResult;
-    // Età: del tentativo se registrato (anche 0 ok), altrimenti dell'ultimo dato buono.
-    const f = _snmpFreshness(res && res.at ? res.at : _lastSnmpSyncTs());
-    el.style.display='inline-flex';
-    const ico = `<i class="fas fa-network-wired sync-fresh-ico"></i>`;
-    // Solo l'ETÀ, color-coded per freschezza: il conteggio ok/tot è nella sotto-header.
-    el.innerHTML = ico + `<span style="color:${f.color}">${f.txt}</span>`;
-    // Il tooltip porta l'esito completo quando un Sync l'ha registrato (età + ok/tot);
-    // altrimenti solo l'età, o «mai» per i progetti senza ancora una lettura.
-    el.setAttribute('data-tip', (res && res.total > 0)
-        ? t('snmp.tip.result', {age: f.txt, ok: res.ok, total: res.total})
-        : f.level === 'none' ? t('snmp.tip.never') : t('snmp.tip.ago', {age: f.txt}));
+    if(typeof renderSubbar === 'function') renderSubbar();
 }
 
 // Esito PERSISTITO dell'ultimo auto-link (Sync o import singolo): alimenta la
@@ -166,32 +147,13 @@ export function _v3NeedsCreds(n){
     const intg = n && n.integration;
     return !!intg && intg.driver === 'snmp-v3' && !String(intg.v3user || '').trim();
 }
-function _v3PendingNodes(){
+export function _v3PendingNodes(){
     return (store.state.nodes || []).filter(_v3NeedsCreds);
 }
-// Chip-contatore accanto al Sync: quanti device v3 restano da configurare.
+// Il contatore «da configurare» (chiave + numero) vive nella SOTTO-BARRA, accanto a «SNMP» (src/app-subbar.js).
+// Un tempo era un chip della barra in alto; la funzione resta col suo nome perche' la chiamano i ridisegni.
 export function _renderV3PendingChip(){
-    const el = document.getElementById('v3-pending-chip');
-    if(!el) return;
-    const n = _v3PendingNodes().length;
-    // Il posto resta PRENOTATO anche a zero. Sparendo, il chip toglieva ~44px
-    // all'header in un colpo solo: fra 1345 e 1420px di larghezza bastavano a
-    // mandare la toolbar su due righe da sola, dopo una Verifica che trovava
-    // device solo-v3 — «si e' spostata senza che io toccassi niente». Stesso
-    // patto del chip di freschezza: la misura non cambia mai (min-width in CSS).
-    el.style.display = 'inline-flex';
-    el.innerHTML = `<i class="fas fa-key"></i> ${n}`;
-    if(!n){
-        el.style.visibility = 'hidden';
-        el.setAttribute('aria-hidden', 'true');
-        el.tabIndex = -1;
-        el.removeAttribute('data-tip');
-        return;
-    }
-    el.style.visibility = '';
-    el.removeAttribute('aria-hidden');
-    el.tabIndex = 0;
-    el.setAttribute('data-tip', t('intg.v3PendingTip', { n }));
+    if(typeof renderSubbar === 'function') renderSubbar();
 }
 // Salta al prossimo device da configurare (ciclo relativo alla selezione):
 // lo seleziona, lo centra e apre il pannello Proprietà sull'Integrazione.
@@ -431,10 +393,6 @@ async function pollAllSNMP(opts){
     const ownsBtn=!store._driftOwnsActivityBtn;
     if(actBtn && ownsBtn && actBtn.dataset._lbl==null) actBtn.dataset._lbl=actBtn.innerHTML;
     const setActLbl=(html)=>{ if(actBtn) actBtn.innerHTML=html; };
-    // Il chip freschezza si nasconde durante il sync (gate _snmpSyncing in
-    // _renderSyncFreshness); lo nascondiamo subito per non mostrare l'età stantia.
-    const freshChip=document.getElementById('sync-fresh-chip');
-    if(freshChip) freshChip.style.display='none';
     const saveBtn=document.getElementById('btn-save');
     if(saveBtn){ saveBtn.disabled=true; }
 

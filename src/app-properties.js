@@ -75,12 +75,13 @@ const _PROPS_DEFAULT_CLOSED = new Set([
     'if-health',   // salute delle interfacce: una rete sana e' quasi tutta a zero, la scheda non deve occupare il pannello da sola
     'sensors-health',   // sensori ambientali: idem, e su una VM c'e' solo «non pubblicati»
     'floor-health',     // soglie di salute dell'utente: si scrivono una volta
+    'floor-rules',      // regole del progetto (rinnovo IP, salvataggio, fotografia): si scelgono una volta
     'lag-groups',
     'integration',
     'notes',
     // Contesto progetto: tieni aperte solo le 2 sezioni piu' usate
     // (Immagine, VLAN). Colori si apre on-demand. (Auto-poll e rinnovo IP
-    // sono usciti dal pannello → popover "Automazioni rete" in header.)
+    // erano usciti nel popover "Automazioni"; le REGOLE del progetto sono tornate qui, il popover dice solo QUANDO parte un giro.)
     'floor-colors',
 ]);
 export function _propsSectionIsOpen(key){

@@ -926,3 +926,11 @@
 .pcab-lbl-l2 { font-size:var(--fs-xs); color:#444; }
 .pcab-lbl-l3 { font-size:var(--fs-2xs); color:#666; }
 .pcab-lbl-dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:baseline; border:1px solid rgba(0,0,0,.25); }
+
+/* «Regole del progetto» nel pannello Proprieta': una riga per regola, il nome e la sua descrizione a sinistra, l'interruttore a destra. */
+.rules-hint { font-size:var(--fs-xs); color:var(--text-muted); margin:0 0 6px; }
+.rules-row { display:flex; align-items:center; gap:10px; min-height:40px; border-top:1px solid var(--panel-border); padding:6px 0; }
+.rules-hint + .rules-row { border-top:0; }
+.rules-lb { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.rules-lb b { font-size:var(--fs-sm); font-weight:600; }
+.rules-lb small { font-size:var(--fs-xs); color:var(--text-muted); line-height:1.35; }

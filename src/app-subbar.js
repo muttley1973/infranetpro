@@ -20,7 +20,7 @@
 import { expose, t } from './_bridge.js';
 import { store } from './store.js';
 import { TYPES } from './app-types.js';
-import { _snmpFreshness } from './app-snmp.js';   // età "adesso/min/h/gg" per l'esito auto-link
+import { _snmpFreshness, _lastSnmpSyncTs, _v3PendingNodes } from './app-snmp.js';   // età "adesso/min/h/gg" per l'esito auto-link
 import { isViewer, isTimeTravel } from './app-viewer-lock.js';   // il segno «Sola lettura» accanto al percorso, sempre visibile a un visualizzatore
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: stessa regola del drag (rispetta gridHidden)
 import { FILTER_ROUTED } from './app-popup.js';     // il valore «instradato» del filtro ha UNA definizione, non una stringa ricopiata qui
@@ -105,8 +105,7 @@ function _crumbEl() {
   const wrap = document.createElement('div');
   wrap.className = 'msb-crumb';
   const ico = document.createElement('i'); ico.className = 'fas fa-layer-group'; wrap.appendChild(ico);
-  const brand = document.createElement('span'); brand.textContent = 'InfraNet Pro'; wrap.appendChild(brand);
-  wrap.appendChild(_sep());
+  // Niente «InfraNet Pro /»: si sa gia' di essere dentro l'app, e quei ~90 px servono ai riquadri di destra.
   const org = _orgCrumb();
   if (org) { wrap.appendChild(_orgCrumbEl(org)); wrap.appendChild(_sep()); }
   const proj = document.createElement('b'); proj.className = 'msb-proj'; proj.textContent = _projectName(); wrap.appendChild(proj);
@@ -181,6 +180,21 @@ function _vlanFilterEl() {
   return wrap;
 }
 
+// «Porte libere ×»: l'evidenziazione accesa, accanto al filtro VLAN (stessa famiglia: una modalita' della mappa, la × la spegne).
+// Il clic passa dalla delega (`data-act`), come faceva il chip in alto.
+function _spareEl() {
+  const wrap = document.createElement('div');
+  wrap.className = 'msb-vlan msb-spare';
+  if (!store._spareActive) return wrap;             // :empty -> nascosto
+  wrap.setAttribute('role', 'button'); wrap.setAttribute('tabindex', '0');
+  wrap.setAttribute('data-act', 'spare-highlight-off');
+  wrap.title = t('spare.badgeTip');
+  const ico = document.createElement('i'); ico.className = 'fas fa-plug-circle-plus'; wrap.appendChild(ico);
+  const txt = document.createElement('span'); txt.className = 'msb-vlan-txt'; txt.textContent = t('report.spare'); wrap.appendChild(txt);
+  const x = document.createElement('i'); x.className = 'fas fa-times msb-vlan-x'; wrap.appendChild(x);
+  return wrap;
+}
+
 // Esito dell'ultimo auto-link (persistito dal Sync in state.lastAutoLinkResult):
 // riga informativa che NON evapora come il toast. Vuota (:empty → nascosta via
 // CSS) finché un Sync/import non registra un esito. La diagnostica «perché
@@ -193,11 +207,13 @@ function _autoLinkEl() {
   const age = _snmpFreshness(res.at).txt;
   const ico = document.createElement('i'); ico.className = 'fas fa-diagram-project'; wrap.appendChild(ico);
   const txt = document.createElement('span'); txt.className = 'msb-autolink-txt';
-  if (res.created > 0) txt.textContent = t('subbar.autoLinkOk', { n: res.created, age });
-  else if (res.pruned > 0) txt.textContent = t('subbar.autoLinkPruned', { n: res.pruned, age });
-  else txt.textContent = t('subbar.autoLinkNone', { age });
+  // Riga CORTA («3 creati · adesso»): il simbolo dice di cosa si parla, la frase intera sta nel suggerimento.
+  let full;
+  if (res.created > 0) { txt.textContent = t('subbar.alShortOk', { n: res.created, age }); full = t('subbar.autoLinkOk', { n: res.created, age }); }
+  else if (res.pruned > 0) { txt.textContent = t('subbar.alShortPruned', { n: res.pruned, age }); full = t('subbar.autoLinkPruned', { n: res.pruned, age }); }
+  else { txt.textContent = t('subbar.alShortNone', { age }); full = t('subbar.autoLinkNone', { age }); }
   wrap.appendChild(txt);
-  if (res.reasons) wrap.title = res.reasons;
+  wrap.title = res.reasons ? full + '\n' + res.reasons : full;
   return wrap;
 }
 
@@ -305,8 +321,36 @@ function _statsEl(stats) {
             n: stats.snmpStale, age: _snmpFreshness(stats.snmpNewestOk).txt }) : '')
       : t('subbar.snmpNone'),
   );
-  const dot = document.createElement('span'); dot.className = 'msb-dot msb-dot-' + stats.snmpHealth;
-  snmp.insertBefore(dot, snmp.firstChild);
+  // L'icona di STATO: il segnale (le barre), solo di questo contatore — l'antenna è di Scopri e del Ping, la rete è dei Device: verde, ambra, rossa o grigia secondo la salute.
+  // Prima era un pallino; il colore dice lo stesso, l'icona dice di cosa.
+  const ico = document.createElement('i'); ico.className = 'fas fa-signal msb-snmp-ico msb-snmp-ico-' + stats.snmpHealth;
+  snmp.insertBefore(ico, snmp.firstChild);
+  // Quanto e' vecchia l'ultima lettura: prima un chip a parte nella barra in alto (ritirato),
+  // ora accanto al conteggio che descrive — «4/18 SNMP · 1 min». Non c'e' mentre un Sync gira
+  // (l'eta' sarebbe quella del giro PRECEDENTE) ne' quando non c'e' ancora una lettura.
+  // Clic → Dashboard, come faceva il chip.
+  if (stats.snmpTotal && !store._snmpSyncing) {
+    const res = (store.state || {}).lastSnmpSyncResult;
+    const f = _snmpFreshness(res && res.at ? res.at : _lastSnmpSyncTs());
+    if (f.level !== 'none') {
+      const age = document.createElement('span'); age.className = 'msb-stat-age'; age.style.color = f.color;
+      // L'orologio, lo stesso del controllo delle automazioni in alto: «tempo dall'ultima lettura».
+      const clk = document.createElement('i'); clk.className = 'fas fa-clock'; clk.setAttribute('aria-hidden', 'true');
+      age.appendChild(clk); age.appendChild(document.createTextNode(' ' + f.txt));   // verde/ambra/rosso: le soglie di sempre (15 min · 6 h)
+      snmp.appendChild(age);
+      snmp.title += ' · ' + t('snmp.tip.ago', { age: f.txt });
+    }
+  }
+  snmp.setAttribute('data-act', 'overview-toggle'); snmp.classList.add('msb-stat-link');
+  // Chiave + numero: i device SNMPv3 ancora senza utente. Accanto a «SNMP» perche' parla della stessa cosa; il clic salta al prossimo.
+  const v3n = _v3PendingNodes().length;
+  if (v3n) {
+    const k = document.createElement('button'); k.type = 'button'; k.className = 'msb-stat msb-v3';
+    k.setAttribute('data-act', 'v3-jump-next'); k.title = t('intg.v3PendingTip', { n: v3n });
+    const ki = document.createElement('i'); ki.className = 'fas fa-key'; ki.setAttribute('aria-hidden', 'true'); k.appendChild(ki);
+    const kn = document.createElement('b'); kn.textContent = String(v3n); k.appendChild(kn);
+    wrap.appendChild(k);
+  }
   wrap.appendChild(snmp);
   return wrap;
 }
@@ -325,6 +369,7 @@ export function renderSubbar() {
   // l'aggiunta: cosi' il numero e l'ordine dei figli non cambiano fra un
   // ridisegno e l'altro, e il chip resta nella stessa posizione quando compare.
   bar.appendChild(_vlanFilterEl());
+  bar.appendChild(_spareEl());
   bar.appendChild(_autoLinkEl());
   bar.appendChild(autoRunEl());   // lo stesso elemento a ogni giro; vuoto = collassa (:empty)
   bar.appendChild(noticesEl());   // lo stesso elemento a ogni giro: l'elenco aperto resta aperto

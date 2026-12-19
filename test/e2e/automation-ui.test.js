@@ -101,7 +101,7 @@ test('Giro automatico: indicatore, riquadro con le proposte, Applica con fotogra
     await p.waitForFunction(() => nodeById('pc-e2e').ip === '10.9.0.50');
 
     // ── 7) le impostazioni scrivono sul server (fuori dal documento) ──────────────────────────────────────────────
-    await p.click('#btn-automation');
+    await p.click('#autopoll-badge');   // il controllo unico delle automazioni (prima: il bottone «Automazioni»)
     await p.waitForSelector('#autom-server');
     await p.locator('#autom-server [data-change="autosrv-toggle"]').evaluate((e) => { e.checked = !e.checked; e.dispatchEvent(new Event('change', { bubbles: true })); });
     await until(async () => (await get('/api/projects/' + pid + '/automation')).config.enabled === false);

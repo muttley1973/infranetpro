@@ -500,8 +500,6 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         const r = await p.evaluate(() => {
           // Accende i badge come fa l'app quando il polling è attivo e i dati
           // sono freschi (stessa via: style.display sul badge).
-          const fresh = document.getElementById('sync-fresh-chip');
-          if (fresh) { fresh.textContent = '16 h'; fresh.style.display = 'inline-flex'; }
           const auto = document.getElementById('autopoll-badge');
           if (auto) { auto.textContent = 'Auto 4m'; auto.style.display = 'inline-flex'; }
           window._fitHeader();   // deterministico: non aspetta il rAF dell'osservatore
@@ -1020,21 +1018,22 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         _renderFloorProps(panel);
         const opened = panel.innerHTML;
         _prefixOpen.clear();
-        // Auto-poll + rinnovo IP non sono più in floor props: vivono nel popover
-        // "Automazioni rete" in header (renderAutomationMenu su #automation-dropdown).
+        // Il monitoraggio vive nel popover "Automazioni" in header; le REGOLE del progetto (rinnovo IP…) sono
+        // tornate nel pannello del progetto, in una sezione loro.
         state.autoPoll = { enabled: true, interval: 10 };
         state.autoIpRenew = true;
         renderAutomationMenu();
         const pop = (document.getElementById('automation-dropdown') || {}).innerHTML || '';
         return {
           hasHeader: closed.indexOf('Contesto progetto') >= 0,
-          monitorMovedOut: closed.indexOf('Monitoraggio automatico') < 0,
+          monitorMovedOut: closed.indexOf('Verifica live') < 0,
           hasColors: closed.indexOf('Colori workspace') >= 0,
           hasVlan10Card: closed.indexOf('VLAN 10') >= 0,
           ipamClosed: closed.indexOf('net-detail') < 0,
           ipamOpenedReflectsSet: opened.indexOf('net-detail') >= 0,
-          popHasMonitor: pop.indexOf('Monitoraggio automatico') >= 0,
+          popHasMonitor: pop.indexOf('Verifica live') >= 0,
           popHasIpRenew: pop.indexOf('Rinnovo automatico IP') >= 0,
+          panelHasIpRenew: closed.indexOf('Rinnovo automatico IP') >= 0,
         };
       });
       assert.ok(r.hasHeader, 'header "Contesto progetto"');
@@ -1043,8 +1042,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(r.hasVlan10Card, 'card VLAN 10 presente');
       assert.ok(r.ipamClosed, 'nessun dettaglio aperto di default');
       assert.ok(r.ipamOpenedReflectsSet, 'il modulo legge win._prefixOpen: aprendo la rete compare il suo dettaglio (cross-boundary)');
-      assert.ok(r.popHasMonitor, 'popover Automazioni: sezione Monitoraggio automatico');
-      assert.ok(r.popHasIpRenew, 'popover Automazioni: sezione Rinnovo automatico IP (DHCP)');
+      assert.ok(r.popHasMonitor, 'popover Automazioni: scheda Verifica live');
+      assert.equal(r.popHasIpRenew, false, 'il popover Automazioni non ha piu\' le regole del progetto');
+      assert.ok(r.panelHasIpRenew, 'il pannello del progetto ha il Rinnovo automatico IP (sezione Regole del progetto)');
     });
 
     await t.test('IPAM × DHCP: card VLAN aperta mostra l\'Occupazione (lib/ipam.js, opzione A) coi lease come fonte', async () => {
@@ -2037,9 +2037,11 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           // Il bottone Sync è stato ritirato dalla toolbar (Verifica ⊇ Sync).
           const syncBtnGone = !document.getElementById('btn-snmp-sync');
           const syncLabelGone = !document.getElementById('snmp-sync-label');
-          // La freschezza vive ora in un chip di stato autonomo, clic → Panoramica.
+          // La freschezza NON e' piu' un chip della barra in alto: l'eta' sta nella sotto-barra,
+          // accanto al conteggio («4/18 SNMP · 1 min»), clic → Panoramica.
           const freshChip = document.getElementById('sync-fresh-chip');
-          const freshChipAct = freshChip ? freshChip.getAttribute('data-act') : null;
+          const snmpStat = document.querySelector('#modern-subbar .msb-stat-link');
+          const freshChipAct = snmpStat ? snmpStat.getAttribute('data-act') : null;
           // Verifica resta l'azione primaria.
           const verify = !!document.getElementById('btn-drift');
           // Il chip drift (vecchio) resta rimosso.
@@ -2053,11 +2055,110 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(r.scopri, 'il bottone Scopri (btn-discover) resta invariato nell\'header');
       assert.ok(r.syncBtnGone, 'il bottone Sync (#btn-snmp-sync) è stato ritirato dalla toolbar');
       assert.ok(r.syncLabelGone, '#snmp-sync-label non esiste più');
-      assert.ok(r.hasFreshChip, 'il chip freschezza (#sync-fresh-chip) è presente in toolbar');
-      assert.equal(r.freshChipAct, 'overview-toggle', 'il chip freschezza apre la Panoramica');
+      assert.equal(r.hasFreshChip, false, 'il chip freschezza (#sync-fresh-chip) non c\'è più nella barra in alto');
+      assert.equal(r.freshChipAct, 'overview-toggle', 'il contatore SNMP della sotto-barra (con l\'età) apre la Panoramica');
       assert.ok(r.verify, 'la Verifica (#btn-drift) resta l\'azione primaria');
       assert.equal(r.hasBadge, false, 'il chip drift #sync-summary-badge resta rimosso');
       assert.ok(r.hasPoll, 'pollAllSNMP resta esposto (Verifica / Automazioni / Topologia)');
+    });
+
+    await t.test('sotto-barra: il contatore SNMP porta anche l\'ETÀ dell\'ultima lettura («4/18 SNMP · 2 min»), e non durante un Sync', async () => {
+      const r = await page.evaluate(() => {
+        try {
+          state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+          state.nodes.length = 0; state.links.length = 0; state.ports = {};
+          state.nodes.push({ id: 'sw1', type: 'switch', name: 'SW-A', x: 100, y: 100, ports: 8, ip: '10.0.0.1', snmpStatus: 'ok', snmpLastOk: new Date().toISOString(), integration: { driver: 'snmp-v2c' } });
+          state.lastSnmpSyncResult = { at: Date.now() - 2 * 60000, ok: 1, total: 1 };
+          renderSubbar();
+          const stat = () => { const e = document.querySelector('#modern-subbar .msb-stat-link'); return e ? { txt: e.textContent.replace(/\s+/g, ' ').trim(), age: !!e.querySelector('.msb-stat-age'), clock: !!e.querySelector('.msb-stat-age > i.fa-clock'), act: e.getAttribute('data-act') } : null; };
+          const fermo = stat();
+          window._snmpSyncing = true; renderSubbar();
+          const durante = stat();
+          window._snmpSyncing = false; renderSubbar();
+          return { ok: true, fermo, durante, dopo: stat(), chip: !!document.getElementById('sync-fresh-chip') };
+        } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
+      });
+      assert.ok(r.ok, 'nessun errore: ' + r.err);
+      assert.ok(r.fermo && r.fermo.age, 'con una lettura di 2 minuti fa, l\'età compare accanto al conteggio: ' + JSON.stringify(r.fermo));
+      assert.match(r.fermo.txt, /1\/1.*SNMP.*2/, 'il testo dice conteggio e età insieme: ' + r.fermo.txt);
+      assert.ok(r.fermo.clock, 'davanti all\'età c\'è l\'orologio');
+      assert.equal(r.fermo.act, 'overview-toggle', 'il clic apre la Panoramica');
+      assert.equal(r.durante && r.durante.age, false, 'durante un Sync l\'età sarebbe quella del giro PRECEDENTE: non si mostra');
+      assert.equal(r.dopo && r.dopo.age, true, 'a Sync finito l\'età torna');
+      assert.equal(r.chip, false, 'nessun chip di freschezza nella barra in alto');
+    });
+
+    await t.test('sotto-barra: percorso senza il nome del prodotto, Auto-link corto, «Porte libere ×» accanto al filtro, chiave SNMPv3 accanto a SNMP', async () => {
+      const r = await page.evaluate(() => {
+        try {
+          state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+          state.nodes.length = 0; state.links.length = 0; state.ports = {};
+          state.nodes.push({ id: 'sw1', type: 'switch', name: 'SW-A', x: 100, y: 100, ports: 8, ip: '10.0.0.1', snmpStatus: 'ok', snmpLastOk: new Date().toISOString(), integration: { driver: 'snmp-v2c' } });
+          state.nodes.push({ id: 'sw2', type: 'switch', name: 'SW-B', x: 200, y: 100, ports: 8, ip: '10.0.0.2', integration: { driver: 'snmp-v3', v3user: '' } });
+          state.lastAutoLinkResult = { created: 3, updated: 0, pruned: 0, protocols: 'LLDP', at: Date.now() };
+          toggleSpareHighlight();   // accende (la modalita' era spenta)
+          renderSubbar();
+          const bar = document.getElementById('modern-subbar');
+          const q = (s) => bar.querySelector(s);
+          const out = {
+            crumb: q('.msb-crumb').textContent.replace(/\s+/g, ' ').trim(),
+            autolink: q('.msb-autolink').textContent.trim(), autolinkTip: q('.msb-autolink').title,
+            spare: !!q('.msb-spare:not(:empty)'), spareAct: q('.msb-spare') && q('.msb-spare').getAttribute('data-act'),
+            v3: q('.msb-v3') && q('.msb-v3').textContent.trim(), v3Act: q('.msb-v3') && q('.msb-v3').getAttribute('data-act'),
+            oldChips: !!document.getElementById('v3-pending-chip') || !!document.getElementById('spare-active-badge'),
+          };
+          q('.msb-spare').click();   // la × spegne (delega data-act)
+          out.spareOff = !window._spareActive && !bar.querySelector('.msb-spare:not(:empty)');
+          return Object.assign({ ok: true }, out);
+        } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
+      });
+      assert.ok(r.ok, 'nessun errore: ' + r.err);
+      assert.ok(!/InfraNet Pro/.test(r.crumb), 'il percorso non ripete il nome del prodotto: ' + r.crumb);
+      assert.ok(/creati|created/.test(r.autolink) && !/Auto-link/.test(r.autolink), 'Auto-link è corto, senza la parola: ' + r.autolink);
+      assert.ok(/Auto-link/.test(r.autolinkTip), 'la frase intera sta nel suggerimento: ' + r.autolinkTip);
+      assert.ok(r.spare && r.spareAct === 'spare-highlight-off', '«Porte libere ×» è nella sotto-barra e si spegne con la delega');
+      assert.equal(r.v3, '1', 'la chiave SNMPv3 col numero dei device da configurare');
+      assert.equal(r.v3Act, 'v3-jump-next', 'il clic salta al prossimo');
+      assert.equal(r.oldChips, false, 'i due chip della barra in alto non ci sono più');
+      assert.ok(r.spareOff, 'un clic sul chip spegne l\'evidenziazione e il chip sparisce');
+    });
+
+    await t.test('«Regole del progetto» sta nelle Proprietà del progetto (rinnovo IP, salvataggio, fotografia), non più nel menu delle automazioni', async () => {
+      const r = await page.evaluate(async () => {
+        try {
+          state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+          selType = null; selId = null; renderProps();
+          const panel = document.getElementById('props-panel');
+          const sec = () => panel.querySelector('[data-section="floor-rules"]');
+          const out = { has: !!sec() };
+          if (!sec()) return Object.assign({ ok: true }, out);
+          sec().open = true;
+          const box = (act) => sec().querySelector('[data-change="' + act + '"]');
+          out.acts = [...sec().querySelectorAll('input[data-change]')].map((e) => e.getAttribute('data-change'));
+          out.ipBefore = !!box('autopoll-ip-renew').checked;
+          out.snapBefore = !!box('snapshot-on-verify').checked;   // default ACCESA
+          out.lease = !!sec().querySelector('[data-act="dhcp-open"]');
+          box('autopoll-ip-renew').click();   // delega: scrive nel progetto e ridisegna
+          out.ipState = !!state.autoIpRenew;
+          out.ipAfter = !!panel.querySelector('[data-section="floor-rules"] [data-change="autopoll-ip-renew"]').checked;
+          out.preview = panel.querySelector('[data-section="floor-rules"] .props-collapsible-preview').textContent;
+          document.getElementById('btn-automation') || 0;
+          const pop = document.getElementById('automation-dropdown');
+          if (typeof renderAutomationMenu === 'function') renderAutomationMenu();
+          out.popoverHasRules = !!(pop && (pop.querySelector('.autom-rules') || /autopoll-ip-renew|autosave-toggle/.test(pop.innerHTML)));
+          return Object.assign({ ok: true }, out);
+        } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
+      });
+      assert.ok(r.ok, 'nessun errore: ' + r.err);
+      assert.ok(r.has, 'il pannello del progetto ha la sezione «Regole del progetto»');
+      assert.deepEqual(r.acts, ['autopoll-ip-renew', 'autosave-toggle', 'snapshot-on-verify'], 'le tre regole, con le azioni di sempre');
+      assert.equal(r.ipBefore, false, 'il rinnovo IP parte spento');
+      assert.equal(r.snapBefore, true, 'la fotografia a ogni Verifica parte accesa');
+      assert.ok(r.lease, 'la riga dei lease DHCP si porta dietro');
+      assert.equal(r.ipState, true, 'l\'interruttore scrive nel progetto');
+      assert.equal(r.ipAfter, true, 'e il pannello si ridisegna con la regola accesa');
+      assert.match(r.preview, /IP/, 'l\'anteprima della sezione dice quali sono accese: ' + r.preview);
+      assert.equal(r.popoverHasRules, false, 'il menu delle automazioni non ha più le regole del progetto');
     });
 
     await t.test('Storia: la riga del Sync dice cosa ha LETTO e quanti apparati non legge, mai «raggiungibili»', async () => {
@@ -7714,7 +7815,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           if (typeof switchRightTab === 'function') switchRightTab('props');
           openVmProps('lab', 'v1');
           const head = document.querySelector('#props-panel .props-selected-title');
-          const stillChip = !!(head && head.querySelector('.vm-state-sw input[data-change="vm-state-sw"]')), stillBack = !!(head && head.querySelector('[data-act="vm-back"]'));
+          const stillChip = !!(head && head.querySelector('.vm-mode [data-act="vm-state-mode"]')), stillBack = !!(head && head.querySelector('[data-act="vm-back"]'));
           const tiles = [...document.querySelectorAll('#props-panel .ptile')].map(b => b.dataset.area);
           const closed = prev();
           // si apre un riquadro, si scrive un campo (che ridisegna la scheda): si resta lì
@@ -7882,7 +7983,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         openVmProps('hvt', 'v1');
       });
       const misure = [];
-      for (const sel of ['.vm-state-sw', '.vm-state-ico', '[data-act="vm-back"]']) {
+      for (const sel of ['.vm-mode-btn[data-mode="off"]', '.vm-state-ico', '[data-act="vm-back"]']) {
         await page.hover('#props-panel ' + sel);
         await page.waitForTimeout(800);   // ritardo di 0,3 s + transizione di 0,15 s
         misure.push(await page.evaluate((sel) => {
@@ -7905,9 +8006,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       }
     });
 
-    await t.test('VM: la Verifica guarda le VM — la prova sta accanto al dichiarato, «segui lo stato» è opt-in e annullabile, e una persona ha l\'ultima parola', async () => {
+    await t.test('VM: la Verifica guarda le VM — la prova sta accanto al dichiarato, in «Auto» la rete lo scrive (annullabile), e una persona ha l\'ultima parola', async () => {
       // Il percorso VERO: runDriftCheck → sweep sugli IP delle vNIC (rotta finta, ma si legge cosa le viene chiesto) →
-      // vm.proof → (solo con l'interruttore) vm.state. Prima la sweep partiva solo dagli IP dei nodi: una VM non veniva
+      // vm.proof → (solo sulle VM in Auto) vm.state. Prima la sweep partiva solo dagli IP dei nodi: una VM non veniva
       // mai contattata e il suo stato restava quello scritto a mano.
       const chiesti = [];
       await page.route('**/api/reachability', async (route) => {
@@ -7942,19 +8043,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
             const prove = () => Object.fromEntries(nodeById('hvx').vms.map((v) => [v.id, v.proof ? v.proof.status : null]));
             const marchi = () => nodeById('hvx').vms.filter((v) => _vmRowHtml(v, 'hvx').includes('vm-row-conflict')).map((v) => v.id).sort();
 
-            // 1) interruttore SPENTO (il default): la rete scrive la prova e NON tocca lo stato
-            await window.runDriftCheck({ silent: true });
-            const spento = { stato: statoDi(), prove: prove(), marchi: marchi(), segui: !!state.autoVmState };
-
-            // 2) accendo «segui» dal popover vero (delegation su data-change), e rifaccio il giro
-            renderAutomationMenu();
-            const cb = document.querySelector('#automation-dropdown input[data-change="autopoll-vm-state"]');
-            const cbEsiste = !!cb;
-            if (cb) { cb.checked = true; cb.dispatchEvent(new Event('change', { bubbles: true })); }
-            const seguiOn = !!state.autoVmState;
+            // 1) il primo giro: in Auto la rete scrive lo stato; quello scelto da una persona resta
             window._history = []; window._histIdx = -1;
             await window.runDriftCheck({ silent: true });
-            const acceso = { stato: statoDi(), marchi: marchi(), storia: window._history.length };
+            const acceso = { stato: statoDi(), prove: prove(), marchi: marchi(), storia: window._history.length };
+            renderAutomationMenu();
+            const vecchiaOpzione = !!document.querySelector('#automation-dropdown input[data-change="autopoll-vm-state"]');
 
             // 3) Annulla (un solo punto per tutto il lotto): lo stato torna com'era
             const u = document.getElementById('btn-undo'); u.disabled = false; u.click();
@@ -7969,9 +8063,10 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
             // 5) la scheda racconta quanto si sa, e solo quello
             // l'icona a sinistra del titolo porta lo stato: verde acceso · rosso spento · giallo attenzione · grigio non specificato
-            const icoOf = () => { const b = document.querySelector('#props-panel .vm-state-ico'); const w = document.querySelector('#props-panel .vm-state-sw');
+            const icoOf = () => { const b = document.querySelector('#props-panel .vm-state-ico'); const w = document.querySelector('#props-panel .vm-mode');
+              const sel = w && w.querySelector('.is-sel');
               return b ? { cls: b.className, tip: b.getAttribute('aria-label') || '', colore: getComputedStyle(b).color,
-                sw: w ? { cls: w.className, on: w.querySelector('input').checked, track: getComputedStyle(w.querySelector('.toggle-track')).backgroundColor } : null } : null; };
+                sw: w ? { cls: w.className, voci: [...w.querySelectorAll('button')].map((x) => x.textContent), scelta: sel ? sel.dataset.mode : null } : null } : null; };
             openVmProps('hvx', 'man');
             const schedaMan = document.getElementById('props-panel').innerHTML;
             const icoMan = icoOf();
@@ -7986,8 +8081,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
               noip: !/hv\.pres|Si vede in rete|Nessuna risposta/.test(schedaNoIp) };
 
             const prova = JSON.parse(JSON.stringify(vmOf('up').proof || {}));
-            window._dhcpLeases = null; state.autoVmState = false;
-            return { ok: true, spento, cbEsiste, seguiOn, acceso, annullato, riscritto, persona, nomi, prova, icoMan, icoMute, icoNoIp };
+            // «Auto» ridà la VM alla rete: lo stato è subito quello visto
+            openVmProps('hvx', 'up');
+            document.querySelector('#props-panel .vm-mode-btn[data-mode="auto"]').click();
+            const ridata = statoDi().up;
+            window._dhcpLeases = null;
+            return { ok: true, ridata, vecchiaOpzione, acceso, annullato, riscritto, persona, nomi, prova, icoMan, icoMute, icoNoIp };
           } catch (e) { return { err: String(e && e.stack || e) }; }
         });
         assert.ok(!r.err, 'nessun errore nel flusso presenza VM: ' + r.err);
@@ -7998,21 +8097,15 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           assert.ok(chiesti[0].includes(ip), 'la sweep chiede l\'IP della VM ' + ip + ': ' + JSON.stringify(chiesti[0]));
         }
 
-        // 1) interruttore spento
-        assert.deepEqual(r.spento.stato, { up: '', man: 'stopped', gone: 'running', auto: 'running*', mute: 'running', noip: '' },
-          'senza «segui» nessuno stato dichiarato cambia');
-        assert.deepEqual(r.spento.prove, { up: 'proven', man: 'proven', gone: 'absent', auto: 'absent', mute: 'unverified', noip: null },
-          'la prova ha il vocabolario dei nodi; una VM senza indirizzo non ne ha');
-        assert.deepEqual(r.spento.marchi, ['auto', 'gone', 'man'],
-          'le contraddizioni con una prova che regge hanno il segno nella lista (anche «auto»: lo aveva scritto la rete e la rete ora dice altro); il silenzio (mute) no');
-        assert.equal(r.spento.segui, false, 'default: spento');
-
-        // 2) interruttore acceso dal popover
-        assert.ok(r.cbEsiste, 'il popover Automazioni ha l\'interruttore «Segui lo stato delle VM»');
-        assert.ok(r.seguiOn, 'il change delegato accende state.autoVmState');
+        // 1) il primo giro
         assert.deepEqual(r.acceso.stato, { up: 'running*', man: 'stopped', gone: 'running', auto: 'stopped*', mute: 'running', noip: '' },
-          'la rete scrive dove lo stato è vuoto o suo; non tocca quello di una persona, né un silenzio');
+          'la rete scrive dove lo stato è vuoto o suo (Auto); non tocca quello di una persona, né un silenzio');
+        assert.deepEqual(r.acceso.prove, { up: 'proven', man: 'proven', gone: 'absent', auto: 'absent', mute: 'unverified', noip: null },
+          'la prova ha il vocabolario dei nodi; una VM senza indirizzo non ne ha');
+        assert.deepEqual(r.acceso.marchi, ['gone', 'man'], 'il segno solo sulle scelte di una persona che la rete smentisce');
         assert.equal(r.acceso.storia, 1, 'un solo punto di annulla per il lotto');
+        assert.equal(r.vecchiaOpzione, false, 'l\'opzione «Segui lo stato delle VM» non c\'è più nel menu');
+        assert.equal(r.ridata, 'running*', '«Auto» ridà la VM alla rete');
 
         // 3) annulla
         assert.deepEqual(r.annullato.stato, { up: '', man: 'stopped', gone: 'running', auto: 'running*', mute: 'running', noip: '' },
@@ -8037,10 +8130,10 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.notEqual(r.icoMan.colore, r.icoMute.colore, 'i colori sono davvero diversi (attenzione ≠ acceso)');
         assert.notEqual(r.icoMute.colore, r.icoNoIp.colore, 'acceso ≠ non specificato');
         // l\'interruttore mostra lo stato DICHIARATO; l\'anello giallo, la discrepanza con la rete
-        assert.ok(/is-stopped/.test(r.icoMan.sw.cls) && /has-conflict/.test(r.icoMan.sw.cls) && !r.icoMan.sw.on, 'dichiarata spenta ma risponde: interruttore OFF rosso con l\'anello giallo');
-        assert.ok(/is-running/.test(r.icoMute.sw.cls) && !/has-conflict/.test(r.icoMute.sw.cls) && r.icoMute.sw.on, 'dichiarata accesa e silenziosa: ON verde, senza anello');
-        assert.ok(/is-unknown/.test(r.icoNoIp.sw.cls) && !r.icoNoIp.sw.on, 'non specificata: interruttore a metà corsa, spento');
-        assert.equal(new Set([r.icoMan.sw.track, r.icoMute.sw.track, r.icoNoIp.sw.track]).size, 3, 'rosso, verde e grigio sono tre colori diversi');
+        assert.deepEqual(r.icoMan.sw.voci, ['Auto', 'On', 'Off']);
+        assert.ok(r.icoMan.sw.scelta === 'off' && /has-conflict/.test(r.icoMan.sw.cls), 'dichiarata spenta ma risponde: Off scelto, con l\'anello giallo');
+        assert.ok(r.icoMute.sw.scelta === 'on' && !/has-conflict/.test(r.icoMute.sw.cls), 'dichiarata accesa e silenziosa: On scelto, senza anello');
+        assert.equal(r.icoNoIp.sw.scelta, 'auto', 'mai dichiarata: Auto');
       } finally {
         await page.unroute('**/api/reachability');
       }
@@ -8402,15 +8495,14 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           // stato: chip nell'intestazione, TRI-STATO onesto. Una VM appena creata
           // NON si assume accesa: parte «non specificato» (grigio). Il click la
           // DICHIARA, ciclando non-spec → acceso → spento.
-          const chip = document.querySelector('#props-panel .vm-state-sw');
-          const chipUnknown = !!chip && chip.className.includes('is-unknown') && !chip.querySelector('input').checked && !!document.querySelector('#props-panel .vm-state-ico.is-unknown');
-          const inHeader = !!document.querySelector('#props-panel .props-selected-title .props-selected-main > .vm-state-ico') && !!document.querySelector('#props-panel .props-selected-title .vm-head-actions .vm-state-sw');
+          const modo = () => { const b = document.querySelector('#props-panel .vm-mode-btn.is-sel'); return b ? b.dataset.mode : null; };
+          const chipUnknown = modo() === 'auto' && !!document.querySelector('#props-panel .vm-state-ico.is-unknown');
+          const inHeader = !!document.querySelector('#props-panel .props-selected-title .props-selected-main > .vm-state-ico') && !!document.querySelector('#props-panel .props-selected-title .vm-head-actions .vm-mode');
           const nessunChip = !document.querySelector('#props-panel .vm-state-chip');
-          chip.querySelector('input').click();                  // non-spec → acceso (l'interruttore va su ON)
+          document.querySelector('#props-panel .vm-mode-btn[data-mode="on"]').click();
           const afterToggle = nodeById('lab').vms[0].state;
-          const chip2 = document.querySelector('#props-panel .vm-state-sw');
-          const sw2On = chip2.querySelector('input').checked && chip2.className.includes('is-running');
-          chip2.querySelector('input').click();                // acceso → spento (l'interruttore va su OFF)
+          const sw2On = modo() === 'on';
+          document.querySelector('#props-panel .vm-mode-btn[data-mode="off"]').click();
           const afterToggle2 = nodeById('lab').vms[0].state;
           return { hasCustomOpt, critHasCustom, saved, stillThere, chipUnknown, inHeader, nessunChip, sw2On, afterToggle, afterToggle2, rawKeys,
                    midValue, selAlive };
@@ -8426,10 +8518,10 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.equal(r.stillThere, 'TrueNAS SCALE 24.04', 'e viene riletto al re-render (non torna al default)');
       assert.ok(r.inHeader, 'lo stato è l\'ICONA a sinistra del titolo, nell\'intestazione');
       assert.ok(r.nessunChip, 'la scritta del vecchio chip non c\'è più');
-      assert.ok(r.sw2On, 'dopo il primo click l\'interruttore è su ON e verde');
-      assert.ok(r.chipUnknown, 'l\'icona e l\'interruttore partono grigi: una VM nuova NON si assume accesa (stato non specificato)');
-      assert.equal(r.afterToggle, 'running', 'un click sull\'interruttore DICHIARA lo stato: non-spec → acceso');
-      assert.equal(r.afterToggle2, 'stopped', 'un altro click lo porta a spento');
+      assert.ok(r.sw2On, 'dopo il click è scelto On');
+      assert.ok(r.chipUnknown, 'una VM nuova parte in Auto e grigia: NON si assume accesa');
+      assert.equal(r.afterToggle, 'running', 'On DICHIARA la VM accesa');
+      assert.equal(r.afterToggle2, 'stopped', 'Off la dichiara spenta');
     });
 
     await t.test('VM (77ª): lettura SNMP della VM — misurato distinto dal dichiarato, e il silenzio non la dichiara spenta', async () => {
@@ -9586,11 +9678,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.evaluate(() => toggleAutomationMenu());
         const badge = () => p.evaluate(() => { const b = document.getElementById('autopoll-badge'); return { txt: b.textContent.trim(), spin: !!b.querySelector('.fa-spin'), w: Math.round(b.getBoundingClientRect().width), tip: b.getAttribute('data-tip') || '' }; });
         const idle = await badge();
-        assert.match(idle.txt, /^Auto \d+[ms]$/, 'a riposo il badge conta alla rovescia: ' + idle.txt);
+        assert.match(idle.txt, /^\d+[ms]$/, 'a riposo il controllo conta alla rovescia (senza la parola «Auto»: l\'icona dice il tipo): ' + idle.txt);
+        assert.equal(await p.evaluate(() => !!document.querySelector('#autopoll-badge .fa-wave-square')), true, 'il monitoraggio LEGGERO ha l\'icona dell\'onda');
         assert.equal(idle.spin, false, 'a riposo non gira');
         await p.waitForFunction(() => !!document.querySelector('#autopoll-badge .fa-spin'), null, { timeout: 12000 });
         const run = await badge();
-        assert.equal(run.txt, 'Auto', 'durante il giro il badge dice solo «Auto» (nessun conto alla rovescia): ' + run.txt);
+        assert.equal(run.txt, '', 'durante il giro l\'icona del tipo gira e non c\'e\' nessun numero: ' + run.txt);
         assert.match(run.tip, /in corso|in progress/, 'il tooltip dice che sta leggendo la rete: ' + run.tip);
         assert.ok(run.w <= idle.w, `il badge in corso NON è più largo di quello a riposo (${run.w} > ${idle.w}px: budget dell'header)`);
         const prima = await p.evaluate(() => document.querySelectorAll('.toast').length);
@@ -9598,10 +9691,10 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.evaluate(() => window.pollAllSNMP());   // «Sincronizza ora» passa di qui
         const toasts = await p.evaluate(() => [...document.querySelectorAll('.toast .toast-msg')].map((e) => e.textContent));
         assert.equal(toasts.length - prima, 2, 'Verifica e Sincronizza ora avvisano entrambi: ' + toasts.join(' | '));
-        assert.ok(toasts.slice(prima).every((x) => /monitoraggio automatico|Automatic monitoring/.test(x)), 'e dicono che è il monitoraggio: ' + toasts.join(' | '));
+        assert.ok(toasts.slice(prima).every((x) => /verifica live|live check/i.test(x)), 'e dicono che è la verifica live: ' + toasts.join(' | '));
         await p.waitForFunction(() => !document.querySelector('#autopoll-badge .fa-spin'), null, { timeout: 12000 });
         const fine = await badge();
-        assert.match(fine.txt, /^Auto \d+[ms]$/, 'a giro finito il conto alla rovescia RIPARTE: ' + fine.txt);
+        assert.match(fine.txt, /^\d+[ms]$/, 'a giro finito il conto alla rovescia RIPARTE: ' + fine.txt);
         assert.equal(await p.evaluate(() => !!window._snmpSyncing), false, 'il campo è libero');
         assert.equal(await p.evaluate(() => document.getElementById('btn-save').disabled), false, 'Salva è acceso');
         // …e una lettura lanciata A CAMPO LIBERO non dice «occupato».
@@ -10974,7 +11067,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
               n: items.length,
               label: px(bar.querySelector('.msb-stat-l'), 'fontSize'),
               number: px(bar.querySelector('.msb-stat b'), 'fontSize'),
-              dot: px(bar.querySelector('.msb-dot'), 'width'),
+              dot: bar.querySelectorAll('.msb-dot').length,
+              snmpIco: !!bar.querySelector('.msb-stat > i.msb-snmp-ico'),
               tallest: Math.max(...items.map((e) => e.getBoundingClientRect().height)),
               barH: br.height,
               rightGap: br.right - sr.right,
@@ -10987,7 +11081,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           assert.equal(m.n, 3, 'le tre voci ci sono' + at);
           assert.ok(Math.abs(m.label - 15.6) < 0.3, 'etichette a 15,6 px = 120% di 13: ' + m.label + at);
           assert.ok(Math.abs(m.number - 16) < 0.3, 'numeri a 16 px: ' + m.number + at);
-          assert.equal(m.dot, 10, 'il pallino SNMP e\' 10 px' + at);
+          assert.equal(m.dot, 0, 'niente piu\' pallino: lo stato SNMP e\' l\'icona colorata' + at);
+          assert.ok(m.snmpIco, 'l\'icona di stato SNMP c\'e\'' + at);
           assert.ok(m.tallest <= m.barH - 4, 'la voce piu\' alta (' + m.tallest + ' px) sta nella barra (' + m.barH + ' px)' + at);
           assert.ok(m.rightGap >= 10, 'il gruppo non esce dal bordo destro: ' + m.rightGap + at);
           assert.equal(m.overflowX, false, 'la barra non scorre in orizzontale' + at);

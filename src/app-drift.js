@@ -27,7 +27,7 @@ import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, 
 import { nodeById, markDirty, getNodeByPortId, getNodeDisplayName, pushHistory, logAudit, _cableAutoLabel, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
-import { renderAutomationMenu, _updateAutoPollBadge } from './app-vlan-autopoll.js';   // popover Automazioni + badge del monitoraggio (ciclo benigno: solo a runtime)
+import { renderAutomationMenu, refreshProjectRules, _updateAutoPollBadge } from './app-vlan-autopoll.js';   // popover Automazioni + badge del monitoraggio (ciclo benigno: solo a runtime)
 import { effAutoConfig, clampMonitorInterval, createMonitorScheduler, reachabilityBudgetMs } from '../lib/auto-monitor.js';   // config PURA del monitoraggio unificato (schema nuovo + migrazione legacy) + la macchina dello scheduler
 import { prefixesOf } from '../lib/ipam-model.js';   // l'autorità sulle reti dichiarate (prefix-first)
 import { docInput, snmpInput, reportOptions } from '../lib/drift-input.js';   // gli INGRESSI della Verifica (anche il server li costruisce da lì)
@@ -273,8 +273,8 @@ function _driftWriteProofState(sweep, snmpPolled){
 // Verifica ha appena raccolto per i nodi (sweep sugli IP delle vNIC, ARP vivo, MAC-table e ARP/ND dei router) e
 // lo stesso vocabolario di prova. «Risponde» è una prova; il silenzio no (lib/vm-presence.js).
 // Non passa dai bucket rossi del Drift: una VM spenta non è un'anomalia.
-// Con `state.autoVmState` (opt-in, spento di default) la rete scrive anche `vm.state`, ma solo dove è vuoto o
-// l'aveva scritto lei: uno stato commutato da una persona non si tocca, la discrepanza resta da vedere.
+// La rete scrive anche `vm.state`, ma solo sulle VM in «Auto» (stato vuoto o scritto da lei): uno stato scelto
+// da una persona (On/Off) non si tocca, la discrepanza resta da vedere.
 // Il Sync non passa di qui: non ha la sweep. Ritorna il resoconto di `applyPresence`.
 function _driftWriteVmPresence(sweep){
     const keys = list => new Set((list || []).map(m => macKey(m)).filter(Boolean));
@@ -284,7 +284,7 @@ function _driftWriteVmPresence(sweep){
         neighborMacs: keys(_lastSnmpSnap && _lastSnmpSnap.observedMacs),               // FDB, ARP/ND dei router, lease: ricordi
     };
     const r = applyPresence(store.state.nodes, ctx, {
-        follow: !!store.state.autoVmState,
+        follow: true,
         beforeStateWrite: () => pushHistory(),   // un solo punto di annulla per il lotto, PRIMA di scrivere
     });
     if(r.changes.length){
@@ -646,19 +646,11 @@ function _driftAutoRenewIps(){
     }
     return applied;
 }
-// Toggle per-progetto del rinnovo automatico IP (UI in proprietà floor).
+// Toggle per-progetto del rinnovo automatico IP (UI: sezione «Regole del progetto» delle Proprietà).
 function setAutoIpRenew(on){
     store.state.autoIpRenew = !!on;
     markDirty();
-    renderAutomationMenu();
-}
-// Toggle per-progetto «segui lo stato osservato» delle VM (UI nel popover Automazioni). Default OFF: le VM mostrano
-// cosa dice la rete accanto allo stato dichiarato, ma non lo riscrivono. Da ON, la Verifica scrive `vm.state` solo
-// dove è vuoto o l'aveva scritto lei (lib/vm-presence.js `followedState`).
-function setAutoVmState(on){
-    store.state.autoVmState = !!on;
-    markDirty();
-    renderAutomationMenu();
+    refreshProjectRules();
 }
 // Toggle per-progetto: mostra i dispositivi utente/BYOD in chiaro invece di
 // collassarli nel gruppo grigio (controllo manuale puro). Default OFF = storico.
@@ -1168,5 +1160,4 @@ registerChangeActions({
     // evitare che app-vlan-autopoll importi app-drift (sarebbe un ciclo: app-drift
     // gia' importa renderAutomationMenu da app-vlan-autopoll).
     'autopoll-ip-renew': (el) => setAutoIpRenew(el.checked),
-    'autopoll-vm-state': (el) => setAutoVmState(el.checked),   // idem per «segui lo stato delle VM»
 });

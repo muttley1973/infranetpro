@@ -34,7 +34,7 @@ import { vmNics, vmPrimaryIp, migrateVmNics, nextVmNicId, VM_FLAT_NET_FIELDS, VM
 import { osIconHtmlFor } from '../lib/os-icon.js';   // icona OS dal guest-OS della VM (lib pura)
 import { parseVlanList } from '../lib/vlan-trunk.js';   // il parser VLAN canonico, lo stesso di carriedVlans: una vNIC su un trunk puo' dichiararne piu' d'una
 import { VM_LIFECYCLES } from '../lib/device-status.js';   // il ciclo di vita dichiarabile di una VM (planned, staged, failed, decommissioning)
-import { vmStateConflict } from '../lib/vm-presence.js';   // dichiarata una cosa, la rete ne dice un'altra? (lib pura, la prova la scrive la Verifica)
+import { vmStateConflict, presenceView } from '../lib/vm-presence.js';   // dichiarata una cosa, la rete ne dice un'altra? (lib pura, la prova la scrive la Verifica)
 
 // Piattaforme datacenter (hypervisor) e homelab: liste diverse, stesso campo
 // `hvPlatform`. Tutte on-prem (il cloud pubblico è un modello a sé, fuori scope).
@@ -110,10 +110,16 @@ function updateVm(nodeId, vmId, field, value){
         const num = _VM_NUM_FIELDS[field] === 'int' ? parseInt(v, 10) : parseFloat(v);
         if(Number.isFinite(num) && num > 0) vm[field] = num; else delete vm[field];
     }
+    else if(field === 'state' && v === 'auto'){
+        // Ridata alla rete: se l'ultima Verifica l'ha vista (o provata assente) da poco, lo stato e' gia' quello.
+        const k = (presenceView(vm.proof) || {}).kind;
+        if(k === 'seen' || k === 'gone'){ vm.state = k === 'seen' ? 'running' : 'stopped'; vm.stateAuto = true; }
+        else { delete vm.state; delete vm.stateAuto; }
+    }
     else if(v) vm[field] = v; else delete vm[field];
-    // Ogni scrittura di una persona sullo stato lo rende SUO: da qui «segui lo stato delle VM» non lo tocca piu'
+    // Ogni scrittura di una persona sullo stato lo rende SUO: da qui la Verifica non lo tocca piu'
     // (`stateAuto` e' il segno che l'aveva scritto la Verifica — lib/vm-presence.js `followedState`).
-    if(field === 'state') delete vm.stateAuto;
+    if(field === 'state' && v !== 'auto') delete vm.stateAuto;
     // Da DOVE stai editando cambia dove deve restare il pannello:
     //  · dalla SCHEDA della VM → si resta sulla scheda (realinearla all'host la
     //    chiuderebbe a ogni campo committato: si compilava un campo e si veniva
@@ -642,6 +648,8 @@ export function absorbNodeAsVm(srcId, hostId, before){
 // vecchio blocco espanso, che ne aveva 8): i riferimenti host/VM viaggiano nei
 // data-* dell'elemento, non concatenati in una stringa di handler.
 registerClickActions({
+    // Il selettore Auto · On · Off nella testata della scheda. On/Off scrivono il dichiarato; Auto lo ridà alla Verifica.
+    'vm-state-mode': (el) => updateVm(el.dataset.vmHost, el.dataset.vmId, 'state', el.dataset.mode === 'on' ? 'running' : el.dataset.mode === 'off' ? 'stopped' : 'auto'),
     'vm-open':   (el) => openVmProps(el.dataset.vmHost, el.dataset.vmId),
     'vm-remove': (el) => removeVm(el.dataset.vmHost, el.dataset.vmId),
     'vm-release': (el) => releaseVmToFloor(el.dataset.vmHost, el.dataset.vmId),
@@ -678,9 +686,6 @@ registerChangeActions({
     // Campo di UNA vNIC: il riferimento alla scheda viaggia in data-vm-nic.
     'vm-nic': (el) => { if(el.value === _CUSTOM_TOKEN) return;
         updateVmNic(el.dataset.vmHost, el.dataset.vmId, el.dataset.vmNic, el.dataset.vmField, el.value); },
-    // L'interruttore dello stato nell'intestazione della scheda: acceso / spento. Scrive il campo DICHIARATO: da qui
-    // «segui lo stato delle VM» non lo tocca piu' (updateVm toglie il segno `stateAuto`).
-    'vm-state-sw': (el) => updateVm(el.dataset.vmHost, el.dataset.vmId, 'state', el.checked ? 'running' : 'stopped'),
 });
 
 // ── Pubblicazione sul ponte ──────────────────────────────────────────

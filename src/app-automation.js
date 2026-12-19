@@ -75,7 +75,17 @@ export async function loadAutomation() {
     _applyPreauthorized();
 }
 
+/** Quello che il controllo unico della barra (src/app-vlan-autopoll.js) deve sapere del giro sul server; null se la persona non lo puo' vedere. */
+export function automationSummary() {
+    if (!_data || !_data.config || !_allowed('automation.view')) return null;
+    const srv = _data.server || {}, q = _data.queue || {};
+    const on = !!_data.config.enabled && srv.enabledByEnv !== false;
+    const m = chipModel(_data, Date.now());
+    return { on, nextAt: on && srv.nextAt ? srv.nextAt : 0, running: !!(srv.running || (_data.state || {}).running), proposals: q.open || 0, attention: m.kind === 'attention' };
+}
+
 function _refreshUi() {
+    try { document.dispatchEvent(new CustomEvent('inp:automation-changed')); } catch (_) { /* nessun documento */ }   // il controllo unico della barra si ridisegna
     try { renderSubbar(); } catch (_) { /* barra non ancora pronta */ }
     try { if (store._viewMode === 'overview' && typeof renderOverview === 'function') renderOverview(); } catch (_) { /* idem */ }
     try { const d = document.getElementById('automation-dropdown'); if (d && d.style.display === 'block') renderAutomationMenu(); } catch (_) { /* idem */ }
@@ -96,12 +106,17 @@ function _chipText(m) {
     if (m.key === 'auto.chip.proposals') return t(m.key, { n: v.n });
     return t(m.key, v);
 }
-const _ICON = { running: 'fa-spinner fa-spin', attention: 'fa-triangle-exclamation', proposals: 'fa-list-check', info: 'fa-circle-info', ok: 'fa-robot' };
+const _ICON = { running: 'fa-spinner fa-spin', attention: 'fa-triangle-exclamation', proposals: 'fa-list-check', info: 'fa-circle-info', ok: 'fa-server' };   // ok = la stessa icona del server nel controllo in alto
 
 export function autoRunEl() {
     if (!_chip) {
         _chip = _el('div', 'msb-autorun');
-        _chip.addEventListener('click', () => { if (typeof setOverview === 'function') setOverview(true); });   // il dettaglio sta nella Panoramica
+        // Proposte e avvisi si decidono nella Panoramica; per il resto il clic apre lo stesso menu del controllo in alto.
+        _chip.addEventListener('click', () => {
+            if (/\bis-(proposals|attention)\b/.test(_chip.className)) { if (typeof setOverview === 'function') setOverview(true); return; }
+            // Dopo il clic: il gestore «clic fuori» del menu gira su questo stesso evento e lo chiuderebbe subito.
+            setTimeout(() => { const ctl = document.getElementById('autopoll-badge'); if (ctl) ctl.click(); }, 0);
+        });
     }
     _chip.textContent = '';
     _chip.className = 'msb-autorun';

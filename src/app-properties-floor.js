@@ -31,7 +31,7 @@ import { healthThresholdsSectionHtml } from './app-health.js';   // soglie di sa
 import { openAdoptFromPrefix } from './app-drift-adopt.js';   // ASSE B: adotta lease non documentati (ex onclick inline)
 import { _l3Compute, _l3GatewayBindingHtml, _l3DeviceForIp } from './app-l3.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*) + «chi risponde a questo IP»
 import { _ipamUsageForPrefix } from './app-ipam.js';   // occupazione di UN prefisso (non piu' di una VLAN)
-import { addDeclaredNetworks, removeDeclaredPrefix, updatePrefixField, setPrefixContainer, togglePrefixOpen } from './app-vlan-autopoll.js';   // scritture sulle reti dichiarate
+import { addDeclaredNetworks, removeDeclaredPrefix, updatePrefixField, setPrefixContainer, togglePrefixOpen, projectRulesHtml } from './app-vlan-autopoll.js';   // scritture sulle reti dichiarate
 import { prefixesOf, prefixesForVlan, prefixForIp, prefixKey } from '../lib/ipam-model.js';   // l'autorita' sui prefissi
 import { isContainerPrefix } from '../lib/ipam-audit.js';   // la spunta mostra la RISPOSTA (dichiarata o dal DCIM), non il campo grezzo
 // Bare globals dei <script> puri: `_parseCidrInfo` (lib/cidr.js), `compareCidr` e
@@ -594,6 +594,7 @@ export function _renderFloorProps(panel){
         } finally {
             if(typeof _ipamMemoEnd === 'function') _ipamMemoEnd();
         }
+        h+=projectRulesHtml(_propsSectionIsOpen('floor-rules'));   // rinnovo IP, salvataggio, fotografia: le regole di QUESTO progetto
         h+=healthThresholdsSectionHtml(_propsSectionIsOpen('floor-health'));
         h+=`<details class="props-collapsible props-primary" ${_propsSectionIsOpen('floor-bgimage')?'open':''} data-toggle="props-section" data-section="floor-bgimage">
               <summary class="props-collapsible-head"><span><i class="fas fa-map"></i> ${t('floor.imgSection')}</span>${_bgPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>

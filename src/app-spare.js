@@ -90,8 +90,8 @@ function setSpareHighlight(on){
     // Pillola-attiva in toolbar (pattern del filtro VLAN): compare mentre
     // l'evidenziazione e' accesa ed e' la via d'uscita (×), dato che la voce
     // "Porte libere" ora vive nel menu Report e non c'e' piu' un pulsante acceso.
-    const pill = document.getElementById('spare-active-badge');
-    if(pill) pill.style.display = store._spareActive ? 'inline-flex' : 'none';
+    // (la pillola «Porte libere ×» sta ora nella sotto-barra, accanto al filtro VLAN: si ridisegna da li')
+    if(typeof renderSubbar === 'function') renderSubbar();
 }
 function toggleSpareHighlight(){ setSpareHighlight(!store._spareActive); }
 

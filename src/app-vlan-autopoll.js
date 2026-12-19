@@ -13,6 +13,7 @@ import { primaryPrefixForVlan, upsertPrefix, removePrefix, prefixKey, migrateIpa
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { forgetFromRead } from '../lib/field-provenance.js';   // la regola: scrivere a mano toglie la provenienza «copiato dalla lettura»
+import { automationSummary } from './app-automation.js';   // lo stato del giro sul server, per il controllo unico della barra
 import { showConfirm } from './app-core.js';   // modale di conferma dell'app (non il confirm() nativo)
 import { TYPES, isVlanAware, bridgesOwnPorts, _ensureNodeSpec } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { _isLeafEndpoint } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
@@ -49,7 +50,7 @@ function setAutosave(enabled){
     if(!store.state.autoPoll) store.state.autoPoll={enabled:false,interval:5};
     store.state.autoPoll.autosave = !!enabled;
     markDirty();
-    renderAutomationMenu();
+    refreshProjectRules();
 }
 
 // Fotografia (riga di timeline) a ogni Verifica — default ON. Controlla se
@@ -58,7 +59,43 @@ function setSnapshotOnVerify(enabled){
     if(!store.state.autoPoll) store.state.autoPoll={enabled:false,interval:5};
     store.state.autoPoll.snapshotOnVerify = !!enabled;
     markDirty();
+    refreshProjectRules();
+}
+
+// Le REGOLE DEL PROGETTO (rinnovo IP, salvataggio automatico, fotografia a ogni Verifica): scrivono nel documento senza chiedere,
+// quindi stanno fra le PROPRIETA' del progetto — sono del progetto, non di un giro. Il menu delle automazioni dice QUANDO parte un giro.
+// Le righe restano quelle di prima: stesse azioni (`data-change`) registrate qui sotto e in app-drift.js.
+function _projectRules(){
+    const st=store.state||{}, ap=st.autoPoll||{};
+    return [
+        {on:!!st.autoIpRenew,                 act:'autopoll-ip-renew',  label:t('autom.ipRenew'),      chip:t('autom.chipIp'),   desc:t('autom.ipRenewDesc')},
+        {on:!!ap.autosave,                    act:'autosave-toggle',    label:t('autom.autosave'),     chip:t('autom.chipSave'), desc:t('autom.autosaveDesc')},   // autosave: default OFF
+        {on:!(ap.snapshotOnVerify===false),   act:'snapshot-on-verify', label:t('autom.snapOnVerify'), chip:t('autom.chipSnap'), desc:t('autom.snapOnVerifyDesc')}   // fotografia: default ON
+    ];
+}
+export function projectRulesHtml(open){
+    const rules=_projectRules();
+    const on=rules.filter(r=>r.on).map(r=>r.chip);
+    const dl=Array.isArray(store._dhcpLeases)?store._dhcpLeases:[];   // lease DHCP transitori in memoria
+    return `<details class="props-collapsible props-primary" ${open?'open':''} data-toggle="props-section" data-section="floor-rules">
+        <summary class="props-collapsible-head"><span><i class="fas fa-list-check"></i> ${escapeHTML(t('autom.rulesTitle'))}</span><span class="props-collapsible-preview">${escapeHTML(on.length?on.join(' · '):t('autom.rulesNone'))}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
+        <div class="props-collapsible-body">
+          <div class="rules-hint">${escapeHTML(t('autom.rulesHint'))}</div>
+          ${rules.map(r=>`<div class="rules-row">
+            <span class="rules-lb"><b>${escapeHTML(r.label)}</b><small>${escapeHTML(r.desc)}</small></span>
+            <label class="toggle-sw"><input type="checkbox" ${r.on?'checked':''} data-change="${escapeHTML(r.act)}" aria-label="${escapeHTML(r.label)}"><span class="toggle-track"></span></label>
+          </div>`).join('')}
+          <div class="rules-row">
+            <span class="rules-lb"><b>${escapeHTML(t('dhcp.title'))}</b><small>${escapeHTML(dl.length ? t('dhcp.inMemory',{n:dl.length}) : t('dhcp.none'))}</small></span>
+            <button class="toolbar-btn" data-act="dhcp-open" data-tip="${escapeHTML(t('dhcp.loadDesc'))}"><i class="fas fa-folder-open"></i> ${escapeHTML(t('dhcp.load'))}</button>
+          </div>
+        </div>
+      </details>`;
+}
+/** Dopo un cambio di regola: il pannello del progetto e il popover dicono la stessa cosa. */
+export function refreshProjectRules(){
     renderAutomationMenu();
+    if(typeof renderProps === 'function') renderProps();
 }
 
 // ── Popover "Automazioni rete" ───────────────────────────────────────
@@ -73,7 +110,6 @@ export function toggleAutomationMenu(){
     if(d.style.display==='none' || !d.style.display){ renderAutomationMenu(); d.style.display='block'; }
     else d.style.display='none';
 }
-let _rulesOpen=false;   // la sezione «Regole del progetto» e' aperta (solo per questa visita: si apre con un clic)
 /** Ricostruisce il contenuto del popover dallo stato corrente. */
 export function renderAutomationMenu(){
     const d=document.getElementById('automation-dropdown');
@@ -81,29 +117,15 @@ export function renderAutomationMenu(){
     const st=store.state;
     const ap=st.autoPoll||{};
     const cfg=effAutoConfig(ap);   // {enabled, interval, depth} — schema nuovo o migrato dai legacy
-    const ipr=!!st.autoIpRenew;
-    const vms=!!st.autoVmState;   // «segui lo stato delle VM» (default OFF)
-    const as=!!ap.autosave;   // autosave debounced-on-dirty (default OFF)
-    const sov=!(ap.snapshotOnVerify===false);   // fotografia (timeline) a ogni Verifica (default ON)
-    const dl=Array.isArray(store._dhcpLeases)?store._dhcpLeases:[];   // lease DHCP transitori in memoria
     const ivls=(cfg.depth==='full')?MONITOR_INTERVALS.full:MONITOR_INTERVALS.light;   // intervalli adattivi alla profondità
     const srv=automationMenuModel();   // null se la parte «server» non c'è (nessun permesso, dati non ancora arrivati)
     const nOn=(cfg.enabled?1:0)+((srv&&srv.enabled)?1:0);
     const stOn=nOn>0||!!(srv&&srv.running);
     const stTxt=(srv&&srv.running)?t('autom.st.running'):nOn===0?t('autom.st.none'):nOn===1?t('autom.st.one'):t('autom.st.many',{n:nOn});
-    // Le regole del PROGETTO (stanno in store.state.autoPoll/autoIpRenew/autoVmState: cambiano da un progetto all'altro).
-    // Scrivono nel documento senza chiedere, quindi restano VISIBILI anche a sezione chiusa (riepilogo con pallino pieno/vuoto).
-    const rules=[
-        {on:ipr, act:'autopoll-ip-renew',   label:t('autom.ipRenew'),     chip:t('autom.chipIp'),   tip:t('autom.ipRenewDesc')},
-        {on:vms, act:'autopoll-vm-state',   label:t('autom.vmState'),     chip:t('autom.chipVm'),   tip:t('autom.vmStateDesc')},
-        {on:as,  act:'autosave-toggle',     label:t('autom.autosave'),    chip:t('autom.chipSave'), tip:t('autom.autosaveDesc')},
-        {on:sov, act:'snapshot-on-verify',  label:t('autom.snapOnVerify'),chip:t('autom.chipSnap'), tip:t('autom.snapOnVerifyDesc')}
-    ];
-    const nRules=rules.filter(r=>r.on).length;
     d.innerHTML = `
       <div class="autom-wrap">
         <div class="autom-top">
-          <span class="autom-top-t"><i class="fas fa-arrows-rotate" aria-hidden="true"></i>${escapeHTML(t('autom.popTitle'))}</span>
+          <span class="autom-top-t"><i class="fas fa-clock" aria-hidden="true"></i>${escapeHTML(t('autom.popTitle'))}</span>
           <span class="autom-st${stOn?' is-on':''}">${escapeHTML(stTxt)}</span>
         </div>
         ${automationAlertHtml()}
@@ -134,59 +156,69 @@ export function renderAutomationMenu(){
           </div>
         </div>
         ${automationMenuHtml()}
-        <div class="autom-rules${_rulesOpen?' is-open':''}">
-          <button class="autom-rules-hd" data-act="autom-rules-toggle" aria-expanded="${_rulesOpen?'true':'false'}">
-            <span class="autom-rules-l">
-              <i class="fas fa-list-check" aria-hidden="true"></i>
-              <b>${escapeHTML(t('autom.rulesTitle'))}</b>
-              <span class="autom-rules-n">${escapeHTML(t('autom.rulesCount',{n:nRules}))}</span>
-              <i class="fas fa-chevron-right autom-chev" aria-hidden="true"></i>
-            </span>
-            <span class="autom-chips">${rules.map(r=>`<span class="autom-chip${r.on?' is-on':''}" aria-label="${escapeHTML(r.label+': '+(r.on?t('autom.ruleOn'):t('autom.ruleOff')))}"><i aria-hidden="true"></i>${escapeHTML(r.chip)}</span>`).join('')}</span>
-          </button>
-          <div class="autom-rules-body">
-            <div class="autom-desc" style="margin:0 0 6px">${escapeHTML(t('autom.rulesHint'))}</div>
-            ${rules.map(r=>`<div class="autom-rules-row" data-tip="${escapeHTML(r.tip)}">
-              <span class="autom-rules-lb">${escapeHTML(r.label)}</span>
-              <label class="toggle-sw"><input type="checkbox" ${r.on?'checked':''} data-change="${escapeHTML(r.act)}" aria-label="${escapeHTML(r.label)}"><span class="toggle-track"></span></label>
-            </div>`).join('')}
-            <div class="autom-rules-row autom-rules-lease">
-              <span class="autom-rules-lb"><span>${escapeHTML(t('dhcp.title'))}</span><small>${escapeHTML(dl.length ? t('dhcp.inMemory',{n:dl.length}) : t('dhcp.none'))}</small></span>
-              <button class="toolbar-btn" data-act="dhcp-open" data-tip="${escapeHTML(t('dhcp.loadDesc'))}"><i class="fas fa-folder-open"></i> ${escapeHTML(t('dhcp.load'))}</button>
-            </div>
-          </div>
-        </div>
       </div>`;
 }
 
-// Badge «Auto Nm» in header: conto alla rovescia al prossimo giro del monitoraggio
-// automatico unificato. Legge la config effettiva (schema nuovo o migrato) e il
-// timestamp del prossimo giro impostato dallo scheduler (store._autoMonitorNextAt,
-// in app-drift.js). Importato là per aggiornarlo a ogni tick/start/stop.
+// IL controllo delle automazioni nella zona di stato (#autopoll-badge): uno solo, al posto del chip «Auto 29s» e del bottone «Automazioni».
+// Dice COSA sta girando con l'icona del tipo di giro e QUANDO con il tempo al prossimo:
+//   leggero ⟶ onda · completo ⟶ torre radio · server ⟶ server · niente ⟶ solo ⟳ (grigio).
+//   in corso ⟶ l'icona del tipo gira, senza numero · proposte da approvare / giro fallito ⟶ ambra, col numero.
+// Piu' tipi accesi: le icone (al piu' due) e il tempo del giro piu' vicino; il dettaglio sta nel suggerimento e nel menu.
+// ⚠️ L'header ha un budget di larghezza tarato al pixel: niente parola «Auto», e un giro in corso non e' mai piu' largo di uno a riposo.
+const _AUTOCTL_ICON = { light: 'fa-wave-square', full: 'fa-tower-broadcast', server: 'fa-server' };
+const _autoClock = (ms) => { try { return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; } };
+const _autoIn = (ms) => { const d = Math.max(0, ms - Date.now()); const m = Math.floor(d / 60000), s = Math.floor((d % 60000) / 1000); return m > 0 ? m + 'm' : s + 's'; };
+
 export function _updateAutoPollBadge(){
     const badge=document.getElementById('autopoll-badge'); if(!badge) return;
+    const tt = (k, v) => (typeof t === 'function' ? t(k, v) : k);
     const cfg=effAutoConfig(store.state.autoPoll);
     const nextAt=store._autoMonitorNextAt||0;
-    if(!cfg.enabled || !nextAt){ badge.style.display='none'; return; }
-    // Giro IN CORSO: il programmato è silenzioso (Salva spento, nessuna scritta) e dura
-    // minuti. Il badge lo dice con un'icona che gira al posto dell'orologio e senza il
-    // conto alla rovescia (che riparte dalla scadenza dopo) — più CORTO di «Auto 5m»:
-    // l'header ha un budget di larghezza tarato al pixel, qui non si aggiunge niente.
-    if(store._autoMonitorRunning){
-        badge.style.display='inline-flex';
-        badge.innerHTML='<i class="fas fa-spinner fa-spin"></i> Auto';
-        badge.setAttribute('data-tip', (typeof t==='function') ? t('autopoll.titleRunning') : 'Monitoraggio automatico in corso');
+    const bKind = cfg.depth === 'light' ? 'light' : 'full';
+    const bOn = !!(cfg.enabled && nextAt);
+    const srv = automationSummary();
+    const sOn = !!(srv && srv.on);
+    badge.style.display = 'inline-flex';
+    const set = (cls, iconHtml, text, tip) => {
+        badge.className = 'status-chip ' + cls;
+        badge.innerHTML = iconHtml + (text ? ' <span class="autoctl-t">' + escapeHTML(text) + '</span>' : '');
+        badge.setAttribute('data-tip', tip);
+        badge.setAttribute('aria-label', tip);
+    };
+    const lines = [];
+    if(bOn) lines.push(tt(bKind === 'light' ? 'autoctl.light' : 'autoctl.full') + ' · ' + (store._autoMonitorRunning ? tt('autopoll.titleRunning') : tt('autoctl.nextIn', { when: _autoIn(nextAt) })));
+    if(sOn) lines.push(tt('autoctl.server') + ' · ' + (srv.running ? tt('autoctl.running') : (srv.nextAt ? tt('autoctl.nextAt', { when: _autoClock(srv.nextAt) }) : tt('autoctl.waiting'))));
+    const open = tt('autoctl.open');
+    // 1) qualcosa chiede una decisione: ambra, col numero (le proposte) o col punto esclamativo (un giro non riuscito)
+    if(srv && (srv.proposals > 0 || srv.attention)){
+        const n = srv.proposals > 0 ? String(srv.proposals) : '!';
+        const why = srv.proposals > 0 ? tt('autoctl.proposals', { n: srv.proposals }) : tt('autoctl.failed');
+        set('s-warn', '<i class="fas ' + _AUTOCTL_ICON.server + '"></i>', n, [why].concat(lines, [open]).join('\n'));
         return;
     }
-    const diffMs=Math.max(0, nextAt-Date.now());
-    const mins=Math.floor(diffMs/60000);
-    const secs=Math.floor((diffMs%60000)/1000);
-    const label = mins>0 ? `${mins}m` : `${secs}s`;
-    badge.style.display='inline-flex';
-    badge.innerHTML=`<i class="fas fa-clock"></i> Auto ${label}`;
-    badge.setAttribute('data-tip', (typeof t==='function') ? t('autopoll.titleLive',{m:mins,s:secs})
-                                        : `Monitoraggio attivo · prossimo giro tra ${mins}m ${secs}s`);
+    // 2) un giro in corso: l'icona del suo tipo gira, senza numero
+    if(store._autoMonitorRunning && bOn){
+        set('s-ok', '<i class="fas ' + _AUTOCTL_ICON[bKind] + ' fa-spin"></i>', '', lines.concat([open]).join('\n'));
+        return;
+    }
+    if(srv && srv.running){
+        set('s-ok', '<i class="fas ' + _AUTOCTL_ICON.server + ' fa-spin"></i>', '', lines.concat([open]).join('\n'));
+        return;
+    }
+    // 3) niente acceso: la sola icona ⟳, grigia
+    if(!bOn && !sOn){
+        set('s-off', '<i class="fas fa-clock"></i>', '', tt('autoctl.idle') + '\n' + open);
+        return;
+    }
+    // 4) uno o due tipi accesi: le icone e il tempo del giro piu' vicino
+    const times = [];
+    if(bOn) times.push({ at: nextAt, text: _autoIn(nextAt) });
+    if(sOn && srv.nextAt) times.push({ at: srv.nextAt, text: _autoClock(srv.nextAt) });
+    times.sort((x, y) => x.at - y.at);
+    const icons = (bOn ? '<i class="fas ' + _AUTOCTL_ICON[bKind] + '"></i>' : '') + (sOn ? '<i class="fas ' + _AUTOCTL_ICON.server + '"></i>' : '');
+    set('s-ok', icons, times.length ? times[0].text : '', lines.concat([open]).join('\n'));
 }
+document.addEventListener('inp:automation-changed', () => { try { _updateAutoPollBadge(); } catch (_) { /* pagina non pronta */ } });
 
 /**
  * BFS sui link: propaga la VLAN dai port "autorevoli" (SNMP o override manuale)
@@ -1110,7 +1142,6 @@ registerClickActions({
     'voice-confirm': () => _voiceAssignConfirm(),
     // Coda ASSE B (netmapper.html static): il badge/bottone che APRE il popover Automazioni.
     'automation-menu-toggle': () => toggleAutomationMenu(),
-    'autom-rules-toggle': () => { _rulesOpen = !_rulesOpen; renderAutomationMenu(); },
 });
 registerChangeActions({
     'autosave-toggle': (el) => setAutosave(el.checked),

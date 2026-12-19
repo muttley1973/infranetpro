@@ -16,15 +16,13 @@ const SPARE = fs.readFileSync(path.join(ROOT, 'src', 'app-spare.js'), 'utf8');
 
 const ACTION = 'spare-highlight-off';
 
-test('il chip "Porte libere" usa data-act (delegation), NON un onclick inline rotto', () => {
-  // Estrae il tag <button ... id="spare-active-badge" ...>
-  const m = HTML.match(/<button[^>]*id="spare-active-badge"[^>]*>/);
-  assert.ok(m, 'il badge #spare-active-badge esiste in netmapper.html');
-  const tag = m[0];
-  assert.ok(tag.includes(`data-act="${ACTION}"`),
-    `il badge deve portare data-act="${ACTION}" (event delegation)`);
-  assert.ok(!/onclick=/.test(tag),
-    'il badge NON deve avere un onclick inline (fn module-scoped → ReferenceError)');
+test('il chip "Porte libere" (ora nella sotto-barra) usa data-act (delegation), NON un onclick inline rotto', () => {
+  const SUB = fs.readFileSync(path.join(ROOT, 'src', 'app-subbar.js'), 'utf8');
+  const fn = SUB.match(/function _spareEl\(\)[\s\S]*?\n\}\n/);
+  assert.ok(fn, 'la sotto-barra costruisce il chip (_spareEl)');
+  assert.ok(fn[0].includes("'data-act', '" + ACTION + "'"), 'il chip deve portare data-act="' + ACTION + '" (event delegation)');
+  assert.ok(!/onclick/.test(fn[0]), 'il chip NON deve avere un onclick inline (fn module-scoped → ReferenceError)');
+  assert.ok(!/id="spare-active-badge"/.test(HTML), 'il vecchio chip in alto non c\'è più: un solo posto');
 });
 
 test('app-spare.js registra l azione del chip in registerClickActions', () => {
