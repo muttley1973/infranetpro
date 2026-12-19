@@ -40,8 +40,8 @@ device is recognised **without a code change**.
 ## Enforcement
 
 - **Refreshable registries, not hand tables** — `data/pen-db.json` (~66k IANA
-  Private Enterprise Numbers, `npm run update-pen`) resolves SNMP
-  `sysObjectID` → vendor; `data/oui-db.json` (~57k IEEE OUIs, `npm run update-oui`)
+  Private Enterprise Numbers, `npm run update-pen` or Settings › Catalogues) resolves SNMP
+  `sysObjectID` → vendor; `data/oui-db.json` (~57k IEEE OUIs, `npm run update-oui` or Settings › Catalogues)
   resolves MAC → vendor. A lab Arista resolves to *Arista* from its PEN where the
   MAC path (hypervisor NIC) can't. `test/pen-db.test.js` (`paletto 3`).
 - **Type by protocol, not brand** — behavioural detectors: Google Cast

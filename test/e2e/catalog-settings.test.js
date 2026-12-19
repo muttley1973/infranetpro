@@ -34,7 +34,8 @@ test('Catalogo hardware: scheda nelle Impostazioni, sorgente salvata, rimandi da
     await p.locator('[data-act="settings-catalog-check"]').waitFor();   // la scheda si disegna due volte: subito (senza stato) e a dati letti
     assert.equal(await p.locator('#set-pane-catalog.active').count(), 1);
     for (const act of ['settings-catalog-check', 'settings-catalog-update', 'settings-catalog-save', 'settings-catalog-reset']) assert.equal(await p.locator('[data-act="' + act + '"]').count(), 1, act);
-    assert.equal(await p.locator('#set-catalog-url').getAttribute('placeholder'), 'https://github.com/netbox-community/devicetype-library.git', 'il predefinito si vede nel campo vuoto');
+    assert.equal(await p.locator('[data-act="settings-catalog-diff"]').count(), 0, 'controllo e differenze sono un tasto solo');
+    assert.equal(await p.locator('#set-catalog-url').inputValue(), 'https://github.com/netbox-community/devicetype-library.git', 'il predefinito si vede scritto nel campo');
     assert.equal(await p.locator('#set-catalog-dir').isDisabled(), true, 'in modalita\' repository la cartella e\' spenta');
 
     // ── un indirizzo non valido si rifiuta e quello che hai scritto resta ──
@@ -75,6 +76,12 @@ test('Catalogo hardware: scheda nelle Impostazioni, sorgente salvata, rimandi da
     await p.locator('#set-catalog-src-msg.ok').waitFor();
     cat = (await (await p.request.get(srv.baseURL + '/api/settings')).json()).settings.catalog;
     assert.deepEqual([cat.mode, cat.sourceUrl, cat.ref, cat.localDir], ['url', '', '', '']);
+    // salvare senza cambiare il predefinito lo lascia VUOTO nel file: l'installazione continua a seguire il predefinito
+    assert.match(await p.locator('#set-catalog-url').inputValue(), /netbox-community\/devicetype-library/);
+    await p.locator('[data-act="settings-catalog-save"]').click();
+    await p.locator('#set-catalog-src-msg.ok').waitFor();
+    cat = (await (await p.request.get(srv.baseURL + '/api/settings')).json()).settings.catalog;
+    assert.equal(cat.sourceUrl, '', 'l\'indirizzo predefinito non si salva scritto');
     // il registro dice COSA e' cambiato, mai i valori
     const log = (await (await p.request.get(srv.baseURL + '/api/settings/log')).json()).log.filter((e) => /^catalog\./.test(e.what));
     assert.ok(log.length >= 3 && log.every((e) => e.by === 'admin'));

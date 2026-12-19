@@ -4959,6 +4959,36 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await p.mouse.up({ button: 'right' });
         assert.equal(await p.evaluate(() => document.getElementById('temp-link-rack').getAttribute('d')), '', 'e toglie la linea elastica');
 
+        // IL CAVO NEL VERSO OPPOSTO (tasto destro dalla PRESA all'ingresso del device): si scrive la stessa cosa, SULLA PRESA
+        const q4 = await centro('.rack-device[data-id="pdu1"] .pdu-power-outlet:nth-child(4)');
+        const i1 = await centro('.rear-inlet[data-pinlet="srv1:1"]');
+        await p.mouse.move(q4.x, q4.y); await p.mouse.down({ button: 'right' });
+        await p.mouse.move(q4.x + 40, q4.y + 30, { steps: 4 }); await p.mouse.move(i1.x, i1.y, { steps: 6 });
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-from-outlet')), true, 'cavo in mano, partito dalla presa');
+        assert.equal(await p.locator('.rear-inlet.power-target').count(), 1, 'l\'ingresso sotto il puntatore si evidenzia');
+        assert.notEqual(await p.evaluate(() => document.getElementById('temp-link-rack').getAttribute('d')), '', 'la linea elastica segue il puntatore');
+        await p.mouse.up({ button: 'right' }); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('pdu1')).powerOutlets[3].connectionOvr, { deviceId: 'srv1', deviceName: 'SRV-01', portName: 'PSU 2' }, 'scritto SULLA PRESA, col nome dell\'ingresso');
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-mode') || document.body.classList.contains('power-link-from-outlet')), false, 'finito');
+        assert.equal(await p.evaluate(() => JSON.stringify(state.links)), retiPrima, 'nessun cavo di rete nuovo');
+        // una presa già usata non si sposta da qui: si dice di chi è
+        const q1 = await centro('.rack-device[data-id="pdu1"] .pdu-power-outlet:nth-child(1)');
+        const i2 = await centro('.rear-inlet[data-pinlet="srv2:0"]');
+        await p.mouse.move(q1.x, q1.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(i2.x, i2.y, { steps: 6 }); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(300);
+        assert.deepEqual((await nodo('pdu1')).powerOutlets[0].connectionOvr, { deviceId: 'srv1', deviceName: 'SRV-01', portName: 'PSU 1' }, 'P1 resta di SRV-01');
+        // su un device senza ingressi dichiarati il cavo non parte, e si dice perche'
+        const q5 = await centro('.rack-device[data-id="pdu1"] .pdu-power-outlet:nth-child(5)');
+        const swc = await centro('.rack-device[data-id="sw1"]');
+        await p.mouse.move(q5.x, q5.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(swc.x, swc.y, { steps: 6 }); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(300);
+        assert.equal((await nodo('pdu1')).powerOutlets[4], undefined, 'niente scritto');
+        assert.match(await p.evaluate(() => document.body.innerText), /SW-1.*ingresso di alimentazione|SW-1.*power inlet/, 'dice che SW-1 non ha un ingresso');
+        // rilasciato nel vuoto, o con Esc: annullato
+        await p.mouse.move(q5.x, q5.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(q5.x - 120, q5.y - 60, { steps: 4 }); await p.mouse.up({ button: 'right' }); await p.waitForTimeout(200);
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-mode')), false, 'nel vuoto: annullato');
+        await p.mouse.move(q5.x, q5.y); await p.mouse.down({ button: 'right' }); await p.mouse.move(q5.x - 40, q5.y - 20, { steps: 3 }); await p.keyboard.press('Escape');
+        assert.equal(await p.evaluate(() => document.body.classList.contains('power-link-from-outlet')), false, 'Esc annulla');
+        await p.mouse.up({ button: 'right' });
+
         // la scheda «Alimentazione» legge lo stesso fatto dall'altro lato
         await p.evaluate(() => { selType = 'node'; selId = 'srv2'; window._propsExplicit = true; renderProps(); });
         await p.waitForTimeout(150);

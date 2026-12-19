@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "a1ee0e3432",
+      "stamp": "5502292f8c",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -78,7 +78,7 @@
     },
     "rack": {
       "num": 6,
-      "stamp": "501ad218c6",
+      "stamp": "68959c5a96",
       "it": {
         "title": "Il rack",
         "desc": "Il fronte realistico dell'armadio 19″: unità, porte, capacità disponibile, gateway.",

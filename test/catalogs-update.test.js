@@ -169,3 +169,19 @@ test('catalogo hardware: con --prev-dir il primo aggiornamento in cartella dati 
     assert.ok(JSON.parse(fs.readFileSync(path.join(empty, 'device-types-diff.json'), 'utf8')).counts.added >= 2);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+
+test('catalogo hardware: «controlla» con --report scrive le differenze che l\'aggiornamento porterebbe, senza aggiornare', () => {
+  const { spawnSync } = require('child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'infranet-hwcheck-'));
+  const source = path.join(root, 'src'); fs.mkdirSync(source, { recursive: true });
+  try {
+    fs.writeFileSync(path.join(source, 'a.yaml'), ['slug: acme-x100', 'manufacturer: Acme', 'model: X-100', 'u_height: 1', 'interfaces:'].concat(Array.from({ length: 24 }, (_, i) => ['  - name: p' + (i + 1), '    type: 1000base-t']).flat()).join('\n'), 'utf8');
+    const none = path.join(root, 'assente.json'), report = path.join(root, 'report.json');
+    const r = spawnSync(process.execPath, [path.resolve(__dirname, '..', 'scripts', 'update-device-types.js'), '--quiet', '--check', '--input=' + source, '--report=' + report,
+      '--canonical=' + path.join(root, 'c.json'), '--catalog=' + path.join(root, 'k.json'), '--manifest=' + path.join(root, 'm.json'), '--diff=' + path.join(root, 'd.json'),
+      '--aliases=' + none, '--overrides=' + none, '--exclusions=' + none], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 2, 'c\'e\' una revisione nuova (exit 2)');
+    assert.ok(JSON.parse(fs.readFileSync(report, 'utf8')).counts.added >= 1, 'il rapporto dice cosa arriverebbe');
+    assert.ok(!fs.existsSync(path.join(root, 'k.json')), 'controllare non scrive il catalogo');
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

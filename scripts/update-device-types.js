@@ -533,6 +533,7 @@ async function main() {
       const upToDate = !!previous && previousRef === sourceRef && previous.sourceSha256 === sourceDigest && Object.values(diff.counts).every(value => value === 0);
       log(upToDate ? 'Catalogo CC0 aggiornato.' : 'Nuova revisione del catalogo disponibile.');
       if (!upToDate) process.exitCode = 2;
+      if (reportPath) jsonWriteAtomic(path.resolve(ROOT, reportPath), diffDocument);   // le differenze che l'aggiornamento porterebbe: chi controlla le vede senza aggiornare
       return;
     }
     if (flag('--dry')) {

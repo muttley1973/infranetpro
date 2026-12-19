@@ -874,14 +874,14 @@ src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state 
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
 src/app-settings.js   The Settings window: tabs (Notifications, Catalogues, AI assistant, Test and log), the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
-                    the log. src/app-settings-catalog.js: the Catalogues tab — the hardware card (status, check / differences / update — the routes of /api/integrations/dcim/catalog — and the source form) and the OUI and PEN cards (update from the internet, load from file, back to the previous one: /api/settings/catalogs…); the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
+                    the log. src/app-settings-catalog.js: the Catalogues tab — the hardware card (status, check — which also reports the differences — and update: the routes of /api/integrations/dcim/catalog — and the source form) and the OUI and PEN cards (update from the internet, load from file, back to the previous one: /api/settings/catalogs…); the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
 src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come
                     from lib/cable-labels.js (`buildPowerCableLabelRows`, `powerCableLabelCsv`); the PDF is drawn by the same
                     server/label-sheet.js as the network labels (`POST /api/export-labels-pdf`).
 src/app-rear-pointer.js  The rear's gestures: left button drags an inlet, a console / USB port or a fan inside its device (the place is saved as
-                       a fraction of the back), right button from an inlet to a PDU outlet runs the cable
+                       a fraction of the back), right button from an inlet to a PDU outlet — or from the outlet to an inlet, the same write — runs the cable
                        (written on the outlet by `connectPowerInlet`; a taken outlet is not stolen; Esc cancels); a click on the
                        middle of a cable selects it, Delete removes it (`removePowerCable`; no button is drawn on the rack; one that
                        comes from the DCIM is not removed from here).
@@ -2445,7 +2445,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **7,008 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **7,009 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`
@@ -2908,11 +2908,12 @@ copy of the file *before*, and existing files are tightened at startup.
 - **Vendor recognition — full IANA PEN + IEEE OUI registries (2026-07-04).** Two bundled,
   refreshable datasets back vendor resolution, so a new device is recognized without a code
   change (the fix to a recurring "vendor X is missing" class of reports):
-  - **MAC → vendor**: `data/oui-db.json` (~59k IEEE prefixes, MA-L/M/S + IAB), refreshed by
-    `npm run update-oui` (`scripts/update-oui-db.js`). Consumed by the priority-0 catch-all OUI
+  - **MAC → vendor**: `data/oui-db.json` (~59k IEEE prefixes, MA-L/M/S + IAB), refreshed from the app
+    (Settings › Catalogues, `server/catalogs.js`: network or uploaded files, with a refusal when the list shrinks) or by
+    `npm run update-oui` (`scripts/update-oui-db.js`, which now aborts unless all four registries download, or `--allow-partial`). Consumed by the priority-0 catch-all OUI
     plugin; per-vendor plugins (Cisco/Apple/…) override it to add `deviceType`.
   - **SNMP sysObjectID → vendor**: `data/pen-db.json` (~66k IANA Private Enterprise Numbers),
-    refreshed by `npm run update-pen` (`scripts/update-pen-db.js`, which parses IANA's flat
+    refreshed from the app the same way, or by `npm run update-pen` (`scripts/update-pen-db.js`, which parses IANA's flat
     `enterprise-numbers` file). `_vendorByObjectId` maps the enterprise number (7th arc of
     `1.3.6.1.4.1.<PEN>`) against it. The curated `PEN_VENDOR` (~50 entries) wins for clean short
     names; the registry is the fallback (lazy-loaded, degrades to the curated table if the file

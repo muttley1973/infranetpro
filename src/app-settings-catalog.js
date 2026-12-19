@@ -66,7 +66,6 @@ function _statusCard() {
     }
     const row = _el('div', 'um-row'); row.style.cssText = 'gap:8px;flex-wrap:wrap';
     row.appendChild(_btn('um-btn', _busy === 'check' ? 'fa-spinner fa-spin' : 'fa-rotate', _busy === 'check' ? t('integrations.catalogChecking') : t('integrations.catalogCheck'), 'settings-catalog-check', !!_busy));
-    if (c.available) row.appendChild(_btn('um-btn', 'fa-code-compare', t('integrations.catalogDiff'), 'settings-catalog-diff', !!_busy));
     row.appendChild(_btn('um-btn primary', _busy === 'update' ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down', _busy === 'update' ? t('integrations.catalogUpdating') : t('integrations.catalogUpdate'), 'settings-catalog-update', !!_busy));
     card.appendChild(row);
     const msg = _el('div', 'um-msg'); msg.id = 'set-catalog-msg'; msg.setAttribute('role', 'status'); card.appendChild(msg);
@@ -90,7 +89,7 @@ function _sourceCard() {
     };
     card.appendChild(mk('url', t('set.catalog.modeUrl')));
     const urlBox = _el('div', ''); urlBox.id = 'set-catalog-url-box'; urlBox.style.cssText = 'margin:0 0 8px 26px';
-    urlBox.appendChild(_field('set-catalog-url', t('set.catalog.url'), s.sourceUrl, s.defaultSource, t('set.catalog.urlHint')));
+    urlBox.appendChild(_field('set-catalog-url', t('set.catalog.url'), s.sourceUrl || s.defaultSource, s.defaultSource, t('set.catalog.urlHint')));   // il predefinito si VEDE scritto: chi non cambia niente sa da dove scarica
     urlBox.appendChild(_field('set-catalog-ref', t('set.catalog.ref'), s.ref, t('set.catalog.refPh'), t('set.catalog.refHint')));
     card.appendChild(urlBox);
     card.appendChild(mk('folder', t('set.catalog.modeFolder')));
@@ -240,25 +239,27 @@ async function _action(action) {
         if (!r.ok || !r.body || !r.body.ok) throw new Error((r.body && r.body.error) || ('HTTP ' + r.status));
         _status = r.body.status || _status;
         if (action === 'update') { text = t('integrations.catalogUpdated'); cls = 'ok'; window.dispatchEvent(new Event('infranet:catalog-updated')); }
-        else { text = r.body.available ? t('integrations.catalogAvailable') : t('integrations.catalogUpToDate'); cls = r.body.available ? '' : 'ok'; }
+        else {
+            // UN solo tasto: controlla e, se c'e' una revisione nuova, dice anche COSA cambierebbe
+            const k = r.body.counts;
+            text = r.body.available ? t('integrations.catalogAvailable') + (k ? ' ' + t('integrations.catalogDiffSummary', { added: k.added || 0, removed: k.removed || 0, metadata: k.metadataChanged || 0, template: k.templateChanged || 0 }) : '') : t('integrations.catalogUpToDate');
+            cls = r.body.available ? '' : 'ok';
+        }
     } catch (e) { text = String((e && e.message) || e || t('integrations.catalogUpdateFail')); cls = 'err'; }
     _busy = ''; render(); _msg('set-catalog-msg', text, cls);
 }
 
-async function _diff() {
-    try {
-        const r = await _json(API + '/catalog/diff', { headers: { Accept: 'application/json' } });
-        const counts = r.body && r.body.diff && r.body.diff.counts;
-        if (!counts) return _msg('set-catalog-msg', t('integrations.catalogUpToDate'), 'ok');
-        _msg('set-catalog-msg', t('integrations.catalogDiffSummary', { added: counts.added || 0, removed: counts.removed || 0, metadata: counts.metadataChanged || 0, template: counts.templateChanged || 0 }), '');
-    } catch (_) { _msg('set-catalog-msg', t('integrations.catalogUpdateFail'), 'err'); }
+// Se l'indirizzo e' quello predefinito si salva VUOTO: l'installazione continua a seguire il predefinito, anche se un giorno cambia.
+function _urlToSave() {
+    const v = String((($('set-catalog-url') || {}).value) || '').trim();
+    return _source && _source.defaultSource && v === _source.defaultSource ? '' : v;
 }
 
 async function _save(reset) {
     if (_busy) return;
     const body = reset ? { reset: true } : {
         mode: (document.querySelector('input[name="set-catalog-mode"]:checked') || {}).value || 'url',
-        sourceUrl: ($('set-catalog-url') || {}).value || '',
+        sourceUrl: _urlToSave(),
         ref: ($('set-catalog-ref') || {}).value || '',
         localDir: ($('set-catalog-dir') || {}).value || '',
     };
@@ -282,7 +283,6 @@ async function _save(reset) {
 registerClickActions({
     'settings-catalog-check': () => _action('check'),
     'settings-catalog-update': () => _action('update'),
-    'settings-catalog-diff': () => _diff(),
     'settings-catalog-save': () => _save(false),
     'settings-catalog-reset': () => _save(true),
     'settings-cat-update': (el) => _dataOp(el.dataset.id, 'update', null, false),

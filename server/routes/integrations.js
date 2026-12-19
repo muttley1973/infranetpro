@@ -540,7 +540,13 @@ function _runCatalogUpdater(checkOnly) {
     for (const [opt, name] of [['canonical', 'device-types-canonical.json'], ['catalog', 'device-types.json'], ['manifest', 'device-types-manifest.json'], ['diff', 'device-types-diff.json']]) args.push('--' + opt + '=' + catalogPaths.userFile(name));
     args.push('--prev-dir=' + catalogPaths.FACTORY_DIR);
   }
-  if (checkOnly) args.push('--check');
+  let reportFile = '';
+  if (checkOnly) {
+    // le differenze che un aggiornamento porterebbe, per mostrarle a chi controlla (il file e' temporaneo)
+    reportFile = path.join(require('os').tmpdir(), 'infranet-catalog-check-' + process.pid + '-' + Date.now() + '.json');
+    args.push('--check', '--report=' + reportFile);
+  }
+  const readCounts = () => { if (!reportFile) return null; try { const c = JSON.parse(fs.readFileSync(reportFile, 'utf8')).counts; return c || null; } catch (_) { return null; } finally { try { fs.rmSync(reportFile, { force: true }); } catch (_) { /* best effort */ } } };
   const env = Object.assign({}, process.env);
   if (env.Path && !env.PATH) env.PATH = env.Path;
   delete env.Path;
@@ -554,8 +560,9 @@ function _runCatalogUpdater(checkOnly) {
     }, (error, stdout, stderr) => {
       _catalogUpdateRunning = false;
       if (checkOnly && error && error.code === 2) {
-        return resolve({ available: true, output: String(stdout || stderr || '').trim() });
+        return resolve({ available: true, counts: readCounts(), output: String(stdout || stderr || '').trim() });
       }
+      readCounts();   // toglie il file temporaneo
       if (error) return reject(new Error(String(stderr || stdout || error.message || error).trim()));
       resolve({ available: false, output: String(stdout || '').trim() });
     });
@@ -565,7 +572,7 @@ function _runCatalogUpdater(checkOnly) {
 router.post('/api/integrations/dcim/catalog/check', auth.requireAdmin, async (_req, res) => {
   try {
     const result = await _runCatalogUpdater(true);
-    res.json({ ok: true, available: result.available, status: _catalogStatus() });
+    res.json({ ok: true, available: result.available, counts: result.counts || null, status: _catalogStatus() });
   } catch (e) {
     res.status(502).json({ ok: false, error: String((e && e.message) || e) });
   }

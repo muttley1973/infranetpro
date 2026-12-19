@@ -1012,6 +1012,10 @@
         body.power-link-mode .rear-inlet, body.power-link-mode .rack-device { cursor:crosshair; }
         body.power-link-mode .rear-inlet.link-start { filter:drop-shadow(0 0 5px var(--idle-color)); }
         body.power-link-mode .pdu-power-outlet.power-target { box-shadow:0 0 0 2px var(--idle-color); }
+        /* il cavo parte dalla PRESA: la presa di partenza si accende, e gli INGRESSI sono il bersaglio */
+        body.power-link-mode .pdu-power-outlet.link-start { filter:drop-shadow(0 0 5px var(--idle-color)); }
+        body.power-link-from-outlet .pdu-power-outlet { cursor:crosshair; }
+        body.power-link-mode .rear-inlet.power-target { box-shadow:0 0 0 2px var(--idle-color); }
         /* Trascinare le prese: il segno di dove s'infila, e la presa in viaggio sbiadita. */
         .pdu-drop-mark { position:fixed; width:3px; border-radius:2px; background:var(--accent); box-shadow:0 0 6px var(--accent); z-index:9999; pointer-events:none; }
         /* La casella che accoglie la presa rilasciata: si evidenzia lei, niente linea (la linea e' solo per AGGIUNGERE fra le caselle). */

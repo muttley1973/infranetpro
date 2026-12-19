@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="7,008 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C008%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="7,009 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C009%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -213,7 +213,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
 - Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups. Outlets are dragged: move one with its cable, drop a new one from the library (17 connector types), remove it with Del.
 - **A round that runs by itself on the server** (the free *Presence* level): with the page closed, the server checks that every documented IP still answers and prepares **proposals** for devices whose address changed — nothing reaches the document until someone approves. Interval of 1, 6, 12 or 24 hours and a time window on the server's clock, **Run now**, one round at a time and never over manual work; a sub-header indicator, a proposals box in the Overview and **Apply** with a mandatory "before" snapshot and an undo point. Off by default, per project.
-- **A Settings window** (user menu, administrators only): **notifications** by mail (SMTP), **Telegram** or a **generic webhook** (JSON, Slack/Mattermost, Discord, Teams), with a **Test** button per channel and rules for when to notify (right away, hourly, daily; a daily maximum; quiet hours). When a Verify finds something new, one message goes out with everything waiting; nothing is lost if it is outside the hours. Passwords, tokens and webhook addresses stay on the server and never come back to the browser or into a log. A **Catalogues** tab shows the CC0 hardware catalogue's version and lets you check, compare and update it, and choose **where it is downloaded from** (a repository, with an optional branch, or a folder on the computer — saved with the installation); the same page updates the **OUI** (MAC → vendor) and **PEN** (SNMP enterprise number → vendor) lists from the internet or from files, with a refusal when a new list shrinks too much and a "back to the previous one". The AI assistant's configuration lives here too. **How people sign in** — a six-digit code from an authenticator app as a second factor, and sign-in through the company's OpenID Connect provider with a group-to-role mapping — and a **permissions table** (which role may do which protected action) sit in **Users and access**.
+- **A Settings window** (user menu, administrators only): **notifications** by mail (SMTP), **Telegram** or a **generic webhook** (JSON, Slack/Mattermost, Discord, Teams), with a **Test** button per channel and rules for when to notify (right away, hourly, daily; a daily maximum; quiet hours). When a Verify finds something new, one message goes out with everything waiting; nothing is lost if it is outside the hours. Passwords, tokens and webhook addresses stay on the server and never come back to the browser or into a log. A **Catalogues** tab shows the CC0 hardware catalogue's version and lets you check (one button, which also says what would change) and update it, and choose **where it is downloaded from** (a repository, with an optional branch, or a folder on the computer — saved with the installation); the same page updates the **OUI** (MAC → vendor) and **PEN** (SNMP enterprise number → vendor) lists from the internet or from files, with a refusal when a new list shrinks too much and a "back to the previous one". The AI assistant's configuration lives here too. **How people sign in** — a six-digit code from an authenticator app as a second factor, and sign-in through the company's OpenID Connect provider with a group-to-role mapping — and a **permissions table** (which role may do which protected action) sit in **Users and access**.
 - **Power cables are objects.** Click the cable from a PDU or UPS outlet to a device's inlet and its card opens: type (C13–C14…), length, colour and note, written by you and never guessed, and **Restore** to put the recorded connection back. The connection stays written on the outlet; the cable record only adds data and stable ids. The cables are a chapter of the PDF dossier, a CSV, part of the JSON export and the REST API, and **labels** (one per cable, two lines, CSV or PDF on Avery / Dymo / a generic grid, with a copies field).
 - A declared life-cycle status (planned, in service, out of service…) that changes how silence is read: a planned device that stays quiet is expected, not a fault.
 - **VMs under their host** — hypervisor, home lab, storage array or NAS: a VM list plus a VM card (identity, network, resources, handover), several vNICs, optional SNMP polling kept apart from what you declared. The Verify run records beside the state you declared whether the network sees the VM (an answer is proof, silence is not), and a yellow icon says when the two disagree; an optional switch lets the run set the state, never over one you set by hand. A VM can declare its life cycle (planned, staged, failed, decommissioning), and the Verify run does not accuse one of vanishing from the network. Drag a discovered tile onto its host to absorb it; a machine is documented once.
@@ -310,7 +310,7 @@ infranetpro/
 ├── drivers/snmp.js                  # SNMP v1/v2c/v3 driver (poll / probe / neighbours)
 ├── engine/                          # Plugin engines: sysobject-engine, oui-engine, fusion-scorer
 ├── plugins/ · plugins/oui/          # Seed vendor catalogs (sysObjectID + OUI/MAC), zero-database
-├── data/                            # oui-db.json (IEEE snapshot) · device-type catalogue · ai-config.json (git-ignored)
+├── data/                            # oui-db.json (IEEE snapshot) · pen-db.json · device-type catalogue (factory copies) · catalogs/ (lists updated from the app) · ai-config.json (git-ignored)
 ├── lib/                             # Pure shared logic (browser + tests)
 ├── src/                             # Frontend ESM bundled by esbuild → dist/app.bundle.js
 ├── styles/                          # Modular CSS (partials + design tokens)
@@ -366,6 +366,7 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 - **Isolated variant** — `docker compose -f docker-compose.bridge.yml up -d --build`, for Docker Desktop or a sandbox behind a proxy: SNMP discovery works, but ARP-based MAC/vendor detection does not. It binds host-loopback by default; `BIND_ADDR=0.0.0.0` reaches it from the LAN.
 - **Plain `docker run`** — `docker build -t infranetpro .`, then run with `--network host --cap-add NET_RAW -e SESSION_SECRET=… -v infranet_data:/data`.
 - The container runs as the non-root `node` user, and every secret lives on the volume, never in an image layer.
+- **Vendor lists and hardware models updated from the app** (Settings › Catalogues) are written to `/data/catalogs`, on the volume, so they survive a new container; the copies inside the image are the fallback and are never modified.
 
 | Volume path | Holds |
 |---|---|
@@ -391,6 +392,7 @@ Everything is an **environment variable** — no config file.
 | `SESSION_SECRET` | *(auto)* | Session signing secret |
 | `INFRANET_PROJECTS_DIR` | `./projects` | Projects and image assets |
 | `INFRANET_SKINS_DIR` | `./skins` | Uploaded panel skins |
+| `INFRANET_CATALOGS_DIR` | `./data/catalogs` | Where the catalogues updated from **Settings › Catalogues** are written (OUI, PEN, hardware models). The factory files in `data/` are never touched and remain the fallback; the Docker image sets it to `/data/catalogs`, inside the volume |
 | `INFRANET_USERS_FILE` | `./users.json` | User accounts |
 | `INFRANET_API_TOKENS_FILE` | `./api-tokens.json` | REST API tokens |
 | `INFRANET_AI_CONFIG_FILE` | `./data/ai-config.json` | AI configuration (holds the BYO key) |
@@ -446,7 +448,7 @@ The four `*_FILE` paths let a deployment keep every secret on one persistent vol
 ## Discovery & classification engines
 
 - **sysObjectID engine** (`engine/sysobject-engine.js`) — resolves an OID against local plugins under `plugins/`, longest prefix wins, hot reload, a failing plugin never crashes it. The seed catalogue covers common SMB and home-lab vendors; add a vendor with one file exporting `vendorPrefix`, `match(oid, ctx)` and `enrich(oid, ctx)`.
-- **OUI engine** (`engine/oui-engine.js`) — MAC → vendor over a prefix trie, with the IEEE snapshot (~59k entries, `npm run update-oui`) committed so it works right after `git clone`, plus vendor-specific seed plugins and virtual-NIC filtering.
+- **OUI engine** (`engine/oui-engine.js`) — MAC → vendor over a prefix trie, with the IEEE snapshot (~59k entries) committed so it works right after `git clone` — refreshed from **Settings › Catalogues** (from the internet or from files) or with `npm run update-oui`, plus vendor-specific seed plugins and virtual-NIC filtering.
 - **Fusion scoring engine** (`engine/fusion-scorer.js`) — fuses every signal (sysObjectID, OS fingerprint, OUI, `sysServices`, TCP ports, banners) into one classification with a confidence, ranked alternatives and an evidence trail. **Vendor identity ≠ device type**: a vendor is identity only and a measured signal always outranks an inference. It is the single authoritative classifier, frozen by a 55-device golden test.
 
 Plugin contract and a worked example: [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -581,8 +583,8 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **946** of them.
-- `npm test` runs the full regression suite (currently **7,008 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
+- `npm run check` parses every JS source of the product — **950** of them.
+- `npm test` runs the full regression suite (currently **7,009 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.

@@ -7,6 +7,8 @@
 //   · TASTO DESTRO su un ingresso: parte un cavo, come per le porte di rete (stesso gesto del resto dell'app). Lo si rilascia
 //     su una presa del PDU e il collegamento si scrive SULLA PRESA (connectPowerInlet), non in un cavo a parte. Rilasciato
 //     altrove, il cavo si annulla; Esc lo annulla in ogni momento.
+//   · Lo STESSO cavo si tira anche nel verso opposto: TASTO DESTRO su una presa del PDU e rilascio sull'ingresso del device. Si scrive
+//     la stessa cosa (connectPowerInlet), SULLA PRESA. Un device senza ingressi dichiarati non ha dove ricevere il cavo: lo si dice.
 //
 // Ogni gesto si ferma per un visualizzatore (o per chi guarda il passato): non scrive niente.
 // ============================================================
@@ -53,7 +55,8 @@ export function cancelPowerLink(){
     if(el && el.classList) el.classList.remove('link-start');
     store._powerLink = null;
     document.body.classList.remove('power-link-mode');
-    document.querySelectorAll('.pdu-power-outlet.power-target').forEach(o => o.classList.remove('power-target'));
+    document.querySelectorAll('.pdu-power-outlet.power-target, .rear-inlet.power-target').forEach(o => o.classList.remove('power-target'));
+    document.body.classList.remove('power-link-from-outlet');
     const tl = document.getElementById('temp-link-rack');
     if(tl) tl.setAttribute('d', '');
     return true;
@@ -122,7 +125,7 @@ export function rearPointerDown(e){
     // destro parte il cavo verso una presa del PDU) e sui cavi di alimentazione che vi si vedono: il resto del clic non è nostro.
     if(rackFace() !== 'rear'){
         const tgt = e.target && e.target.closest ? e.target : null;
-        const onFront = _itemFromEvent(e) || _inletFromEvent(e) || (tgt && tgt.closest('.power-cable-hit, .power-xl'));
+        const onFront = _itemFromEvent(e) || _inletFromEvent(e) || (tgt && tgt.closest('.power-cable-hit, .power-xl')) || (e.button === 2 && tgt && tgt.closest('.pdu-power-outlet'));
         if(!onFront) return false;
     }
     // L'area di clic del cavo lo seleziona. Un click sinistro altrove deseleziona.
@@ -144,6 +147,24 @@ export function rearPointerDown(e){
     if(e.button === 0 && store._rearSel && !_itemFromEvent(e) && !_inletFromEvent(e)) clearRearSel();
     // Un cavo in corso e un click sinistro altrove: si annulla, e il click fa il suo lavoro di sempre.
     if(store._powerLink && e.button === 0 && !(e.target.closest && e.target.closest('.pdu-power-outlet'))) cancelPowerLink();
+    // Il cavo partito da una PRESA e tenuto «in mano»: il tasto destro su un ingresso lo chiude al rilascio, non ne fa partire un altro.
+    const pending = store._powerLink;
+    if(pending && pending.fromOutlet && e.button === 2 && _inletFromEvent(e)){ e.preventDefault(); e.stopPropagation(); return true; }
+    // Tasto destro su una presa del PDU: parte un cavo verso l'ingresso di un device (il verso opposto di quello dall'ingresso).
+    const outletCell = e.button === 2 && e.target && e.target.closest ? e.target.closest('.pdu-power-outlet') : null;
+    if(outletCell && !isReadOnly()){
+        const pduEl = outletCell.closest('.rack-device');
+        const pduId = outletCell.dataset.pduNode || (pduEl && pduEl.dataset.id);
+        const index = pduEl ? [...pduEl.querySelectorAll('.pdu-power-outlet')].indexOf(outletCell) : -1;
+        if(pduId && index >= 0){
+            e.preventDefault(); e.stopPropagation();
+            cancelPowerLink();
+            outletCell.classList.add('link-start');
+            store._powerLink = { fromOutlet: { pduId: String(pduId), index }, el: outletCell, justStarted: true };
+            document.body.classList.add('power-link-mode', 'power-link-from-outlet');
+            return true;
+        }
+    }
     const item = _itemFromEvent(e);
     if(item){
         if(isReadOnly()){
@@ -211,15 +232,15 @@ function _moveCable(e){
     const vpEl = document.getElementById('rack-viewport');
     const tl = document.getElementById('temp-link-rack');
     if(!link || !vpEl || !tl) return;
-    const from = inletEl(link.nodeId, link.index) || link.el;
+    const from = link.fromOutlet ? link.el : (inletEl(link.nodeId, link.index) || link.el);
     if(!from || !from.isConnected) return;
     const vp = vpEl.getBoundingClientRect(), sr = cableAnchorEl(from).getBoundingClientRect();
     const x1 = sr.left - vp.left + sr.width / 2, y1 = sr.top - vp.top + sr.height / 2;
     tl.setAttribute('d', getRackCablePath(x1, y1, e.clientX - vp.left, e.clientY - vp.top));
     tl.setAttribute('stroke', 'var(--idle-color)');
     const over = document.elementFromPoint(e.clientX, e.clientY);
-    const target = over && over.closest ? over.closest('.pdu-power-outlet') : null;
-    document.querySelectorAll('.pdu-power-outlet.power-target').forEach(o => { if(o !== target) o.classList.remove('power-target'); });
+    const target = over && over.closest ? over.closest(link.fromOutlet ? '.rear-inlet' : '.pdu-power-outlet') : null;
+    document.querySelectorAll('.pdu-power-outlet.power-target, .rear-inlet.power-target').forEach(o => { if(o !== target) o.classList.remove('power-target'); });
     if(target) target.classList.add('power-target');
 }
 
@@ -230,7 +251,33 @@ export function rearPointerMove(e){
     return false;
 }
 
+// Il cavo partito dalla PRESA: si chiude su un ingresso del device (stessa scrittura, stessa regola della presa occupata).
+function _finishFromOutlet(e){
+    const link = store._powerLink;
+    const justStarted = link.justStarted;
+    link.justStarted = false;
+    const over = document.elementFromPoint(e.clientX, e.clientY);
+    const inletCell = over && over.closest ? over.closest('.rear-inlet') : null;
+    if(!inletCell){
+        // Il primo rilascio sul punto di partenza lascia il cavo «in mano»; rilasciato su un device senza ingressi, si dice perché non parte.
+        const back = over && over.closest ? over.closest('.pdu-power-outlet') : null;
+        if(justStarted && back === link.el) return;
+        const dev = over && over.closest ? over.closest('.rack-device') : null;
+        cancelPowerLink();
+        if(dev && dev.dataset.id && nodeById(dev.dataset.id) && String(dev.dataset.id) !== link.fromOutlet.pduId) _showToast(t('pwi.rear.noInlet', { name: nodeById(dev.dataset.id).name || dev.dataset.id }), 'warn');
+        return;
+    }
+    const key = parseInletKey(inletCell.dataset.pinlet);
+    const { pduId, index: outletIndex } = link.fromOutlet;
+    const label = link.el && link.el.dataset ? link.el.dataset.pduLabel : '';
+    cancelPowerLink();
+    if(!key) return;
+    const res = connectPowerInlet(key.nodeId, key.index, pduId, outletIndex);
+    if(!res.ok && res.reason === 'taken') _showToast(t('pwi.rear.taken', { outlet: label || ('P' + (outletIndex + 1)), who: res.who }), 'warn');
+}
+
 function _finishCable(e){
+    if(store._powerLink && store._powerLink.fromOutlet) return _finishFromOutlet(e);
     const link = store._powerLink;
     const justStarted = link.justStarted;
     link.justStarted = false;
