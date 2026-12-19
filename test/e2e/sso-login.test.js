@@ -8,7 +8,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { startServer } = require('./helpers/server');
 
-test('SSO: configurazione dalle Impostazioni, pulsante nel login, giro dal provider, ruolo dai gruppi, niente ruolo = niente accesso', { skip: process.env.RUN_E2E !== '1' }, async () => {
+test('SSO: configurazione da «Utenti e accessi», pulsante nel login, giro dal provider, ruolo dai gruppi, niente ruolo = niente accesso', { skip: process.env.RUN_E2E !== '1' }, async () => {
   const { chromium } = require('playwright-core');
   const password = 'sso-e2e-password', SECRET = 'segreto-e2e-QQ7', CLIENT = 'infranet-e2e';
   const passwordHash = require('bcryptjs').hashSync(password, 4);
@@ -53,8 +53,10 @@ test('SSO: configurazione dalle Impostazioni, pulsante nel login, giro dal provi
     await p.goto(url);
     await p.waitForFunction(() => window.currentProjectId > 0);
     await p.locator('[data-act="user-menu-toggle"]').click();
-    await p.locator('[data-act="settings-open"]').click();
-    await p.locator('#set-tab-sso').click();
+    // «Accesso (SSO)» sta in «Utenti e accessi», fra i Permessi e i Token API (non piu' nelle Impostazioni)
+    await p.locator('[data-act="user-manager-open"]').click();
+    assert.deepEqual(await p.locator('#user-manager-modal .um-tab').evaluateAll((a) => a.map((e) => e.dataset.tab)), ['users', 'perm', 'sso', 'tokens'], 'ordine delle schede');
+    await p.locator('#um-tab-sso').click();
     // la scheda Accesso: l'indirizzo pubblico, poi un provider per riga (7), tutti chiusi e spenti
     await p.locator('#set-sso-shared-publicUrl').waitFor();
     assert.equal(await p.locator('#set-sso-card .set-acc').count(), 7);

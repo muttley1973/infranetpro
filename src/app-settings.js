@@ -1,7 +1,7 @@
 // ============================================================
 // IMPOSTAZIONI — la finestra dei parametri dell'installazione (solo amministratore).
 //
-// Schede: Notifiche · Accesso (SSO) · Assistente AI · Prova e registro. Per ora lavorano la posta (con «Prova»), l'Assistente
+// Schede: Notifiche · Assistente AI · Prova e registro (l'Accesso (SSO) e i Permessi stanno in «Utenti e accessi»). Per ora lavorano la posta (con «Prova»), l'Assistente
 // AI (spostato qui dagli «Utenti e accessi»: le sue rotte e il suo modulo server non cambiano) e il registro; SSO e Permessi dicono
 // onestamente che non ci sono ancora (l'Accesso ha già il secondo fattore: src/app-settings-mfa.js).
 //
@@ -12,11 +12,10 @@
 // ============================================================
 import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
-import { loadMfaAdmin } from './app-settings-mfa.js';
-import { loadSso, ssoName } from './app-settings-sso.js';
+import { ssoName } from './app-settings-sso.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
 
-const TABS = ['notif', 'sso', 'ai', 'log'];   // i Permessi stanno in «Utenti e accessi» (src/app-auth.js)
+const TABS = ['notif', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
 
 let _saved = null;            // la posta come l'ha detta il server (senza password)
@@ -454,7 +453,6 @@ export function settingsSwitchTab(name) {
         if (pane) pane.classList.toggle('active', tn === name);
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
-    if (name === 'sso') { loadSso(); loadMfaAdmin(); }
     if (name === 'log') loadLog();
 }
 

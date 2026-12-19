@@ -724,6 +724,9 @@
       <button class="um-tab" id="um-tab-perm" data-act="um-switch-tab" data-tab="perm">
         <i class="fas fa-user-lock"></i> <span data-i18n="set.tabPerm">Permessi</span>
       </button>
+      <button class="um-tab" id="um-tab-sso" data-act="um-switch-tab" data-tab="sso">
+        <i class="fas fa-right-to-bracket"></i> <span data-i18n="set.tabSso">Accesso (SSO)</span>
+      </button>
       <button class="um-tab" id="um-tab-tokens" data-act="um-switch-tab" data-tab="tokens">
         <i class="fas fa-key"></i> <span data-i18n="um.tabTokens">Token API</span>
       </button>
@@ -753,11 +756,18 @@
         <!-- Lista utenti -->
         <div id="um-user-list"><i class="fas fa-spinner fa-spin" style="color:var(--text-muted)"></i> Caricamento…</div>
       </div>
-      <!-- ===== Pane TOKEN API ===== -->
+      <!-- ===== Pane PERMESSI ===== -->
       <div class="um-pane" id="um-pane-perm">
         <p class="set-intro" data-i18n="set.permIntro">Per ogni azione protetta, quali ruoli la possono fare. L'amministratore le ha sempre tutte. Quello che non è acceso è vietato.</p>
         <div id="set-perm-card"></div>
       </div>
+      <!-- ===== Pane ACCESSO (SSO) · (era nelle Impostazioni; sta qui fra i Permessi e i Token API) ===== -->
+      <div class="um-pane" id="um-pane-sso">
+        <p class="set-intro" data-i18n="set.ssoIntro">Chi entra con un provider (Microsoft, Google, AWS o un OpenID) ottiene il ruolo che le regole di quel provider danno qui sotto; senza un ruolo non entra. L'accesso locale con nome utente e password resta sempre.</p>
+        <div id="set-sso-card"></div>
+        <div id="set-mfa" style="margin-top:12px"></div>
+      </div>
+      <!-- ===== Pane TOKEN API ===== -->
       <div class="um-pane" id="um-pane-tokens">
         <!-- Form nuovo token -->
         <div class="um-form">
@@ -825,9 +835,6 @@
     <div class="um-tabs">
       <button class="um-tab active" id="set-tab-notif" data-act="settings-tab" data-tab="notif">
         <i class="fas fa-bell"></i> <span data-i18n="set.tabNotif">Notifiche</span>
-      </button>
-      <button class="um-tab" id="set-tab-sso" data-act="settings-tab" data-tab="sso">
-        <i class="fas fa-right-to-bracket"></i> <span data-i18n="set.tabSso">Accesso (SSO)</span>
       </button>
       <button class="um-tab" id="set-tab-ai" data-act="settings-tab" data-tab="ai">
         <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
@@ -906,12 +913,6 @@
         </div>
         <div id="set-chan-telegram"></div>
         <div id="set-chan-webhook"></div>
-      </div>
-      <!-- ===== Pane ACCESSO (SSO) ===== -->
-      <div class="um-pane" id="set-pane-sso">
-        <p class="set-intro" data-i18n="set.ssoIntro">Chi entra con un provider (Microsoft, Google, AWS o un OpenID) ottiene il ruolo che le regole di quel provider danno qui sotto; senza un ruolo non entra. L'accesso locale con nome utente e password resta sempre.</p>
-        <div id="set-sso-card"></div>
-        <div id="set-mfa" style="margin-top:12px"></div>
       </div>
       <!-- ===== Pane ASSISTENTE AI (L0: config + «mostra cosa esce») ===== -->
       <div class="um-pane" id="set-pane-ai">

@@ -63,8 +63,9 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     await p.click('[data-act="user-menu-toggle"]');
     await p.click('[data-act="settings-open"]');
     await aperta().waitFor();
-    assert.equal(await p.locator('#settings-modal .um-tab').count(), 4, 'quattro schede: i Permessi stanno in «Utenti e accessi»');
+    assert.equal(await p.locator('#settings-modal .um-tab').count(), 3, 'tre schede: i Permessi e l\'Accesso (SSO) stanno in «Utenti e accessi»');
     assert.equal(await p.locator('#set-tab-perm').count(), 0);
+    assert.equal(await p.locator('#set-tab-sso').count(), 0, 'l\'Accesso (SSO) non e\' piu\' nelle Impostazioni');
     assert.equal(await p.locator('#um-tab-ai').count(), 0, 'gli «Utenti e accessi» non hanno più la scheda AI');
 
     // l'Assistente AI vive qui, con le sue rotte di sempre
