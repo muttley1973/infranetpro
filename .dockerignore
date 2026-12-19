@@ -22,6 +22,7 @@ data/ai-config.json*
 data/dcim-config.json
 data/dcim-config.json*
 data/settings.json
+data/deadlines.json*
 data/settings*.json*
 data/notify-state.json*
 

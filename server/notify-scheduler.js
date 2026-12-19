@@ -5,11 +5,23 @@
 //  senza dati (il codice, mai un segreto). Un giro non riparte se il precedente non è finito.
 // ============================================================
 const queue = require('./notify-queue');
+const deadlines = require('./deadlines-store');
+const rules = require('../lib/notify-rules');
+
+/** Le scadenze che hanno raggiunto una soglia diventano UN evento in coda. */
+function checkDeadlines(now) {
+  const due = deadlines.takeDue(now);
+  const lang = /^en/i.test(process.env.LANG || process.env.LANGUAGE || '') ? 'en' : 'it';
+  const e = rules.deadlineEvent(Object.assign({ at: now }, due), lang);
+  if (e) queue.enqueueEvent(e, now);
+  return due;
+}
 
 const EVERY_MS = 60 * 1000;
 let _timer = null;
 
 async function _run() {
+  try { checkDeadlines(Date.now()); } catch (e) { console.warn('  [scadenze] controllo non riuscito:', e && e.code ? e.code : 'errore'); }
   try { await queue.tick(); } catch (e) { console.warn('  [notifiche] giro non riuscito:', e && e.code ? e.code : 'errore'); }
 }
 
@@ -21,4 +33,4 @@ function start(everyMs) {
 
 function stop() { if (_timer) { clearInterval(_timer); _timer = null; } }
 
-module.exports = { start, stop, EVERY_MS };
+module.exports = { start, stop, checkDeadlines, EVERY_MS };

@@ -14,9 +14,10 @@ import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { ssoName } from './app-settings-sso.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
+import { loadDeadlines } from './app-settings-deadlines.js';   // la scheda «Scadenze»
 import { loadCatalog } from './app-settings-catalog.js';   // la scheda «Cataloghi»
 
-const TABS = ['notif', 'catalog', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
+const TABS = ['notif', 'deadlines', 'catalog', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
 
 let _saved = null;            // la posta come l'ha detta il server (senza password)
@@ -313,6 +314,7 @@ function _fillRules(rules, state) {
     $('set-rule-verify').checked = !!(rules.events && rules.events['verify.changes']);
     $('set-rule-auto-props').checked = !!(rules.events && rules.events['automation.proposals']);
     $('set-rule-auto-failed').checked = !!(rules.events && rules.events['automation.failed']);
+    $('set-rule-deadlines').checked = !!(rules.events && rules.events['deadlines.due']);
     $('set-rule-mode').value = rules.mode || 'immediate';
     $('set-rule-dailyAt').value = rules.dailyAt || '08:00';
     $('set-rule-max').value = rules.maxPerDay || '';
@@ -329,7 +331,7 @@ async function saveRules() {
     _rmsg('');
     try {
         const payload = {
-            events: { 'verify.changes': chk('set-rule-verify'), 'automation.proposals': chk('set-rule-auto-props'), 'automation.failed': chk('set-rule-auto-failed') },
+            events: { 'verify.changes': chk('set-rule-verify'), 'automation.proposals': chk('set-rule-auto-props'), 'automation.failed': chk('set-rule-auto-failed'), 'deadlines.due': chk('set-rule-deadlines') },
             mode: val('set-rule-mode'),
             dailyAt: val('set-rule-dailyAt'),
             maxPerDay: val('set-rule-max'),
@@ -458,6 +460,7 @@ export function settingsSwitchTab(name) {
         if (pane) pane.classList.toggle('active', tn === name);
     }
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
+    if (name === 'deadlines') loadDeadlines();
     if (name === 'catalog') loadCatalog();   // stato e sorgente del catalogo: si rileggono a ogni apertura
     if (name === 'log') loadLog();
 }
@@ -469,6 +472,7 @@ export function openSettings(tab) {
     accEnhance($('set-mail'), 'mail');
     settingsSwitchTab(tab || 'notif');
     loadMail();
+    if (tab !== 'deadlines') loadDeadlines();   // il numero sulla linguetta
 }
 
 function closeSettings() {

@@ -10,7 +10,7 @@ const ON = { events: { 'verify.changes': true } };
 
 test('regole: solo campi noti, valori in scala, nessun tipo di evento inventato', () => {
   const r = R.normalizeRules({ events: { 'verify.changes': true, 'inventato': true }, mode: 'sempre', dailyAt: '25:99', maxPerDay: 9999, quiet: { enabled: 1, from: 'x', to: '06:30' } });
-  assert.deepEqual(Object.keys(r.events), ['verify.changes', 'automation.proposals', 'automation.failed']);
+  assert.deepEqual(Object.keys(r.events), ['verify.changes', 'automation.proposals', 'automation.failed', 'deadlines.due']);
   assert.equal(r.mode, 'immediate');
   assert.equal(r.dailyAt, '08:00');
   assert.equal(r.maxPerDay, 10);

@@ -837,6 +837,9 @@
       <button class="um-tab active" id="set-tab-notif" data-act="settings-tab" data-tab="notif">
         <i class="fas fa-bell"></i> <span data-i18n="set.tabNotif">Notifiche</span>
       </button>
+      <button class="um-tab" id="set-tab-deadlines" data-act="settings-tab" data-tab="deadlines">
+        <i class="fas fa-calendar-day"></i> <span data-i18n="set.tabDeadlines">Scadenze</span> <span id="set-deadlines-badge" class="dl-badge" hidden></span>
+      </button>
       <button class="um-tab" id="set-tab-catalog" data-act="settings-tab" data-tab="catalog">
         <i class="fas fa-database"></i> <span data-i18n="set.tabCatalog">Cataloghi</span>
       </button>
@@ -859,6 +862,7 @@
           <label class="ai-cfg-check"><input type="checkbox" id="set-rule-verify" data-change="settings-rules-dirty"> <span data-i18n="set.ruleVerify">Verifica: quando compaiono nuove differenze fra il documento e la rete, e quando rientrano</span></label>
           <label class="ai-cfg-check"><input type="checkbox" id="set-rule-auto-props" data-change="settings-rules-dirty"> <span data-i18n="set.ruleAutoProps">Giro automatico: quando prepara proposte nuove da approvare</span></label>
           <label class="ai-cfg-check"><input type="checkbox" id="set-rule-auto-failed" data-change="settings-rules-dirty"> <span data-i18n="set.ruleAutoFailed">Giro automatico: quando non va a buon fine, va a metà o non parte (un solo avviso, finché non torna a posto)</span></label>
+          <label class="ai-cfg-check"><input type="checkbox" id="set-rule-deadlines" data-change="settings-rules-dirty"> <span data-i18n="set.ruleDeadlines">Scadenze: a 30 giorni, a 7 giorni e quando sono scadute</span></label>
           <div class="set-grid">
             <label class="set-f"><span data-i18n="set.ruleMode">Frequenza</span>
               <select id="set-rule-mode" class="ai-cfg-input" data-change="settings-rules-dirty">
@@ -919,6 +923,9 @@
         <div id="set-chan-webhook"></div>
       </div>
       <!-- ===== Pane CATALOGHI (hardware CC0, OUI, PEN: stato, comandi e da dove si scaricano: src/app-settings-catalog.js) ===== -->
+      <div class="um-pane" id="set-pane-deadlines">
+        <div id="set-deadlines-card"></div>
+      </div>
       <div class="um-pane" id="set-pane-catalog">
         <div id="set-catalog-card"></div>
       </div>

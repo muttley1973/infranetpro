@@ -1061,6 +1061,21 @@ body.spare-mode .port-led.spare-suspect {
 
 /* ---- Impostazioni › Accesso: il provider aziendale (src/app-settings-sso.js) ---- */
 .set-sub { font-size:var(--fs-sm); font-weight:700; margin:14px 0 4px; }
+.dl-badge { display:inline-block; min-width:16px; padding:0 5px; border-radius:999px; background:var(--fault-color); color:#fff; font-size:var(--fs-2xs); text-align:center; }
+.dl-bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+.dl-row { border:1px solid var(--panel-border); border-radius:var(--radius-lg); margin-top:8px; overflow:hidden; }
+.dl-head { display:flex; align-items:center; gap:10px; width:100%; padding:9px 12px; background:none; border:0; color:var(--text-main); font:inherit; text-align:left; cursor:pointer; }
+.dl-ro { cursor:default; }
+.dl-sec { margin-top:16px; }
+.dl-tt { flex:1; min-width:0; display:flex; flex-direction:column; }
+.dl-sub { color:var(--text-muted); font-size:var(--fs-xs); }
+.dl-chip { padding:1px 8px; border-radius:999px; font-size:var(--fs-2xs); white-space:nowrap; }
+.dl-chip.expired { background:color-mix(in srgb, var(--fault-color) 20%, transparent); color:var(--fault-color); }
+.dl-chip.week, .dl-chip.month { background:rgba(210,153,34,.14); color:#d29922; }
+.dl-chip.ok { background:#39d35322; color:var(--active-color); }
+.dl-form { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; padding:12px; border-top:1px solid var(--panel-border); }
+.dl-form label { display:flex; flex-direction:column; gap:3px; color:var(--text-muted); font-size:var(--fs-xs); }
+.dl-actions { display:flex; align-items:center; gap:8px; grid-column:1 / -1; }
 .set-sso-redirect { display:block; padding:6px 8px; border:1px dashed var(--panel-border); border-radius:6px; font-weight:400; user-select:all; overflow-wrap:anywhere; }
 .set-f textarea.ai-cfg-input { min-height:54px; }
 

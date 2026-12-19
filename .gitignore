@@ -106,6 +106,7 @@ data/ai-config.json*
 # vedi server/dcim-config.js. `*` copre anche il .bak della scrittura atomica.
 data/dcim-config.json*
 data/settings.json*
+data/deadlines.json*
 data/settings-log.json*
 data/notify-state.json*
 

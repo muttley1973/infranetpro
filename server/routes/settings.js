@@ -19,6 +19,7 @@
 const express = require('express');
 const auth = require('../../auth');
 const store = require('../settings-store');
+const deadlines = require('../deadlines-store');
 const mailer = require('../mailer');
 const queue = require('../notify-queue');
 const notifiers = require('../notifiers');
@@ -31,6 +32,31 @@ const _who = (req) => (req.session && req.session.user && (req.session.user.user
 
 router.get('/api/settings', (req, res) => {
   res.json({ ok: true, settings: store.getSettings(), state: queue.getState() });
+});
+
+// ── Scadenze (certificati, licenze, garanzie) ────────────────────────────────
+router.get('/api/settings/deadlines', (req, res) => {
+  res.json({ ok: true, items: deadlines.list(), devices: deadlines.fromDevices() });
+});
+
+router.put('/api/settings/deadlines', express.json({ limit: '20kb' }), (req, res) => {
+  const out = deadlines.save(req.body);
+  if (out.error) return res.status(out.error === 'missing' ? 404 : 400).json({ ok: false, error: out.error });
+  res.json({ ok: true, id: out.id, items: out.items });
+});
+
+router.delete('/api/settings/deadlines/:id', (req, res) => {
+  const out = deadlines.remove(req.params.id);
+  if (out.error) return res.status(404).json({ ok: false, error: out.error });
+  res.json({ ok: true, items: out.items });
+});
+
+// Il file del certificato arriva in base64 e NON si salva: se ne leggono nome e scadenza.
+router.post('/api/settings/deadlines/read-cert', express.json({ limit: '200kb' }), (req, res) => {
+  const data = req.body && typeof req.body.data === 'string' ? req.body.data : '';
+  const out = data ? deadlines.readCertificate(Buffer.from(data, 'base64')) : { error: 'not-a-certificate' };
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  res.json({ ok: true, name: out.name, expires: out.expires });
 });
 
 router.get('/api/settings/log', (req, res) => {
