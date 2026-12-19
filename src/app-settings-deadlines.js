@@ -123,9 +123,13 @@ async function _save(id) {
     if (m) { m.textContent = t(body && body.error === 'invalid' ? 'dl.err.invalid' : 'dl.err.save'); m.className = 'um-msg err'; }
 }
 
-async function _delete(id) {
+// `showConfirm` è a RICHIAMO (non torna una promessa): la cancellazione sta nel richiamo di OK.
+function _delete(id) {
     const x = _items.find((i) => i.id === id);
-    if (!x || !(await showConfirm(t('dl.confirm', { name: x.name })))) return;
+    if (x) showConfirm(t('dl.confirm', { name: x.name }), () => { _doDelete(id); });
+}
+
+async function _doDelete(id) {
     const body = await _call('/api/settings/deadlines/' + encodeURIComponent(id), { method: 'DELETE' });
     if (body && body.ok) { _items = body.items; _open = null; _error = ''; }
     else _error = t('dl.err.save');
