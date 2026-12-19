@@ -22,13 +22,13 @@ test('Permessi: tabella, colonna admin fissa, salva, il cancello segue, ripristi
     await p.locator('[data-act="user-menu-toggle"]').click();
     await p.locator('[data-act="user-manager-open"]').click();
     const larg = () => p.locator('#user-manager-modal').evaluate((e) => Math.round(e.getBoundingClientRect().width));
-    assert.ok(Math.abs((await larg()) - 520) <= 2, 'la scheda Utenti resta stretta');
+    assert.ok(Math.abs((await larg()) - 720) <= 2, 'la scheda Utenti ha la larghezza normale (720px)');
     await p.locator('#um-tab-perm').click();
     await p.waitForTimeout(400);   // la finestra si allarga con una transizione
     assert.ok((await larg()) >= 1300, 'la tabella dei permessi usa tutta la larghezza (96% di 1400): ' + (await larg()));
     await p.locator('#um-tab-users').click();
     await p.waitForTimeout(400);
-    assert.ok(Math.abs((await larg()) - 520) <= 2, 'tornando agli Utenti si restringe');
+    assert.ok(Math.abs((await larg()) - 720) <= 2, 'tornando agli Utenti si restringe');
     await p.locator('#um-tab-perm').click();
     await p.locator('.set-perm-row:not(.set-perm-head)').first().waitFor();
     const RIGHE = 17;   // le 4 del giro automatico + le 13 di base del progetto (lib/permissions.js)
