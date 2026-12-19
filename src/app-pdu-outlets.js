@@ -26,7 +26,10 @@ function _count(node){
     return normalizePduOutletCount(declared != null && declared !== '' ? declared : (pduOutletSource(node).length || DEFAULT_PDU_OUTLETS));
 }
 const _outlets = (node) => fullOutletList(pduOutletSource(node), _count(node));
-const _key = (node, outlet, i) => `${node.id}::${outlet.id || outlet.name || i + 1}`;
+// La chiave della presa e' quella del DISEGNO (src/app-render-core.js: `outlet.id || outlet.name || indice+1` sulla presa come e' scritta nel nodo),
+// non quella della lista completa: una presa mai modificata non ha nome nel nodo, e la lista completa le da' «P5» — la selezione («ups1::5»)
+// non la trovava piu' e Canc non faceva niente (collaudo 2.20.0).
+const _key = (node, outlet, i) => { const raw = pduOutletSource(node)[i]; return `${node.id}::${(raw && (raw.id || raw.name)) || i + 1}`; };
 
 // La presa scelta resta scelta anche quando cambia posto (e nome, se era automatico).
 function _selectedOutlet(node, list){
