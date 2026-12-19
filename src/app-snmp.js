@@ -827,6 +827,8 @@ export function applyPollResult(nodeId, data, opts={}){
     //   2) una porta cablata A MANO e SENZA ifName pregresso NON viene riscritta
     //      posizionalmente -> si preserva la topologia manuale (l'SNMP arricchisce
     //      solo le porte libere). Il flusso discovery-first (porte con ifName + cavi
+    // Gli indirizzi dell'apparato (SVI comprese), come li salva Scopri: con UNO solo e' gia' l'IP del nodo, e il silenzio non cancella.
+    if(!_otherUnit && Array.isArray(data.ownIps) && data.ownIps.length > 1) n.ownIps = data.ownIps.slice(0, 64);
     //      auto) resta invariato: match per ifName, nessuna porta "protetta".
     const _normIf = s => String(s || '').trim().toLowerCase();
     const _ifPidMap = {};

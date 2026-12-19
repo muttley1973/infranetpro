@@ -115,6 +115,8 @@ function _l3BuildModel(withUsage, opts){
     const nodes = (store.state.nodes || []).map(n => ({
         id: n.id, name: getNodeDisplayName(n) || n.name || n.id,
         ip: n.ip || (n.integration && n.integration.host) || '', ip6: n.ip6 || '', type: n.type,
+        // gli altri indirizzi dell'apparato (le SVI lette via SNMP e quelli dichiarati): risolvono il gateway quando nessun `ip` combacia
+        own: [...(Array.isArray(n.ownIps) ? n.ownIps : []), ...(Array.isArray(n.ownIpsDeclared) ? n.ownIpsDeclared : [])],
         // il gruppo HA DICHIARATO (lib/ha-pair.js: spec, o top-level legacy): serve all'audit per non
         // accusare di duplicato l'indirizzo di servizio che una coppia o un cluster condivide
         haPeer: (n.spec && n.spec.haPeer) || n.haPeer || '', haGroupId: (n.spec && n.spec.haGroupId) || n.haGroupId || '',

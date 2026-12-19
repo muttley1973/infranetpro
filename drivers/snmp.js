@@ -2699,9 +2699,12 @@ function extractData(vbs, opts) {
   }
 
   const ip6 = _ownIp6FromVbs(vbs);
+  // TUTTI gli indirizzi IPv4 dell'apparato (le SVI non sono porte, ma i loro indirizzi dicono chi instrada ogni rete). Se la tabella e'
+  // stata tagliata, niente campo: un elenco a meta' non deve sostituire quello di prima.
+  const ownIps = (vbs && vbs.__failedBases && vbs.__failedBases.has(OID.ipAdEntIfIndex)) ? undefined : _ownIp4FromVbs(vbs);
 
   snmpDebug(`  [VLANS] ${hostname||'?'}: ${vlansOut.length} VLAN rilevate (PVID+egress+trunk): [${vlansOut.join(',')}]`);
-  return { hostname, interfaces: physical, serviceInterfaces: serviceIfs, ...(interfacesIncomplete ? { interfacesIncomplete: true } : {}), lags, subInterfaces: subIfs, vlans: vlansOut, vlanNames, inventory, system, printer, hostResources, stp, stpMode, cluster, ip6 };
+  return { hostname, interfaces: physical, serviceInterfaces: serviceIfs, ...(interfacesIncomplete ? { interfacesIncomplete: true } : {}), lags, subInterfaces: subIfs, vlans: vlansOut, vlanNames, inventory, system, printer, hostResources, stp, stpMode, cluster, ip6, ...(ownIps && ownIps.length ? { ownIps } : {}) };
 }
 
 // ---- Session factory -------------------------------------------------------
