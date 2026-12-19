@@ -47,7 +47,7 @@ import { t } from './_bridge.js';
 import { escapeHTML, uid } from './app-util.js';
 import { canDo } from './app-viewer-lock.js';   // i permessi di chi e' dentro (Impostazioni › Permessi)
 import { store } from './store.js';
-import { showAlert, showConfirm, switchProject } from './app-core.js';
+import { showAlert, showOutcome, showConfirm, switchProject } from './app-core.js';
 import { registerClickActions, registerChangeActions, registerInputActions, registerKeydownActions, dispatchClick } from './app-delegation.js';
 import { buildInterSiteLayout, interSiteEdgePath } from '../lib/inter-site-layout.js';
 import { buildGeoMapModel, clusterMarkers } from '../lib/inter-site-geo-map.js';
@@ -431,11 +431,11 @@ async function _save() {
       headers: Object.assign({ 'Content-Type': 'application/json' }, _orgEtag ? { 'If-Match': _orgEtag } : {}),
       body: JSON.stringify(_st.org),
     });
-    if (r.status === 403) { showAlert(t('org.saveForbidden')); return; }
+    if (r.status === 403) { showOutcome(t('org.saveForbidden'), 'err'); return; }
     // 409: qualcun altro ha scritto l'organizzazione mentre questa scheda la
     // modificava. Non si sovrascrive e non si adotta il suo ETag: si DICE, e chi
     // legge decide se ricaricare (le sue modifiche restano qui, non le tocchiamo).
-    if (r.status === 409) { showAlert(t('org.saveStale')); return; }
+    if (r.status === 409) { showOutcome(t('org.saveStale'), 'warn'); return; }
     _captureOrgEtag(r);
     const j = await r.json().catch(() => null);
     if (!r.ok || !j) throw new Error('HTTP ' + r.status);
@@ -446,7 +446,7 @@ async function _save() {
     // nome scritto là sotto — la stessa verità raccontata in due modi diversi.
     orgContextInvalidate();
   } catch (e) {
-    showAlert(t('org.saveFailed') + ' ' + String((e && e.message) || e));
+    showOutcome(t('org.saveFailed') + ' ' + String((e && e.message) || e), 'err');
   } finally {
     _st.saving = false; _render();
   }
@@ -843,7 +843,7 @@ async function _geoFromDcim(i) {
   if (!s || (_st.geoFind && _st.geoFind.busy)) return;
   if (!s.projectRef) { showAlert(t('org.netsNoProject')); return; }
   const data = await _fetchProject(s.projectRef);
-  if (data === null) { showAlert(t('org.projectUnreadable')); return; }
+  if (data === null) { showOutcome(t('org.projectUnreadable'), 'err'); return; }
   if (!data.dcimSites.length) { showAlert(t('org.wanNoOrigin')); return; }
 
   const tok = ++_geoSeq;
@@ -955,13 +955,13 @@ async function _netsFromProject(i) {
   const s = _sites()[i];
   if (!s || !s.projectRef) return;
   const data = await _fetchProject(s.projectRef);
-  if (data === null) { showAlert(t('org.projectUnreadable')); return; }
+  if (data === null) { showOutcome(t('org.projectUnreadable'), 'err'); return; }
   const avute = new Set((s.subnets || []).map(x => subnetInputToCidr(x) || String(x)));
   const nuove = data.nets.filter(c => !avute.has(c));
   if (nuove.length) { s.subnets = (s.subnets || []).concat(nuove); _touch(); _render(); }
-  showAlert(t('org.netsImported')
+  showOutcome(t('org.netsImported')
     .replace('{n}', String(nuove.length))
-    .replace('{tot}', String(data.nets.length)));
+    .replace('{tot}', String(data.nets.length)), 'ok');
 }
 
 // ── Le linee WAN dal DCIM ─────────────────────────────────────────────────
@@ -1020,7 +1020,7 @@ async function _wanFromDcim(i) {
   if (!s || _st.wanBusy) return;
   if (!s.projectRef) { showAlert(t('org.netsNoProject')); return; }
   const data = await _fetchProject(s.projectRef);
-  if (data === null) { showAlert(t('org.projectUnreadable')); return; }
+  if (data === null) { showOutcome(t('org.projectUnreadable'), 'err'); return; }
   if (!data.dcimSites.length) { showAlert(t('org.wanNoOrigin')); return; }
 
   _st.wanBusy = true; _render();
@@ -1039,7 +1039,7 @@ async function _wanFromDcim(i) {
     errore = t('org.wanFailed') + ' ' + String((e && e.message) || e);
   }
   _st.wanBusy = false;
-  if (errore) { _render(); showAlert(errore); return; }
+  if (errore) { _render(); showOutcome(errore, 'err'); return; }
 
   // Le ALTRE sedi servono solo ai collegamenti, e si leggono adesso: scaricarle
   // prima avrebbe pagato dei progetti anche quando la lettura fallisce.
@@ -3042,7 +3042,7 @@ function _setLogo(input) {
   if (!f || !_isAdmin()) return;
   const reader = new FileReader();
   reader.onload = () => {
-    if (!isOrgLogo(reader.result)) { showAlert(t('org.logoBad')); return; }
+    if (!isOrgLogo(reader.result)) { showOutcome(t('org.logoBad'), 'err'); return; }
     _st.org.logo = reader.result; _touch(); _renderBrand();
   };
   reader.readAsDataURL(f);

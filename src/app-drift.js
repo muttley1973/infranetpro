@@ -25,7 +25,7 @@ import { escapeHTML, normalizeMacAddress, postJsonWithDeadline } from './app-uti
 import { notifyVerifyDone } from './app-notify.js';   // «una Verifica è finita»: l'avviso per posta lo decide il server
 import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
 import { nodeById, markDirty, getNodeByPortId, getNodeDisplayName, pushHistory, logAudit, _cableAutoLabel, _showToast } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
-import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
+import { showAlert, showOutcome } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAutomationMenu, refreshProjectRules, _updateAutoPollBadge } from './app-vlan-autopoll.js';   // popover Automazioni + badge del monitoraggio (ciclo benigno: solo a runtime)
 import { effAutoConfig, clampMonitorInterval, createMonitorScheduler, reachabilityBudgetMs } from '../lib/auto-monitor.js';   // config PURA del monitoraggio unificato (schema nuovo + migrazione legacy) + la macchina dello scheduler
@@ -366,7 +366,8 @@ async function runDriftCheck(opts = {}){
         const docSnap = _driftBuildDocSnapshot();      // PRIMA del sync (i campi base verranno sovrascritti)
         // silent propagato: il poll di una Verifica programmata non deve scrivere NULLA
         // sul bottone attività (secondo lucchetto sull'invariante qui sopra).
-        if(hasSnmp) await win.pollAllSNMP({ deferPresence:false, silent, byVerify:true }); // no ricalcolo presenza differito: la Verifica fa già il compute completo con sweep (evita doppio streak — DRIFT-A1)
+        const poll = hasSnmp ? await win.pollAllSNMP({ deferPresence:false, silent, byVerify:true }) : null; // no ricalcolo presenza differito: la Verifica fa già il compute completo con sweep (evita doppio streak — DRIFT-A1)
+        if(poll && poll.serverDown) throw poll.serverDown;   // il server non risponde: la Verifica non calcola e non scrive niente
         const sweep = await _driftReachabilitySweep();  // presenza multi-segnale (ping/ARP/TCP) + tabella ARP
         _driftComputeFromDoc(docSnap, sweep || {});     // streaks + snapshot realtà + buildDriftReport
         _driftAutoRenewIps();                           // opt-in: rinnova IP dei MAC noti (DHCP)
@@ -393,7 +394,7 @@ async function runDriftCheck(opts = {}){
     } catch(e){
         // silent: la Verifica programmata non apre alert; logga e riproverà al prossimo tick.
         if(silent) console.warn('[auto-verify] verifica programmata fallita:', e && e.message || e);
-        else showAlert(t('msg.net.docCheckFailed') + (e && e.message || e));
+        else showOutcome(t('msg.net.docCheckFailed') + (e && e.message || e), 'err');
     } finally {
         _driftRunning = false;
         store._driftRunning = false;
@@ -577,7 +578,7 @@ function driftApplyIpChange(key){
     const row = (store._driftReport && store._driftReport.ipChanged || []).find(r => r.key === key);
     if(!row || !row.newIp) return;
     const n = row.nodeId ? nodeById(row.nodeId) : null;
-    if(!n){ showAlert(t('msg.net.nodeNotFoundIp')); return; }
+    if(!n){ showOutcome(t('msg.net.nodeNotFoundIp'), 'warn'); return; }
     // G3 manual-first: un IP fissato a mano non si sovrascrive in silenzio →
     // conferma esplicita prima di sbloccare il pin manuale.
     if(n.ipManual && !window.confirm(t('drift.ipManualConfirm',{ip:row.newIp}))) return;
@@ -679,7 +680,7 @@ function driftInvestigate(key){
         const sig = row.sig || _driftNorm(row.mac);
         const n = state.nodes.find(x => x.mac && _driftNorm(x.mac) === sig);
         if(n && typeof selectAndFocusNode==='function') selectAndFocusNode(n);
-        else showAlert(t('msg.net.macSeenUnassociated',{mac:row.mac || sig}));
+        else showOutcome(t('msg.net.macSeenUnassociated',{mac:row.mac || sig}), 'info');
     } else if(row.nodeId){
         // Righe identità hardware: solo nodeId → apri il device nella mappa.
         const n = nodeById(row.nodeId);

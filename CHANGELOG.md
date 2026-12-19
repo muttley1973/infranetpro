@@ -57,6 +57,7 @@ A server that checks by itself, sign-in your way, a technician you can trust, an
 
 ### Changed
 
+- **Results are notices, not dialogs.** The outcome of an action (saved, failed, read, imported, applied) now appears in the notices under the header instead of a window to close. A refusal that explains why still asks for an OK, and so does a result that comes up while another window covers the header.
 - **Search and filters in Networks and VLANs.** Above the list, a search box finds a network by address or name, and a VLAN by number or name; three pills with a count narrow it to **All**, **VLANs without a network** or **Networks without a VLAN** (a pill at zero is not shown). It only changes the view, nothing is written to the project.
 - **Networks and VLANs are one list, by network.** In the project context the «Networks» and «VLAN» tiles become one tile, **Networks and VLANs**: a row per network in address order, with its VLAN pill (the icons of the VLAN's active types sit before it) and the name under the address; two networks of the same VLAN one after the other share a block, and a network with no VLAN shows «none». The VLANs with no network come last, then **+ Network** and **+ VLAN**. A click opens the network and, under it, its VLAN («applies to its N networks»): no field of the old cards is lost. **Deleting a VLAN no longer deletes its networks**: they stay, without a VLAN, and **Clear all VLANs** keeps every network too. The data in the project do not change.
 - **The automation clock moves after Verify.** The single automation control now sits right after the **Verify** button instead of next to the search box; its panel opens towards the left. When it is on and shows the time to the next round, the buttons on its left shift by its width.
@@ -95,6 +96,16 @@ A server that checks by itself, sign-in your way, a technician you can trust, an
 
 ### Fixed
 
+- **An L3 switch is recognised as the gateway of its networks.** SVI addresses were read and thrown away at every Verify, and «who routes this network» did not look at the addresses Discover had saved: on a switch with four SVIs, three networks came out without a device. Verify and Sync now keep every address of a device, and the gateway is resolved from them when only one device has it.
+- **«The server is not answering» is in the notices under the header**, like every other message, instead of a banner at the bottom: it goes away by itself when the server answers again (no reload, which would lose unsaved changes), and it is translated.
+- **CSV import reads `rackU` and `sizeU`.** The header was lower-cased and both columns were ignored; an occupied position is not overlapped, and a number out of range (ports -5 or 100000) keeps the row out and says which.
+- **The PDF dossier lists every network.** It showed only the first network of each VLAN and left out the networks without a VLAN.
+- **Verify no longer wipes what it knew when the server does not answer.** With the server down or the session expired, every device was marked in error and the VLANs and port states read before were removed, and the next Save kept that. Verify and Sync now stop without writing anything and say why.
+- **A broken state file is kept aside.** A settings, organization, expiry dates, token or AI/DCIM file (or a project) that cannot be read and has no usable `.bak` looked empty, and the first save overwrote it. It is now copied to `<file>.corrupt-…` first and the log says so.
+- **Autosave says when it stops.** When the project was changed in another session, autosave failed silently; now a notice says so, once.
+- **An API token written with a negative expiry is refused** in the window too, instead of becoming a token that never expires.
+- **A management address with a user and password inside** no longer reaches technicians, viewers or the JSON export; a technician who saves does not lose it.
+- **The change journal follows the History permission.** Without «History: view», the journal is no longer sent inside the project.
 - **The Delete key leaves the map alone while a window is open.** With History, Discover or Settings in front, Delete removed the device selected behind it, with no confirmation. It now works only when no window is open.
 - **Discover: the community chosen for a network is used, and the added devices keep it.** With a single network, «Use their community» hid its own box and the choice was dropped silently (the scan went out with the common field). The box stays while a community is written; and a device added by the import takes the community of the network where it answered, not the one of the common field.
 - **Delete removes a PDU or UPS outlet you never edited.** The drawing and the Delete key used two different names for the same outlet, so the key did nothing.

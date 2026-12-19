@@ -13,7 +13,7 @@ import { t } from './_bridge.js';
 import { escapeHTML } from './app-util.js';
 import { store } from './store.js';
 import { closeImpExpMenu } from './app-auth.js';
-import { showAlert, switchProject } from './app-core.js';
+import { showOutcome, switchProject } from './app-core.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { buildDecisions, sanitizeDecisions } from '../lib/dcim-decisions.js';
 import { proposeSite, applyProposal } from '../lib/dcim-site-proposal.js';
@@ -152,10 +152,10 @@ async function _save() {
     const r = await fetch(API + '/config', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
-    if (!r.ok) { showAlert(t('integrations.saveFail')); return; }
+    if (!r.ok) { showOutcome(t('integrations.saveFail'), 'err'); return; }
     await _loadConfig();
-    showAlert(t('integrations.saved'));
-  } catch (_) { showAlert(t('integrations.saveFail')); }
+    showOutcome(t('integrations.saved'), 'ok');
+  } catch (_) { showOutcome(t('integrations.saveFail'), 'err'); }
 }
 
 // ── Wizard di importazione (Ambito → Entità → Anteprima → commit) ───────────

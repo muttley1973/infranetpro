@@ -1507,6 +1507,9 @@ function _buildPdfReportData() {
         return { l, sn, dn, vlans: (t.vlans || []).map(Number) };
     }).filter(Boolean);
 
+    // Una rete in una riga: indirizzo · gateway · DNS (quello che c'e')
+    const _netLine = (p) => [String(p.cidr || '').trim(), p.gateway ? `Gateway ${p.gateway}` : '', p.dns ? `DNS ${p.dns}` : ''].filter(Boolean).join('  ·  ');
+    const netsNoVlan = (typeof prefixesWithoutVlan === 'function' ? prefixesWithoutVlan(state) : []).map(_netLine).filter(Boolean);
     const vlans = Object.keys(state.vlanColors).sort((a, b) => +a - +b).map(vid => {
         const v = +vid;
         const byDevice = {}, trunkLinks = [];
@@ -1551,7 +1554,10 @@ function _buildPdfReportData() {
         // Vista derivata dai prefissi (lib/ipam-model.js, sul bundle e quindi su
         // window): la subnet non è più un campo della VLAN.
         const ipam = vlanIpamView(state, vid) || {};
-        return { id: v, name: state.vlanNames?.[v] || '', color: state.vlanColors[vid],
+        // la testata porta la prima rete: le altre della stessa VLAN vanno in righe sotto
+        const extraNets = (typeof prefixesForVlan === 'function' ? prefixesForVlan(state, v) : [])
+            .filter(p => String(p.cidr || '').trim() !== String(ipam.subnet || '').trim()).map(_netLine).filter(Boolean);
+        return { id: v, extraNets, name: state.vlanNames?.[v] || '', color: state.vlanColors[vid],
                  subnet: String(ipam.subnet || '').trim(),
                  gateway: String(ipam.gateway || '').trim(),
                  dns: String(ipam.dns || '').trim(),
@@ -1817,7 +1823,7 @@ function _buildPdfReportData() {
         powerCables: Array.isArray(state.powerCables) ? state.powerCables.map(c => (c && typeof c === 'object') ? JSON.parse(JSON.stringify(c)) : c) : undefined,
     };
 
-    return { cables, asBuilt, portAssignment, vlans, rackSvgs, topoSvg, handoff, spare, vms, recovery, overview, pdus, powerState };
+    return { cables, asBuilt, portAssignment, vlans, netsNoVlan, rackSvgs, topoSvg, handoff, spare, vms, recovery, overview, pdus, powerState };
 }
 
 async function exportPDF(opts={}){

@@ -2,7 +2,7 @@ import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { nodeById, markDirty, getPortNodeId, pushHistory, renderCables, _showToast, _createLinkRecord } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { renderTopoOverlay, _renderTopoLegend } from './app-topology-overlay.js';   // ritiro ponte fase 2: funzioni (ex win.*)
-import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
+import { showOutcome } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { switchRack, updateTransforms } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
@@ -485,7 +485,7 @@ function applyTopologyToProject(){
         store.state.links.push(_createLinkRecord(sp,dp)); created++;
     }
     markDirty(); renderAll(); renderCables(); renderTopoOverlay();
-    showAlert(t('msg.net.topoApplied',{created,skipped}));
+    showOutcome(t('msg.net.topoApplied',{created,skipped}), 'ok');
 }
 
 expose({

@@ -4,6 +4,7 @@ const { isSafeId } = require('../lib/id-safety');
 const { mergeNodeIdSeq, nodeIdMax } = require('../lib/node-ids');
 const { fieldsOfClass } = require('../lib/project-schema');
 const { redactSecretBag } = require('../lib/project-format');
+const { stripRefCreds } = require('../lib/backup-ref');
 const reserved = new Set(['__proto__', 'prototype', 'constructor']);
 
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -32,6 +33,8 @@ function checkRows(rows) {
 // Credentials stay on the server. Compare against exactly the view the technician
 // received, then reattach the original configuration by stable node / VM id.
 function keepIntegration(row, old) {
+  // l'indirizzo con credenziali arriva al tecnico senza: se torna uguale, resta quello salvato
+  if (typeof old?.mgmtUrl === 'string' && row.mgmtUrl === stripRefCreds(old.mgmtUrl)) row.mgmtUrl = old.mgmtUrl;
   for (const key of ['integration', 'snmp']) {
     const stored = old?.[key];
     const visible = stored && structuredClone(stored);

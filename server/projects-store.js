@@ -6,6 +6,7 @@
 const fs   = require('fs');
 const fsp  = require('fs/promises');
 const path = require('path');
+const crypto = require('crypto');
 const { AsyncLocalStorage } = require('async_hooks');
 const { PROJECT_STATE_SCHEMA_VERSION } = require('../lib/project-format.js');
 const { migrateIpam } = require('../lib/ipam-model.js');
@@ -247,7 +248,22 @@ function readJsonWithBak(file, opts) {
       return { value: r.value, source: 'backup', reason };
     }
   }
+  // Il file c'e' ma non si legge e non c'e' una copia valida: chi chiama ripartira' da vuoto e la prima scrittura lo sostituirebbe. Prima si
+  // mette da parte (`<file>.corrupt-<impronta>`, una volta per contenuto) e lo si dice: e' l'unica cosa che resta di quei dati.
+  if (reason === 'unreadable') _metteDaParte(file);
   return { value: null, source: null, reason };
+}
+
+function _metteDaParte(file) {
+  try {
+    const raw = fs.readFileSync(file);
+    const copia = `${file}.corrupt-${crypto.createHash('sha1').update(raw).digest('hex').slice(0, 8)}`;
+    if (fs.existsSync(copia)) return;
+    fs.copyFileSync(file, copia);
+    console.error(`  [STORE] ${path.basename(file)}: illeggibile e senza copia .bak — messo da parte come ${path.basename(copia)}. L'app lo tratta come vuoto.`);
+  } catch (e) {
+    console.error(`  [STORE] ${path.basename(file)}: illeggibile e senza copia .bak, e non riesco a metterlo da parte (${e.message})`);
+  }
 }
 
 // Una volta per STATO guasto, non per lettura: i token si leggono a ogni richiesta e
@@ -661,7 +677,7 @@ function _voceElenco(file, firma) {
   const firmaBak = _firmaFile(bak);
   let riga = null;
   try { riga = _rigaLista(JSON.parse(fs.readFileSync(bak, 'utf8'))); }
-  catch (_) { /* nemmeno la copia e' valida: qui il record cade davvero */ }
+  catch (_) { _metteDaParte(file); /* nemmeno la copia e' valida: il record cade dall'elenco, ma il file si mette da parte e il log lo dice */ }
   return { firma, daBak: true, firmaBak, riga };
 }
 

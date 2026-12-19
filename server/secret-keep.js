@@ -8,6 +8,7 @@
 // del documento salvato; per uno nuovo restano vuoti. Cambiare una credenziale è dell'amministratore, sempre, qualunque permesso abbia il tecnico.
 // Si lavora sul documento in arrivo (lo modifica). Le forme sono quelle di `redactSecretBag`: `node.integration`, `node.snmp`, e le stesse sulle VM.
 const { secretFields } = require('../lib/project-format');
+const { stripRefCreds } = require('../lib/backup-ref');
 const { snmpTargetHost } = require('../lib/snmp-target');
 
 const BAGS = ['integration', 'snmp'];
@@ -45,6 +46,13 @@ function _keepBagsInner(storedItem, incoming, fields) {
   }
 }
 
+// L'indirizzo di gestione con credenziali dentro («https://utente:password@host») arriva al tecnico SENZA: se lo rimanda com'e', torna quello
+// salvato; se l'ha cambiato, vale il suo (e le credenziali di prima non le conosce, quindi non le porta).
+function _keepUrl(stored, incoming) {
+  const had = stored && typeof stored.mgmtUrl === 'string' ? stored.mgmtUrl : null;
+  if (had && incoming.mgmtUrl === stripRefCreds(had)) incoming.mgmtUrl = had;
+}
+
 /** `stored` = lo stato salvato (o null per un progetto nuovo), `incoming` = quello che il non-amministratore manda. Ritorna `incoming`. */
 function keepSecrets(stored, incoming) {
   if (!_rec(incoming) || !Array.isArray(incoming.nodes)) return incoming;
@@ -54,9 +62,10 @@ function keepSecrets(stored, incoming) {
     if (!_rec(n)) continue;
     const prev = n.id != null ? old.get(String(n.id)) : null;
     _keepBags(prev, n, fields);
+    _keepUrl(prev, n);
     if (Array.isArray(n.vms)) {
       const oldVms = _byId(prev && prev.vms);
-      for (const vm of n.vms) if (_rec(vm)) _keepBags(vm.id != null ? oldVms.get(String(vm.id)) : null, vm, fields);
+      for (const vm of n.vms) if (_rec(vm)) { const was = vm.id != null ? oldVms.get(String(vm.id)) : null; _keepBags(was, vm, fields); _keepUrl(was, vm); }
     }
   }
   return incoming;

@@ -96,6 +96,7 @@ function _redactSnmpSecrets(project) {
     if (!n) continue;
     redactSecretBag(n.integration);
     redactSecretBag(n.snmp);
+    if (typeof n.mgmtUrl === 'string') n.mgmtUrl = stripRefCreds(n.mgmtUrl);   // «https://utente:password@host»: chi non e' amministratore riceve l'indirizzo senza
     // Le VM usano lo stesso contenitore dei device (`vm.integration`, più il
     // legacy `vm.snmp` dei progetti vecchi): stessi segreti, stessa redazione.
     if (Array.isArray(n.vms)) {
@@ -103,6 +104,7 @@ function _redactSnmpSecrets(project) {
         if (!vm) continue;
         redactSecretBag(vm.integration);
         redactSecretBag(vm.snmp);
+        if (typeof vm.mgmtUrl === 'string') vm.mgmtUrl = stripRefCreds(vm.mgmtUrl);
       }
     }
   }
@@ -267,7 +269,10 @@ router.get('/api/projects/:id', (req, res) => {
   // apparati spenti ancora rossi. Vince la misura più fresca (lib/presence-store).
   try { mergePresence(p.state, _history.readPresence(id)); } catch (_) { /* mai bloccare l'apertura */ }
   try { mergeObservations(p.state, _history.readObservations(id)); } catch (_) { /* idem */ }
-  try { mergeAudit(p.state, _history.readAudit(id)); } catch (_) { /* idem */ }
+  // Il giornale delle modifiche (chi ha fatto cosa) e' parte della Storia: senza «Storia: vedere» non esce dentro il progetto.
+  if (req.session?.user?.role === 'admin' || auth.canDo(req.session?.user, 'history.view', id)) {
+    try { mergeAudit(p.state, _history.readAudit(id)); } catch (_) { /* idem */ }
+  } else if (p.state) delete p.state.auditLog;
   if (req.session?.user?.role !== 'admin') _redactSnmpSecrets(p);   // SEC-M1
   if (req.session?.user?.role === 'technician') {
     // «Assegnato» e «puo' scrivere» sono due cose: un tecnico assegnato scrive se ha l'inventario O il salvataggio per intero (Impostazioni › Permessi).
@@ -338,6 +343,8 @@ router.put('/api/projects/:id', auth.requireCap('project.save'), async (req, res
   }
   const name  = req.body?.name  ? (req.body.name.toString().trim() || p.name) : p.name;
   const state = req.body?.state !== undefined ? req.body.state : p.state;
+  // Un documento vecchio puo' avere il giornale ancora dentro: chi non lo vede non lo rimanda, quindi prima si sposta nel suo file.
+  if (req.session?.user?.role !== 'admin') _auditOutOfDocument(id, { auditLog: p.state?.auditLog });
   if (req.session?.user?.role !== 'admin') keepSecrets(p.state, state);   // v. server/secret-keep.js: la pagina del tecnico non vede le credenziali e non le decide
   const fixedIds = _repairUnsafeIds(state);
   _sanitizeBackupRefs(state);

@@ -370,6 +370,10 @@ async function tkCreateToken(){
     // il token: un token di CI vive quanto la campagna, uno di dashboard per sempre.
     const daysEl = document.getElementById('tk-new-days');
     const days = daysEl ? parseInt(daysEl.value, 10) : NaN;
+    // Scritta ma sbagliata («-5», «1e» che il campo numero svuota) non diventa in silenzio «non scade»: si dice e non si crea niente.
+    if(daysEl && (daysEl.validity && daysEl.validity.badInput || (daysEl.value.trim() !== '' && !(Number(daysEl.value) >= 0)))){
+        msg.textContent = t('tk.badDays'); msg.className = 'um-msg err'; return;
+    }
     const body = { label };
     if(Number.isFinite(days) && days > 0) body.expiresInDays = days;
     try {

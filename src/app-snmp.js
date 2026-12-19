@@ -14,7 +14,7 @@
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { nodeById, getPortNodeId, markDirty, pushHistory, renderCables, _showToast, switchRightTab, logAudit, _propagateStackMasterIntegration } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
-import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
+import { showAlert, showOutcome } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
@@ -53,9 +53,16 @@ import { hasSnmpDriver, hasSnmpTarget, snmpTargetHost } from '../lib/snmp-target
 export async function postSnmpRead(url, body){
     const ms = snmpReadBudgetMs(JSON.parse(body));
     try{
-        return await postJsonWithDeadline(url, body, ms);
+        return await postJsonWithDeadline(url, body, ms, true);
     }catch(e){
         if(e && e.deadline) throw new Error(t('msg.net.pollDeadline', { s: Math.round(ms / 1000) }), { cause: e });
+        if(e && e.server){
+            // Non e' l'apparato a non rispondere: e' il nostro server. Chi chiama NON deve scrivere l'esito sull'apparato
+            // (collaudo 2.20.0: con il server spento la Verifica cancellava VLAN lette e stato delle porte).
+            const err = new Error(t(e.status === 401 ? 'msg.net.sessionGone' : (e.status ? 'msg.net.serverRefused' : 'msg.net.serverGone'), { s: e.status }), { cause: e });
+            err.server = true;
+            throw err;
+        }
         throw e;
     }
 }
@@ -233,7 +240,7 @@ async function _pollPowerNode(nodeId){
         if(data.ok && data.unreadable){
             _applyPowerRead(n, data);
             markDirty(); renderAll(); renderProps();
-            showAlert(t(n.type==='ats' ? 'msg.power.atsProfile' : 'msg.power.upsMib'));
+            showOutcome(t(n.type==='ats' ? 'msg.power.atsProfile' : 'msg.power.upsMib'), 'warn');
             if(btn){ btn.disabled=false; _reset(); }
             return;
         }
@@ -244,13 +251,14 @@ async function _pollPowerNode(nodeId){
             setTimeout(()=>{ if(btn&&!btn.disabled) _reset(); },3000);
         } else {
             n.snmpStatus='err'; markDirty(); renderProps();
-            showAlert(t('msg.net.errSnmp')+(data.error||t('msg.net.errUnknown')));
+            showOutcome(t('msg.net.errSnmp')+(data.error||t('msg.net.errUnknown')), 'err');
             if(btn){ btn.disabled=false; btn.className='toolbar-btn poll-btn-err'; btn.innerHTML=`<i class="fas fa-exclamation-triangle"></i> ${t('sync.btn.err')}`; }
             setTimeout(_reset,3000);
         }
     }catch(e){
+        if(e.server){ showOutcome(e.message, 'err'); if(btn){ btn.disabled=false; _reset(); } return; }   // il nostro server: l'apparato resta com'era
         n.snmpStatus='err'; markDirty(); renderProps();
-        showAlert(t('msg.net.errConn')+e.message);
+        showOutcome(t('msg.net.errConn')+e.message, 'err');
         if(btn){ btn.disabled=false; _reset(); }
     }
 }
@@ -307,16 +315,16 @@ async function pollSNMP(nodeId){
                 if(dx) _showToast(t('msg.net.autoLinkPrefix')+dx,'warn');
             }
         } else {
-            showAlert(t('msg.net.errSnmp')+(data.error||t('msg.net.errUnknown')));
+            showOutcome(t('msg.net.errSnmp')+(data.error||t('msg.net.errUnknown')), 'err');
             if(btn){ btn.disabled=false; btn.className='toolbar-btn poll-btn-err';
                      btn.innerHTML=`<i class="fas fa-exclamation-triangle"></i> ${t('sync.btn.err')}`; }
             setTimeout(()=>{ if(btn){ btn.className='toolbar-btn primary';
                 btn.innerHTML=`<i class="fas fa-network-wired"></i> ${(typeof t==='function'?t('snmp.import'):'Importa SNMP')}`; } },3000);
         }
     }catch(e){
-        // Errore di rete (fetch fallita) — aggiorna comunque lo stato
-        applyPollResult(nodeId, {ok:false, error:e.message}, {noHistory:true});
-        showAlert(t('msg.net.errConn')+e.message);
+        // Il nostro server (spento, sessione scaduta): niente sull'apparato. Altrimenti è l'apparato (scadenza): aggiorna lo stato.
+        if(e.server) showOutcome(e.message, 'err');
+        else { applyPollResult(nodeId, {ok:false, error:e.message}, {noHistory:true}); showOutcome(t('msg.net.errConn')+e.message, 'err'); }
         if(btn){ btn.disabled=false; btn.className='toolbar-btn primary';
                  btn.innerHTML=`<i class="fas fa-network-wired"></i> ${(typeof t==='function'?t('snmp.import'):'Importa SNMP')}`; }
     }
@@ -418,6 +426,8 @@ async function pollAllSNMP(opts){
     const total=targets.length;
     if(!dataOnly) stopWake = _wakeQuietEndpoints();
 
+    let serverDown=null;   // il nostro server non risponde (o sessione scaduta): non e' un apparato muto
+
     // Helper: interroga un singolo nodo SNMP e applica il risultato
     const _pollOne = async n => {
         const cfg=n.integration||{};
@@ -443,7 +453,7 @@ async function pollAllSNMP(opts){
                 const pd=await postSnmpRead('/api/poll-power', JSON.stringify({...JSON.parse(body), kind:n.type==='ats'?'ats':'ups'}));
                 if(pd.ok && (pd.live || pd.unreadable)){ _applyPowerRead(n, pd); ok++; }
                 else{ err++; n.snmpStatus='err'; console.warn(`[SNMP Sync] ${n.name||n.id}: ${pd.error||'no live'}`); }
-            }catch(e){ err++; n.snmpStatus='err'; console.warn(`[SNMP Sync] ${n.name||n.id}: ${e.message}`); }
+            }catch(e){ if(e.server){ serverDown=e; return; } err++; n.snmpStatus='err'; console.warn(`[SNMP Sync] ${n.name||n.id}: ${e.message}`); }
             return;
         }
         try{
@@ -451,6 +461,7 @@ async function pollAllSNMP(opts){
             applyPollResult(n.id, data, {noHistory:true, noRender:true});
             if(data.ok){ ok++; } else{ err++; console.warn(`[SNMP Sync] ${n.name||n.id}: ${data.error}`); }
         }catch(e){
+            if(e.server){ serverDown=e; return; }
             err++;
             applyPollResult(n.id, {ok:false, error:e.message}, {noHistory:true, noRender:true});
             console.warn(`[SNMP Sync] ${n.name||n.id}: ${e.message}`);
@@ -464,6 +475,16 @@ async function pollAllSNMP(opts){
         const bEnd=Math.min(b+BATCH, total);
         setActLbl(`<i class="fas fa-spinner fa-spin"></i> ${t('sync.progress.reading',{a:b+1,b:bEnd,n:total})}`);
         await Promise.all(slice.map(_pollOne));
+        if(serverDown) break;
+    }
+    // Il server non risponde (o la sessione e' scaduta): il giro si ferma QUI, senza scrivere altro — ne' topologia, ne' presenza, ne' Storia,
+    // ne' l'esito dell'ultimo Sync. Quello che il documento sapeva resta com'era; si dice perche'.
+    if(serverDown){
+        renderAll(); renderCables(); renderProps();
+        if(actBtn && ownsBtn){ actBtn.className='toolbar-btn primary'; if(actBtn.dataset._lbl != null){ actBtn.innerHTML = actBtn.dataset._lbl; delete actBtn.dataset._lbl; } }
+        if(!byVerify && !(opts && (opts.silent || dataOnly))) showOutcome(serverDown.message, 'err');
+        else console.warn('[SNMP Sync] ' + serverDown.message);
+        return { serverDown };
     }
 
     // Salute delle interfacce (stato, errori, scarti): un passo A PARTE, solo sugli apparati di rete che hanno appena
@@ -806,6 +827,8 @@ export function applyPollResult(nodeId, data, opts={}){
     //  • lucchetto CHIUSO (ip6Manual) e realtà DIVERSA → non tocca, ma segna n.ip6Real
     //    = l'IPv6 reale, così la Verifica lo mostra come avviso nel pannello Proprietà;
     //  • coincide o device senza ip6 → pulisce l'eventuale avviso.
+    // Gli indirizzi dell'apparato (SVI comprese), come li salva Scopri: con UNO solo e' gia' l'IP del nodo, e il silenzio non cancella.
+    if(!_otherUnit && Array.isArray(data.ownIps) && data.ownIps.length > 1) n.ownIps = data.ownIps.slice(0, 64);
     if(data.ip6 && !_otherUnit){
         if(!n.ip6Manual){ if(n.ip6 !== data.ip6) n.ip6 = data.ip6; if(n.ip6Real) delete n.ip6Real; }
         else if(n.ip6 && n.ip6 !== data.ip6){ n.ip6Real = data.ip6; }
@@ -827,8 +850,6 @@ export function applyPollResult(nodeId, data, opts={}){
     //   2) una porta cablata A MANO e SENZA ifName pregresso NON viene riscritta
     //      posizionalmente -> si preserva la topologia manuale (l'SNMP arricchisce
     //      solo le porte libere). Il flusso discovery-first (porte con ifName + cavi
-    // Gli indirizzi dell'apparato (SVI comprese), come li salva Scopri: con UNO solo e' gia' l'IP del nodo, e il silenzio non cancella.
-    if(!_otherUnit && Array.isArray(data.ownIps) && data.ownIps.length > 1) n.ownIps = data.ownIps.slice(0, 64);
     //      auto) resta invariato: match per ifName, nessuna porta "protetta".
     const _normIf = s => String(s || '').trim().toLowerCase();
     const _ifPidMap = {};

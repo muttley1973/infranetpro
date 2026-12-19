@@ -21,7 +21,7 @@ import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (e
 import { escapeHTML, normalizePortStatus } from './app-util.js';
 import { DOWN_STREAK_N, portShade, stpBlockedState } from '../lib/port-state.js';   // lib pura importata ESM
 import { nodeById, markDirty } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
-import { showAlert } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
+import { showOutcome } from './app-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps, _propsSectionIsOpen } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { portTip } from './app-ports.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
@@ -141,8 +141,8 @@ function uploadPanelSkin(inputEl){
         const raw = String(rd.result || '');
         let d;
         try { d = win.parsePanelSkin(raw, { name: f.name.replace(/\.svg$/i,'') }); }
-        catch(e){ showAlert(t('skin.errRead', {msg: e && e.message || e})); return; }
-        if(!d.ok){ showAlert(t('skin.errInvalid', {msg: d.error})); return; }
+        catch(e){ showOutcome(t('skin.errRead', {msg: e && e.message || e}), 'err'); return; }
+        if(!d.ok){ showOutcome(t('skin.errInvalid', {msg: d.error}), 'err'); return; }
         const n = nodeById(store.selId);
         try {
             const rec = await win.apiFetch('/api/skins', { method:'POST', body: JSON.stringify({
@@ -152,11 +152,11 @@ function uploadPanelSkin(inputEl){
             if(n){ n.skinId = rec.id; delete n.panelSkin; }
             renderAll(); markDirty(); renderProps();
             if(rec.warnings && rec.warnings.length){
-                showAlert(t('skin.warnLoaded', {list: rec.warnings.join('\n• ')}));
+                showOutcome(t('skin.warnLoaded', {list: rec.warnings.join('\n• ')}), 'warn');
             }
-        } catch(e){ showAlert(t('skin.errUpload', {msg: e.message})); }
+        } catch(e){ showOutcome(t('skin.errUpload', {msg: e.message}), 'err'); }
     };
-    rd.onerror = function(){ showAlert(t('skin.errFile')); };
+    rd.onerror = function(){ showOutcome(t('skin.errFile'), 'err'); };
     rd.readAsText(f);
 }
 
@@ -177,7 +177,7 @@ async function deleteLibrarySkin(skinId){
         delete _skinById[skinId];
         (store.state.nodes||[]).forEach(function(nd){ if(nd.skinId === skinId) delete nd.skinId; });
         renderAll(); markDirty(); renderProps();
-    } catch(e){ showAlert(t('skin.errDelete', {msg: e.message})); }
+    } catch(e){ showOutcome(t('skin.errDelete', {msg: e.message}), 'err'); }
 }
 
 /** SVG del pannello con data-pid + stato iniettati, pronto per il render del

@@ -26,7 +26,7 @@ import { isShelfHidden, shelfRackOf, shelfLayerOf } from './app-shelf.js';   // 
 import { rackFace, drawPowerCables } from './app-rear-view.js';
 import { frontOf, applyLegacyImportedPairs } from '../lib/rack-pair.js';   // la coppia di rack davanti + dietro   // il retro del rack: ci sono solo i cavi di alimentazione
 import { renderProps } from './app-properties.js';   // idem
-import { showAlert, saveProject } from './app-core.js';   // saveProject: ASSE B, scorciatoia Ctrl+S (ex win.saveProject)
+import { showAlert, showOutcome, saveProject } from './app-core.js';   // saveProject: ASSE B, scorciatoia Ctrl+S (ex win.saveProject)
 import { createSnapshot } from './app-snapshots.js';   // snapshot pre-import (ciclo benigno: solo a runtime)
 import { registerClickActions, registerChangeActions, initDelegation } from './app-delegation.js';   // ASSE B: event delegation (ritiro onclick/onchange inline)
 import { isReadOnly } from './app-viewer-lock.js';   // un visualizzatore (o chi guarda il PASSATO) non cancella, non salva con Ctrl+S
@@ -991,7 +991,7 @@ function importJSON(input) {
             _resetSelection(); renderRackTabs(); updateTransforms(); renderAll();
             markDirty();
         } catch(e) {
-            showAlert(t('msg.ui.invalidImportFile'));
+            showOutcome(t('msg.ui.invalidImportFile'), 'err');
         }
         input.value='';
     };
@@ -1864,7 +1864,7 @@ export function messaggioCaviOrfani(n, tettoPrima){
 }
 function _avvisaCaviOrfani(n, tettoPrima){
     const msg = messaggioCaviOrfani(n, tettoPrima);
-    if(msg) showAlert(msg);
+    if(msg) showOutcome(msg, 'warn');
 }
 
 function updateN(k,v){

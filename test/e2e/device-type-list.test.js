@@ -213,7 +213,7 @@ test('E2E «Applica modello»: resta scritto quale, si annulla col tasto vero, e
     await page.fill('input[data-change="apply-device-type"]', nomeSw);
     await page.press('input[data-change="apply-device-type"]', 'Tab');
     await page.waitForFunction((m) => nodeById('sw1').model === m, sw.model, { timeout: 5000 });
-    await page.getByRole('button', { name: 'OK', exact: true }).click();
+    await page.waitForFunction((m) => (document.getElementById('toast-stack') || {}).textContent.includes(m), nomeSw, { timeout: 5000 });   // l'esito sta negli Avvisi, senza finestra da chiudere
     let t = await traccia();
     assert.ok(t && t.testo.includes(nomeSw), 'la riga dice quale modello');
     // i riquadri dicono modello, gestione e ingressi (il riepilogo in fondo alle fisarmoniche non si mostra più)

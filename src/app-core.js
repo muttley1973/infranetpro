@@ -31,6 +31,7 @@ const API = '/api/projects';
 // stessi al primo Salva dopo un rinomina: la guardia accuserebbe l'unica sessione
 // aperta, che è il modo classico di far disattivare una guardia.
 let _projectEtag = null;
+let _autosaveStaleDetto = false;   // il conflitto dell'autosave si dice UNA volta, finche' un salvataggio non riesce
 // ⚠️ SOLO sulle risposte riuscite. Anche il 409 porta un ETag — quello di chi ha
 // scritto per ultimo — e adottarlo qui farebbe passare il salvataggio successivo
 // senza chiedere niente a nessuno: la guardia si disinnescherebbe da sé, al primo
@@ -75,6 +76,24 @@ const _avvisaPulizia = (res) => {
 // versione, e dire se è stata recuperata.
 const _onProjectGet = (res) => { _captureEtag(res); _avvisaRecupero(res); };
 
+// «Il server non risponde» sta negli Avvisi della sotto-header, come ogni messaggio, e se ne va da solo quando il server torna
+// (prima era una fascia in basso che restava fino al ricaricamento, che butta le modifiche).
+let _ritorno = null, _avvisoServer = null;
+function _serverGiu() {
+    if (_ritorno) return;
+    _avvisoServer = _showToast(t('conn.offline'), 'err');
+    _ritorno = setInterval(async () => {
+        try { await fetch('/api/auth/me'); } catch (_) { return; }   // qualunque risposta vuol dire che c'e'
+        _serverSu();
+    }, 5000);
+}
+function _serverSu() {
+    if (_ritorno) { clearInterval(_ritorno); _ritorno = null; }
+    const x = _avvisoServer && _avvisoServer.querySelector && _avvisoServer.querySelector('.toast-x');
+    if (x) x.click();   // gia' tolto a mano: non c'e' niente da fare
+    _avvisoServer = null;
+}
+
 async function apiFetch(path, opts={}) {
     // `onResponse` non è un'opzione di fetch: si sfila prima, o finirebbe
     // nell'init della richiesta. Serve a leggere le INTESTAZIONI (l'ETag del
@@ -93,6 +112,7 @@ async function apiFetch(path, opts={}) {
         // Prima del controllo sull'esito: anche un 409 porta l'ETag di chi ha
         // scritto per ultimo, ed è l'informazione che serve a decidere.
         if (typeof onResponse === 'function') onResponse(res);
+        if (_ritorno) _serverSu();
         if (!res.ok) {
             const err = await res.json().catch(()=>({error:'Server error'}));
             const e = new Error(err.error || `HTTP ${res.status}`);
@@ -102,9 +122,7 @@ async function apiFetch(path, opts={}) {
         }
         return res.status === 204 ? null : res.json();
     } catch(e) {
-        if (e instanceof TypeError) {
-            document.getElementById('conn-banner').classList.add('show');
-        }
+        if (e instanceof TypeError) _serverGiu();
         throw e;
     }
 }
@@ -250,7 +268,7 @@ async function renameProject() {
                 onResponse: _captureEtag,   // la rinomina riscrive il file: versione nuova
             });
         } catch (e) {
-            showAlert(t('msg.ui.saveFailed', { message: e.message }));
+            showOutcome(t('msg.ui.saveFailed', { message: e.message }), 'err');
             return;
         }
         await loadProjectList();
@@ -329,6 +347,7 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
         });
         if (store.currentProjectId !== pid) return;
         _clearDirty(epoca);
+        _autosaveStaleDetto = false;
         // Snapshot completo su Salva MANUALE (non autosave, non ripristino), con throttle:
         // così una raffica di salvataggi non riempie lo storico (l'assottigliamento fa il resto).
         if (!inventoryOnly && !opts.quiet && !opts.noSnapshot && canDo('history.write')) _maybeSnapshotOnSave();
@@ -355,7 +374,7 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
         // Autosave silenzioso: non rubare lo schermo con un alert; _isDirty resta
         // true (non abbiamo raggiunto _clearDirty) → il prossimo edit riprova.
         if (opts.quiet) { console.warn('[autosave] salvataggio fallito:', e && e.message); return; }
-        showAlert(t('msg.ui.saveFailed',{message: e.message}));
+        showOutcome(t('msg.ui.saveFailed',{message: e instanceof TypeError ? t('msg.net.serverDown') : e.message}), 'err');   // server giu': in parole, non «Failed to fetch»
     }
 }
 
@@ -371,6 +390,7 @@ function _progettoSuperato(err, opts) {
         // Autosave: il bottone sta già dicendo che c'è da salvare, e un modale
         // comparso da solo mentre si lavora è il modo di far spegnere l'autosave.
         console.warn('[autosave] il progetto è cambiato in un\'altra sessione:', quando);
+        if (!_autosaveStaleDetto) { _autosaveStaleDetto = true; _showToast(t('msg.ui.autosaveStale'), 'warn'); }   // resta negli Avvisi
         return;
     }
     showConfirm(t('msg.ui.projectChangedElsewhere', { when: quando }), () => {
@@ -458,13 +478,20 @@ function modalResolve(ok) {
     if (cb) cb(ok && inp.style.display!=='none' ? inp.value : ok);
 }
 
+// L'ESITO di un'azione (riuscita, errore, «trovato questo») va negli Avvisi della sotto-header, come ogni messaggio. Con una finestra aperta
+// sopra pero' l'avviso resterebbe coperto: li' si dice ancora con la finestra di dialogo. Le RIFIUTI con spiegazione restano `showAlert`.
+export function showOutcome(msg, type = 'ok') {
+    const coperto = Array.from(document.querySelectorAll('.tool-modal-overlay') || [])
+        .some(el => (typeof getComputedStyle === 'function' ? getComputedStyle(el).display : el.style.display || 'none') !== 'none');
+    if (coperto) showAlert(msg); else _showToast(msg, type);
+}
 export function showAlert(msg,   cb)              { _modalOk=cb||null; _modalCancel=null; _openModal('alert',   msg); }
 export function showConfirm(msg, onOk, onCancel)  { _modalOk=onOk||null; _modalCancel=onCancel||null; _openModal('confirm', msg); }
 export function showPrompt(msg,  def, onOk, onC)  { _modalOk=onOk||null; _modalCancel=onC||null;      _openModal('prompt',  msg, def); }
 
 expose({
     apiFetch, loadProjectList, loadProject, _initApp, modalResolve,
-    showAlert, showConfirm, showPrompt,
+    showAlert, showConfirm, showPrompt, showOutcome,
 });
 
 // ── ASSE B (ritiro onclick inline): superficie BOTTONI PROGETTO della toolbar ──

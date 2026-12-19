@@ -111,7 +111,7 @@ const _RL = {
     'col.user': 'Utente', 'col.action': 'Azione', 'col.object': 'Oggetto', 'col.detail': 'Dettaglio',
     'col.free': 'Libere', 'col.access': 'Access', 'col.sfp': 'SFP', 'col.suspect': 'Sospette',
     'col.used': 'Occupate', 'col.total': 'Totale',
-    'vlan.accessPorts': 'Porte access:', 'vlan.trunkLinks': 'Trunk link:',
+    'vlan.accessPorts': 'Porte access:', 'vlan.trunkLinks': 'Trunk link:', 'vlan.otherNets': 'Altre reti:', 'vlan.netsNoVlan': 'Reti senza VLAN',
     'spare.total': 'Totale', 'spare.freeOf': 'libere su', 'spare.suspect': 'sospette (SNMP attive)',
     'spare.noSfp': 'nessuna porta in fibra dichiarata',
     'spare.unracked': '(fuori rack)',
@@ -249,7 +249,7 @@ const _RL = {
     'col.user': 'User', 'col.action': 'Action', 'col.object': 'Object', 'col.detail': 'Detail',
     'col.free': 'Free', 'col.access': 'Access', 'col.sfp': 'SFP', 'col.suspect': 'Suspect',
     'col.used': 'Used', 'col.total': 'Total',
-    'vlan.accessPorts': 'Access ports:', 'vlan.trunkLinks': 'Trunk links:',
+    'vlan.accessPorts': 'Access ports:', 'vlan.trunkLinks': 'Trunk links:', 'vlan.otherNets': 'Other networks:', 'vlan.netsNoVlan': 'Networks without VLAN',
     'spare.total': 'Total', 'spare.freeOf': 'free of', 'spare.suspect': 'suspect (SNMP active)',
     'spare.noSfp': 'no fibre ports declared',
     'spare.unracked': '(unracked)',
@@ -757,7 +757,8 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
     let y = newPage(T);
     y = _rSub(doc, `${_lista(report.vlans).length} ${_rt(L, 'sub.vlans')}`, y);
 
-    if (!_lista(report.vlans).length) {
+    const noVlan = _lista(report.netsNoVlan).map((x) => _pdfSafe(String(x)));
+    if (!_lista(report.vlans).length && !noVlan.length) {
       doc.font('Helvetica').fontSize(8).fillColor('#94a3b8')
          .text(_rt(L, 'empty.vlans'), _RM, y);
     } else {
@@ -790,7 +791,9 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
               + (link?.vlans ? ` [${link.vlans}]` : '');
           return s + _wrapFit(doc, txt, CW - 6, 6).length;
         }, 0);
+        const other = _lista(v.extraNets).map((x) => _pdfSafe(String(x)));
         const realCardH = 18
+          + (other.length ? 10 + other.length * 9 + 2 : 0)
           + (ag.length  ? 10 + agRows * 9 + 2 : 0)
           + (tl2.length ? 10 + tlRows * 9    : 0)
           + 6;
@@ -827,6 +830,18 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
         doc.font('Helvetica').fontSize(7).fillColor('#94a3b8')
            .text(counts, M, y + 6, { width: CW, align: 'right', lineBreak: false });
         y += 18;
+
+        // Le altre reti della stessa VLAN (una riga ciascuna)
+        if (other.length) {
+          doc.font('Helvetica-Bold').fontSize(6).fillColor('#475569')
+             .text(_rt(L, 'vlan.otherNets'), M + 3, y + 2, { lineBreak: false });
+          y += 10;
+          other.forEach((line) => {
+            doc.font('Helvetica').fontSize(6).fillColor('#1e293b').text(_fit(doc, line, CW - 6, 6), M + 3, y, { lineBreak: false });
+            y += 9;
+          });
+          y += 2;
+        }
 
         // Porte access raggruppate per device, porte in ordine
         if (ag.length) {
@@ -870,6 +885,18 @@ function _addReportPages(doc, report, projName, date, SVGtoPDF, options = {}, la
 
         y += 6;
       });
+      // Le reti che non appartengono a nessuna VLAN: prima non comparivano da nessuna parte
+      if (noVlan.length) {
+        if (y + 18 + Math.min(noVlan.length, 3) * 9 > _BOT) { doc.addPage({ size: [595, 842], margins: { top: 0, bottom: 0, left: 0, right: 0 } }); _rHdr(doc, T, projName, date); y = _TOP; }
+        doc.rect(M, y, CW, 18).fill('#1e293b');
+        doc.font('Helvetica-Bold').fontSize(8).fillColor('#ffffff').text(_rt(L, 'vlan.netsNoVlan'), M + 8, y + 5, { lineBreak: false });
+        y += 22;
+        noVlan.forEach((line) => {
+          if (y + 9 > _BOT) { doc.addPage({ size: [595, 842], margins: { top: 0, bottom: 0, left: 0, right: 0 } }); _rHdr(doc, T, projName, date); y = _TOP; }
+          doc.font('Helvetica').fontSize(6).fillColor('#1e293b').text(_fit(doc, line, CW - 6, 6), M + 3, y, { lineBreak: false });
+          y += 9;
+        });
+      }
     }
   }
 

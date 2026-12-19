@@ -245,3 +245,23 @@ test('③b secret-keep: se il tecnico cambia l\'indirizzo SNMP dell\'apparato, l
   keepSecrets(stored, same);
   assert.equal(same.nodes[0].integration.community, SECRET, 'stesso indirizzo: la community resta');
 });
+
+test('⑥ il giornale delle modifiche esce solo a chi vede la Storia, e un salvataggio di chi non la vede non lo perde', async () => {
+  const adm = await login('admin', 'adminpw'), tec = await login('tecno', 'tecnopw'), view = await login('viewer', 'viewerpw');
+  await reset(adm);
+  const st = (await request('GET', '/api/projects/1', { cookie: adm })).json.state;
+  st.auditLog = [{ user: 'admin', action: 'nodo-aggiunto', ts: '2026-12-19T10:00:00.000Z', target: 'SW-1' }];
+  assert.equal((await request('PUT', '/api/projects/1', { cookie: adm, body: { state: st } })).status, 200);
+  const vede = async (c) => ((await request('GET', '/api/projects/1', { cookie: c })).json.state.auditLog || []).some((e) => e.action === 'nodo-aggiunto');
+  assert.equal(await vede(adm), true, 'l\'amministratore lo vede');
+  assert.equal(await vede(tec), false, 'il tecnico senza «Storia: vedere» no');
+  assert.equal(await vede(view), false, 'il visualizzatore no');
+  await grant(adm, { 'history.view': { technician: true }, 'project.save': { technician: true } });
+  assert.equal(await vede(tec), true, 'con la voce accesa lo vede');
+  await grant(adm, { 'project.save': { technician: true } });
+  await reset(adm); await grant(adm, { 'project.save': { technician: true } });
+  const sua = (await request('GET', '/api/projects/1', { cookie: tec })).json.state;
+  assert.equal((await request('PUT', '/api/projects/1', { cookie: tec, body: { state: sua } })).status, 200);
+  assert.equal(await vede(adm), true, 'il salvataggio del tecnico non ha perso il giornale');
+  await reset(adm);
+});

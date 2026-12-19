@@ -22,15 +22,19 @@ export function escapeHTML(v) {
 // mai. Alla scadenza lancia un Error con `.deadline = true` e il messaggio lo sceglie il
 // chiamante (qui non c'è `t()`): una richiesta che non torna non deve tenere acceso un flag
 // del giro per sempre. Prima ogni chiamante faceva `fetch` nudo.
-export async function postJsonWithDeadline(url, body, ms) {
+// `strict`: la richiesta e' al NOSTRO server, che per un apparato che non risponde dice comunque 200 con `ok:false`. Qualunque altro
+// stato (sessione scaduta, permesso, errore interno) non e' una risposta dell'apparato: si lancia un Error con `.server = true`.
+export async function postJsonWithDeadline(url, body, ms, strict) {
     const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
     const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (_) { /* già chiusa */ } }, ms) : null;
     try {
         const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
                                      signal: ctrl ? ctrl.signal : undefined });
+        if (strict && r.ok === false) { const err = new Error('server'); err.server = true; err.status = r.status; throw err; }
         return await r.json();
     } catch (e) {
         if (ctrl && ctrl.signal.aborted) { const err = new Error('deadline', { cause: e }); err.deadline = true; throw err; }
+        if (strict && !e.server) e.server = true;   // la richiesta non e' nemmeno arrivata (server spento, rete assente)
         throw e;
     } finally {
         if (timer) clearTimeout(timer);

@@ -5,7 +5,7 @@ import { markDirty, pushHistory, renderCables, _showToast, _nextNodeId } from '.
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { addrFamily } from '../lib/cidr.js';   // cos'e' un indirizzo: una definizione sola
-import { _findFreeU } from './app-topology-crawl.js';   // ritiro ponte: funzioni getter/label/props/disc (ex win.*)
+import { _findFreeU, _resolveRackOverlap } from './app-topology-crawl.js';   // ritiro ponte: funzioni getter/label/props/disc (ex win.*)
 import { closeImpExpMenu } from './app-auth.js';   // ASSE B: la voce «Importa CSV» chiude il menu Import/Export (owner: app-auth) dopo aver aperto il modale
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';   // ASSE B: event delegation (click/change/input)
 
@@ -86,10 +86,19 @@ function _splitCsvLine(line){
     return out;
 }
 
+// Una cella numerica SCRITTA ma fuori misura («-5», «100000», «abc»). Vuota = non dichiarata.
+function _numeroSbagliato(v, min, max){
+    const s = String(v == null ? '' : v).trim();
+    return s !== '' && !(/^\d+$/.test(s) && +s >= min && +s <= max);
+}
+
 function _parseCsvData(raw){
     const lines = raw.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
     if(lines.length < 2) return { rows:[], errors:[] };
-    const header = _splitCsvLine(lines[0]).map(h=>h.trim().toLowerCase());
+    // Le intestazioni si leggono senza badare a maiuscole, ma i due nomi a cammello tornano con la grafia che il codice legge
+    // (prima `rackU` e `sizeU` diventavano `racku`/`sizeu` e venivano ignorate in silenzio).
+    const _nomi = { racku:'rackU', sizeu:'sizeU' };
+    const header = _splitCsvLine(lines[0]).map(h=>{ const k=h.trim().toLowerCase(); return _nomi[k] || k; });
     const rows = [];
     const errors = [];
     lines.slice(1).forEach((line, i)=>{
@@ -101,6 +110,9 @@ function _parseCsvData(raw){
             errors.push(i + 2);
         } else if(r.type && !_CSV_TYPES.includes(r.type)){
             r._err = `tipo "${r.type}" non valido`;
+            errors.push(i + 2);
+        } else if(_numeroSbagliato(r.ports, 0, 96) || _numeroSbagliato(r.rackU, 1, 200) || _numeroSbagliato(r.sizeU, 1, 48)){
+            r._err = 'numero non valido';   // porte 0–96 (come il campo della scheda), U del rack da 1 in su
             errors.push(i + 2);
         } else if(r.ip && addrFamily(r.ip) == null){
             // Il campo ip e' un INDIRIZZO: finisce nel pannello Management, nell'URL «Apri» e
@@ -156,7 +168,7 @@ function importCsvNodes(){
                 console.warn('[CSV] Nessun rack disponibile per:', r.name);
                 return;
             }
-            const rackU = parseInt(r.rackU, 10) || _findFreeU(rackId, sU);
+            const rackU = parseInt(r.rackU, 10) || _findFreeU(rackId, sU);   // se quella scritta e' occupata, _resolveRackOverlap la sposta
             const n = {
                 id:_nextNodeId(type, usedNodeIds),
                 type,
@@ -169,6 +181,7 @@ function importCsvNodes(){
                 ports:parseInt(r.ports, 10) || def.ports || 0,
             };
             if(r.ip) n.integration = { driver:'snmp-v2c', host:r.ip, community:'public' };
+            _resolveRackOverlap(n);
             store.state.nodes.push(n);
         } else {
             const placed = store.state.nodes.filter(n=>TYPES[n.type]?.isFloor && !TYPES[n.type]?.isStructural).length;
