@@ -761,3 +761,35 @@ test('«Cancella tutte le VLAN» lascia TUTTE le reti, senza VLAN', () => {
   const r = JSON.parse(out);
   assert.deepStrictEqual(r.prefixes.map(p => [p.cidr, p.vlan]), [['192.168.20.0/24', null], ['10.0.0.0/30', null]], 'le reti restano, senza VLAN');
 });
+
+test('l\'ordine per indirizzo non si rompe mai: si uniscono solo le reti della stessa VLAN gia\' consecutive', () => {
+  const out = run(APP.ctx, `(() => {
+    const section = (h, name) => {
+      const i = h.indexOf('data-section="' + name + '"');
+      if (i < 0) return '';
+      const j = h.indexOf('data-section="', i + 1);
+      return j < 0 ? h.slice(i) : h.slice(i, j);
+    };
+    state = _migrateState({ schemaVersion:2, nodes:[], racks:[], links:[], ports:{},
+      vlanColors:{ 20:'#00d4ff', 30:'#39d353' }, vlanNames:{},
+      ipam:{ vlans:{}, prefixes:[
+        { cidr:'192.168.50.0/24', vlan:20 },     // lontana dalle altre due della 20: resta una riga sua, con la sua pillola
+        { cidr:'10.10.20.0/24', vlan:20 },
+        { cidr:'10.10.21.0/24', vlan:20 },       // di fila con la precedente: stesso blocco
+        { cidr:'10.10.30.0/24', vlan:30 },
+      ] } });
+    _prefixOpen.clear(); _netsBad = '';
+    selType = null; selId = null; renderProps();
+    const nets = section(document.getElementById('props-panel').innerHTML, 'floor-nets');
+    const netRows = nets.split('class="net-pline').filter(c => !c.includes('vlan-prow')).join('');
+    return JSON.stringify({
+      order: [...nets.matchAll(/class="net-prow-cidr">([^<]+)</g)].map(m => m[1]),
+      pills: [...netRows.matchAll(/class="net-chip-vlan"[^>]*><i[^>]*><\\/i>(VLAN \\d+)/g)].map(m => m[1]),
+      cont: (netRows.match(/class="net-prow [^"]*\\bcont\\b/g) || []).length,
+    });
+  })()`);
+  const r = JSON.parse(out);
+  assert.deepStrictEqual(r.order, ['10.10.20.0/24', '10.10.21.0/24', '10.10.30.0/24', '192.168.50.0/24'], 'sempre per indirizzo');
+  assert.deepStrictEqual(r.pills, ['VLAN 20', 'VLAN 30', 'VLAN 20'], 'la prima della 20 e la lontana hanno ognuna la pillola; la 21 continua il blocco');
+  assert.strictEqual(r.cont, 1, 'una sola riga continua un blocco');
+});
