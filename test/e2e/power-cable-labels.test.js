@@ -70,13 +70,18 @@ test('etichette alimentazione: finestra dalla scheda e dal menu, copie, CSV e PD
       return { x: q.x * m.a + q.y * m.c + m.e, y: q.x * m.b + q.y * m.d + m.f };
     });
     await p.mouse.click(pt.x, pt.y); await p.waitForTimeout(400);
-    await p.waitForSelector('#props-panel [data-act="power-cable-labels"]');
-    await p.click('#props-panel [data-act="power-cable-labels"]');
+    // La scheda del cavo non ha piu' etichetta ne' «Stampa etichetta»: si stampa da Esporta etichette, che vede la scheda aperta.
+    await p.waitForSelector('#props-panel [data-pcfield="type"]');
+    assert.equal(await p.locator('#props-panel .pcab-label, #props-panel [data-act="power-cable-labels"]').count(), 0);
+    await p.evaluate(() => window.openLabelExportOptions({ target: 'power' }));
     await finestra().waitFor();
     assert.equal(await p.locator('#lblexp-tab-power').getAttribute('aria-selected'), 'true', 'dalla scheda del cavo si apre gia\' sui cavi di alimentazione');
     assert.equal(await p.locator('#label-export-overlay [name="pcab-lbl-scope"][value="one"]').isChecked(), true);
     assert.match(await p.locator('#lblexp-preview').innerText(), /1 etichett/);
     await p.selectOption('#lblexp-format', 'avery-l7651');
+    assert.equal(await p.locator('#lblexp-wrap-row').isVisible(), true, 'la bandierina si offre anche per i cavi di alimentazione');
+    await p.check('#lblexp-wrap');
+    assert.equal(await p.locator('#lblexp-preview .pcab-lbl-fold').count(), 1, 'l\'anteprima mostra le due meta\'');
     const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click(vai)]);
     assert.match(pdf.suggestedFilename(), /_power_labels\.pdf$/);
     assert.equal(fs.readFileSync(await pdf.path()).slice(0, 4).toString(), '%PDF');

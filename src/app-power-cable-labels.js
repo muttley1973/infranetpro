@@ -13,7 +13,6 @@ import { t } from './_bridge.js';
 import { store } from './store.js';
 import { _showToast } from './app.js';
 import { escapeHTML } from './app-util.js';
-import { closeImpExpMenu } from './app-auth.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { expose } from './_bridge.js';
 import { powerCablesCsv } from './app-power-cable.js';
@@ -108,9 +107,15 @@ function _preview(){
     const dot = f.has('colore') && lab.color ? `<span class="pcab-lbl-dot" style="background:${escapeHTML(lab.color)}"></span>` : '';
     const W = 240, H = dim ? Math.max(46, Math.round(W * dim[1] / dim[0])) : 62;
     const second = lab.from.replace(/^->/, '→');
-    const lines = [`<div class="pcab-lbl-l1">${dot}${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`];
-    if(chips.length) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(chips.join('  ·  '))}</div>`);
-    if(f.has('note') && lab.notes) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(lab.notes)}</div>`);
+    const lines = [];
+    // A bandierina: la prima riga ripetuta nelle due meta' (come il PDF, server/label-sheet.js).
+    if(_wrap()){
+        lines.push(`<div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-fold"></div>`, `<div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div>`);
+    } else {
+        lines.push(`<div class="pcab-lbl-l1">${dot}${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`);
+        if(chips.length) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(chips.join('  ·  '))}</div>`);
+        if(f.has('note') && lab.notes) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(lab.notes)}</div>`);
+    }
     box.innerHTML = `<div class="pcab-lbl-count">${escapeHTML(n === 1 ? t('pcab.lbl.count1') : t('pcab.lbl.count', { n }))}</div>`
         + `<div class="pcab-lbl-sheet" style="width:${escapeHTML(String(W))}px;height:${escapeHTML(String(H))}px">${lines.join('')}</div>`
         + (dim ? `<div class="pcab-lbl-count">${escapeHTML(dim[0] + "×" + dim[1])} mm</div>` : '');
@@ -120,6 +125,9 @@ function _preview(){
  * Chiamata da export.js a ogni `syncLabelExportUi`. Sulla scheda ALIMENTAZIONE disegna tutto (campi, copie, formato in più, anteprima) e
  * ritorna true: export.js non aggiunge altro. Sulla scheda RETE rimette a posto i blocchi e ritorna false: il resto è di export.js.
  */
+const _isPdf = () => _format() !== 'csv' && _format() !== 'registry';
+const _wrap = () => _isPdf() && !!(_el('#lblexp-wrap') && _el('#lblexp-wrap').checked);
+
 function sync(){
     const { nNet, nPow } = _counts();
     const power = _target === 'power';
@@ -135,7 +143,8 @@ function sync(){
     const sel = _el('#lblexp-format');
     if(!power && sel && sel.value === 'registry') sel.value = 'csv';
     if(!power) return false;
-    _show(_el('#lblexp-wrap-row'), false);
+    // La bandierina vale anche qui, come per i cavi di rete: non per il CSV (il foglio non ha forma) ne' per il registro.
+    _show(_el('#lblexp-wrap-row'), _isPdf(), 'flex');
     _show(_el('#lblexp-grid'), _format() === 'generic-grid', 'flex');
     _show(_el('#lblexp-preview'), _format() !== 'registry');
     _preview();
@@ -145,7 +154,8 @@ function sync(){
 /** Apre sulla scheda giusta: `power` (con `cid` = il cavo della scheda) o `net`; una scheda senza cavi cede all'altra. */
 function open(opts){
     const o = opts || {};
-    _cid = o.cid || null;
+    // Con la scheda di un cavo aperta, la finestra offre anche «Solo questo cavo».
+    _cid = o.cid || (store.selType === 'power-cable' ? store.selId : null);
     _target = o.target === 'power' ? 'power' : 'net';
     const nNet = _netRows().length, nPow = _powerRows().length;
     if(_target === 'power' && !nPow && nNet) _target = 'net';
@@ -184,7 +194,7 @@ async function go(){
     }
     const rows = _rows();
     if(!rows.length){ _showToast(t('pcab.csvEmpty'), 'warn'); return; }
-    const copies = _copies(), fmt = _format(), fields = _fields();
+    const copies = _copies(), fmt = _format(), fields = _fields(), wrap = _wrap();
     const labelRows = buildPowerCableLabelRows(rows, _words(), { copies });
     _close();
     if(fmt === 'csv'){
@@ -195,6 +205,7 @@ async function go(){
     }
     try{
         const payload = { rows: labelRows, template: fmt, fields: ['label', 'da'].concat(fields) };
+        if(wrap) payload.wrap = true;
         if(fmt === 'generic-grid' && typeof window._genericGridFromUi === 'function') payload.grid = window._genericGridFromUi();
         const resp = await fetch('/api/export-labels-pdf', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -216,10 +227,6 @@ expose({ lblexpOpen: open, lblexpSync: sync, lblexpTarget: () => _target, lblexp
 
 registerClickActions({
     // dalla scheda del cavo («Stampa etichetta»): la finestra unica, già sulla scheda alimentazione, `solo questo cavo`
-    'power-cable-labels': (el) => {
-        closeImpExpMenu();
-        if(typeof window.openLabelExportOptions === 'function') window.openLabelExportOptions({ target: 'power', cid: el.dataset.cid || null });
-    },
     'lblexp-target': (el) => setTarget(el.dataset.target),
 });
 registerChangeActions({ 'lblexp-update': () => { if(typeof window.syncLabelExportUi === 'function') window.syncLabelExportUi(); } });

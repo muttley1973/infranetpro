@@ -914,9 +914,9 @@
 .pcab-go:hover { text-decoration:underline; }
 .pcab-warn { display:flex; gap:8px; align-items:flex-start; padding:8px 10px; margin:0 0 10px; border-radius:8px; background:rgba(210,153,34,.10); border:1px solid rgba(210,153,34,.35); color:#d29922; font-size:var(--fs-xs); }
 .pcab-hint { margin:6px 0 10px; color:var(--text-muted); font-size:var(--fs-xs); }
-.pcab-label { font-family:var(--font-mono, monospace); font-size:var(--fs-sm); line-height:1.4; padding:6px 10px; background:#fff; color:#111; border-radius:4px; }
 
 /* ---- Etichette dei cavi di alimentazione: la finestra (src/app-power-cable-labels.js) ---- */
+.pcab-lbl-fold { border-top:1px dashed #bbb; width:60%; align-self:center; }
 .pcab-lbl-form { display:flex; flex-direction:column; gap:12px; }
 .pcab-lbl-col { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); font-weight:600; }
 .pcab-lbl-col > .pcab-lbl-row, .pcab-lbl-row { display:flex; flex-wrap:wrap; gap:6px 16px; font-weight:400; }

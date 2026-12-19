@@ -8,6 +8,8 @@
 
 ### Changed
 
+- **The power cable card no longer shows the label.** The preview, the «Print label» button and the note under it are gone: power cable labels are printed from **Export labels**, which still offers «This cable only» when a cable card is open. **Flag label** is now offered for power cables too.
+
 - **«Multi-site» is now «Organization»**, so that a company with a single site finds where to fill in its details.
 
 ## [2.20.0] — 2026-12-18

@@ -105,10 +105,7 @@ export function _renderPowerCableProps(panel){
         </div>
         <div class="prop-group"><label>${escapeHTML(t('pcab.note'))}</label>
             <input type="text" maxlength="200" value="${escapeHTML(rec.note || '')}" placeholder="${escapeHTML(t('pcab.notePh'))}" data-change="power-cable-field" data-cid="${escapeHTML(c.id)}" data-pcfield="note"${dis}></div>
-        <div class="prop-group"><label>${escapeHTML(t('pcab.label'))}</label>
-            <div class="pcab-label"><div>${escapeHTML(lines[0])}</div><div>${escapeHTML(lines[1])}</div></div></div>
-        <button type="button" class="toolbar-btn row-btn" data-act="power-cable-labels" data-cid="${escapeHTML(c.id)}"><i class="fas fa-tags"></i> ${escapeHTML(t('pcab.printLabel'))}</button>
-        ${c.record ? '' : `<div class="pcab-hint">${escapeHTML(t('pcab.noRecord'))}</div>`}`;
+`;
 }
 
 function _write(cid, fn){
