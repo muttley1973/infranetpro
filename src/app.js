@@ -709,6 +709,16 @@ export function bindEventsOnce() {
     const _floorEl = document.getElementById('floorplan');
     if(_floorEl) _floorEl.addEventListener('dblclick', handleFloorDoubleClick);
 
+    // Una finestra (il modale dell'app o uno dei tool-modal: Storia, Scopri…) è aperta?
+    const _anyModalOpen = () => {
+        const _mo = document.getElementById('modal-overlay');
+        if (_mo && _mo.style.display && _mo.style.display !== 'none') return true;
+        for (const el of document.querySelectorAll('.tool-modal-overlay')) {
+            const cs = el.style.display;
+            if (cs && cs !== 'none') return true;
+        }
+        return false;
+    };
     document.addEventListener('keydown', e => {
         const inInput = ['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
         // Annulla / ripeti. La lettera si confronta in minuscolo: con Maiusc (Ctrl+Maiusc+Z) o col Bloc Maiusc il
@@ -723,9 +733,13 @@ export function bindEventsOnce() {
             return;
         }
         if ((e.ctrlKey||e.metaKey) && e.key==='s') { e.preventDefault(); if(!isReadOnly()) saveProject(); return; }
-        if (e.key==='Delete' && !inInput && selId && selType==='pdu-outlet') { removeSelectedOutlet(); return; }
-        if (e.key==='Delete' && !inInput && selId && selType==='node') { deleteNode(); return; }
-        if (e.key==='Delete' && !inInput && selId && selType==='link') { deleteLink(selId); return; }
+        // Canc toglie ciò che è selezionato SOLO se nessuna finestra è aperta: con Storia o Scopri davanti, il tasto non è per la mappa
+        // (collaudo 2.20.0: spariva l'apparato selezionato senza conferma).
+        if (e.key==='Delete' && !inInput && selId && !_anyModalOpen()) {
+            if (selType==='pdu-outlet') { removeSelectedOutlet(); return; }
+            if (selType==='node') { deleteNode(); return; }
+            if (selType==='link') { deleteLink(selId); return; }
+        }
         if (e.code==='Space' && !inInput && !e.repeat) {
             e.preventDefault();
             _spaceDown=true;
@@ -745,16 +759,7 @@ export function bindEventsOnce() {
         // Pattern Gmail/Linear/GitHub. Documentati in MANUALE_TECNICO.
         if (!inInput && !e.ctrlKey && !e.altKey && !e.metaKey &&
             document.activeElement?.isContentEditable !== true) {
-            const _modalOpen = (() => {
-                const _mo = document.getElementById('modal-overlay');
-                if (_mo && _mo.style.display && _mo.style.display !== 'none') return true;
-                const _tools = document.querySelectorAll('.tool-modal-overlay');
-                for (const el of _tools) {
-                    const cs = el.style.display;
-                    if (cs && cs !== 'none') return true;
-                }
-                return false;
-            })();
+            const _modalOpen = _anyModalOpen();
             if (!_modalOpen) {
                 // 1 → vista Map, 2 → vista Topology
                 if (e.key === '1' && _viewMode !== 'map') {
