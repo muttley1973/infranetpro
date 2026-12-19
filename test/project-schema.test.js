@@ -100,6 +100,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // Le soglie di salute che l'UTENTE scrive nel progetto (sensori, 25/11): una dichiarazione che compare solo dopo che qualcuno
     // l'ha scritta, quindi nessun progetto del campione puo' averla. `document`, perche' la scrive una persona (lib/health-store.js).
     'healthThresholds',
+    // Garanzia e fine supporto di un apparato (pannello Inventario): date che scrive una persona, e che nessun progetto del campione aveva compilate.
+    'warrantyUntil', 'eolDate',
     'portsManual', 'backup', 'snmp', 'srcDevice', 'srcRack',
     'color', 'colorOvr', 'lengthM', 'length', 'overflow',
     // Il duplex: lo slot della persona (`duplexOvr`, il pannello porta e l'import DCIM) e il campo base che scrive solo l'adozione
