@@ -19,9 +19,8 @@ import { registerClickActions, registerChangeActions } from './app-delegation.js
 import { selectAndFocusNode } from './app-search-zoom-rack.js';
 import { pduOutletSource } from '../lib/pdu-layout.js';
 import { buildPowerCableReport, CSV_FIELDS, csvRow, labelLines } from '../lib/power-cable-report.js';
-import { closeImpExpMenu } from './app-auth.js';
-import { exportFileStem } from './app-power-cable-labels.js';
 import { CABLE_COLORS, cableEntry, cableAtOutlet, setCableField, restorePatch } from '../lib/power-cable.js';
+import './app-power-cable-labels.js';   // la scheda «Cavi di alimentazione» della finestra Esporta etichette (si registra da sola)
 
 // Tipi di cavo che si leggono più spesso (IEC 60320): solo SUGGERIMENTI per il campo libero, mai un valore messo al posto della persona.
 const TYPE_HINTS = ['C13–C14', 'C19–C20', 'C13–C20', 'C19–C14'];
@@ -176,20 +175,7 @@ export function powerCablesCsv(state){
     return { csv: '\uFEFF' + [head.join(',')].concat(lines).join('\r\n'), count: report.rows.length };
 }
 
-function exportCsv(){
-    closeImpExpMenu();
-    const { csv, count } = powerCablesCsv(store.state);
-    if(!count){ _showToast(t('pcab.csvEmpty'), 'warn'); return; }
-    const stem = exportFileStem();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = stem + '_power_cables.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-
 registerClickActions({
-    'export-power-cables-csv': () => exportCsv(),
     'power-cable-restore': (el) => restore(el.dataset.cid),
     'power-cable-goto': (el) => goto(el.dataset.nid),
 });

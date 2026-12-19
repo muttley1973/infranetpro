@@ -190,6 +190,10 @@
             display:flex;
             flex-direction:column;
         }
+        /* «Scopri dispositivi in rete» tiene la scala dei caratteri di PRIMA del 17/12 (13/12/11 px, titolo 16): con il punto in piu' la tabella
+           diventava stretta (la pastiglia «Osservato» usciva dalla colonna) e le righe si affollavano. Solo questa finestra: il resto dell'app
+           resta sulla scala nuova. */
+        #disc-overlay { --fs-2xs:0.7rem; --fs-xs:0.75rem; --fs-sm:0.82rem; --fs-md:var(--fs-sm); --fs-lg:var(--fs-sm); --fs-title:1rem; --fs-xl:1.15rem; --fs-2xl:1.4rem; }
         #disc-overlay #disc-results {
             display:flex;
             flex-direction:column;

@@ -215,9 +215,11 @@ const LABEL_TEMPLATE_DIM = {
 // unica da stampare). Gli estremi da/a si aggiungono con le checkbox al bisogno.
 const LABEL_DEFAULT_FIELDS = ['label'];
 
-function openLabelExportOptions(){
+function openLabelExportOptions(opts){
     const ov=document.getElementById('label-export-overlay');
     if(!ov) return;
+    // La finestra ha due schede (cavi di rete / di alimentazione): la scheda alimentazione e' di src/app-power-cable-labels.js.
+    if(typeof window.lblexpOpen==='function') window.lblexpOpen(opts);
     // Genera le checkbox dei campi una sola volta.
     const box=document.getElementById('lblexp-fields');
     if(box && !box.dataset.built){
@@ -241,6 +243,8 @@ function _selectedLabelFields(){
 }
 
 function syncLabelExportUi(){
+    // sulla scheda alimentazione il modulo disegna tutto (campi, copie, formato in piu', anteprima) e ritorna true
+    if(typeof window.lblexpSync==='function' && window.lblexpSync()) return;
     const fmt=document.getElementById('lblexp-format')?.value||'csv';
     const isCsv=fmt==='csv';
     const isGeneric=fmt==='generic-grid';
@@ -343,6 +347,7 @@ function _genericGridFromUi(){
 }
 
 async function confirmLabelExport(){
+    if(typeof window.lblexpTarget==='function' && window.lblexpTarget()==='power'){ window.lblexpPowerGo(); return; }
     const fmt=document.getElementById('lblexp-format')?.value||'csv';
     const fields=_selectedLabelFields();
     if(!fields.size){ _showToast?.(_t('impexp.pickAField','Select at least one field.'),'warn'); return; }
@@ -1880,6 +1885,9 @@ window.exportLabelsCSV = exportLabelsCSV;
 window.openLabelExportOptions = openLabelExportOptions;
 window.closeLabelExportOptions = closeLabelExportOptions;
 window.syncLabelExportUi = syncLabelExportUi;
+// la scheda «Cavi di alimentazione» della stessa finestra (src/app-power-cable-labels.js) conta i cavi di rete e legge la griglia da qui
+window._cableLabelRows = _cableLabelRows;
+window._genericGridFromUi = _genericGridFromUi;
 window.confirmLabelExport = confirmLabelExport;
 window.openPdfExportOptions = openPdfExportOptions;
 window.closePdfExportOptions = closePdfExportOptions;

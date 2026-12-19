@@ -1,5 +1,6 @@
 'use strict';
-// Etichette dei cavi di alimentazione: la finestra si apre dalla scheda del cavo («solo questo») e dal menu Esporta (tutti);
+// Etichette dei cavi di alimentazione: sono la scheda «Cavi di alimentazione» della finestra «Esporta etichette» — si apre dal menu Esporta (tutti i cavi)
+// o dalla scheda del cavo («solo questo»);
 // il CSV ha le due righe e le copie; il PDF parte dal server con le stesse righe. Esportare non scrive niente nel progetto.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,19 +34,26 @@ test('etichette alimentazione: finestra dalla scheda e dal menu, copie, CSV e PD
       _invalidateIdx(); _renderAllNow();
     });
     const prima = await p.evaluate(() => JSON.stringify(state.powerCables) + JSON.stringify(state.nodes));
-    const finestra = () => p.locator('#pcab-labels-overlay.open');
+    const finestra = () => p.locator('#label-export-overlay.open');
+    const vai = '#label-export-overlay .tool-modal-footer .toolbar-btn.primary';
 
     // dal menu Esporta: tutti i cavi (due), CSV con le copie
     await p.click('[data-act="impexp-toggle"]');
-    await p.click('[data-act="power-cable-labels"]');
+    assert.equal(await p.locator('#impexp-dropdown [data-act="power-cable-labels"], #impexp-dropdown [data-act="export-power-cables-csv"]').count(), 0, 'nel menu non ci sono piu\' le due voci a parte');
+    await p.click('#impexp-dropdown [onclick*="openLabelExportOptions"]');
     await finestra().waitFor();
-    assert.equal(await p.locator('#pcab-labels-overlay [name="pcab-lbl-scope"]').count(), 0, 'dal menu non c\'e\' la scelta «solo questo»');
-    assert.match(await p.locator('#pcab-labels-overlay [data-pcab-preview]').innerText(), /2 etichette|2 labels/, 'due cavi, una copia ciascuno');
-    await p.fill('#pcab-labels-overlay [data-pcab-copies]', '2');
-    assert.match(await p.locator('#pcab-labels-overlay [data-pcab-preview]').innerText(), /4 etichette/, 'l\'anteprima segue le copie');
-    await p.check('#pcab-labels-overlay [data-pcab-field="tipo_cavo"]');
-    await p.check('#pcab-labels-overlay [data-pcab-field="lunghezza"]');
-    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.click('[data-act="pcab-lbl-go"]')]);
+    // il progetto di prova non ha cavi di rete: la scheda vuota resta spenta e la finestra si apre gia' su quelli di alimentazione
+    assert.equal(await p.locator('#lblexp-tab-net').isDisabled(), true, 'senza cavi di rete la scheda e\' spenta');
+    assert.match(await p.locator('#lblexp-n-net').innerText(), /nessun cavo|no cables/);
+    assert.equal(await p.evaluate(() => typeof window._cableLabelRows + '/' + typeof window._genericGridFromUi), 'function/function', 'export.js da\' alla scheda alimentazione il conto dei cavi di rete e la griglia (senza, la scheda rete risultava sempre vuota)');
+    await p.click('[data-act="lblexp-target"][data-target="power"]');
+    assert.equal(await p.locator('#label-export-overlay [name="pcab-lbl-scope"]').count(), 0, 'dal menu non c\'e\' la scelta «solo questo»');
+    assert.match(await p.locator('#lblexp-preview').innerText(), /2 etichette|2 labels/, 'due cavi, una copia ciascuno');
+    await p.fill('#label-export-overlay [data-pcab-copies]', '2');
+    assert.match(await p.locator('#lblexp-preview').innerText(), /4 etichette/, 'l\'anteprima segue le copie');
+    await p.check('#label-export-overlay [data-pcab-field="tipo_cavo"]');
+    await p.check('#label-export-overlay [data-pcab-field="lunghezza"]');
+    const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.click(vai)]);
     const righe = fs.readFileSync(await dl.path(), 'utf8').slice(1).split('\r\n');
     assert.match(dl.suggestedFilename(), /_power_labels\.csv$/);
     assert.equal(righe[0], '"riga1","riga2","tipo_cavo","lunghezza_m"');
@@ -65,10 +73,11 @@ test('etichette alimentazione: finestra dalla scheda e dal menu, copie, CSV e PD
     await p.waitForSelector('#props-panel [data-act="power-cable-labels"]');
     await p.click('#props-panel [data-act="power-cable-labels"]');
     await finestra().waitFor();
-    assert.equal(await p.locator('#pcab-labels-overlay [name="pcab-lbl-scope"][value="one"]').isChecked(), true);
-    assert.match(await p.locator('#pcab-labels-overlay [data-pcab-preview]').innerText(), /1 etichett/);
-    await p.selectOption('#pcab-labels-overlay [data-pcab-format]', 'avery-l7651');
-    const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click('[data-act="pcab-lbl-go"]')]);
+    assert.equal(await p.locator('#lblexp-tab-power').getAttribute('aria-selected'), 'true', 'dalla scheda del cavo si apre gia\' sui cavi di alimentazione');
+    assert.equal(await p.locator('#label-export-overlay [name="pcab-lbl-scope"][value="one"]').isChecked(), true);
+    assert.match(await p.locator('#lblexp-preview').innerText(), /1 etichett/);
+    await p.selectOption('#lblexp-format', 'avery-l7651');
+    const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click(vai)]);
     assert.match(pdf.suggestedFilename(), /_power_labels\.pdf$/);
     assert.equal(fs.readFileSync(await pdf.path()).slice(0, 4).toString(), '%PDF');
 

@@ -77,7 +77,7 @@ test('i comandi di scrittura dell\'ossatura (testata, rack, progetti, importazio
 const OSSATURA_NAVIGAZIONE = [
   'ai-clear', 'account-backdrop', 'account-close', 'account-open', 'ai-send', 'automation-menu-toggle', 'change-password', 'chpwd-backdrop', 'chpwd-close', 'chpwd-submit',
   'csv-backdrop', 'csv-close', 'dcim-backdrop', 'dcim-close', 'dcim-tab', 'dhcp-backdrop', 'dhcp-close', 'disc-backdrop', 'disc-close',
-  'export-power-cables-csv', 'floor-fit', 'impexp-toggle', 'lang-switch', 'lib-strip', 'logout', 'power-cable-labels', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
+  'floor-fit', 'impexp-toggle', 'lang-switch', 'lblexp-target', 'lib-strip', 'logout', 'mgmt-proto-backdrop', 'mgmt-proto-close', 'modal-resolve', 'ms-dock-toggle', 'org-open',
   'overview-toggle', 'palette-expand', 'palette-filter-clear', 'palette-group', 'pwd-notice-dismiss', 'rack-face', 'rack-fit', 'rack-menu-toggle', 'rack-side',
   'rack-panel-toggle', 'report-audit', 'right-tab', 'search-clear', 'settings-backdrop', 'settings-close', 'settings-tab', 'sidebar-toggle', 'spare-highlight-off', 'ssbind-back',
   'ssbind-backdrop', 'ssbind-close', 'tk-copy', 'toggle-topology', 'tol-backdrop', 'tol-close', 'topo-crawl-backdrop', 'topo-crawl-close',

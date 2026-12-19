@@ -90,12 +90,6 @@
             <button class="header-menu-item" onclick="openLabelExportOptions();closeImpExpMenu()">
                 <i class="fas fa-tags"></i> <span data-i18n="impexp.labels">Esporta etichette…</span>
             </button>
-            <button class="header-menu-item" data-act="power-cable-labels">
-                <i class="fas fa-tags"></i> <span data-i18n="impexp.powerLabels">Etichette cavi di alimentazione…</span>
-            </button>
-            <button class="header-menu-item" data-act="export-power-cables-csv">
-                <i class="fas fa-plug"></i> <span data-i18n="impexp.powerCablesCsv">Cavi di alimentazione (CSV)</span>
-            </button>
             <!-- ASSE B-safe: nessun onclick inline (gonfierebbe il cricchetto handler-inline);
                  il click e' agganciato in export.js via addEventListener su #btn-export-drawio. -->
             <button class="header-menu-item" id="btn-export-drawio">
@@ -1173,12 +1167,13 @@
       <!-- Linea full-frame: separa "cosa/dove scansionare" (sopra) da "come scansionare" (sotto). -->
       <div class="disc-sep"></div>
       <div class="disc-opt-row">
-        <label class="disc-speed" data-i18n-tip="disc.speedTip" data-tip="Bilanciata: consigliata, ritmo gentile. Veloce: in parallelo, più rapida. Prudente: serializzata con pause casuali per non farsi notare da un IDS — più lenta.">
+        <label class="disc-speed" data-i18n-tip="disc.speedTip" data-tip="Bilanciata: consigliata, ritmo gentile. Veloce: in parallelo, più rapida. Prudente: serializzata con pause casuali per non farsi notare da un IDS — più lenta. Solo ping: vede chi risponde e basta, senza la fase SNMP, che è la più rumorosa per un IDS.">
           <span data-i18n="disc.speed">Velocità</span>
-          <select id="disc-scan-mode">
+          <select id="disc-scan-mode" data-change="disc-speed">
             <option value="normal" data-i18n="disc.speedFast">Veloce</option>
             <option value="safe" selected data-i18n="disc.speedBalanced">Bilanciata (consigliata)</option>
             <option value="stealth" data-i18n="disc.speedCareful">Prudente (reti monitorate)</option>
+            <option value="pingonly" data-i18n="disc.speedPingOnly">Solo ping (senza SNMP)</option>
           </select>
         </label>
         <fieldset class="disc-scan-group">
@@ -1191,10 +1186,6 @@
             <label class="disc-opt-item disc-opt-mdns">
               <input id="disc-mdns" type="checkbox">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.mdns">Trova anche i dispositivi silenziosi</span><span class="disc-opt-desc" data-i18n="disc.mdnsDesc">telefoni, TV, stampanti ed elettrodomestici smart (solo stessa sottorete)</span></span>
-            </label>
-            <label class="disc-opt-item disc-opt-pingonly">
-              <input id="disc-ping-only" type="checkbox" data-change="disc-ping-only">
-              <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.pingOnly">Solo ping, senza SNMP</span><span class="disc-opt-desc" data-i18n="disc.pingOnlyDesc">vede chi risponde e basta: la fase SNMP è la più rumorosa per un IDS</span></span>
             </label>
             <label class="disc-opt-item disc-opt-ignoreping">
               <input id="disc-ignore-ping" type="checkbox" data-change="disc-snmp-opt">
@@ -1389,11 +1380,17 @@
 <div id="label-export-overlay" class="tool-modal-overlay" onclick="if(event.target===this)closeLabelExportOptions()">
   <div class="tool-modal" style="width:520px;max-width:96vw" role="dialog" aria-modal="true" aria-labelledby="label-export-title">
     <div class="tool-modal-header">
-      <h3 id="label-export-title"><i class="fas fa-tags"></i> <span data-i18n="lbl.title">Esporta etichette cavi</span></h3>
+      <h3 id="label-export-title"><i class="fas fa-tags"></i> <span data-i18n="lbl.title">Esporta etichette</span></h3>
       <button class="toolbar-btn" onclick="closeLabelExportOptions()" style="padding:4px 8px"><i class="fas fa-times"></i></button>
     </div>
     <div class="tool-modal-body">
       <div style="display:flex;flex-direction:column;gap:12px">
+        <!-- Che cosa si etichetta: i cavi di rete o quelli di alimentazione. Il formato, la griglia, l'anteprima e il suggerimento sono in comune. -->
+        <div class="um-tabs" id="lblexp-target" role="tablist">
+          <button type="button" class="um-tab active" role="tab" id="lblexp-tab-net" data-act="lblexp-target" data-target="net" aria-selected="true"><i class="fas fa-network-wired"></i> <span data-i18n="lbl.tabNet">Cavi di rete</span> <span class="lblexp-n" id="lblexp-n-net"></span></button>
+          <button type="button" class="um-tab" role="tab" id="lblexp-tab-power" data-act="lblexp-target" data-target="power" aria-selected="false"><i class="fas fa-plug"></i> <span data-i18n="lbl.tabPower">Cavi di alimentazione</span> <span class="lblexp-n" id="lblexp-n-power"></span></button>
+        </div>
+        <div id="lblexp-scope" class="pcab-lbl-row" style="display:none"></div>
         <label style="display:flex;flex-direction:column;gap:4px">
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.format">Formato</span>
           <select id="lblexp-format" onchange="syncLabelExportUi()" style="padding:6px">
@@ -1403,9 +1400,11 @@
             <option value="dymo-99010">PDF — Dymo 99010 (LabelWriter, 89×28mm)</option>
             <option value="dymo-11353">PDF — Dymo 11353 (LabelWriter, 25×13mm)</option>
             <option value="generic-grid">PDF — Griglia generica (configurabile)</option>
+            <option value="registry" id="lblexp-opt-registry" hidden disabled>CSV — registro completo dei cavi</option>
           </select>
         </label>
 
+        <div id="lblexp-net" style="display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;flex-direction:column;gap:4px">
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.fields">Campi da esportare</span>
           <div id="lblexp-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px"></div>
@@ -1414,6 +1413,20 @@
         <label id="lblexp-wrap-row" style="display:flex;align-items:center;gap:8px">
           <input type="checkbox" id="lblexp-wrap" onchange="syncLabelExportUi()"> <span data-i18n="lbl.wrap">Etichetta a bandierina (ID ripetuto, leggibile avvolgendo il cavo)</span>
         </label>
+        </div>
+
+        <div id="lblexp-power" class="pcab-lbl-form" style="display:none">
+          <label class="pcab-lbl-col"><span data-i18n="pcab.lbl.copies">Copie di ogni etichetta</span>
+            <input type="number" min="1" max="99" value="1" data-pcab-copies data-input="lblexp-update" data-change="lblexp-update" style="width:90px"></label>
+          <div class="pcab-lbl-col"><span data-i18n="pcab.lbl.extra">In più, se scritti sul cavo</span>
+            <div class="pcab-lbl-row">
+              <label><input type="checkbox" data-pcab-field="tipo_cavo" data-change="lblexp-update"> <span data-i18n="pcab.type">Tipo di cavo</span></label>
+              <label><input type="checkbox" data-pcab-field="lunghezza" data-change="lblexp-update"> <span data-i18n="pcab.length">Lunghezza (m)</span></label>
+              <label><input type="checkbox" data-pcab-field="colore" data-change="lblexp-update"> <span data-i18n="pcab.color">Colore</span></label>
+              <label><input type="checkbox" data-pcab-field="note" data-change="lblexp-update"> <span data-i18n="pcab.note">Nota</span></label>
+            </div>
+          </div>
+        </div>
 
         <div id="lblexp-grid" style="display:none;flex-direction:column;gap:6px;border-top:1px solid var(--panel-border);padding-top:10px">
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.gridTitle">Griglia generica (mm)</span>

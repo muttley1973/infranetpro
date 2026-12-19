@@ -1,5 +1,5 @@
 'use strict';
-// «Cavi di alimentazione (CSV)» nel menu Esporta: una riga per cavo, con le intestazioni nella lingua dell'app, i valori scritti dalla persona
+// «CSV — registro completo dei cavi», un formato della scheda «Cavi di alimentazione» della finestra «Esporta etichette»: una riga per cavo, con le intestazioni nella lingua dell'app, i valori scritti dalla persona
 // (niente lunghezze inventate) e le virgolette raddoppiate. Senza cavi il file non si scarica e lo dice.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -10,7 +10,7 @@ const SKIP = RUN ? false : 'e2e: lancia con RUN_E2E=1';
 let chromium, startServer;
 if (RUN) { ({ chromium } = require('playwright-core')); ({ startServer } = require('./helpers/server.js')); }
 
-test('menu Esporta: il CSV dei cavi di alimentazione', { skip: SKIP }, async () => {
+test('finestra Esporta etichette: il registro CSV dei cavi di alimentazione', { skip: SKIP }, async () => {
   const srv = await startServer();
   const browser = await chromium.launch({ channel: 'chrome', headless: true, args: process.env.CI ? ['--no-sandbox', '--disable-dev-shm-usage'] : [] });
   try {
@@ -34,7 +34,11 @@ test('menu Esporta: il CSV dei cavi di alimentazione', { skip: SKIP }, async () 
     };
     const scarica = async () => {
       await p.click('[data-act="impexp-toggle"]');
-      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.click('[data-act="export-power-cables-csv"]')]);
+      await p.click('#impexp-dropdown [onclick*="openLabelExportOptions"]');
+      await p.click('[data-act="lblexp-target"][data-target="power"]');
+      await p.selectOption('#lblexp-format', 'registry');
+      assert.equal(await p.locator('#lblexp-power').isVisible(), false, 'il registro e\' la tabella intera: niente copie ne\' campi da scegliere');
+      const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 5000 }), p.click('#label-export-overlay .tool-modal-footer .toolbar-btn.primary')]);
       return { name: dl.suggestedFilename(), text: fs.readFileSync(await dl.path(), 'utf8') };
     };
 

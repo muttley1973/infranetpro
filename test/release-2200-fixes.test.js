@@ -61,3 +61,13 @@ test('UI-1 un modello lasciato dalla libreria su un\'unita\' occupata cerca il p
   const fn = src.slice(src.indexOf('function handleDrop('), src.indexOf('Evidenzia e inquadra il nodo appena inserito'));
   assert.match(fn, /_resolveRackOverlap\(n\);\s*\n\s*pushHistory\(\); store\.state\.nodes\.push\(n\);/);
 });
+
+test('DOC-1 gli endpoint BYOD non spariscono dalla Dashboard: una riga grigia collassata, e «Mostra utente/BYOD» li riporta in chiaro', () => {
+  const src = read('src/app-overview.js');
+  const fn = src.slice(src.indexOf('function _undocumentedDetailHtml('), src.indexOf("document.addEventListener('inp:drift-endpoints-toggled'"));
+  assert.match(fn, /drift-endpoint-group/);
+  assert.match(fn, /data-change="drift-show-endpoints"/);
+  assert.match(fn, /undocumentedEndpoint/, 'ogni dispositivo nascosto dice perche\' (il suo «why»)');
+  assert.match(src, /if \(cat === 'undocumented'\) return _undocumentedDetailHtml\(rows\);/, 'non si filtrano piu\' in silenzio');
+  assert.match(read('src/app-drift.js'), /inp:drift-endpoints-toggled/, 'l\'interruttore ridisegna anche la Dashboard');
+});

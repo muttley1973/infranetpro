@@ -666,6 +666,7 @@ function setDriftShowEndpoints(on){
     store.state.driftShowEndpoints = !!on;
     markDirty();
     _renderDriftReport();
+    document.dispatchEvent(new CustomEvent('inp:drift-endpoints-toggled'));   // la Dashboard ridisegna il suo dettaglio
 }
 function driftInvestigate(key){
     const state = store.state;

@@ -28,6 +28,7 @@ import { openNetInNets, openVlanInFloor } from './app-properties-floor.js';   //
 import { _snmpFreshness } from './app-snmp.js';
 import { _driftRowHtml, _driftNetworksSection } from './app-drift.js';   // B3/B4: drill-down inline «Vero» riusa righe+azioni e la sezione «Reti» del Drift
 import { registerClickActions } from './app-delegation.js';
+import { escapeHTML } from './app-util.js';
 import { isReadOnly } from './app-viewer-lock.js';   // «Applica» / «Ignora» sul posto che dice l'apparato: non per un visualizzatore
 import { setPropsSectionState } from './app-properties.js';   // click «Subnet»/«Indirizzi liberi» → pannello VLAN (dove le reti si DICHIARANO)
 import { _ipamAuditReport } from './app-l3.js';   // ② «Vero»: igiene IPAM (IP duplicati + overlap subnet), stesso modello dell'overlay L3 (include gli IP VM)
@@ -1006,13 +1007,34 @@ function _driftDetailHtml(cat) {
     const rep = store._driftReport;
     if (cat === '__networks') return (rep && typeof _driftNetworksSection === 'function') ? _driftNetworksSection(rep) : '';
     let rows = (rep && Array.isArray(rep[cat])) ? rep[cat] : [];
-    // I non-documentati "endpoint" (telefoni/BYOD) restano fuori: nella «Vero» si mostra
-    // solo l'infrastruttura azionabile, come il conteggio counts.undocumented.
-    if (cat === 'undocumented') rows = rows.filter((x) => x && x.cls !== 'endpoint');
+    if (cat === 'undocumented') return _undocumentedDetailHtml(rows);
     return rows.length
         ? rows.map((x) => _driftRowHtml(cat, x)).join('')
         : `<div class="drift-empty">${t('ov.driftGone')}</div>`;
 }
+
+// «Sconosciuti in rete»: i non-documentati "endpoint" (telefoni, BYOD, MAC casuali, VLAN guest) NON si nascondono senza dirlo.
+// Il conteggio del tile resta quello dell'infrastruttura azionabile; qui sotto i dispositivi utente stanno in UNA riga grigia
+// collassata («N dispositivi utente/BYOD nascosti»), che aperta dice per ognuno perche' e' nascosto, e «Mostra utente/BYOD» li
+// riporta in chiaro (cap. 14 del manuale; stessa riga e stesso interruttore della vecchia finestra Verifica, `driftShowEndpoints`).
+function _undocumentedDetailHtml(all) {
+    const ep = all.filter((x) => x && x.cls === 'endpoint');
+    const showEp = !!(store.state && store.state.driftShowEndpoints);
+    const main = showEp ? all : all.filter((x) => x && x.cls !== 'endpoint');
+    const toggle = ep.length
+        ? `<div class="drift-adopt-bar"><label class="drift-ep-toggle" data-tip="${escapeHTML(t('drift.showEndpointsTip'))}"><input type="checkbox" data-change="drift-show-endpoints"${showEp ? ' checked' : ''}> ${escapeHTML(t('drift.showEndpoints'))}</label></div>`
+        : '';
+    const group = (!showEp && ep.length)
+        ? `<details class="drift-endpoint-group"><summary class="drift-endpoint-head"><i class="fas fa-user-group"></i> ${escapeHTML(ep.length === 1 ? t('drift.hiddenUsers1') : t('drift.hiddenUsers', { n: ep.length }))}<span class="drift-endpoint-hint"></span></summary><div class="drift-endpoint-body">${ep.map((x) => _driftRowHtml('undocumentedEndpoint', x)).join('')}</div></details>`
+        : '';
+    const body = main.map((x) => _driftRowHtml('undocumented', x)).join('') + group;
+    return toggle + (body || `<div class="drift-empty">${t('ov.driftGone')}</div>`);
+}
+
+// L'interruttore «Mostra utente/BYOD» vive anche qui: cambiato, il dettaglio aperto si ridisegna.
+document.addEventListener('inp:drift-endpoints-toggled', () => {
+    document.querySelectorAll('.ov-drift-rows[data-drill="undocumented"]').forEach((box) => { box.innerHTML = _driftDetailHtml('undocumented'); });
+});
 
 // «Subnet» (Completo) e «Indirizzi liberi» (Margine) misurano sulle reti del
 // progetto: il loro dettaglio elenca le subnet dichiarate e le «non dichiarate».

@@ -72,8 +72,9 @@ test('con detectSnmp acceso (il solito) la sonda parte: la prova di sopra non e\
 test('il dialogo manda detectSnmp:false e spegne le opzioni che vivono di SNMP', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'app-discovery.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'netmapper.html'), 'utf8');
-  assert.match(html, /id="disc-ping-only"[^>]*data-change="disc-ping-only"/);
-  assert.match(src, /const pingOnly = !!document\.getElementById\('disc-ping-only'\)\?\.checked;/);
+  assert.match(html, /<select id="disc-scan-mode" data-change="disc-speed">[\s\S]*?<option value="pingonly"/, '«Solo ping» e\' una voce della tendina Velocita\'');
+  assert.equal(html.includes('id="disc-ping-only"'), false, 'niente piu\' casella a parte');
+  assert.match(src, /const pingOnly = scanMode === 'pingonly';/);
   assert.match(src, /const ignorePing = !pingOnly && /);
   assert.match(src, /const expandTopology = !pingOnly && /);
   assert.match(src, /detectSnmp: !pingOnly/);
@@ -90,11 +91,11 @@ test('«Solo ping» e le opzioni SNMP si escludono: la casella spuntata per ulti
   const html = fs.readFileSync(path.join(__dirname, '..', 'netmapper.html'), 'utf8');
   assert.match(html, /id="disc-ignore-ping" type="checkbox" data-change="disc-snmp-opt"/);
   assert.match(html, /id="disc-expand-topology" type="checkbox" data-change="disc-snmp-opt"/);
-  assert.match(src, /'disc-ping-only': \(\) => _discPingOnlyChanged\(\)/);
+  assert.match(src, /'disc-speed': \(\) => _discPingOnlyChanged\(\)/);
   assert.match(src, /'disc-snmp-opt':\s+\(el\) => _discSnmpOptChanged\(el\)/);
   // spuntare «Solo ping» toglie le due; spuntare una delle due toglie «Solo ping»
   assert.match(src, /function _discPingOnlyChanged\(\)\{[\s\S]*?el\.checked = false;/);
-  assert.match(src, /function _discSnmpOptChanged\(el\)\{[\s\S]*?po\.checked = false;/);
+  assert.match(src, /function _discSnmpOptChanged\(el\)\{[\s\S]*?po\.value = 'safe'/);
   // e non c'e' piu' lo stato «grigio»
   assert.equal(/disc-opt-off|_discSyncPingOnly/.test(src), false);
 });
