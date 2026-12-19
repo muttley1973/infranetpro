@@ -25,15 +25,15 @@ test('VLAN: la pillola nei riquadri della colonna destra', { skip: SKIP }, async
     });
     await page.waitForSelector('#props-panel .ptile');
 
-    await t.test('il riquadro VLAN mostra ogni VLAN come pillola col suo colore', async () => {
-      const righe = await page.$$eval('#props-panel .ptile[data-area="vlan"] .ptile-row .vlan-pill', (p) => p.map((x) => [x.textContent.trim(), x.querySelector('.vlan-dot').style.backgroundColor]));
+    await t.test('il riquadro «Reti e VLAN» mostra ogni VLAN come pillola col suo colore', async () => {
+      const righe = await page.$$eval('#props-panel .ptile[data-area="nets"] .ptile-row .vlan-pill', (p) => p.map((x) => [x.textContent.trim(), x.querySelector('.vlan-dot').style.backgroundColor]));
       assert.deepEqual(righe.map((r) => r[0]), ['VLAN 1', 'VLAN 10', 'VLAN 20', 'VLAN 99']);
       assert.ok(righe.every((r) => r[1]), 'ogni pallino ha il suo colore');
       assert.equal(new Set(righe.map((r) => r[1])).size, 4, 'quattro colori diversi');
     });
 
     await t.test('le pillole di tutte le righe hanno la stessa larghezza', async () => {
-      const w = await page.$$eval('#props-panel .ptile[data-area="vlan"] .ptile-k .vlan-pill', (p) => p.map((x) => Math.round(x.getBoundingClientRect().width)));
+      const w = await page.$$eval('#props-panel .ptile[data-area="nets"] .ptile-k .vlan-pill', (p) => p.map((x) => Math.round(x.getBoundingClientRect().width)));
       assert.ok(w.length >= 4);
       assert.equal(new Set(w).size, 1, 'larghezze: ' + w.join(','));
     });

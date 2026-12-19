@@ -100,10 +100,10 @@ test('ui: associazione wireless → solo proprietà radio, niente specifiche cav
   assert.ok(r.noCableType, 'wireless: nessun campo specifiche cavo (cableType)');
 });
 
-test('ui: card VLAN → toggle "nativa" per-riga (no più campo numerico)', () => {
+test('ui: scheda VLAN → toggle "nativa" per-riga (no più campo numerico)', () => {
   const r = ui(`
     state.vlanColors = Object.assign({}, state.vlanColors||{}, { 99:'#00d4ff' });
-    selType=null; selId=null; renderProps(); const h=${panelHtml()};
+    selType=null; selId=null; openVlanInFloor(99); const h=${panelHtml()};   // la scheda della VLAN senza rete si apre da sola
     return JSON.stringify({ ok:true,
       toggle: h.indexOf('data-act="vlan-native-toggle" data-vid="99"')>=0,
       noOldField: h.indexOf('setSiteNativeVlan(this.value)')<0 });

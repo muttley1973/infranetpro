@@ -18,7 +18,7 @@
 import { expose, t } from './_bridge.js';
 import { applyFloorTiles, showFloorSection } from './app-props-tiles.js';   // le sezioni diventano riquadri e aree
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
-import { escapeHTML, normalizeNumber } from './app-util.js';
+import { escapeHTML } from './app-util.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';   // ASSE B: handler del pannello floor via event delegation (ex on* inline)
 import { _propsSectionIsOpen, _buildPropsHeader, _propsToggleButtonsHtml, setPropsSectionState, renderProps } from './app-properties.js';   // ritiro ponte: lettura/scrittura stato sezioni + resa (ex win.*)
 import { _isVoiceVlan, _siteNativeVlan,
@@ -158,68 +158,92 @@ export function openNetInNets(key){
     if(row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'center' });
 }
 
-// Dalla dashboard alla card VLAN: apre la sezione «VLAN» e ci porta sopra. Sola
-// NAVIGAZIONE — la modifica (nome, colore, ruoli, gateway SVI) si fa nella card,
-// dove i campi vivono. Gemella di openNetInNets per le reti.
+// Dalla dashboard a una VLAN: apre «Reti» e ci porta sopra. Una VLAN che ha reti si apre sulla sua PRIMA rete (la scheda della rete ha
+// sotto la scheda della VLAN); una VLAN senza reti si apre da sola, in fondo. Sola NAVIGAZIONE — la modifica (nome, colore, tipi,
+// gateway SVI) si fa nella scheda, dove i campi vivono. Gemella di openNetInNets.
 export function openVlanInFloor(vid){
     const v = parseInt(vid, 10);
     if(!(v >= 1 && v <= 4094)) return;
-    setPropsSectionState('floor-vlan', true);
-    showFloorSection('floor-vlan');
-    _vlanOpen.add(v);
+    setPropsSectionState('floor-nets', true);
+    showFloorSection('floor-nets');
+    const nets = prefixesForVlan(store.state, v);
+    if(nets.length) store._prefixOpen.add(prefixKey(nets[0].cidr)); else _vlanOpen.add(v);
     renderProps();
     const panel = document.getElementById('props-panel');
     const card = (panel && typeof panel.querySelector === 'function')
-        ? panel.querySelector(`.vlan-ipam-card[data-vid="${v}"]`) : null;
+        ? panel.querySelector(`.vlan-block[data-vid="${v}"]`) : null;
     if(card && typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
 }
 
-// ── La riga di una VLAN ─────────────────────────────────────────────────────
-// Chiusa dice l'essenziale: numero, nome, rete e le icone dei SOLI tipi attivi. Il resto (nome da scrivere, colore, tipi, reti, instradamento)
-// sta nel dettaglio, che si apre con un clic come le righe di «Reti».
-function _vlanRowHtml({ vid, color, name, prefixes, open, orphan, roles }){
-    const first = prefixes[0] ? String(prefixes[0].cidr || '') : '';
-    const more = prefixes.length > 1 ? ` +${Number(prefixes.length - 1)}` : '';
-    const net = first ? `${escapeHTML(first)}${more}` : '';
+// ── VLAN: ruoli, riga di una VLAN senza rete, scheda della VLAN ─────────────────────────────────
+// Il pannello e' UNO solo, per RETE: una riga per rete (in ordine d'indirizzo) con la sua VLAN accanto; sotto, in fondo, le VLAN che
+// non hanno nessuna rete (solo L2). La scheda di una rete mostra prima la rete e sotto la sua VLAN. L'appartenenza resta UN campo,
+// sulla rete (`prefix.vlan`): qui non si duplica niente, si cambia solo come si legge e si tocca.
+const _ROLE_DEFS = [['guest', 'fa-user-group', 'floor.roleGuest'], ['mgmt', 'fa-screwdriver-wrench', 'floor.roleMgmt'],
+    ['native', 'fa-house', 'floor.roleNative'], ['voice', 'fa-phone', 'floor.roleVoice']];
+const _inList = (list, vid) => Array.isArray(list) && list.map(Number).includes(vid);
+function _vlanRoles(state, vid){
+    return { guest: _inList(state.guestVlans, vid), mgmt: _inList(state.mgmtVlans, vid),
+             native: ((typeof _siteNativeVlan === 'function') ? _siteNativeVlan() : 1) === vid,
+             voice: (typeof _isVoiceVlan === 'function' && _isVoiceVlan(vid)) };
+}
+// Le icone dei SOLI tipi attivi della VLAN (stesse icone e stesse parole di prima).
+function _roleIconsHtml(roles){
     let icons = '';
-    for(const [on, icon, key] of [[roles.guest, 'fa-user-group', 'floor.roleGuest'], [roles.mgmt, 'fa-screwdriver-wrench', 'floor.roleMgmt'],
-        [roles.native, 'fa-house', 'floor.roleNative'], [roles.voice, 'fa-phone', 'floor.roleVoice']]){
-        if(on) icons += `<i class="fas ${escapeHTML(icon)}" data-tip="${escapeHTML(t(key))}" role="img" aria-label="${escapeHTML(t(key))}"></i>`;
+    for(const [key, icon, tip] of _ROLE_DEFS){
+        if(roles[key]) icons += `<i class="fas ${escapeHTML(icon)}" data-tip="${escapeHTML(t(tip))}" role="img" aria-label="${escapeHTML(t(tip))}"></i>`;
     }
+    return icons ? `<span class="vlan-prow-roles">${icons}</span>` : '';
+}
+
+// La riga di una VLAN che NON ha nessuna rete (solo L2): sta in fondo all'elenco, col suo cestino.
+function _vlanOnlyRowHtml({ vid, color, name, open, orphan, roles }){
+    // Un gateway rimasto sul record della VLAN (scritto quando la rete non c'era) non sparisce: la riga lo dice, col suo indirizzo.
+    const note = orphan ? `<i class="fas fa-triangle-exclamation"></i> ${escapeHTML(orphan)}` : escapeHTML(t('floor.vlanNoNet'));
     return `<div class="net-pline">
                     <button type="button" class="net-prow vlan-prow${open?' sel':''}" data-act="vlan-expand" data-vid="${Number(vid)}" aria-expanded="${open?'true':'false'}">
                       <span class="net-chip-vlan"><i class="vlan-dot" style="background:${escapeHTML(color)}"></i>VLAN ${Number(vid)}</span>
-                      <span class="vlan-prow-main">${name || (!net && !orphan) ? `<span class="vlan-prow-name">${name || '—'}</span>` : ''}${net || orphan ? `<span class="vlan-prow-net">${orphan?'<i class="fas fa-triangle-exclamation"></i> ':''}${net}</span>` : ''}</span>
-                      <span class="vlan-prow-roles">${icons}</span>
+                      <span class="vlan-prow-main">${name ? `<span class="vlan-prow-name">${name}</span>` : ''}<span class="vlan-prow-net">${note}</span></span>
+                      <span class="vlan-prow-roles-cell">${_roleIconsHtml(roles)}</span>
                     </button>
                     <button type="button" class="net-prow-del toolbar-btn" data-act="vlan-delete" data-vid="${Number(vid)}" data-tip="${escapeHTML(t('floor.vlanDelete'))}" aria-label="${escapeHTML(t('floor.vlanDelete'))}"><i class="fas fa-trash-alt"></i></button>
                   </div>`;
 }
 
-// ── Card VLAN: le reti che la CITANO, in sola lettura ───────────────────────
-// Un prefisso ha AL MASSIMO una VLAN: e' una relazione molti-a-uno, e il campo
-// esiste da un lato solo — sulla rete. Scriverla anche da qui voleva dire dare
-// semantica «aggiungi/togli» a un campo singolo, ed e' da li' che nasceva
-// l'ambiguita' fra ⊘ (stacca) e × (cancella): due gesti a un centimetro l'uno
-// dall'altro, che sono servite tre righe di manuale a distinguere.
-// Ora la card MOSTRA le sue reti e ci porta. Cambiarle si fa dove il campo vive,
-// cioe' nel dettaglio della rete in «Reti»: un'assegnazione, un posto.
-// (Il legame con l'SVI resta invece qui: `gatewayNodeId` e' della VLAN davvero.)
-function _vlanNetsHtml(vid, prefixes){
-    const chips = prefixes.map(p => {
-        const key = prefixKey(p.cidr);
-        const u = _ipamUsageForPrefix(p.cidr, p.gateway || '');
-        const occ = !u.cidr ? t('floor.hintBadCidr')
-            : u.capacity ? `${u.usedCount}/${u.capacity}`
-            : `${Number(u.usedCount)} IP`;   // v6: nessuna capacita', solo gli indirizzi visti
-        return `<button type="button" class="net-chip${u.cidr?'':' bad'}" data-act="net-goto" data-key="${escapeHTML(key)}" data-tip="${t('floor.netGoto')}">
-                    <span class="net-chip-cidr">${escapeHTML(p.cidr||'')}</span>
-                    <span class="net-chip-occ">${escapeHTML(occ)}</span>
-                    ${p.source==='dcim'?`<span class="drift-net-tag is-decl" data-tip="${t('floor.netFromDcim')}"><i class="fas fa-database"></i></span>`:''}
-                  </button>`;
-    }).join('');
-    return chips ? `<div class="net-chipfield">${chips}</div>`
-                 : `<div class="vlan-ipam-hint">${t('floor.netNone')}</div>`;
+// La scheda della VLAN: nome, colore, tipi (endpoint · management · nativa · voce), assegnazione ai telefoni e interfaccia SVI.
+// Sta SOTTO la rete (o da sola, per una VLAN senza rete) e dice quante reti riguarda: cambiarla le cambia tutte.
+// Il cestino toglie la VLAN, non le sue reti: restano, senza VLAN.
+function _vlanBlockHtml(state, vid, nNets, l3rows){
+    const key = String(vid);
+    const color = state.vlanColors[key] || state.vlanColors[vid] || '#8b949e';
+    const name = escapeHTML(state.vlanNames?.[vid] || '');
+    const ipam = _vlanIpam(vid);
+    const roles = _vlanRoles(state, vid);
+    const orphanGw = (!nNets && (ipam?.gateway || ipam?.dns)) ? [ipam.gateway, ipam.dns].filter(Boolean).join(' · ') : '';
+    const btn = (on, icon, act, tipOn, tipOff) => `<button class="toolbar-btn${on?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${escapeHTML(on ? tipOn : tipOff)}" data-act="${act}" data-vid="${Number(vid)}"><i class="fas ${icon}"></i></button>`;
+    const voice = roles.voice;
+    return `<div class="vlan-detail vlan-block" data-vid="${Number(vid)}">
+                  <div class="net-detail-hd">
+                    <span>${t(nNets === 1 ? 'floor.vlanBlockOf1' : 'floor.vlanBlockOf', { vid: `<b>${Number(vid)}</b>`, n: Number(nNets) })}</span>
+                    <button type="button" class="net-detail-x" data-act="vlan-delete" data-vid="${Number(vid)}" data-tip="${escapeHTML(t('floor.vlanDelete'))}" aria-label="${escapeHTML(t('floor.vlanDelete'))}"><i class="fas fa-trash-alt"></i></button>
+                  </div>
+                  <div class="vlan-ipam-row">
+                    <input type="text" value="${name}" placeholder="${t('vlan.namePlaceholder')}"
+                           style="flex:1;min-width:0;max-width:400px;padding:5px 7px;font-size:var(--fs-lg);background:var(--bg-color);border:1px solid var(--panel-border);border-radius:4px;color:var(--text-main)"
+                           data-change="vlan-name" data-vid="${Number(vid)}">
+                    <input type="color" value="${escapeHTML(color)}" data-change="vlan-color" data-vid="${Number(vid)}" style="width:32px;flex-shrink:0;padding:2px">
+                    ${btn(roles.guest, 'fa-user-group', 'vlan-guest-toggle', t('floor.guestOn'), t('floor.guestOff'))}
+                    ${btn(roles.mgmt, 'fa-screwdriver-wrench', 'vlan-mgmt-toggle', t('floor.mgmtOn'), t('floor.mgmtOff'))}
+                    ${btn(roles.native, 'fa-house', 'vlan-native-toggle', t('vlan.nativeUnmark'), t('vlan.nativeMark'))}
+                    ${btn(voice, 'fa-phone', 'vlan-voice-toggle', t('voice.unmark'), t('voice.mark'))}
+                    ${voice ? `<button class="toolbar-btn" style="padding:3px 6px;margin:0" data-tip="${escapeHTML(t('voice.assignTip'))}" data-act="vlan-voice-assign" data-vid="${Number(vid)}"><i class="fas fa-arrow-right-to-bracket"></i></button>` : ''}
+                  </div>
+                  ${ipam?.group ? `<div class="vlan-ipam-hint">${t('floor.vlanGroup')}: <span>${escapeHTML(ipam.group)}</span></div>` : ''}
+                  ${orphanGw ? `<div class="vlan-ipam-hint warn">${t('floor.gwNoNet')} <span>${escapeHTML(orphanGw)}</span></div>` : ''}
+                  <div class="vlan-ipam-fields">
+                    ${(typeof _l3GatewayBindingHtml === 'function') ? _l3GatewayBindingHtml(vid, l3rows[vid]) : ''}
+                  </div>
+                </div>`;
 }
 
 // ── Sezione «Reti» ──────────────────────────────────────────────────────────
@@ -301,8 +325,8 @@ function _netOccCellHtml(u){
     // sub-pixel, e «quasi vuota» diventerebbe indistinguibile da «vuota». 2px e'
     // la convenzione del segno minimo, non un arrotondamento del dato: la cifra
     // accanto resta quella vera, e il tooltip pure.
-    const pxDoc = u.documentedCount ? Math.max(2, Math.round((u.documentedCount / cap) * 64)) : 0;
-    const pxDhcp = u.dhcpOnlyCount ? Math.max(2, Math.round((u.dhcpOnlyCount / cap) * 64)) : 0;
+    const pxDoc = u.documentedCount ? Math.max(2, Math.round((u.documentedCount / cap) * 52)) : 0;
+    const pxDhcp = u.dhcpOnlyCount ? Math.max(2, Math.round((u.dhcpOnlyCount / cap) * 52)) : 0;
     return `<span class="net-prow-bar${near?' near':''}"><i style="width:${Number(pxDoc)}px;background:${docColor}"></i><i style="width:${Number(pxDhcp)}px;background:#f5a623"></i></span>
                     <span class="net-prow-occ">${Number(u.usedCount)}/${Number(cap)}</span>`;
 }
@@ -410,7 +434,8 @@ function _netDetailHtml(p, usage){
 // stessa cosa senza aggiungerci niente.
 // Ordine dentro una riga aperta: la riga, l'eventuale conflitto (una sola frase),
 // poi il dettaglio — cosi` l'avviso resta attaccato alla coppia che descrive.
-function _netPlanHtml(rows, usageByKey, overlaps){
+function _netPlanHtml(rows, usageByKey, overlaps, ctx){
+    const state = store.state;
     const clash = new Set();
     const noteAfter = new Map();   // chiave della SECONDA rete → conflitti da stampare sotto
     for(const o of overlaps){
@@ -419,13 +444,9 @@ function _netPlanHtml(rows, usageByKey, overlaps){
         if(!noteAfter.has(kb)) noteAfter.set(kb, []);
         noteAfter.get(kb).push(o);
     }
-    // L'intestazione: nominare le colonne e' cio' che rende leggibile «2/254»
-    // senza spenderci una frase sotto. La regola d'ordinamento vive sul titolo
-    // della colonna che ordina — dove serve, quando serve.
-    // Ogni riga finisce con una X per cancellare quella rete (come le card VLAN).
-    // Header e righe condividono la stessa griglia `1fr auto`: nell'header, al posto
-    // della X, un pulsante-fantasma INVISIBILE riserva la stessa larghezza → le colonne
-    // restano allineate senza numeri magici.
+    // L'intestazione: nominare le colonne e' cio' che rende leggibile «2/254» senza spenderci una frase sotto. La regola d'ordinamento
+    // vive sul titolo della colonna che ordina. Header e righe condividono la stessa griglia `1fr auto`: nell'header, al posto del
+    // cestino, un pulsante-fantasma INVISIBILE riserva la stessa larghezza → le colonne restano allineate senza numeri magici.
     const _ghostDel = `<button type="button" class="net-prow-del toolbar-btn" style="visibility:hidden" tabindex="-1" aria-hidden="true"><i class="fas fa-trash-alt"></i></button>`;
     const out = [`<div class="net-pline net-phead-line">
                     <div class="net-phead">
@@ -434,57 +455,95 @@ function _netPlanHtml(rows, usageByKey, overlaps){
                       <span class="net-phead-occ">${t('floor.netsColOcc')}</span>
                     </div>${_ghostDel}
                   </div>`];
-    for(const p of rows){
+    // Due reti della STESSA VLAN una dopo l'altra stanno nello stesso blocco: la VLAN si scrive sulla prima, e tra le righe non c'e' linea.
+    const vids = rows.map(_netVid);
+    rows.forEach((p, i) => {
         const key = prefixKey(p.cidr);
-        const vid = _netVid(p);
+        const vid = vids[i];
         const u = usageByKey.get(key) || {};
         const sel = store._prefixOpen.has(key);
-        // La provenienza sta DENTRO la cella dell'indirizzo — dentro lo <span>,
-        // non accanto. E' un attributo dell'identita' della rete, non un dato da
-        // incolonnare; ma soprattutto: da fratello sarebbe un SECONDO figlio
-        // della griglia, e le righe importate dal DCIM avrebbero VLAN, barra e
-        // frazione slittate di una colonna rispetto a tutte le altre.
-        out.push(`<div class="net-pline">
-                    <button type="button" class="net-prow${clash.has(key)?' clash':''}${sel?' sel':''}${u.cidr?'':' bad'}" data-act="prefix-expand" data-key="${escapeHTML(key)}" data-tip="${escapeHTML(_netRowTip(u, p))}" data-tip-wrap>
+        const cont = vid != null && i > 0 && vids[i - 1] === vid;          // continua il blocco della riga di sopra
+        const joins = vid != null && i < rows.length - 1 && vids[i + 1] === vid && !sel;   // e la riga di sotto continua il suo
+        // La provenienza sta DENTRO la cella dell'indirizzo, non accanto: da fratello sarebbe un SECONDO figlio della griglia e le
+        // righe importate dal DCIM avrebbero VLAN, barra e frazione slittate di una colonna.
+        const label = escapeHTML(String(p.name || (cont ? '' : (vid != null ? (state.vlanNames?.[vid] || '') : '')) || ''));
+        // le icone dei tipi della VLAN stanno PRIMA della pillola, sulla stessa riga (in uno spazio fisso: le pillole restano incolonnate);
+        // il nome, sotto l'indirizzo
+        const roles = (vid != null && !cont) ? _roleIconsHtml(_vlanRoles(state, vid)) : '';
+        const sub = label ? `<span class="net-prow-sub"><span class="net-prow-name">${label}</span></span>` : '';
+        const slot = (html) => `<span class="net-prow-roles-slot">${html}</span>`;
+        const vlanCell = vid == null ? `<span class="net-prow-vlancell">${slot('')}<span class="net-prow-novlan">${escapeHTML(t('floor.netNoVlanPill'))}</span></span>`
+            : (cont ? '<span class="net-prow-cont"></span>' : `<span class="net-prow-vlancell">${slot(roles)}${_vlanBadgeHtml(vid)}</span>`);
+        out.push(`<div class="net-pline${joins?' joined':''}">
+                    <button type="button" class="net-prow${clash.has(key)?' clash':''}${sel?' sel':''}${u.cidr?'':' bad'}${cont?' cont':''}" data-act="prefix-expand" data-key="${escapeHTML(key)}" data-vid="${vid==null?'':Number(vid)}" data-tip="${escapeHTML(_netRowTip(u, p))}" data-tip-wrap>
                       <span class="net-prow-cidr">${escapeHTML(p.cidr||'')}${p.source==='dcim'?`<span class="drift-net-tag is-decl"><i class="fas fa-database"></i></span>`:''}</span>
-                      ${vid!=null?_vlanBadgeHtml(vid):`<span class="net-prow-novlan">—</span>`}
+                      ${vlanCell}
                       ${_netOccCellHtml(u)}
+                      ${sub}
                     </button>
                     <button type="button" class="net-prow-del toolbar-btn" data-act="prefix-del" data-key="${escapeHTML(key)}" data-tip="${t('floor.netDelete')}"><i class="fas fa-trash-alt"></i></button>
                   </div>`);
         for(const o of (noteAfter.get(key) || [])){
             out.push(`<div class="net-clashnote">⚠ ${t(o.identical?'l3.overlapRowSame':'l3.overlapRow',{sa:`<b>${escapeHTML(o.a.cidr)}</b>`, sb:`<b>${escapeHTML(o.b.cidr)}</b>`})}</div>`);
         }
-        if(sel) out.push(_netDetailHtml(p, u));
+        if(sel){
+            out.push(_netDetailHtml(p, u));
+            if(vid != null) out.push(_vlanBlockHtml(state, vid, ctx.netsOfVlan.get(vid) || 0, ctx.l3rows));
+        }
+    });
+    // In fondo, le VLAN senza nessuna rete (solo L2)
+    for(const vid of ctx.vlanOnly){
+        const ipam = _vlanIpam(vid);
+        const open = _vlanOpen.has(vid);
+        out.push(_vlanOnlyRowHtml({ vid, color: state.vlanColors[vid] || '#8b949e', name: escapeHTML(state.vlanNames?.[vid] || ''), open,
+                                    orphan: [ipam?.gateway, ipam?.dns].filter(Boolean).join(' · '), roles: _vlanRoles(state, vid) }));
+        if(open) out.push(_vlanBlockHtml(state, vid, 0, ctx.l3rows));
     }
     return out.join('');
 }
 
-// La fisarmonica intera. Va costruita DENTRO il memo IPAM per-frame: calcola
-// l'occupazione per ogni rete, e senza memo ognuna ri-scandirebbe nodi e lease.
+// La fisarmonica intera: «Reti» e «VLAN» in UNA sola. Va costruita DENTRO il memo IPAM per-frame: calcola l'occupazione per ogni rete,
+// e senza memo ognuna ri-scandirebbe nodi e lease.
 function _netsSectionHtml(state){
     const rows = _sortedPrefixes(state);
     const usageByKey = new Map();
     for(const p of rows) usageByKey.set(prefixKey(p.cidr), _ipamUsageForPrefix(p.cidr, p.gateway || ''));
     const overlaps = findSubnetOverlaps(rows, _parseCidrInfo);
     const bad = String(store._netsBad || '');
-    const preview = `${t('floor.netsCount',{n:rows.length})}${overlaps.length?` · ${t('floor.netsConflicts',{n:overlaps.length})}`:''}`;
-    // L'ordine e' quello del gesto: leggi il piano, poi ne aggiungi una. Il campo
-    // sta in fondo perche' e' l'ultima cosa che serve, non la prima.
-    return `<details class="props-collapsible props-primary" ${_propsSectionIsOpen('floor-nets')?'open':''} data-toggle="props-section" data-section="floor-nets">
+    // quante reti ha ogni VLAN, e quali VLAN non ne hanno nessuna
+    const netsOfVlan = new Map();
+    for(const p of rows){ const v = _netVid(p); if(v != null) netsOfVlan.set(v, (netsOfVlan.get(v) || 0) + 1); }
+    const vlanOnly = Object.keys(state.vlanColors).map(Number).filter(Number.isFinite).filter(v => !netsOfVlan.has(v)).sort((a, b) => a - b);
+    // L3-lite: il report calcolato UNA volta (non per scheda) per la riga «Instradata da». Si legge `byVlan`: la scheda chiede «chi
+    // instrada questa VLAN», e l'SVI e' uno solo anche quando la VLAN porta un IPv4 e un IPv6.
+    let l3rows = {};
+    try { if(typeof _l3Compute === 'function') l3rows = _l3Compute(false).byVlan || {}; } catch(_){}
+    const nVlans = new Set([...netsOfVlan.keys(), ...vlanOnly]).size;
+    // la colonna della VLAN ha uno spazio PRIMA della pillola per le icone dei suoi tipi (20px l'una, quante ne ha la VLAN che ne ha di
+    // piu'): cosi' le pillole e le colonne a destra restano incolonnate su tutte le righe
+    const maxIcons = Math.max(0, ...[...netsOfVlan.keys()].map(v => Object.values(_vlanRoles(state, v)).filter(Boolean).length));
+    const preview = `${t('floor.netsVlansCount',{n:rows.length,v:nVlans})}${overlaps.length?` · ${t('floor.netsConflicts',{n:overlaps.length})}`:''}`;
+    const empty = !rows.length && !vlanOnly.length;
+    return `<details class="props-collapsible props-primary" ${_propsSectionIsOpen('floor-nets')?'open':''} data-toggle="props-section" data-section="floor-nets" data-nets="${Number(rows.length)}" data-vlans="${Number(nVlans)}">
               <summary class="props-collapsible-head"><span><i class="fas fa-diagram-project"></i> ${t('floor.netsSection')}</span><span class="props-collapsible-preview${overlaps.length?' warn':''}">${preview}</span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
               <div class="props-collapsible-body">
-                ${rows.length?`<div style="display:flex;justify-content:flex-end;margin-bottom:6px">
-                  <button class="toolbar-btn" style="margin:0" data-bar-action data-tip="${t('floor.clearAllNetsTip')}" data-act="nets-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllNets')}</button>
-                </div>`:''}
-                ${rows.length?`<div class="net-plan">
-                  ${_netPlanHtml(rows, usageByKey, overlaps)}
-                </div>`:''}
+                ${empty ? '' : `<div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+                  ${rows.length ? `<button class="toolbar-btn" style="margin:0" data-tip="${t('floor.clearAllNetsTip')}" data-act="nets-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllNets')}</button>` : ''}
+                  ${Object.keys(state.vlanColors).length ? `<button class="toolbar-btn" style="margin:0" data-tip="${t('floor.clearAllVlansTip')}" data-act="vlan-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllVlans')}</button>` : ''}
+                </div>`}
+                <div class="net-plan" style="--net-roles:${Number(maxIcons) * 20}px">
+                  ${_netPlanHtml(rows, usageByKey, overlaps, { netsOfVlan, vlanOnly, l3rows })}
+                </div>
                 <div class="net-addrow${bad?' bad':''}">
                   <input type="text" value="${escapeHTML(bad)}" placeholder="${t('floor.netsPh')}">
-                  <button class="toolbar-btn primary" data-act="nets-add"><i class="fas fa-plus"></i> ${t('floor.netAdd')}</button>
+                  <button class="toolbar-btn primary" data-act="nets-add"><i class="fas fa-plus"></i> ${t('floor.addNet')}</button>
                 </div>
                 ${bad?`<div class="vlan-ipam-hint warn">${t('floor.netsBad')}</div>`:''}
+                <div class="vlan-addrow">
+                  <input type="number" id="new-vlan-id" placeholder="ID" aria-label="${escapeHTML(t('floor.addVlan'))}">
+                  <input type="color" id="new-vlan-color" value="#00d4ff">
+                  <button class="toolbar-btn primary" style="margin:0" data-act="vlan-add"><i class="fas fa-plus"></i> ${t('floor.addVlan')}</button>
+                </div>
               </div>
             </details>`;
 }
@@ -500,11 +559,9 @@ export function _renderFloorProps(panel){
         // "Automazioni rete" in header (renderAutomationMenu), non qui.
         // Stato persistito in localStorage via setPropsSectionState.
         // ─────────────────────────────────────────────────────────────
-        const _vlanCount = Object.keys(state.vlanColors).length;
         const _bgPreview = state.bgImage
             ? `<span class="props-collapsible-preview" style="color:var(--active-color)">${t('floor.mapLoaded')}${state.bgImageLocked?' · 🔒':''}</span>`
             : `<span class="props-collapsible-preview" style="color:var(--text-muted)">${t('floor.noMap')}</span>`;
-        const _vlanPreview = `<span class="props-collapsible-preview">${t('floor.vlanCount',{n:_vlanCount})}</span>`;
         const _panelHeader = _buildPropsHeader(
             t('floor.title'),
             t('floor.subtitle'),
@@ -513,84 +570,12 @@ export function _renderFloorProps(panel){
             'props-title-upper'
         );
         let h = _panelHeader;
-        // Il blocco VLAN si costruisce a parte e si incolla DOPO «Reti»: il piano
-        // di indirizzamento e' il documento, la VLAN e' un'etichetta che una rete
-        // puo' avere. Chi apre il contesto progetto cerca prima «dove stanno gli
-        // indirizzi», e solo dopo come sono etichettati.
-        let _vlanHtml = `<details class="props-collapsible props-primary" ${_propsSectionIsOpen('floor-vlan')?'open':''} data-toggle="props-section" data-section="floor-vlan">
-              <summary class="props-collapsible-head"><span><i class="fas fa-network-wired"></i> VLAN</span>${_vlanPreview}<i class="fas fa-chevron-down props-collapsible-chevron"></i></summary>
-              <div class="props-collapsible-body">
-                <div style="display:flex;justify-content:flex-end;margin-bottom:6px">
-                  <button class="toolbar-btn" style="margin:0" data-bar-action data-tip="${t('floor.clearAllVlansTip')}" data-act="vlan-clear-all"><i class="fas fa-trash-alt" style="margin-right:6px"></i>${t('floor.clearAllVlans')}</button>
-                </div>
-                <div class="vlan-list">
-                  <div class="net-pline net-phead-line"><div class="net-phead vlan-prow"><span>VLAN</span><span>${t('floor.vlanColName')} · ${t('floor.netsColNet')}</span><span></span></div><button type="button" class="net-prow-del toolbar-btn" style="visibility:hidden" tabindex="-1" aria-hidden="true"><i class="fas fa-trash-alt"></i></button></div>`;
-        // F6: memo IPAM per-frame — _l3Compute, OGNI chip di OGNI card VLAN e OGNI rete
-        // di «Reti» chiamano _ipamUsageForPrefix, e ciascuna ri-scandisce tutti i nodi
-        // + lease. Le accentro in
-        // 1 sola scansione per questa resa (sincrona) → poi il memo si azzera nel finally,
-        // niente staleness fuori. Bare + typeof guard: se assente, resa piu' lenta ma
-        // corretta.
+        // «Reti» e «VLAN» sono UNA sezione. Il calcolo sta dentro il memo IPAM per-frame (F6): l'occupazione di OGNI rete, e il report L3
+        // per la scheda della VLAN, si fanno con una sola scansione di nodi e lease per resa. Bare + typeof guard: se assente, resa piu'
+        // lenta ma corretta.
         if(typeof _ipamMemoBegin === 'function') _ipamMemoBegin();
         try {
-        // L3-lite: il report calcolato UNA volta (non per card) per la riga
-        // "Instradata da" dentro ogni card VLAN. Si legge `byVlan`, la vista
-        // per-VLAN derivata dalle righe per-rete: la card chiede «chi instrada
-        // questa VLAN», e l'SVI è una sola anche quando la VLAN porta un IPv4 e
-        // un IPv6 — due righe nel report, una risposta qui.
-        let _l3rows = {};
-        try { if(typeof _l3Compute === 'function') _l3rows = _l3Compute(false).byVlan || {}; } catch(_){}
-        const _siteNat = (typeof _siteNativeVlan==='function') ? _siteNativeVlan() : 1;
-        Object.keys(state.vlanColors).sort((a,b)=>+a-+b).forEach(v=>{
-            const vid=normalizeNumber(v,1,1,4094);
-            const _isNative = _siteNat === vid;
-            const vname=escapeHTML(state.vlanNames?.[vid]||'');
-            const ipam=_vlanIpam(vid);
-            const _vlanPrefixes=prefixesForVlan(state, vid);
-            // Un gateway rimasto sul record della VLAN significa che era stato scritto
-            // quando la subnet non c'era: senza un prefisso non ha una casa, e senza
-            // questa riga sparirebbe dalla vista pur restando nel file.
-            const _orphanGw=(!_vlanPrefixes.length && (ipam?.gateway||ipam?.dns))
-                ? [ipam.gateway, ipam.dns].filter(Boolean).join(' · ') : '';
-            const _open=_vlanOpen.has(vid);
-            const _roles={ guest:(Array.isArray(state.guestVlans)&&state.guestVlans.map(Number).includes(vid)), mgmt:(Array.isArray(state.mgmtVlans)&&state.mgmtVlans.map(Number).includes(vid)), native:_isNative, voice:(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid)) };
-            _vlanHtml+=`<div class="vlan-ipam-card" data-vid="${escapeHTML(vid)}">
-                  ${_vlanRowHtml({ vid, color: state.vlanColors[v]||'#8b949e', name: vname, prefixes: _vlanPrefixes, open: _open, orphan: !!_orphanGw, roles: _roles })}
-                  <div class="vlan-detail"${_open?'':' hidden'}>
-                  <div class="vlan-ipam-row">
-                    <input type="text" value="${vname}" placeholder="${t('vlan.namePlaceholder')}"
-                           style="flex:1;min-width:0;max-width:400px;padding:5px 7px;font-size:var(--fs-lg);background:var(--bg-color);border:1px solid var(--panel-border);border-radius:4px;color:var(--text-main)"
-                           data-change="vlan-name" data-vid="${vid}">
-                    <input type="color" value="${escapeHTML(state.vlanColors[v])}" data-change="vlan-color" data-vid="${vid}" style="width:32px;flex-shrink:0;padding:2px">
-                    <button class="toolbar-btn${(Array.isArray(state.guestVlans)&&state.guestVlans.map(Number).includes(vid))?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${(Array.isArray(state.guestVlans)&&state.guestVlans.map(Number).includes(vid))?t('floor.guestOn'):t('floor.guestOff')}" data-act="vlan-guest-toggle" data-vid="${vid}"><i class="fas fa-user-group"></i></button>
-                    <button class="toolbar-btn${(Array.isArray(state.mgmtVlans)&&state.mgmtVlans.map(Number).includes(vid))?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${(Array.isArray(state.mgmtVlans)&&state.mgmtVlans.map(Number).includes(vid))?t('floor.mgmtOn'):t('floor.mgmtOff')}" data-act="vlan-mgmt-toggle" data-vid="${vid}"><i class="fas fa-screwdriver-wrench"></i></button>
-                    <button class="toolbar-btn${_isNative?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${_isNative?t('vlan.nativeUnmark'):t('vlan.nativeMark')}" data-act="vlan-native-toggle" data-vid="${vid}"><i class="fas fa-house"></i></button>
-                    <button class="toolbar-btn${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?' primary':''}" style="padding:3px 6px;margin:0" data-tip="${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?t('voice.unmark'):t('voice.mark')}" data-act="vlan-voice-toggle" data-vid="${vid}"><i class="fas fa-phone"></i></button>
-                    ${(typeof _isVoiceVlan==='function'&&_isVoiceVlan(vid))?`<button class="toolbar-btn" style="padding:3px 6px;margin:0" data-tip="${t('voice.assignTip')}" data-act="vlan-voice-assign" data-vid="${vid}"><i class="fas fa-arrow-right-to-bracket"></i></button>`:''}
-                  </div>
-                  ${ipam?.group ? `<div class="vlan-ipam-hint">${t('floor.vlanGroup')}: <span>${escapeHTML(ipam.group)}</span></div>` : ''}${_vlanNetsHtml(vid, _vlanPrefixes)}
-                  ${_orphanGw ? `<div class="vlan-ipam-hint warn">${t('floor.gwNoNet')} <span>${escapeHTML(_orphanGw)}</span></div>` : ''}
-                  <div class="vlan-ipam-fields">
-                    ${(typeof _l3GatewayBindingHtml==='function') ? _l3GatewayBindingHtml(vid, _l3rows[vid]) : ''}
-                  </div>
-                  </div>
-                </div>`;
-        });
-        _vlanHtml+=`</div>
-                <div class="vlan-addrow">
-                  <input type="number" id="new-vlan-id" placeholder="ID">
-                  <input type="color" id="new-vlan-color" value="#00d4ff">
-                  <button class="toolbar-btn primary" style="margin:0" data-act="vlan-add">${t('common.add')}</button>
-                </div>
-              </div>
-            </details>`;
-        // «Reti» PRIMA, le VLAN dopo. Il calcolo resta dentro lo stesso memo: e'
-        // solo l'ordine a schermo a cambiare, non quante volte si scandiscono
-        // nodi e lease.
-        h += _netsSectionHtml(state) + _vlanHtml;
-        // Fin qui, tutto dentro il memo IPAM per-frame: il ciclo VLAN, le reti senza
-        // VLAN e «Reti», che calcola l'occupazione di OGNI prefisso. Una sola
-        // scansione di nodi e lease per resa — senza, ogni card ne rifarebbe una.
+            h += _netsSectionHtml(state);
         } finally {
             if(typeof _ipamMemoEnd === 'function') _ipamMemoEnd();
         }

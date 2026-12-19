@@ -24,8 +24,7 @@ const AREAS = [
 ];
 // Il pannello del progetto (nessuna selezione): una sezione per area.
 const FLOOR_AREAS = [
-    { key: 'nets', icon: 'fa-diagram-project', sections: ['floor-nets'] },
-    { key: 'vlan', icon: 'fa-network-wired', sections: ['floor-vlan'] },
+    { key: 'nets', icon: 'fa-diagram-project', sections: ['floor-nets'] },   // «Reti e VLAN»: un riquadro solo
     { key: 'rules', icon: 'fa-list-check', sections: ['floor-rules'] },
     { key: 'health', icon: 'fa-heart-pulse', sections: ['floor-health'] },
     { key: 'map', icon: 'fa-map', sections: ['floor-bgimage'] },
@@ -114,11 +113,12 @@ function _listRows(items, row) {
     return rows;
 }
 const _txt = (el, sel) => _clean((el.querySelector(sel) || {}).textContent);
-// La riga di una rete: la sua VLAN (pillola) e l'occupazione (testo). `—` se non ha niente da dire.
+// La riga di una rete: la sua VLAN (pillola: sta nel dato `data-vid` anche per le righe che continuano il blocco di quella sopra) e
+// l'occupazione (testo). `—` se non ha niente da dire.
 function _vlanOcc(r) {
-    const m = /VLAN\s+(\d+)/.exec(_txt(r, '.net-chip-vlan'));
+    const v = Number(r.dataset.vid);
     const occ = _txt(r, '.net-prow-occ');
-    return m || occ ? { vlan: m ? Number(m[1]) : null, text: occ } : '—';
+    return v || occ ? { vlan: v || null, text: occ } : '—';
 }
 
 /** Le righe di un riquadro: pochi dati veri, letti da cio' che il pannello ha gia' disegnato (mai piu' di quattro). */
@@ -401,17 +401,23 @@ function _mount(panel, { nodeId, areas, boxes, secs, tops = [], pills = null, ro
 function _floorRows(key, area, sections) {
     const rows = [];
     if (key === 'nets') {
-        // CIDR a sinistra; a destra la sua VLAN e l'occupazione
-        rows.push(..._listRows(area.querySelectorAll('.net-prow:not(.vlan-prow)'), (r) => [_txt(r, '.net-prow-cidr'),
-            _vlanOcc(r), r.classList.contains('clash') ? 'warn' : '']));
-    } else if (key === 'vlan') {
-        // numero e nome a sinistra; a destra la rete e le icone dei tipi attivi
-        rows.push(..._listRows(area.querySelectorAll('.vlan-ipam-card'), (c) => {
-            const name = _clean((c.querySelector('[data-change="vlan-name"]') || {}).value);
-            const net = _txt(c, '.vlan-prow-net');
-            const icons = [...c.querySelectorAll('.vlan-prow-roles i')].map((i) => [i.className, i.getAttribute('aria-label') || '']);
-            return [{ vlan: c.dataset.vid, text: name }, net ? { text: net, addr: true } : (icons.length ? '' : '—'), '', icons];
+        // una riga per rete: CIDR a sinistra; a destra la sua VLAN e l'occupazione. Dopo le reti, le VLAN che non ne hanno (solo L2).
+        const items = [...area.querySelectorAll('.net-prow')];
+        rows.push(..._listRows(items, (r) => {
+            if (r.classList.contains('vlan-prow')) {
+                const icons = [...r.querySelectorAll('.vlan-prow-roles i')].map((i) => [i.className, i.getAttribute('aria-label') || '']);
+                return [{ vlan: r.dataset.vid, text: _txt(r, '.vlan-prow-name') }, '', '', icons];
+            }
+            return [_txt(r, '.net-prow-cidr'), _vlanOcc(r), r.classList.contains('clash') ? 'warn' : ''];
         }));
+        // il NUMERO di reti e di VLAN sta nel titolo del riquadro, con gli eventuali conflitti
+        const sec = sections[0];
+        if (sec) {
+            const prev = sec.querySelector(':scope > summary .props-collapsible-preview');
+            const conf = prev && prev.classList.contains('warn') ? /·\s*([^·]*)$/.exec(_clean(prev.textContent)) : null;
+            rows.count = { text: sec.dataset.nets + ' · ' + sec.dataset.vlans + ' VLAN' + (conf ? ' · ' + conf[1] : ''), warn: !!conf };
+        }
+        return rows;
     } else if (key === 'rules') {
         // una riga per regola: il nome a sinistra, sì/no a destra
         for (const r of area.querySelectorAll('.rules-row')) {
@@ -428,16 +434,13 @@ function _floorRows(key, area, sections) {
         }
         return rows;
     }
-    // l'anteprima della sezione: il NUMERO di reti e di VLAN sta nel titolo del riquadro (con gli eventuali conflitti, senza la
-    // parola che il titolo dice gia'); il riassunto delle soglie resta la prima riga
+    // l'anteprima della sezione: il riassunto (le soglie, regole…) resta la prima riga
     for (const d of sections) {
         const prev = d.querySelector(':scope > summary .props-collapsible-preview');
         const text = prev ? _clean(prev.textContent) : '';
         if (!text) continue;
         const warn = prev.classList.contains('warn');
-        const n = (key === 'nets' || key === 'vlan') && /^(\d+)[^·]*(·.*)?$/.exec(text);
-        if (n) rows.count = { text: n[2] ? n[1] + ' ' + n[2] : n[1], warn };
-        else rows.unshift([text, '', warn ? 'warn' : '']);
+        rows.unshift([text, '', warn ? 'warn' : '']);
     }
     return rows;
 }

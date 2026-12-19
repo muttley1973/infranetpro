@@ -161,32 +161,29 @@ test('Proprietà a riquadri: aree, pillole in testata e trascinamento sul ripian
       assert.match(await tile('nets').innerText(), /192\.0\.2\.0\/24/, 'il riquadro dice quali reti');
       // le stesse informazioni delle righe dentro l'area: rete, VLAN, occupazione e icone dei tipi attivi
       assert.match(await tile('nets').innerText(), /VLAN 10\s*\d+\/254/);
-      assert.equal(await tile('nets').locator('.vlan-pill').count(), 1, 'la VLAN della rete e\' una pillola');
-      assert.match(await tile('vlan').innerText(), /VLAN 10\s*Uffici\s+192\.0\.2\.0\/24/, 'e quali VLAN, col nome e la rete');
-      assert.ok(await tile('vlan').locator('.vlan-pill').count() >= 1, 'ogni VLAN e\' una pillola');
-      assert.equal(await tile('vlan').locator('[aria-label="VLAN di management"]').count(), 1);
-      const quante = await page.evaluate(() => Object.keys(state.vlanColors).length);
-      assert.equal(await tile('vlan').locator('.ptile-row').count(), quante, 'una riga per VLAN');
-      assert.equal(await tile('vlan').locator('.ptile-title .ptile-count').innerText(), String(quante), 'il conteggio sta nel titolo');
-      assert.equal(await tile('nets').locator('.ptile-title .ptile-count').innerText(), '1');
-      await tile('vlan').click();
-      assert.deepEqual(await visibleSections(), ['floor-vlan']);
-      assert.equal(await page.locator('#props-panel .props-selected-title .ptile-back').isVisible(), true);
-      // «Cancella tutte le VLAN» sta sulla riga del titolo (e quello delle reti no), col cestino rosso
-      assert.equal(await page.locator('#props-panel .ptile-bar [data-act="vlan-clear-all"]').isVisible(), true);
-      assert.equal(await page.locator('#props-panel .ptile-bar [data-act="nets-clear-all"]').isVisible(), false);
-      // una riga per VLAN, chiusa: numero, nome, rete e l'icona dei soli tipi attivi; un clic apre il dettaglio
-      const card = page.locator('#props-panel .vlan-ipam-card[data-vid="10"]');
-      assert.match(await card.locator('.vlan-prow').innerText(), /VLAN 10\s+Uffici\s+192\.0\.2\.0\/24/);
-      assert.deepEqual(await card.locator('.vlan-prow-roles i').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))), ['VLAN di management']);
-      assert.equal(await card.locator('.vlan-detail').isVisible(), false);
-      await card.locator('.vlan-prow').click();
-      assert.equal(await card.locator('.vlan-detail input[data-change="vlan-name"]').isVisible(), true);
-      assert.equal(await page.$eval('#props-panel [data-act="vlan-delete"] .fa-trash-alt', (e) => getComputedStyle(e).color), 'rgb(248, 81, 73)', 'per eliminare: cestino rosso');
-      // il chip della rete nella scheda della VLAN porta in «Reti», sulla riga
-      await page.click('#props-panel .vlan-ipam-card[data-vid="10"] .net-chip');
+      assert.ok(await tile('nets').locator('.vlan-pill').count() >= 1, 'la VLAN della rete e\' una pillola (e ogni VLAN senza rete, la sua)');
+      // «Reti e VLAN» e' UN riquadro solo: non ce n'e' uno a parte per le VLAN
+      assert.equal(await tile('vlan').count(), 0, 'niente riquadro VLAN: le VLAN stanno con le reti');
+      const quante = await page.evaluate(() => new Set([...Object.keys(state.vlanColors).map(Number), 10]).size);
+      assert.equal(await tile('nets').locator('.ptile-title .ptile-count').innerText(), '1 · ' + quante + ' VLAN', 'il conteggio (reti · VLAN) sta nel titolo');
+      await tile('nets').click();
       assert.deepEqual(await visibleSections(), ['floor-nets']);
+      assert.equal(await page.locator('#props-panel .props-selected-title .ptile-back').isVisible(), true);
+      // «Cancella tutte le reti» e «Cancella tutte le VLAN» stanno sull'elenco, col cestino rosso (due comandi non entrano nella riga del titolo)
+      assert.equal(await page.locator('#props-panel [data-act="vlan-clear-all"]').isVisible(), true);
+      assert.equal(await page.locator('#props-panel [data-act="nets-clear-all"]').isVisible(), true);
+      // una riga per rete: indirizzo, pillola della VLAN, occupazione; sotto, il nome della VLAN e le icone dei soli tipi attivi
+      const row = page.locator('#props-panel .net-prow[data-key="192.0.2.0/24"]');
+      assert.match(await row.innerText(), /192\.0\.2\.0\/24\s+VLAN 10/);
+      assert.match(await row.locator('.net-prow-sub').innerText(), /Uffici/);
+      assert.deepEqual(await row.locator('.vlan-prow-roles i').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))), ['VLAN di management']);
+      assert.equal(await page.locator('#props-panel .net-detail').count(), 0, 'chiusa: nessun dettaglio');
+      await row.click();
+      // la scheda della rete, e sotto quella della sua VLAN
       assert.equal(await page.locator('#props-panel .net-detail:not(.vlan-detail)').isVisible(), true);
+      assert.equal(await page.locator('#props-panel .vlan-block[data-vid="10"] input[data-change="vlan-name"]').isVisible(), true);
+      assert.match(await page.locator('#props-panel .vlan-block[data-vid="10"] .net-detail-hd').innerText(), /vale per la sua rete/);
+      assert.equal(await page.$eval('#props-panel .vlan-block [data-act="vlan-delete"] .fa-trash-alt', (e) => getComputedStyle(e).color), 'rgb(248, 81, 73)', 'per eliminare: cestino rosso');
       // ridisegnato (un campo scritto), resta nella sua area
       await page.evaluate(() => renderProps());
       assert.deepEqual(await visibleSections(), ['floor-nets']);

@@ -695,7 +695,7 @@
            pastiglia piu' stretta («VLAN 1») sposta a destra l'inizio della sua —
            misurato dal vivo, 1359/1361/1368 px su tre righe vicine. Fissa, le
            pastiglie partono tutte dalla stessa verticale. 92px = «VLAN 4094». */
-        .net-plan { margin-top:10px; --net-cols: minmax(0,1fr) 92px 66px 62px; --net-gap:10px; }
+        .net-plan { margin-top:10px; --net-roles:0px; --net-cols: minmax(0,1fr) calc(92px + var(--net-roles)) 54px 62px; --net-gap:10px; }
         /* Anche il gap e' una variabile: nel ramo stretto va stretto insieme alle
            colonne, e scriverlo su .net-plan non arriverebbe qui (la griglia e' la
            riga, non il contenitore). */
@@ -871,7 +871,7 @@
             /* Sparita la barra, i 66px non tornano tutti all'indirizzo: 10 vanno
                all'ultima colonna, che senza barra deve reggere da sola
                l'etichetta «OCCUPAZIONE». Il CIDR resta con ~30px di margine. */
-            .net-plan { --net-cols: minmax(0,1fr) 92px 0 80px; --net-gap:8px; }
+            .net-plan { --net-cols: minmax(0,1fr) calc(92px + var(--net-roles)) 0 80px; --net-gap:8px; }
             /* Si svuota, NON si nasconde: `display:none` toglie l'elemento dalla
                griglia e la frazione scalerebbe in colonna 3 (larga zero). La
                cella resta, larga zero, senza bordo ne' fondo. */
@@ -1467,3 +1467,24 @@
 .storia-clear { color:var(--text-muted); }
 .storia-clear:hover:not(:disabled) { color:var(--fault-color); border-color:var(--fault-color); }
 .storia-clear:disabled { opacity:.4; cursor:not-allowed; }
+
+/* ── Reti e VLAN in un solo elenco (src/app-properties-floor.js) ──────────────────────────────────────────────────────────────────
+   Una riga per rete. Sotto l'indirizzo, in piccolo, il nome e le icone dei tipi della sua VLAN. Due reti della stessa VLAN una dopo
+   l'altra stanno nello stesso blocco: la riga che continua non ripete la pillola, e tra le righe non c'e' la linea. */
+.net-prow-sub { grid-column:1; grid-row:2; display:flex; align-items:center; gap:8px; min-width:0; margin-top:-2px; font-size:var(--fs-xs); color:var(--text-muted); }
+/* La riga ha due righe di testo a sinistra (indirizzo e nome): pillola, icone, barra e frazione stanno CENTRATI nell'altezza del tasto, non sulla prima riga. */
+.net-prow:not(.vlan-prow) > .net-prow-cidr { grid-column:1; grid-row:1; }
+.net-prow:not(.vlan-prow) > :is(.net-prow-vlancell, .net-prow-novlan, .net-prow-cont) { grid-column:2; grid-row:1 / span 2; align-self:center; }
+.net-prow:not(.vlan-prow) > .net-prow-bar { grid-column:3; grid-row:1 / span 2; align-self:center; }
+.net-prow:not(.vlan-prow) > .net-prow-occ { grid-column:4; grid-row:1 / span 2; align-self:center; }
+.net-prow-sub .net-prow-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.net-prow-vlancell { display:flex; align-items:center; gap:8px; min-width:0; }
+.net-prow-roles-slot { flex:none; width:var(--net-roles); display:flex; justify-content:flex-end; }
+.net-prow-roles-slot .vlan-prow-roles { gap:6px; }
+.net-pline.joined { border-bottom-color:transparent; }
+.net-prow.cont { padding-top:2px; }
+.net-prow.cont .net-prow-cont { display:block; }
+.vlan-prow-roles-cell { display:flex; justify-content:flex-end; }
+/* La scheda della VLAN sotto quella della rete */
+.vlan-block { margin-top:8px; }
+.vlan-block .net-detail-hd b { color:var(--text-main); }

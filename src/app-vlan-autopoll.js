@@ -9,7 +9,7 @@ import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, isValidVlanId } from './app-util.js';
 import { nodeById, markDirty, getNodeByPortId, getPortNodeId, pushHistory, renderCables, _showToast, _promoteLinkToManual, _vlanRecord, _ensureIpamState } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
-import { primaryPrefixForVlan, upsertPrefix, removePrefix, prefixKey, migrateIpam, prefixesForVlan, prefixesWithoutVlan, prefixesOf, findPrefix, parseNetworkList } from '../lib/ipam-model.js';   // la subnet è un prefisso, non un campo della VLAN
+import { primaryPrefixForVlan, upsertPrefix, removePrefix, prefixKey, migrateIpam, prefixesForVlan, prefixesOf, findPrefix, parseNetworkList } from '../lib/ipam-model.js';   // la subnet è un prefisso, non un campo della VLAN
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { forgetFromRead } from '../lib/field-provenance.js';   // la regola: scrivere a mano toglie la provenienza «copiato dalla lettura»
@@ -799,10 +799,9 @@ function deleteVlanColor(v){
     delete store.state.vlanColors[v];
     if(store.state.vlanNames) delete store.state.vlanNames[v];
     if(store.state.ipam?.vlans) delete store.state.ipam.vlans[String(v)];
-    // Cancellare una VLAN cancellava anche la sua subnet: ora la subnet è un
-    // prefisso a parte, quindi va tolta esplicitamente o sopravvivrebbe a una
-    // VLAN che non esiste più. Comportamento identico a prima.
-    for(const p of prefixesForVlan(store.state, +v)) removePrefix(store.state, p.cidr);
+    // Una rete e' un oggetto a parte e la VLAN un suo campo facoltativo: cancellare la VLAN NON cancella le sue reti, restano senza VLAN
+    // (cancellare una rete, a sua volta, non tocca la VLAN). Prima le reti se ne andavano con la VLAN.
+    for(const p of prefixesForVlan(store.state, +v)) upsertPrefix(store.state, { cidr: p.cidr, vlan: null });
     if(store._filterVlan===+v) setVlanFilter(null);
     renderAll(); markDirty();
 }
@@ -815,9 +814,9 @@ function clearAllVlans(){
         pushHistory();
         store.state.vlanColors = {};
         store.state.vlanNames  = {};
-        // Le reti SENZA VLAN sopravvivono: «togli tutte le VLAN» non è «togli tutte le
-        // reti», e una /30 punto-punto non ha mai avuto una VLAN da rimuovere.
-        store.state.ipam = { vlans:{}, prefixes: prefixesWithoutVlan(store.state) };
+        // Le reti sopravvivono TUTTE: «togli tutte le VLAN» non è «togli tutte le reti». Quelle che avevano una VLAN restano, senza VLAN
+        // (come cancellando una VLAN sola); una /30 punto-punto non ne ha mai avuta una.
+        store.state.ipam = { vlans:{}, prefixes: prefixesOf(store.state).map(p => Object.assign({}, p, { vlan: null })) };
         if(store._filterVlan && store._filterVlan !== 1) setVlanFilter(null);
         renderAll(); markDirty();
     });

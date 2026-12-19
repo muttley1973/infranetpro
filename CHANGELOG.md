@@ -11,6 +11,8 @@
 
 ### Changed
 
+- **Networks and VLANs are one list, by network.** In the project context the «Networks» and «VLAN» tiles become one tile, **Networks and VLANs**: a row per network in address order, with its VLAN pill (the icons of the VLAN's active types sit before it) and the name under the address; two networks of the same VLAN one after the other share a block, and a network with no VLAN shows «none». The VLANs with no network come last, then **+ Network** and **+ VLAN**. A click opens the network and, under it, its VLAN («applies to its N networks»): no field of the old cards is lost. **Deleting a VLAN no longer deletes its networks**: they stay, without a VLAN, and **Clear all VLANs** keeps every network too. The data in the project do not change.
+
 - **The automation clock moves after Verify.** The single automation control now sits right after the **Verify** button instead of next to the search box; its panel opens towards the left. When it is on and shows the time to the next round, the buttons on its left shift by its width.
 
 - **The power cable can start from the PDU outlet, too.** On the rear of the rack, right-click an outlet and release on a device's inlet: the same connection is written on the outlet as when you start from the inlet. An outlet already in use is not taken over, and a device with no declared inlet says so instead of doing nothing.

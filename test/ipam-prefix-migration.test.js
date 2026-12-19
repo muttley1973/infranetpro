@@ -118,7 +118,7 @@ test('updateVlanIpam: scrive nel prefisso, non nella VLAN', () => {
   assert.deepStrictEqual(r.cleared, []);
 });
 
-test('cancellare una VLAN porta via la sua subnet, ma non le reti senza VLAN', () => {
+test('cancellare una VLAN lascia le sue reti, senza VLAN (e le altre non si toccano)', () => {
   const out = run(APP.ctx, `(() => {
     // Una SEZIONE del pannello, dal suo marcatore al successivo: cosi il test
     // guarda dentro la fisarmonica giusta invece che 'prima/dopo' un offset.
@@ -137,7 +137,8 @@ test('cancellare una VLAN porta via la sua subnet, ma non le reti senza VLAN', (
     deleteVlanColor(20);
     return JSON.stringify(state.ipam.prefixes);
   })()`);
-  assert.deepStrictEqual(JSON.parse(out), [{ cidr: '10.0.0.0/30', vlan: null, name: 'punto-punto R1-R2' }]);
+  // la rete e' un oggetto a parte: perde solo il suo campo VLAN
+  assert.deepStrictEqual(JSON.parse(out), [{ cidr: '192.168.20.0/24', vlan: null }, { cidr: '10.0.0.0/30', vlan: null, name: 'punto-punto R1-R2' }]);
 });
 
 // ── L'interfaccia: dichiarare le reti ───────────────────────────────────────
@@ -171,17 +172,20 @@ test('il pannello: una /64 accanto a una /24, e una /30 senza VLAN', () => {
     // Il pannello ha due superfici sulle stesse reti: la card VLAN (appartenenza)
     // e la sezione «Reti» (tutte). Ognuna va letta sulla SUA parte, o l'altra
     // renderebbe vera un'asserzione per il motivo sbagliato.
-    const vlanPart = section(html, 'floor-vlan');
     const nets = section(html, 'floor-nets');
+    const netRows = nets.split('class="net-pline').filter(c => !c.includes('vlan-prow')).join('');
     return JSON.stringify({
       prefixes: state.ipam.prefixes,
       hasNetsSection: !!nets,
-      // La card VLAN mostra le SUE due reti, e non la /30 che una VLAN non ce l'ha.
-      vlanCardV4: vlanPart.includes('192.168.20.0/24'),
-      vlanCardV6: vlanPart.includes('2001:db8:0:14::/64'),
-      vlanCardHasP2P: vlanPart.includes('10.0.0.0/30'),
-      // «Reti» le mostra tutte e tre, VLAN o no.
+      // «Reti e VLAN» e' UNA sezione: non ce n'e' una seconda per le VLAN.
+      noVlanSection: !html.includes('data-section="floor-vlan"'),
+      // Le reti le mostra tutte e tre, VLAN o no.
       netsHasAll: ['192.168.20.0/24','2001:db8:0:14::/64','10.0.0.0/30'].every(c => nets.includes(c)),
+      // La VLAN 20 ha due reti di fila: UN blocco, la pillola sta sulla prima. La /30 non ne ha: «senza».
+      // (le righe delle VLAN senza rete — qui la VLAN 1 di default — stanno a parte, in fondo)
+      vlanPills: (netRows.match(/class="net-chip-vlan"/g) || []).length,
+      contRows: (netRows.match(/class="net-prow [^"]*\\bcont\\b/g) || []).length,
+      noVlanRows: (netRows.match(/net-prow-novlan/g) || []).length,
     });
   })()`);
   const r = JSON.parse(out);
@@ -193,10 +197,11 @@ test('il pannello: una /64 accanto a una /24, e una /30 senza VLAN', () => {
   assert.strictEqual(r.prefixes[2].name, 'punto-punto R1-R2');
 
   assert.strictEqual(r.hasNetsSection, true, 'la sezione «Reti» c\'è');
-  assert.strictEqual(r.vlanCardV4, true);
-  assert.strictEqual(r.vlanCardV6, true, 'il dual-stack si vede: due chip sulla stessa VLAN');
-  assert.strictEqual(r.vlanCardHasP2P, false, 'la /30 non appartiene a nessuna VLAN');
-  assert.strictEqual(r.netsHasAll, true, '«Reti» le elenca tutte');
+  assert.strictEqual(r.noVlanSection, true, 'Reti e VLAN sono un elenco solo');
+  assert.strictEqual(r.vlanPills, 1, 'il dual-stack sta in un blocco: la pillola della VLAN 20 compare una volta');
+  assert.strictEqual(r.contRows, 1, 'la seconda rete della VLAN continua il blocco');
+  assert.strictEqual(r.noVlanRows, 1, 'la /30 non appartiene a nessuna VLAN');
+  assert.strictEqual(r.netsHasAll, true, 'l\'elenco le mostra tutte');
 });
 
 // ── La sezione «Reti»: tutte le reti, la VLAN e` un'etichetta ────────────────
@@ -225,12 +230,14 @@ test('«Reti»: una riga per rete, ordinate per indirizzo, VLAN come badge', () 
     // L'ordine a schermo, letto dalle righe del piano — che sono l'UNICO elenco:
     // i chip che ripetevano gli stessi prefissi sopra non ci sono piu'.
     const order = [...nets.matchAll(/class="net-prow-cidr">([^<]+)</g)].map(m => m[1]);
+    // le righe delle VLAN senza rete (qui la VLAN 1 di default) stanno in fondo e non sono reti
+    const netRows = nets.split('class="net-pline').filter(c => !c.includes('vlan-prow')).join('class="net-pline');
     return JSON.stringify({
       order,
-      rows: (nets.match(/class="net-prow[ "]/g) || []).length,
-      clickable: (nets.match(/class="net-prow[^"]*" data-act="prefix-expand"/g) || []).length,
+      rows: (netRows.match(/class="net-prow[ "]/g) || []).length,
+      clickable: (netRows.match(/class="net-prow[^"]*" data-act="prefix-expand"/g) || []).length,
       noChips: !nets.includes('net-chip-cidr'),
-      vlanBadges: (nets.match(/net-chip-vlan/g) || []).length,
+      vlanBadges: (netRows.match(/net-chip-vlan/g) || []).length,
       dcimBadge: nets.includes('drift-net-tag is-decl'),
       // nessuna riga selezionata → nessun dettaglio aperto
       detailHidden: !nets.includes('net-detail'),
@@ -241,10 +248,10 @@ test('«Reti»: una riga per rete, ordinate per indirizzo, VLAN come badge', () 
       // La barra d'occupazione: una per riga, ma su IPv6 e' la traccia VUOTA —
       // 2^64 indirizzi non sono una barra di riempimento, e disegnarne una a zero
       // sarebbe la stessa cifra inventata di «0 / 0 · null%».
-      bars: (nets.match(/class="net-prow-bar[ "]/g) || []).length,
-      emptyBars: (nets.match(/net-prow-bar empty/g) || []).length,
+      bars: (netRows.match(/class="net-prow-bar[ "]/g) || []).length,
+      emptyBars: (netRows.match(/net-prow-bar empty/g) || []).length,
       // Il colore della VLAN e' una pallina, non il colore del testo.
-      vlanDots: (nets.match(/vlan-dot/g) || []).length,
+      vlanDots: (netRows.match(/vlan-dot/g) || []).length,
       vlanTextColored: /net-chip-vlan" style="color:/.test(nets),
     });
   })()`);
@@ -255,14 +262,14 @@ test('«Reti»: una riga per rete, ordinate per indirizzo, VLAN come badge', () 
   assert.strictEqual(r.rows, 3, 'una riga per rete, comprese quelle con VLAN');
   assert.strictEqual(r.clickable, 3, 'ogni riga apre il dettaglio della sua rete');
   assert.strictEqual(r.noChips, true, 'niente doppio elenco: i chip sono spariti');
-  assert.strictEqual(r.vlanBadges, 2, 'la VLAN e` un badge, e la rete senza non ne ha');
+  assert.strictEqual(r.vlanBadges, 1, 'la VLAN e` un badge sulla prima rete del blocco (le due reti della 20 sono di fila); la rete senza non ne ha');
   assert.strictEqual(r.dcimBadge, true, 'la provenienza dell\'import si vede sulla riga');
   assert.strictEqual(r.detailHidden, true);
   assert.strictEqual(r.addAfterPlan, true, '«Aggiungi rete» sta sotto il piano');
   assert.strictEqual(r.head, true, 'le colonne sono nominate, in cima all\'elenco');
   assert.strictEqual(r.bars, 3, 'una cella d\'occupazione per riga');
   assert.strictEqual(r.emptyBars, 1, 'su IPv6 la traccia e\' vuota: la capacita\' non si conta');
-  assert.strictEqual(r.vlanDots, 2, 'il colore della VLAN e\' una pallina');
+  assert.strictEqual(r.vlanDots, 1, 'il colore della VLAN e\' una pallina');
   assert.strictEqual(r.vlanTextColored, false, 'e non il colore del testo: in rosso sembrerebbe un errore');
 });
 
@@ -296,7 +303,7 @@ test('«Reti»: il conflitto si vede nell\'elenco, e le famiglie diverse non lo 
   const r = JSON.parse(out);
   assert.strictEqual(r.clashRows, 2, 'le due che si pestano i piedi, non la terza');
   assert.strictEqual(r.notes, 1, 'una nota sola, sotto la seconda delle due');
-  assert.match(r.preview, /3 dichiarate/);
+  assert.match(r.preview, /3 reti · 3 VLAN/);
   assert.match(r.preview, /1 in conflitto/);
 });
 
@@ -421,10 +428,8 @@ test('«Reti»: il selettore VLAN produce null, mai «VLAN 0»', () => {
 // APPARTENENZA. I fatti che i test qui sotto verificavano restano veri — cambia
 // dove si leggono.
 
-test('la card VLAN: le due reti della VLAN sono chip, senza aprire niente', () => {
+test('dual-stack: le due reti della VLAN stanno nello stesso blocco, senza linea in mezzo e senza scritte', () => {
   const out = run(APP.ctx, `(() => {
-    // Una SEZIONE del pannello, dal suo marcatore al successivo: cosi il test
-    // guarda dentro la fisarmonica giusta invece che 'prima/dopo' un offset.
     const section = (h, name) => {
       const i = h.indexOf('data-section="' + name + '"');
       if (i < 0) return '';
@@ -439,32 +444,37 @@ test('la card VLAN: le due reti della VLAN sono chip, senza aprire niente', () =
       ] } });
     _prefixOpen.clear(); _netsBad = '';
     selType = null; selId = null; renderProps();
-    const html = document.getElementById('props-panel').innerHTML;
-    const vlanPart = section(html, 'floor-vlan');
+    const nets = section(document.getElementById('props-panel').innerHTML, 'floor-nets');
     return JSON.stringify({
-      v4: vlanPart.includes('192.168.20.0/24'),
-      v6: vlanPart.includes('2001:db8:0:14::/64'),
-      dcimBadge: vlanPart.includes('drift-net-tag is-decl'),
-      // appartenenza e basta: com'e' fatta la rete si dice da «Reti»
-      noGwField: !vlanPart.includes('data-field="gateway"'),
-      noDesc: !vlanPart.includes('Uffici v6'),
-      // il cassetto e il suo interruttore non esistono piu'
-      noDrawer: !html.includes('vlan-ipam-toggle'),
+      v4: nets.includes('192.168.20.0/24'),
+      v6: nets.includes('2001:db8:0:14::/64'),
+      // la prima riga del blocco non ha linea sotto; la seconda continua e non ripete la pillola
+      joined: /net-pline joined"/.test(nets),
+      cont: /class="net-prow [^"]*\\bcont\\b/.test(nets),
+      pills: (nets.split('class="net-pline').filter(c => !c.includes('vlan-prow')).join('').match(/class="net-chip-vlan"/g) || []).length,
+      noSecondSubnetLabel: !/second|seconda/i.test(nets),
+      dcimBadge: nets.includes('drift-net-tag is-decl'),
+      // com'e' fatta la rete si dice nel suo dettaglio, non nell'elenco
+      noGwField: !nets.includes('data-field="gateway"'),
+      noDesc: !nets.includes('Uffici v6'),
+      noDrawer: !nets.includes('vlan-ipam-toggle'),
     });
   })()`);
   const r = JSON.parse(out);
   assert.strictEqual(r.v4, true);
-  assert.strictEqual(r.v6, true, 'il dual-stack si vede: due chip, non uno');
+  assert.strictEqual(r.v6, true, 'il dual-stack si vede: due righe');
+  assert.strictEqual(r.joined, true, 'tra le due reti della stessa VLAN non c\'e\' linea');
+  assert.strictEqual(r.cont, true, 'la seconda continua il blocco');
+  assert.strictEqual(r.pills, 1, 'e non ripete la pillola della VLAN');
+  assert.strictEqual(r.noSecondSubnetLabel, true, 'senza la scritta «seconda subnet»');
   assert.strictEqual(r.dcimBadge, true, 'la provenienza DCIM si distingue');
-  assert.strictEqual(r.noGwField, true, 'dalla VLAN si dice QUALI reti, non come sono fatte');
+  assert.strictEqual(r.noGwField, true, 'nell\'elenco si legge QUALI reti, non come sono fatte');
   assert.strictEqual(r.noDesc, true);
-  assert.strictEqual(r.noDrawer, true, 'niente piu` cassetto IPAM da aprire');
+  assert.strictEqual(r.noDrawer, true);
 });
 
-test('la card VLAN: mostra le sue reti e NON le scrive', () => {
+test('la scheda di una rete ha sotto la scheda della sua VLAN: vale per tutte le sue reti', () => {
   const out = run(APP.ctx, `(() => {
-    // Una SEZIONE del pannello, dal suo marcatore al successivo: cosi il test
-    // guarda dentro la fisarmonica giusta invece che 'prima/dopo' un offset.
     const section = (h, name) => {
       const i = h.indexOf('data-section="' + name + '"');
       if (i < 0) return '';
@@ -472,29 +482,36 @@ test('la card VLAN: mostra le sue reti e NON le scrive', () => {
       return j < 0 ? h.slice(i) : h.slice(i, j);
     };
     state = _migrateState({ schemaVersion:2, nodes:[], racks:[], links:[], ports:{},
-      vlanColors:{ 20:'#00d4ff' }, vlanNames:{},
-      ipam:{ vlans:{}, prefixes:[{ cidr:'192.168.20.0/24', vlan:20, gateway:'192.168.20.1', dns:'1.1.1.1' }] } });
+      vlanColors:{ 20:'#00d4ff' }, vlanNames:{ 20:'Uffici' },
+      ipam:{ vlans:{}, prefixes:[
+        { cidr:'192.168.20.0/24', vlan:20 }, { cidr:'2001:db8:0:14::/64', vlan:20 }, { cidr:'10.0.0.0/30', vlan:null },
+      ] } });
     _prefixOpen.clear(); _netsBad = '';
-    selType = null; selId = null; renderProps();
-    const html = document.getElementById('props-panel').innerHTML;
-    const vlanPart = section(html, 'floor-vlan');
+    selType = null; selId = null;
+    togglePrefixOpen(prefixKey('192.168.20.0/24'));
+    const nets = section(document.getElementById('props-panel').innerHTML, 'floor-nets');
+    const block = nets.slice(nets.indexOf('vlan-block'));
+    // una rete senza VLAN: la sua scheda non ha il blocco VLAN
+    _prefixOpen.clear(); togglePrefixOpen(prefixKey('10.0.0.0/30'));
+    const bare = section(document.getElementById('props-panel').innerHTML, 'floor-nets');
     return JSON.stringify({
-      showsIt: vlanPart.includes('192.168.20.0/24'),
-      // Un prefisso ha AL MASSIMO una VLAN: il campo esiste da un lato solo, e da
-      // qui non si scrive. Niente ⊘, niente campo per aggiungerne una.
-      noDetach: !vlanPart.includes('data-field="vlan"'),
-      noAddRow: !vlanPart.includes('net-addrow'),
-      noWriter: !/data-(act|change)="(prefix-clear|prefix-del|prefix-field|nets-add|vlan-nets-add)"/.test(vlanPart),
-      // il chip PORTA alla rete, e basta
-      chipNavigates: /class="net-chip[^"]*" data-act="net-goto"/.test(vlanPart),
+      netFirst: nets.indexOf('net-detail') > 0 && nets.indexOf('net-detail') < nets.indexOf('vlan-block'),
+      blocks: (nets.match(/class="vlan-detail vlan-block"/g) || []).length,
+      says: /VLAN <b>20<\\/b> · vale per le sue 2 reti/.test(nets),
+      fields: ['data-change="vlan-name"', 'data-change="vlan-color"', 'data-act="vlan-guest-toggle"', 'data-act="vlan-mgmt-toggle"',
+               'data-act="vlan-native-toggle"', 'data-act="vlan-voice-toggle"', 'data-act="vlan-delete"'].every(f => block.includes(f)),
+      // il campo VLAN e' UNO, sulla rete: la scheda della VLAN non ne ha un secondo
+      noCidrInBlock: !block.includes('data-field="cidr"') && !block.includes('data-field="vlan"'),
+      bareHasNoBlock: !bare.includes('vlan-block'),
     });
   })()`);
   const r = JSON.parse(out);
-  assert.strictEqual(r.showsIt, true, 'la rete della VLAN si vede a colpo d\'occhio');
-  assert.strictEqual(r.noDetach, true, 'niente ⊘: l\'appartenenza si scrive da «Reti»');
-  assert.strictEqual(r.noAddRow, true, 'e niente campo per dichiararne una da qui');
-  assert.strictEqual(r.noWriter, true, 'nessuna scrittura sulle reti parte dalla card VLAN');
-  assert.strictEqual(r.chipNavigates, true, 'il chip porta alla rete');
+  assert.strictEqual(r.netFirst, true, 'prima la rete, sotto la sua VLAN');
+  assert.strictEqual(r.blocks, 1, 'una scheda VLAN sola');
+  assert.strictEqual(r.says, true, 'dice per quante reti vale');
+  assert.strictEqual(r.fields, true, 'nome, colore, tipi, assegnazione ai telefoni e cestino: nessun campo di prima si perde');
+  assert.strictEqual(r.noCidrInBlock, true, 'l\'appartenenza resta un campo solo, sulla rete');
+  assert.strictEqual(r.bareHasNoBlock, true, 'una rete senza VLAN non ha la scheda VLAN');
 });
 
 test('la card VLAN: il chip apre «Reti» sulla rete giusta, senza toccare niente', () => {
@@ -556,7 +573,9 @@ test('gateway: l\'INDIRIZZO dice chi risponde, la card VLAN dice quale APPARATO 
     togglePrefixOpen(prefixKey('10.0.30.0/24'));
     selType = null; selId = null; renderProps();
     const html = document.getElementById('props-panel').innerHTML;
-    const vlanPart = section(html, 'floor-vlan'), nets = section(html, 'floor-nets');
+    const nets = section(html, 'floor-nets');
+    // la scheda della VLAN e' la parte che segue il suo marcatore (tutto cio' che sta dopo la prima rete aperta)
+    const vlanPart = nets.slice(nets.indexOf('vlan-block'));
     return JSON.stringify({
       // «chi risponde a questo indirizzo» sta accanto all'INDIRIZZO, cioè in «Reti»
       answersInDetail: nets.includes('RT1'),
@@ -580,7 +599,7 @@ test('gateway: l\'INDIRIZZO dice chi risponde, la card VLAN dice quale APPARATO 
   assert.strictEqual(r.saysFromWhichIp, true, 'e dice da quale indirizzo l\'ha dedotto');
 });
 
-test('la card VLAN: un gateway orfano non sparisce dalla vista', () => {
+test('una VLAN senza rete: un gateway orfano non sparisce dalla vista', () => {
   // Vecchio progetto con il gateway scritto e la subnet no: la migrazione lo
   // lascia sul record VLAN, e la card lo dice invece di ignorarlo.
   const out = run(APP.ctx, `(() => {
@@ -598,13 +617,13 @@ test('la card VLAN: un gateway orfano non sparisce dalla vista', () => {
     _prefixOpen.clear(); _netsBad = '';
     selType = null; selId = null; renderProps();
     const html = document.getElementById('props-panel').innerHTML;
-    const vlanPart = section(html, 'floor-vlan');
-    return vlanPart.includes('10.0.40.1') ? 'visibile' : 'sparito';
+    const nets = section(html, 'floor-nets');   // la VLAN senza rete e' una riga in fondo, che dice l'indirizzo rimasto
+    return nets.includes('10.0.40.1') ? 'visibile' : 'sparito';
   })()`);
   assert.strictEqual(out, 'visibile');
 });
 
-test('la card VLAN: il legame con l\'SVI resta qui — e` un device, non un attributo della rete', () => {
+test('la scheda VLAN: il legame con l\'SVI resta qui — e` un device, non un attributo della rete', () => {
   const out = run(APP.ctx, `(() => {
     // Una SEZIONE del pannello, dal suo marcatore al successivo: cosi il test
     // guarda dentro la fisarmonica giusta invece che 'prima/dopo' un offset.
@@ -618,16 +637,17 @@ test('la card VLAN: il legame con l\'SVI resta qui — e` un device, non un attr
       racks:[], links:[], ports:{}, vlanColors:{ 20:'#00d4ff' }, vlanNames:{},
       ipam:{ vlans:{ 20:{ gatewayNodeId:'rt1' } }, prefixes:[{ cidr:'192.168.20.0/24', vlan:20, gateway:'192.168.20.1' }] } });
     _prefixOpen.clear(); _netsBad = '';
-    selType = null; selId = null; renderProps();
+    selType = null; selId = null;
+    togglePrefixOpen(prefixKey('192.168.20.0/24'));   // la scheda della VLAN sta sotto quella della rete
     const html = document.getElementById('props-panel').innerHTML;
-    const vlanPart = section(html, 'floor-vlan');
+    const vlanPart = section(html, 'floor-nets');
     return JSON.stringify({
       bindingInCard: vlanPart.includes('data-change="l3-gw-select"'),
       keptOnVlan: state.ipam.vlans['20'].gatewayNodeId,
     });
   })()`);
   const r = JSON.parse(out);
-  assert.strictEqual(r.bindingInCard, true, 'il selettore del device gateway sta nella card VLAN');
+  assert.strictEqual(r.bindingInCard, true, 'il selettore del device gateway sta nella scheda VLAN');
   assert.strictEqual(r.keptOnVlan, 'rt1', 'e il legame resta sul record della VLAN');
 });
 
@@ -648,10 +668,96 @@ test('⚠️ la scelta del device gateway NON accetta un valore digitato a mano'
       racks:[], links:[], ports:{}, vlanColors:{ 20:'#00d4ff' }, vlanNames:{},
       ipam:{ vlans:{ 20:{} }, prefixes:[{ cidr:'192.168.20.0/24', vlan:20, gateway:'192.168.20.1' }] } });
     _prefixOpen.clear(); _netsBad = '';
-    selType = null; selId = null; renderProps();
-    return section(document.getElementById('props-panel').innerHTML, 'floor-vlan');
+    selType = null; selId = null;
+    togglePrefixOpen(prefixKey('192.168.20.0/24'));
+    return section(document.getElementById('props-panel').innerHTML, 'floor-nets');
   })()`);
   const sel = (out.match(/<select[^>]*data-change="l3-gw-select"[^>]*>/) || [''])[0];
   assert.ok(sel, 'la select del device gateway c’è');
   assert.ok(/data-no-manual="1"/.test(sel), 'e rifiuta l’harness del valore libero');
+});
+
+
+// ── Reti e VLAN in un elenco solo ───────────────────────────────────────────
+
+test('una VLAN senza rete sta in fondo all\'elenco, si apre da sola, e il cestino toglie la VLAN', () => {
+  const out = run(APP.ctx, `(() => {
+    const section = (h, name) => {
+      const i = h.indexOf('data-section="' + name + '"');
+      if (i < 0) return '';
+      const j = h.indexOf('data-section="', i + 1);
+      return j < 0 ? h.slice(i) : h.slice(i, j);
+    };
+    state = _migrateState({ schemaVersion:2, nodes:[], racks:[], links:[], ports:{},
+      vlanColors:{ 20:'#00d4ff', 55:'#f1e05a' }, vlanNames:{ 55:'Ospiti' },
+      ipam:{ vlans:{}, prefixes:[{ cidr:'192.168.20.0/24', vlan:20 }] } });
+    _prefixOpen.clear(); _netsBad = '';
+    selType = null; selId = null; renderProps();
+    const rows = () => { const n = section(document.getElementById('props-panel').innerHTML, 'floor-nets'); return n; };
+    const first = rows();
+    const lastNetRow = first.lastIndexOf('data-act="prefix-expand"');
+    const l2Row = first.indexOf('data-act="vlan-expand" data-vid="55"');
+    // la VLAN 55 non ha reti: si apre da sola con openVlanInFloor, e la scheda e' li'
+    openVlanInFloor(55);
+    const opened = rows();
+    deleteVlanColor(55);
+    return JSON.stringify({
+      l2AfterNets: l2Row > lastNetRow && lastNetRow > 0,
+      l2Says: first.includes('nessuna rete'),
+      blockClosed: !first.includes('vlan-block'),
+      blockOpen: opened.includes('class="vlan-detail vlan-block" data-vid="55"') && opened.includes('vale per le sue 0 reti'),
+      gone: !('55' in state.vlanColors) && state.ipam.prefixes.length === 1 && state.ipam.prefixes[0].vlan === 20,
+    });
+  })()`);
+  const r = JSON.parse(out);
+  assert.strictEqual(r.l2AfterNets, true, 'le VLAN senza rete (solo L2) stanno in fondo, dopo le reti');
+  assert.strictEqual(r.l2Says, true, 'e lo dicono: «nessuna rete»');
+  assert.strictEqual(r.blockClosed, true, 'la scheda parte chiusa');
+  assert.strictEqual(r.blockOpen, true, 'dalla dashboard una VLAN senza rete si apre da sola');
+  assert.strictEqual(r.gone, true, 'eliminarla toglie solo lei');
+});
+
+test('openVlanInFloor: una VLAN che ha reti si apre sulla PRIMA rete, con sotto la sua scheda', () => {
+  const out = run(APP.ctx, `(() => {
+    const section = (h, name) => {
+      const i = h.indexOf('data-section="' + name + '"');
+      if (i < 0) return '';
+      const j = h.indexOf('data-section="', i + 1);
+      return j < 0 ? h.slice(i) : h.slice(i, j);
+    };
+    state = _migrateState({ schemaVersion:2, nodes:[], racks:[], links:[], ports:{},
+      vlanColors:{ 20:'#00d4ff', 30:'#39d353' }, vlanNames:{},
+      ipam:{ vlans:{}, prefixes:[{ cidr:'192.168.20.0/24', vlan:20 }, { cidr:'10.0.30.0/24', vlan:30 }] } });
+    _prefixOpen.clear(); _netsBad = ''; setPropsSectionState('floor-nets', false);
+    selType = null; selId = null;
+    const before = JSON.stringify(state.ipam.prefixes);
+    openVlanInFloor(30);
+    const nets = section(document.getElementById('props-panel').innerHTML, 'floor-nets');
+    return JSON.stringify({
+      sectionOpened: _propsSectionIsOpen('floor-nets'),
+      openKeys: [..._prefixOpen],
+      blockOf30: nets.includes('class="vlan-detail vlan-block" data-vid="30"'),
+      noBlockOf20: !nets.includes('class="vlan-detail vlan-block" data-vid="20"'),
+      unchanged: JSON.stringify(state.ipam.prefixes) === before,
+    });
+  })()`);
+  const r = JSON.parse(out);
+  assert.strictEqual(r.sectionOpened, true);
+  assert.deepStrictEqual(r.openKeys, ['10.0.30.0/24']);
+  assert.strictEqual(r.blockOf30, true);
+  assert.strictEqual(r.noBlockOf20, true);
+  assert.strictEqual(r.unchanged, true, 'navigare non scrive');
+});
+
+test('«Cancella tutte le VLAN» lascia TUTTE le reti, senza VLAN', () => {
+  const out = run(APP.ctx, `(() => {
+    state = _migrateState({ schemaVersion:2, nodes:[], racks:[], links:[], ports:{},
+      vlanColors:{ 20:'#00d4ff' }, vlanNames:{},
+      ipam:{ vlans:{}, prefixes:[{ cidr:'192.168.20.0/24', vlan:20 }, { cidr:'10.0.0.0/30', vlan:null }] } });
+    // la conferma e' il modale dell'app: si preme «OK»
+    clearAllVlans(); modalResolve(true);
+    return JSON.stringify({ prefixes: state.ipam.prefixes, vlans: Object.keys(state.vlanColors) });
+  })()`);
+  const r = JSON.parse(out);
+  assert.deepStrictEqual(r.prefixes.map(p => [p.cidr, p.vlan]), [['192.168.20.0/24', null], ['10.0.0.0/30', null]], 'le reti restano, senza VLAN');
 });

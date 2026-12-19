@@ -1695,7 +1695,7 @@ function _gotoVlan(vid) {
 }
 
 // Dalla lacuna alla dichiarazione: «Subnet» e «Indirizzi liberi» portano al
-// pannello dove le reti si DICHIARANO (contesto progetto → sezione «VLAN»),
+// pannello dove le reti si DICHIARANO (contesto progetto → sezione «Reti e VLAN»),
 // con la sezione già aperta. Stesso cambio d'intento di _gotoNode — da
 // "consultare" ad "agire" — quindi si esce dalla Panoramica. Deseleziona
 // (selType/selId a null) così renderProps rende il pannello progetto
@@ -1705,8 +1705,8 @@ function _gotoVlanPanel() {
     store.selType = null;
     store.selId = null;
     store._propsExplicit = true;                 // intent esplicito: il pannello si apre
-    if (typeof setPropsSectionState === 'function') setPropsSectionState('floor-vlan', true);
-    showFloorSection('floor-vlan');
+    if (typeof setPropsSectionState === 'function') setPropsSectionState('floor-nets', true);
+    showFloorSection('floor-nets');
     if (typeof switchRightTab === 'function') switchRightTab('props');
 }
 

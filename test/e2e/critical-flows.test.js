@@ -7350,7 +7350,8 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           if (typeof _invalidateIdx === 'function') _invalidateIdx();
           selType = null; selId = null;                       // contesto progetto (no selezione)
           if (typeof switchRightTab === 'function') switchRightTab('props');
-          if (typeof setPropsSectionState === 'function') setPropsSectionState('floor-vlan', true);
+          if (typeof setPropsSectionState === 'function') setPropsSectionState('floor-nets', true);
+          if (typeof openVlanInFloor === 'function') openVlanInFloor(99);   // la VLAN 99 non ha reti: la sua scheda si apre da sola
           renderProps();
 
           const beforeNative = (typeof _siteNativeVlan === 'function') ? _siteNativeVlan() : 1;
@@ -7368,7 +7369,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
       });
       assert.ok(r.ok, 'nessun errore nel flusso VLAN nativa: ' + r.err);
-      assert.ok(r.hadBtn, 'il toggle nativa è presente in ogni riga VLAN');
+      assert.ok(r.hadBtn, 'il toggle nativa è presente nella scheda della VLAN');
       assert.equal(r.beforeNative, 1, 'nativa di sito parte da 1 (default)');
       assert.equal(r.afterNative, 99, 'clic sul toggle → nativa di sito = 99');
       assert.equal(r.stateNat, 99, 'state.nativeVlan persistito a 99');
