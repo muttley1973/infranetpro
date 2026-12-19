@@ -208,3 +208,23 @@ test('⭐ la sola cornice (tutte le sezioni spente) è un PDF valido con coperti
   assert.ok(txt.includes('VOCE-DI-STORIA-77'), 'e in coda c\'è la storia modifiche');
   assert.ok(!/Planimetria/.test(txt), 'la planimetria, spenta, non esce');
 });
+
+test('copertina: l\'indirizzo sotto il nome dell\'azienda e\' quello della SCHEDA della sede del progetto, non un campo a parte', { skip: !deps }, async () => {
+  const { buildHandoffSections } = require('../lib/handoff.js');
+  const handoff = buildHandoffSections({ title: 'Dossier di consegna', project: 'Rete Prova', date: '18/10/2026', user: 'mario', devices: [], cableCount: 0, vlanCount: 0, vmCount: 0, auditLog: [] });
+  const spente = Object.fromEntries(Object.keys(costante('PDF_EXPORT_DEFAULTS')).map((k) => [k, false]));
+  const reportOptions = Object.assign(spente, costante('PDF_DOSSIER'));
+  const esporta = async (projectId) => {
+    const r = await fetch(`${base}/api/export-pdf`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ projectName: 'Rete Prova', projectId, lang: 'it', svg: '<svg viewBox="0 0 10 10"/>', reportData: { handoff }, reportOptions }) });
+    assert.equal(r.status, 200);
+    return pdfText(Buffer.from(await r.arrayBuffer()));
+  };
+  fs.writeFileSync(process.env.INFRANET_ORG_FILE, JSON.stringify({ id: 'org1', name: 'Azienda Rossi', header: 'RIGA-VECCHIA-NON-VA',
+    sites: [{ id: 's1', name: 'Sede Centrale', role: 'standalone', projectRef: '77', address: 'Via Roma 1, Milano' }], uplinks: [], links: [] }));
+  const con = await esporta(77);
+  assert.ok(con.includes('Azienda Rossi') && con.includes('Via Roma 1, Milano'), 'nome dell\'azienda e indirizzo della sede');
+  assert.ok(!con.includes('RIGA-VECCHIA-NON-VA'), 'un vecchio campo «intestazione» non esce piu\'');
+  const senza = await esporta(78);
+  assert.ok(senza.includes('Azienda Rossi') && !senza.includes('Via Roma 1, Milano'), 'un progetto senza sede non ha indirizzo');
+});

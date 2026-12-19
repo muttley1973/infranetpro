@@ -172,7 +172,7 @@ lib/                   Shared browser + test modules (the heart of the app)
                     distinguish "different axis" from "forgotten": `lag` says what a link
                     IS, and Discovery's high/mid/low say how STRONG a guess is. The
                     reasoning is in §4 (one question, one alphabet).
-  inter-site.js     The multi-site layer (the «Organization» view), ABOVE the per-site projects: an organisation (with its logo and header line, shown on the dossier cover) with
+  inter-site.js     The multi-site layer (the «Organization» view), ABOVE the per-site projects: an organisation (with its logo, shown on the dossier cover together with the address of the project's site) with
                     its sites (each a projectRef — a reference, never a copy), WAN uplinks and
                     inter-site links over TWO closed vocabularies, because one field held two
                     questions and an IPsec inside an MPLS had to drop one of them: `transport`

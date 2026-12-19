@@ -10,7 +10,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
 test('azienda: logo PNG/JPEG/SVG incorporato e intestazione restano, il resto non entra', () => {
   const o = normalizeOrganization({ name: 'Rossi', header: 'Via Roma 1', logo: PNG });
   assert.strictEqual(o.logo, PNG);
-  assert.strictEqual(o.header, 'Via Roma 1');
+  assert.ok(!('header' in o), 'l\'indirizzo non e\' un campo dell\'azienda: lo dice la scheda della sede');
   assert.deepStrictEqual(normalizeOrganization(o), o, 'normalizzare due volte non cambia niente');
   for (const bad of ['https://esempio.invalid/logo.png', 'data:image/png;base64,' + 'A'.repeat(700001), 42]) {
     assert.strictEqual(isOrgLogo(bad), false);

@@ -111,7 +111,8 @@ router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ lim
       let _org = {};
       try { _org = readOrganization() || {}; } catch (_) { _org = {}; }
       const _site = Number.isInteger(_pid) && _pid > 0 ? (_org.sites || []).find((x) => String(x.projectRef) === String(_pid)) : null;
-      _addCoverPage(doc, Object.assign({}, _cover, { company: _org.name || '', companyHeader: _org.header || '', logo: _org.logo || '', site: _site ? _site.name : '' }), _lang);
+      _addCoverPage(doc, Object.assign({}, _cover, { company: _org.name || '', companyHeader: _site ? (_site.address || '') : '',   // l'indirizzo lo dice la SCHEDA della sede, non un campo a parte
+         logo: _org.logo || '', site: _site ? _site.name : '' }), _lang);
     }
 
     if (opts.includePlanimetria && hasPlanSvg) {

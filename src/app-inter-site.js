@@ -3030,7 +3030,6 @@ function _renderBrand() {
     <div class="ms-brand-row">
       <div class="ms-brand-logo">${logo ? `<img src="${escapeHTML(logo)}" alt="">` : `<span>${escapeHTML(t('org.logoNone'))}</span>`}</div>
       <div class="ms-brand-fields">
-        <label>${escapeHTML(t('org.header'))}<input type="text" maxlength="200" data-input="org-header" value="${escapeHTML(_st.org.header || '')}" placeholder="${escapeHTML(t('org.headerPh'))}" ${ro ? 'disabled' : ''}></label>
         <label class="toolbar-btn ms-brand-file">${escapeHTML(t('org.logoLoad'))}<input type="file" accept="image/png,image/jpeg,image/svg+xml" data-change="org-logo" ${ro ? 'disabled' : ''}></label>
       </div>
     </div>
@@ -3609,7 +3608,6 @@ registerClickActions({
 });
 
 registerInputActions({
-  'org-header': (el) => { _st.org.header = el.value; _touch(); },
   'org-name': (el) => { _st.org.name = el.value; _touch(); },
   // La ricerca dell'elenco: ridisegna SOLO l'elenco, non il campo in cui si sta scrivendo.
   'ms-filter': (el) => { _st.filter = el.value; _renderMaster(); },

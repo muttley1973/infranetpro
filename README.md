@@ -223,7 +223,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - Sub-header with breadcrumb, active VLAN filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
 
 **🏢 Organization (multi-site)**
-- The floor above a project: an organisation — with its **logo and header line, which the dossier cover shows** — and its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
+- The floor above a project: an organisation — with its **logo, which the dossier cover shows together with the address in the project's site card** — and its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
 - A link answers two questions on two fields — **transport** (internet, MPLS, VPLS, VXLAN…) and **tunnel** (IPsec, GRE, WireGuard…) — and says which WAN lines carry it.
 - The map takes the place of the floor plan, with a drawer of tables under it (sites, links, WAN lines, coherence) and a tile that filters the link types; a coherence audit that keeps incoherences and gaps apart and names every check it could not run.
 - **A geographic view of the same map, on real streets:** give each site a position (typed, proposed from its address, or read from the DCIM — always chosen by you) and the sites appear as circles on an OpenStreetMap map, with their links, as a page of the dossier too. The tiles are fetched and cached by your own server, so the browser still talks to nobody; the one thing sent out is the address you press **Find** on.
