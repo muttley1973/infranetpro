@@ -20,6 +20,7 @@ const auth = require('../../auth');
 const { timestamp } = require('../../utils');
 const dcimConfig = require('../dcim-config');
 const settingsStore = require('../settings-store');   // da dove si scarica il catalogo hardware
+const catalogPaths = require('../catalog-paths');   // cartella dei cataloghi aggiornati (file aggiornato se c'e', altrimenti di fabbrica)
 const capabilities = require('../dcim/capabilities');
 const { DcimClient } = require('../dcim/client');
 const { createPullCache } = require('../dcim/pull-cache');
@@ -75,9 +76,9 @@ let _catCacheKey = '';
 let _catCache = null;
 let _catalogUpdateRunning = false;
 function _catalogStatus() {
-  const catalogFile = process.env.INFRANET_DEVICE_TYPES || path.join(__dirname, '..', '..', 'data', 'device-types.json');
-  const manifestFile = path.join(__dirname, '..', '..', 'data', 'device-types-manifest.json');
-  const canonicalFile = path.join(__dirname, '..', '..', 'data', 'device-types-canonical.json');
+  const catalogFile = process.env.INFRANET_DEVICE_TYPES || catalogPaths.resolveRead('device-types.json');
+  const manifestFile = catalogPaths.resolveRead('device-types-manifest.json');
+  const canonicalFile = catalogPaths.resolveRead('device-types-canonical.json');
   const out = { available: false, source: null, generatedAt: null, catalogModels: 0, canonicalModels: 0, catalogVendors: 0, excludedModels: 0 };
   try {
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
@@ -96,15 +97,15 @@ function _catalogStatus() {
   return out;
 }
 function _catalogForImport() {
-  const file = process.env.INFRANET_DEVICE_TYPES || path.join(__dirname, '..', '..', 'data', 'device-types.json');
+  const file = process.env.INFRANET_DEVICE_TYPES || catalogPaths.resolveRead('device-types.json');
   try {
     const st = fs.statSync(file);
-    const manifestFile = path.join(__dirname, '..', '..', 'data', 'device-types-manifest.json');
+    const manifestFile = catalogPaths.resolveRead('device-types-manifest.json');
     const aliasFile = path.join(__dirname, '..', '..', 'data', 'device-types-aliases.json');
     const fileKey = candidate => {
       try { const s = fs.statSync(candidate); return s.mtimeMs + ':' + s.size; } catch (_) { return 'missing'; }
     };
-    const key = st.mtimeMs + ':' + st.size + '|' + fileKey(manifestFile) + '|' + fileKey(aliasFile);
+    const key = file + '|' + st.mtimeMs + ':' + st.size + '|' + fileKey(manifestFile) + '|' + fileKey(aliasFile);
     if (_catCache && key === _catCacheKey) return _catCache;
     const arr = JSON.parse(fs.readFileSync(file, 'utf8'));
     const entries = Array.isArray(arr) ? arr : [];
@@ -512,7 +513,7 @@ router.get('/api/integrations/dcim/catalog', (_req, res) => {
 });
 
 router.get('/api/integrations/dcim/catalog/diff', (_req, res) => {
-  const file = path.join(__dirname, '..', '..', 'data', 'device-types-diff.json');
+  const file = catalogPaths.resolveRead('device-types-diff.json');
   try {
     const diff = JSON.parse(fs.readFileSync(file, 'utf8'));
     res.json({ ok: true, diff });
@@ -532,6 +533,12 @@ function _runCatalogUpdater(checkOnly) {
   else {
     if (src.sourceUrl) args.push('--source=' + src.sourceUrl);
     if (src.ref) args.push('--ref=' + src.ref);
+  }
+  // I file generati vanno nella cartella dati (nel volume, in Docker); quelli di fabbrica restano intatti e fanno da stato precedente.
+  // Con INFRANET_DEVICE_TYPES (isolamento dei test) non si cambia dove si scrive.
+  if (!process.env.INFRANET_DEVICE_TYPES) {
+    for (const [opt, name] of [['canonical', 'device-types-canonical.json'], ['catalog', 'device-types.json'], ['manifest', 'device-types-manifest.json'], ['diff', 'device-types-diff.json']]) args.push('--' + opt + '=' + catalogPaths.userFile(name));
+    args.push('--prev-dir=' + catalogPaths.FACTORY_DIR);
   }
   if (checkOnly) args.push('--check');
   const env = Object.assign({}, process.env);

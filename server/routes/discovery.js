@@ -1025,4 +1025,7 @@ router.post('/api/discover/topology', auth.requireCap('network.poll'), async (re
   }
 });
 
+// Dopo un aggiornamento del catalogo OUI dall'app: il motore del percorso lo rilegge, senza riavviare.
+router._reloadCatalogs = () => { if (_routeOuiEngine && typeof _routeOuiEngine.refresh === 'function') _routeOuiEngine.refresh(); };
+
 module.exports = router;

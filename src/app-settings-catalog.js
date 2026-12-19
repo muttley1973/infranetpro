@@ -1,5 +1,9 @@
 // ============================================================
-// IMPOSTAZIONI › CATALOGO HARDWARE — il catalogo CC0 dei modelli (la libreria della comunita' NetBox) e DA DOVE si scarica.
+// IMPOSTAZIONI › CATALOGHI — i tre cataloghi dell'installazione, una pagina sola:
+//  · i MODELLI HARDWARE CC0 (la libreria della comunita' NetBox) e DA DOVE si scaricano;
+//  · l'OUI dell'IEEE (dal MAC al produttore) e il PEN dell'IANA (dal numero d'impresa SNMP al produttore): data, voci, «Aggiorna da internet»,
+//    «Carica da file», «Torna alla precedente» (server/catalogs.js: controlla il calo, tiene la copia, scrive in modo atomico, ricarica a caldo).
+// Il resto del commento riguarda il catalogo hardware:
 //
 // Il catalogo e' dell'INSTALLAZIONE, non del progetto: lo gestisce l'amministratore, qui. Due blocchi:
 //  · lo STATO (versione, conteggi) e i tre comandi — controlla, vedi le differenze, aggiorna — che prima stavano nascosti nella finestra
@@ -18,6 +22,9 @@ const _el = (tag, cls, text) => { const e = document.createElement(tag); if (cls
 let _status = null;       // lo stato del catalogo come lo dice il server (manifest), o { available:false }
 let _source = null;       // la sorgente salvata: { mode, sourceUrl, ref, localDir, defaultSource }
 let _busy = '';           // 'check' | 'update' | 'save' mentre lavora
+let _data = { oui: null, pen: null };    // lo stato dell'OUI e del PEN come lo dice il server
+const _dataBusy = { oui: '', pen: '' };  // 'update' | 'upload' | 'restore' mentre lavora
+const _pending = { oui: null, pen: null };   // l'operazione rifiutata per un calo forte: «Sostituisci comunque» la rifa
 
 async function _json(url, opts) {
     const r = await fetch(url, opts);
@@ -100,6 +107,94 @@ function _sourceCard() {
     return card;
 }
 
+// ── OUI e PEN ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+function _sectionTitle(text, icon) {
+    const h = _el('h4', 'set-cat-section'); h.style.cssText = 'margin:14px 0 6px;font-size:var(--fs-sm);color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em';
+    if (icon) { h.appendChild(_el('i', 'fas ' + icon)); h.appendChild(document.createTextNode(' ')); }
+    h.appendChild(document.createTextNode(text)); return h;
+}
+const _num = (n) => Number(n || 0).toLocaleString();
+
+function _dataCard(id) {
+    const d = _data[id];
+    const card = _el('div', 'set-card'); card.dataset.catalog = id;
+    const head = _el('div', 'set-card-head');
+    const title = _el('span', 'set-card-title');
+    title.appendChild(_el('i', 'fas ' + (id === 'oui' ? 'fa-ethernet' : 'fa-server'))); title.appendChild(document.createTextNode(' ')); title.appendChild(_el('span', '', t('set.cat.' + id + '.title')));
+    head.appendChild(title);
+    if (d && d.available) head.appendChild(_el('span', 'set-chip ' + (d.usingFactory ? 'off' : 'ok'), d.usingFactory ? t('set.cat.factory') : t('set.cat.version', { version: d.version || '—' })));
+    card.appendChild(head);
+    let info = t('set.cat.' + id + '.desc');
+    if (d && d.available) {
+        info += ' ' + t('set.cat.count', { n: _num(d.count) });
+        if (id === 'oui' && d.byRegistry) info += ' (' + Object.keys(d.byRegistry).map((k) => k + ' ' + _num(d.byRegistry[k])).join(' · ') + ')';
+        info += '.';
+    } else if (d) info += ' ' + t('set.cat.missing');
+    card.appendChild(_el('p', 'set-intro', info));
+    const busy = _dataBusy[id];
+    const row = _el('div', 'um-row'); row.style.cssText = 'gap:8px;flex-wrap:wrap';
+    const b1 = _btn('um-btn primary', busy === 'update' ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down', busy === 'update' ? t('set.cat.updating') : t('set.cat.update'), 'settings-cat-update', !!busy || !d); b1.dataset.id = id; row.appendChild(b1);
+    const b2 = _btn('um-btn', busy === 'upload' ? 'fa-spinner fa-spin' : 'fa-file-arrow-up', t('set.cat.upload'), 'settings-cat-pick', !!busy || !d); b2.dataset.id = id; row.appendChild(b2);
+    const b3 = _btn('um-btn', 'fa-rotate-left', t('set.cat.restore'), 'settings-cat-restore', !!busy || !d || !d.hasPrevious); b3.dataset.id = id;
+    if (d && d.hasPrevious) b3.title = t('set.cat.restoreTip', { n: _num(d.previousCount) });
+    row.appendChild(b3);
+    const file = document.createElement('input'); file.type = 'file'; file.id = 'set-cat-file-' + id; file.hidden = true; file.accept = id === 'oui' ? '.csv,text/csv' : '.txt,text/plain,*/*'; file.multiple = id === 'oui';
+    file.dataset.change = 'settings-cat-file'; file.dataset.id = id;
+    row.appendChild(file);
+    card.appendChild(row);
+    const msg = _el('div', 'um-msg'); msg.id = 'set-cat-msg-' + id; msg.setAttribute('role', 'status'); card.appendChild(msg);
+    const how = _el('small', 'set-hint', t('set.cat.' + id + '.how')); how.style.display = 'block'; how.style.marginTop = '8px'; card.appendChild(how);
+    return card;
+}
+
+function _catMsg(id, text, cls, force) {
+    const m = $('set-cat-msg-' + id); if (!m) return;
+    m.textContent = text || ''; m.className = 'um-msg' + (cls ? ' ' + cls : '');
+    if (force) {
+        const b = _btn('um-btn', 'fa-triangle-exclamation', t('set.cat.force'), 'settings-cat-force'); b.dataset.id = id; b.style.marginLeft = '8px';
+        m.appendChild(b);
+    }
+}
+
+function _catError(id, body) {
+    const code = body && body.error;
+    const key = 'set.cat.err.' + code;
+    return t(key, body || {}) !== key ? t(key, body || {}) : t('set.cat.err.generic');
+}
+
+async function _loadData() {
+    const r = await _json('/api/settings/catalogs', { headers: { Accept: 'application/json' } }).catch(() => ({ ok: false }));
+    if (r.ok && r.body && r.body.ok) { _data = { oui: r.body.oui, pen: r.body.pen }; }
+}
+
+/** Una operazione sul catalogo `id`: `kind` = update | upload | restore. `files` = [{name, text}] per upload. */
+async function _dataOp(id, kind, files, force) {
+    if (_dataBusy[id]) return;
+    _pending[id] = null;
+    _dataBusy[id] = kind; render();
+    let text, cls, offerForce = false;
+    try {
+        const url = '/api/settings/catalogs/' + id + '/' + kind;
+        const body = kind === 'restore' ? {} : (kind === 'upload' ? { files, force: !!force } : { force: !!force });
+        const r = await _json(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (!r.ok || !r.body || !r.body.ok) {
+            if (r.body && r.body.error === 'shrink') { _pending[id] = { kind, files }; offerForce = true; }
+            throw new Error(_catError(id, r.body));
+        }
+        _data[id] = r.body.status;
+        const dl = r.body.delta || { added: 0, removed: 0 };
+        text = kind === 'restore' ? t('set.cat.restored', { n: _num(r.body.status.count) }) : t('set.cat.done', { n: _num(r.body.status.count), added: _num(dl.added), removed: _num(dl.removed) });
+        cls = 'ok';
+    } catch (e) { text = String((e && e.message) || e); cls = 'err'; }
+    _dataBusy[id] = ''; render(); _catMsg(id, text, cls, offerForce);
+}
+
+async function _readFiles(input) {
+    const out = [];
+    for (const f of Array.from(input.files || [])) out.push({ name: f.name, text: await f.text() });
+    return out;
+}
+
 function _syncMode() {
     const mode = (document.querySelector('input[name="set-catalog-mode"]:checked') || {}).value || 'url';
     for (const [box, on] of [['set-catalog-url-box', mode === 'url'], ['set-catalog-dir-box', mode === 'folder']]) {
@@ -113,20 +208,26 @@ function render() {
     const box = $('set-catalog-card');
     if (!box) return;
     box.textContent = '';
+    box.appendChild(_sectionTitle(t('set.cat.hwTitle'), 'fa-microchip'));
     box.appendChild(_statusCard());
     box.appendChild(_sourceCard());
     _syncMode();
+    box.appendChild(_sectionTitle(t('set.cat.vendorsTitle'), 'fa-tag'));
+    box.appendChild(_dataCard('oui'));
+    box.appendChild(_dataCard('pen'));
 }
 
 /** Si apre la scheda: stato del catalogo e sorgente salvata, riletti a ogni apertura. */
 export async function loadCatalog() {
     _status = null; _source = null; render();
+    const dataLoad = _loadData();
     const [st, se] = await Promise.all([
         _json(API + '/catalog', { headers: { Accept: 'application/json' } }).catch(() => ({ ok: false })),
         _json('/api/settings', { headers: { Accept: 'application/json' } }).catch(() => ({ ok: false })),
     ]);
     _status = st.ok && st.body ? st.body : { available: false };
     _source = se.ok && se.body && se.body.settings && se.body.settings.catalog ? se.body.settings.catalog : null;
+    await dataLoad;
     render();
 }
 
@@ -184,8 +285,13 @@ registerClickActions({
     'settings-catalog-diff': () => _diff(),
     'settings-catalog-save': () => _save(false),
     'settings-catalog-reset': () => _save(true),
+    'settings-cat-update': (el) => _dataOp(el.dataset.id, 'update', null, false),
+    'settings-cat-pick': (el) => { const i = $('set-cat-file-' + el.dataset.id); if (i) { i.value = ''; i.click(); } },
+    'settings-cat-restore': (el) => _dataOp(el.dataset.id, 'restore', null, false),
+    'settings-cat-force': (el) => { const id = el.dataset.id, p = _pending[id]; if (p) _dataOp(id, p.kind, p.files, true); },
 });
 registerChangeActions({
+    'settings-cat-file': async (el) => { const id = el.dataset.id; const files = await _readFiles(el); if (files.length) _dataOp(id, 'upload', files, false); },
     'settings-catalog-mode': () => { _syncMode(); _msg('set-catalog-src-msg', ''); },
     'settings-catalog-edit': () => _msg('set-catalog-src-msg', ''),
 });

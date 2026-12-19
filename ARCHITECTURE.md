@@ -107,6 +107,7 @@ server/routes/projects.js  Project CRUD, and the two halves of an honest save: a
 server/routes/device-types.js  GET /api/device-types -> data/device-types.json: native templates
                        (ports + frontPanel) from CC0 data via tools/import-device-types.js. "Apply
                        model" feeds the DEFAULT rack renderer — no new drawing. See tools/README.md.
+server/catalogs.js, server/catalog-paths.js  Updating the OUI (IEEE) and PEN (IANA) lists from the app: from the network (all four registries or nothing) or from uploaded files (a single IEEE CSV replaces only its registry), refused when the new list shrinks by more than 10% (unless forced) or is below a plausible minimum, a `.prev` copy before every replacement, atomic write, hot reload of the readers, one operation at a time. Updated files go to the data folder (`INFRANET_CATALOGS_DIR`, default `data/catalogs/`, Docker `/data/catalogs`); readers take that file if it exists, else the factory one in `data/`, which is never written. The hardware catalogue (`device-types*.json`) follows the same rule.
 server/settings-store.js  The «Settings» parameters (data/settings.json, 0600): mail, Telegram, webhook, the notification RULES and where the hardware catalogue is downloaded from (`catalog`: a repository + optional branch, or a local folder; https only, no credentials inside — a rejected value saves nothing). Secrets
                        (mail password, bot token, webhook URL) are write-only: the public shape carries "set yes/no" (and a webhook's host),
                        a save that omits a secret leaves it, '' removes it. Every save and test goes to data/settings-log.json (who,
@@ -872,8 +873,8 @@ src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state 
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
-src/app-settings.js   The Settings window: tabs (Notifications, Hardware catalogue, AI assistant, Test and log), the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
-                    the log. src/app-settings-catalog.js: the Hardware catalogue tab — status, check / differences / update (the routes of /api/integrations/dcim/catalog) and the source form; the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
+src/app-settings.js   The Settings window: tabs (Notifications, Catalogues, AI assistant, Test and log), the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
+                    the log. src/app-settings-catalog.js: the Catalogues tab — the hardware card (status, check / differences / update — the routes of /api/integrations/dcim/catalog — and the source form) and the OUI and PEN cards (update from the internet, load from file, back to the previous one: /api/settings/catalogs…); the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
 src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come
@@ -2444,7 +2445,7 @@ wrote. Tests: `test/floor-tip.test.js` and `test/e2e/floor-tip-hover.test.js` (a
 ## 7. Testing
 
 - **Pure-lib tests** (`test/*.test.js`, `node --test`): the safety net for all
-  logic. Fast, zero-dep. **6,995 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
+  logic. Fast, zero-dep. **7,008 tests** at the time of writing. Includes the AI assistant's **anti-leak guard**
   (`test/ai-context.test.js`): asserts no SNMP community / credential / secret-named
   field can ever reach the AI context (data-security paletto, build-failing). Also
   covers the previously-untested **auth surface** end-to-end (`test/auth-api.test.js`

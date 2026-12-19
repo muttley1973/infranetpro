@@ -178,3 +178,6 @@ _gh_social*
 
 # La cache delle tessere della mappa (server/tiles.js): rigenerabile, mai nel repo.
 data/tile-cache/
+
+# Cataloghi aggiornati dall'app (OUI, PEN, modelli hardware): il file di fabbrica sta in data/, questo e' dell'installazione
+data/catalogs/

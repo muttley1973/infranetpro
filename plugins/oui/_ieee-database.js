@@ -4,7 +4,8 @@
  * Catch-all OUI plugin backed by the official IEEE registry snapshot.
  *
  * The dataset is shipped as `data/oui-db.json` and refreshed via
- * `npm run update-oui` (script in `scripts/update-oui-db.js`). The plugin runs
+ * `npm run update-oui` (script in `scripts/update-oui-db.js`) or from the app (Settings › Catalogs, server/catalogs.js, which
+ * writes the updated file to the data folder and leaves this one as the factory fallback). The plugin runs
  * at priority 0 so that vendor-specific plugins (Cisco, Apple, VMware, etc.)
  * always win when their prefixes overlap.
  *
@@ -14,9 +15,9 @@
  */
 
 const fs = require('fs');
-const path = require('path');
 
-const DB_PATH = path.resolve(__dirname, '..', '..', 'data', 'oui-db.json');
+const catalogPaths = require('../../server/catalog-paths');   // il file aggiornato dall'app (se c'e') o quello di fabbrica
+
 
 const priority = 0;
 
@@ -25,7 +26,7 @@ let _cache = null;
 function _loadDb() {
   if (_cache !== null) return _cache;
   try {
-    const raw = fs.readFileSync(DB_PATH, 'utf8');
+    const raw = fs.readFileSync(catalogPaths.resolveRead('oui-db.json'), 'utf8');
     const parsed = JSON.parse(raw);
     const entries = parsed && parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {};
     _cache = {

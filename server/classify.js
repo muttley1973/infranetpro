@@ -143,15 +143,20 @@ function _penFromObjectId(objectId) {
 // `PEN_VENDOR` above wins for clean short names ("Cisco", "Arista"), the registry
 // catches every other vendor so a new device no longer needs a code change. Loaded
 // lazily; a missing/corrupt file degrades gracefully to the curated table only.
-const PEN_DB_PATH = path.resolve(__dirname, '..', 'data', 'pen-db.json');
+const catalogPaths = require('./catalog-paths');   // il file aggiornato dall'app (se c'e') o quello di fabbrica
 let _penDbCache = null;
 function _loadPenDb() {
   if (_penDbCache !== null) return _penDbCache;
   try {
-    const parsed = JSON.parse(fs.readFileSync(PEN_DB_PATH, 'utf8'));
+    const parsed = JSON.parse(fs.readFileSync(catalogPaths.resolveRead('pen-db.json'), 'utf8'));
     _penDbCache = parsed && parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : {};
   } catch (_) { _penDbCache = {}; }
   return _penDbCache;
+}
+/** Dopo un aggiornamento dei cataloghi dall'app: si rileggono, senza riavviare (PEN: la cache; OUI: i plugin del motore). */
+function _reloadCatalogs() {
+  _penDbCache = null;
+  if (_defaultOuiEngine && typeof _defaultOuiEngine.refresh === 'function') _defaultOuiEngine.refresh();
 }
 function _penDbLookup(pen) {
   if (!pen) return '';
@@ -577,4 +582,4 @@ function _decorateDiscoveryRow(row, extra = {}) {
   };
 }
 
-module.exports = { _cleanHostname, PEN_VENDOR, _penFromObjectId, _vendorByObjectId, _decodeSysServices, _resolveSysObject, _resolveOsFingerprint, _resolveOui, _createSysObjectEngine, _setSysObjectEngineForTests, _createOuiEngine, _setOuiEngineForTests, _createFusionScorer, _setFusionScorerForTests, _scoreDiscoveredDevice, _classifyDiscoveredDevice, _buildDiscoveryMeta, _decorateDiscoveryRow, _vendorFromHostname };
+module.exports = { _reloadCatalogs, _cleanHostname, PEN_VENDOR, _penFromObjectId, _vendorByObjectId, _decodeSysServices, _resolveSysObject, _resolveOsFingerprint, _resolveOui, _createSysObjectEngine, _setSysObjectEngineForTests, _createOuiEngine, _setOuiEngineForTests, _createFusionScorer, _setFusionScorerForTests, _scoreDiscoveredDevice, _classifyDiscoveredDevice, _buildDiscoveryMeta, _decorateDiscoveryRow, _vendorFromHostname };

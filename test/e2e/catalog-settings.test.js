@@ -31,7 +31,7 @@ test('Catalogo hardware: scheda nelle Impostazioni, sorgente salvata, rimandi da
     await p.locator('[data-act="settings-open"]').click();
     assert.deepEqual(await p.locator('#settings-modal .um-tab').evaluateAll((a) => a.map((e) => e.dataset.tab)), ['notif', 'catalog', 'ai', 'log'], 'le schede, col catalogo dopo le notifiche');
     await p.locator('#set-tab-catalog').click();
-    await p.locator('#set-catalog-url').waitFor();
+    await p.locator('[data-act="settings-catalog-check"]').waitFor();   // la scheda si disegna due volte: subito (senza stato) e a dati letti
     assert.equal(await p.locator('#set-pane-catalog.active').count(), 1);
     for (const act of ['settings-catalog-check', 'settings-catalog-update', 'settings-catalog-save', 'settings-catalog-reset']) assert.equal(await p.locator('[data-act="' + act + '"]').count(), 1, act);
     assert.equal(await p.locator('#set-catalog-url').getAttribute('placeholder'), 'https://github.com/netbox-community/devicetype-library.git', 'il predefinito si vede nel campo vuoto');

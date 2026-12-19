@@ -50,6 +50,7 @@ const TIMEOUT_MS = 60_000;
 
 const args = new Set(process.argv.slice(2));
 const DRY_RUN = args.has('--dry');
+const ALLOW_PARTIAL = args.has('--allow-partial');   // senza: se UNO dei quattro registri non si scarica, non si scrive niente (un file incompleto non sostituisce quello buono)
 const QUIET   = args.has('--quiet');
 
 function log(msg)  { if (!QUIET) console.log(msg); }
@@ -133,6 +134,56 @@ function parseCsv(csv, registry) {
   return entries;
 }
 
+/**
+ * Unisce i registri scaricati in UN documento (`data/oui-db.json`): una voce per prefisso, il prefisso piu' lungo vince al momento della
+ * ricerca (lo fa il motore OUI). Pura: la usa anche l'aggiornamento dall'app (server/catalogs.js).
+ * `fetched` = [{ source: {url, registry, mask}, entries: [{prefix, vendor, registry}] }].
+ */
+function buildDb(fetched, failures, now = new Date()) {
+  // Merge with longest-prefix preference: longer keys override shorter ones
+  // when the same MAC range is covered.
+  const dedupe = new Map();
+  // Process from shortest to longest so the longer ones overwrite during lookup
+  // refinement. We keep both in the JSON; the engine picks longest-prefix-wins.
+  for (const { entries } of fetched) {
+    for (const e of entries) {
+      const existing = dedupe.get(e.prefix);
+      if (!existing) { dedupe.set(e.prefix, e); continue; }
+      // If same prefix listed in multiple registries, keep the most specific one
+      // (longer prefix already implies longer key; for equal length keep first).
+      if (existing.registry !== e.registry && existing.registry === 'IAB' && e.registry !== 'IAB') {
+        dedupe.set(e.prefix, e);
+      }
+    }
+  }
+
+  const sources = fetched.map(({ source, entries }) => ({
+    url:      source.url,
+    registry: source.registry,
+    mask:     source.mask,
+    entries:  entries.length,
+  }));
+
+  const version = now.toISOString().slice(0, 10);
+  const out = {
+    version,
+    generatedAt: now.toISOString(),
+    sources,
+    failures: failures.length ? failures : undefined,
+    counts: {
+      total:        dedupe.size,
+      byRegistry:   fetched.reduce((acc, { source, entries }) => { acc[source.registry] = entries.length; return acc; }, {}),
+    },
+    entries: Object.fromEntries(
+      Array.from(dedupe.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([prefix, e]) => [prefix, { vendor: e.vendor, registry: e.registry }])
+    ),
+  };
+
+  return out;
+}
+
 async function fetchSource(source) {
   log(`  ↳ GET ${source.url}`);
   const csv = await download(source.url);
@@ -162,49 +213,13 @@ async function main() {
     warn('No sources downloaded — aborting.');
     process.exit(2);
   }
-
-  // Merge with longest-prefix preference: longer keys override shorter ones
-  // when the same MAC range is covered.
-  const dedupe = new Map();
-  // Process from shortest to longest so the longer ones overwrite during lookup
-  // refinement. We keep both in the JSON; the engine picks longest-prefix-wins.
-  for (const { entries } of fetched) {
-    for (const e of entries) {
-      const existing = dedupe.get(e.prefix);
-      if (!existing) { dedupe.set(e.prefix, e); continue; }
-      // If same prefix listed in multiple registries, keep the most specific one
-      // (longer prefix already implies longer key; for equal length keep first).
-      if (existing.registry !== e.registry && existing.registry === 'IAB' && e.registry !== 'IAB') {
-        dedupe.set(e.prefix, e);
-      }
-    }
+  if (failures.length && !ALLOW_PARTIAL) {
+    warn(`${failures.length} of ${SOURCES.length} registries failed — not writing an incomplete database (use --allow-partial to override).`);
+    process.exit(2);
   }
 
-  const sources = fetched.map(({ source, entries }) => ({
-    url:      source.url,
-    registry: source.registry,
-    mask:     source.mask,
-    entries:  entries.length,
-  }));
-
-  const now = new Date();
-  const version = now.toISOString().slice(0, 10);
-  const out = {
-    version,
-    generatedAt: now.toISOString(),
-    sources,
-    failures: failures.length ? failures : undefined,
-    counts: {
-      total:        dedupe.size,
-      byRegistry:   fetched.reduce((acc, { source, entries }) => { acc[source.registry] = entries.length; return acc; }, {}),
-    },
-    entries: Object.fromEntries(
-      Array.from(dedupe.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([prefix, e]) => [prefix, { vendor: e.vendor, registry: e.registry }])
-    ),
-  };
-
+  const out = buildDb(fetched, failures);
+  const dedupe = { size: out.counts.total };
   log('');
   log(`Total deduplicated entries: ${dedupe.size.toLocaleString()}`);
   if (failures.length) log(`(failed sources: ${failures.length})`);
@@ -221,7 +236,11 @@ async function main() {
   log(`✔ Wrote ${OUTPUT} (${sizeKb.toLocaleString()} KB)`);
 }
 
-main().catch(err => {
-  warn(`Fatal: ${err && err.stack || err}`);
-  process.exit(1);
-});
+if (require.main === module) {
+  main().catch(err => {
+    warn(`Fatal: ${err && err.stack || err}`);
+    process.exit(1);
+  });
+}
+
+module.exports = { SOURCES, download, parseCsv, parseCsvLine, normalizePrefix, buildDb };

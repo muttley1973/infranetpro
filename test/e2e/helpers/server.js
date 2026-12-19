@@ -139,6 +139,8 @@ async function _startOnce(opts, port) {
       // Mancava perché nessun test headless era mai arrivato a quel pannello: è la
       // prima cosa che il buco «quel pannello non ha un e2e» teneva nascosta.
       INFRANET_ORG_FILE: path.join(tmpDir, 'organization.json'),
+      // I cataloghi aggiornati dall'app (OUI, PEN, modelli hardware) vanno in una cartella temporanea: mai in data/catalogs di chi esegue i test.
+      INFRANET_CATALOGS_DIR: path.join(tmpDir, 'catalogs'),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

@@ -118,6 +118,43 @@ router.post('/api/settings/notifications/:channel(telegram|webhook)/test', expre
 
 // ── Accesso con i provider (OpenID Connect) ───────────────────────────────────
 // L'indirizzo pubblico di InfraNet è uno per tutti; ogni provider ha le sue rotte: salva e «Prova».
+// ── Cataloghi OUI (IEEE) e PEN (IANA): stato, aggiornamento da internet o da file, ritorno alla copia precedente ─────────
+const catalogs = require('../catalogs');
+const _catErr = (res, e) => {
+  if (!(e instanceof catalogs.CatalogError)) return res.status(500).json({ ok: false, error: 'internal' });
+  const code = e.code, status = code === 'shrink' || code === 'busy' ? 409 : code === 'network' ? 502 : code === 'noPrevious' ? 404 : 400;
+  return res.status(status).json(Object.assign({ ok: false, error: code }, e.extra || {}));
+};
+const _catLog = (req, what, id, source, status) => store.logEvent({ by: _who(req), what, channel: id, fields: source ? [source] : undefined, n: status.count, ok: true });
+
+router.get('/api/settings/catalogs', (req, res) => {
+  res.json({ ok: true, oui: catalogs.status('oui'), pen: catalogs.status('pen') });
+});
+
+router.post('/api/settings/catalogs/:id(oui|pen)/update', express.json({ limit: '20kb' }), async (req, res) => {
+  try {
+    const out = await catalogs.updateFromNetwork(req.params.id, { force: !!(req.body && req.body.force) });
+    _catLog(req, 'catalog.data.update', req.params.id, 'network', out.status);
+    res.json(Object.assign({ ok: true }, out));
+  } catch (e) { _catErr(res, e); }
+});
+
+router.post('/api/settings/catalogs/:id(oui|pen)/upload', express.json({ limit: '20mb' }), (req, res) => {
+  try {
+    const out = catalogs.updateFromFiles(req.params.id, req.body && req.body.files, { force: !!(req.body && req.body.force) });
+    _catLog(req, 'catalog.data.update', req.params.id, 'file', out.status);
+    res.json(Object.assign({ ok: true }, out));
+  } catch (e) { _catErr(res, e); }
+});
+
+router.post('/api/settings/catalogs/:id(oui|pen)/restore', express.json({ limit: '20kb' }), (req, res) => {
+  try {
+    const out = catalogs.restorePrevious(req.params.id);
+    _catLog(req, 'catalog.data.restore', req.params.id, '', out.status);
+    res.json(Object.assign({ ok: true }, out));
+  } catch (e) { _catErr(res, e); }
+});
+
 // ── Catalogo hardware: da dove si scarica ────────────────────────────────────────────────────────────────────────────
 router.put('/api/settings/catalog', express.json({ limit: '20kb' }), (req, res) => {
   const out = store.setCatalogSource(req.body, _who(req));

@@ -7,11 +7,12 @@
 // ============================================================
 const express = require('express');
 const fs = require('fs');
-const path = require('path');
 
 const router = express.Router();
 // Override via INFRANET_DEVICE_TYPES (isolamento test); default invariato.
-const CATALOG = process.env.INFRANET_DEVICE_TYPES || path.join(__dirname, '..', '..', 'data', 'device-types.json');
+// Il file AGGIORNATO dall'amministratore (cartella dati) se c'e', altrimenti quello di fabbrica (server/catalog-paths.js).
+const catalogPaths = require('../catalog-paths');
+const _catalogFile = () => process.env.INFRANET_DEVICE_TYPES || catalogPaths.resolveRead('device-types.json');
 
 // Cache in-memory della stringa JSON grezza. Il catalogo e' ~1.4 MB: leggerlo e
 // parsarlo a OGNI richiesta bloccava l'event-loop (stallo per gli altri client:
@@ -23,8 +24,9 @@ let _cacheStr = null;
 let _cacheKey = '';
 function _catalogJson() {
   try {
+    const CATALOG = _catalogFile();
     const st = fs.statSync(CATALOG);
-    const key = `${st.mtimeMs}:${st.size}`;
+    const key = `${CATALOG}|${st.mtimeMs}:${st.size}`;
     if (_cacheStr !== null && key === _cacheKey) return _cacheStr;
     const raw = fs.readFileSync(CATALOG, 'utf8');
     _cacheStr = Array.isArray(JSON.parse(raw)) ? raw : '[]';   // valida: dev'essere un array

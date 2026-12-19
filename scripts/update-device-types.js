@@ -430,6 +430,10 @@ async function main() {
   const overridesPath = path.resolve(ROOT, option('overrides', 'data/device-types-overrides.json'));
   const exclusionsPath = path.resolve(ROOT, option('exclusions', 'data/device-types-exclusions.json'));
   const reportPath = option('report', '');
+  // Quando l'app scrive i file in una cartella dati (INFRANET_CATALOGS_DIR) e li' non c'e' ancora nulla, lo STATO PRECEDENTE (per il confronto e il
+  // freno alle variazioni anomale) si legge dai file di fabbrica: altrimenti il primo aggiornamento mostrerebbe un diff enorme e inventato.
+  const prevDir = option('prev-dir', '');
+  const prior = (p) => { if (!prevDir || fs.existsSync(p)) return p; const f = path.resolve(ROOT, prevDir, path.basename(p)); return fs.existsSync(f) ? f : p; };
   const useRoles = !flag('--all');
   if (flag('--from-canonical')) {
     const controls = {
@@ -484,9 +488,9 @@ async function main() {
     if (!result.files.length || !result.runtime.length) throw new Error('nessun device-type valido prodotto');
     const sourceRef = acquired.sourceRef || gitHead(acquired.dir);
     const sourceDigest = sha256(JSON.stringify(result.fileDigests));
-    const previous = readJson(manifestPath, null);
-    const previousCanonical = readJson(canonicalPath, { models: [] });
-    const previousRuntime = readJson(catalogPath, []);
+    const previous = readJson(prior(manifestPath), null);
+    const previousCanonical = readJson(prior(canonicalPath), { models: [] });
+    const previousRuntime = readJson(prior(catalogPath), []);
     const previousModels = Array.isArray(previousCanonical) ? previousCanonical : previousCanonical.models;
     const diff = diffCatalog(previousModels || [], result.canonical, Array.isArray(previousRuntime) ? previousRuntime : [], result.runtime);
     const license = detectLicense(acquired.dir, source);

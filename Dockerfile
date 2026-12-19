@@ -33,14 +33,15 @@ ENV INFRANET_PROJECTS_DIR=/data/projects \
     INFRANET_AI_CONFIG_FILE=/data/ai-config.json \
     INFRANET_DCIM_CONFIG_FILE=/data/dcim-config.json \
     INFRANET_SETTINGS_FILE=/data/settings.json \
+    INFRANET_CATALOGS_DIR=/data/catalogs \
     INFRANET_SESSION_SECRET_FILE=/data/.session-secret \
     HOST=0.0.0.0 \
     PORT=8421
-# 4) Utente NON-root. /data (volume) e /app/data (catalogo rigenerabile a runtime
-#    dall'aggiornamento catalogo admin) devono essere scrivibili da `node`; il resto
+# 4) Utente NON-root. /data (volume; qui stanno anche i cataloghi aggiornati dall'app, /data/catalogs) e /app/data (catalogo
+#    rigenerabile a runtime) devono essere scrivibili da `node`; il resto
 #    di /app resta di sola lettura per il processo (non può riscrivere il proprio codice).
 #    `node` esiste già nell'immagine ufficiale. Il named volume eredita l'owner di /data.
-RUN mkdir -p /data/projects /data/skins /app/data && chown -R node:node /data /app/data
+RUN mkdir -p /data/projects /data/skins /data/catalogs /app/data && chown -R node:node /data /app/data
 VOLUME ["/data"]
 USER node
 
