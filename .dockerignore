@@ -25,6 +25,8 @@ data/settings.json
 data/deadlines.json*
 data/settings*.json*
 data/notify-state.json*
+# Sedi, linee WAN, collegamenti e logo dell'organizzazione: nel volume (INFRANET_ORG_FILE), mai nell'immagine.
+data/organization.json*
 
 # Catalogo canonico (33 MB, rigenerabile via `npm run update-device-types`):
 # non serve a runtime (solo un statSync per lo stato) e gonfierebbe l'immagine.
@@ -37,10 +39,11 @@ _archive
 .vscode
 .idea
 
-# Test e tooling non necessari a runtime
+# Test e tooling non necessari a runtime. `scripts/` e `tools/import-device-types.js` NO: il tasto «Cataloghi» li esegue
+# (scripts/update-*.js, e update-device-types.js richiede tools/import-device-types.js).
 test
-tools
-scripts
+tools/*
+!tools/import-device-types.js
 
 # Docker stesso + env
 Dockerfile

@@ -5,8 +5,9 @@ FROM node:24-bookworm-slim
 
 # Strumenti runtime per lo scanner di rete (ping/ARP) + init come PID 1 + CA certs.
 # net-snmp è puro JS (UDP) → nessun binario; nbtstat/net sono Windows-only e degradano da soli.
+# `git` serve all'aggiornamento del catalogo hardware dal tasto «Cataloghi» (scarica il repository dei modelli).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends iputils-ping net-tools tini ca-certificates \
+ && apt-get install -y --no-install-recommends iputils-ping net-tools tini ca-certificates git \
  && rm -rf /var/lib/apt/lists/*
 
 ENV NODE_ENV=production
@@ -33,6 +34,7 @@ ENV INFRANET_PROJECTS_DIR=/data/projects \
     INFRANET_AI_CONFIG_FILE=/data/ai-config.json \
     INFRANET_DCIM_CONFIG_FILE=/data/dcim-config.json \
     INFRANET_SETTINGS_FILE=/data/settings.json \
+    INFRANET_ORG_FILE=/data/organization.json \
     INFRANET_CATALOGS_DIR=/data/catalogs \
     INFRANET_SESSION_SECRET_FILE=/data/.session-secret \
     HOST=0.0.0.0 \
