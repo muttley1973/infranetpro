@@ -151,8 +151,7 @@ export function _renderPduOutletProps(panel){
             `${_outletKindLabel} · ${t('pduOutlet.title')}`,
             'fa-plug',
             `<span class="props-toggles">${_propsToggleButtonsHtml({ reset: true })}</span>`
-        )}
-        <button type="button" class="pwg-add pdu-outlet-back" data-act="pdu-outlet-back" data-nid="${escapeHTML(node.id)}"><i class="fas fa-chevron-left"></i> ${escapeHTML(t('pduOutlet.back', { name: node.name || node.hostname || node.id }))}</button>
+        ).replace('<div class="props-selected-title">', () => '<div class="props-selected-title"><button type="button" class="parent-back" data-act="pdu-outlet-back" data-nid="' + escapeHTML(node.id) + '" title="' + escapeHTML(t('pduOutlet.back', { name: node.name || node.hostname || node.id })) + '" aria-label="' + escapeHTML(t('pduOutlet.back', { name: node.name || node.hostname || node.id })) + '"><i class="fas fa-arrow-left"></i></button>')}
         <div class="prop-group"><label>${t('pduOutlet.identifier')}</label><input disabled value="${escapeHTML(label)}"></div>
         <div class="prop-group"><label>${escapeHTML(t('pdu.outletType'))}</label>${_outletTypeSelectHtml(outletType(outlet), node.id, index)}</div>
         ${_pduOutletGroupFieldHtml(node, index, outlet, powerGroups(node))}

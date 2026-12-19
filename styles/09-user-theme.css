@@ -498,6 +498,15 @@
 .props-selected-title .props-toggles [data-tip]:not([data-tip-pos]):focus-visible::after {
     transform: translateY(0);
 }
+/* «Indietro» e' il primo elemento a SINISTRA della testata: il suo suggerimento parte dal bordo sinistro del pannello (centrato uscirebbe di lato). */
+.props-selected-title > .parent-back[data-tip]:not([data-tip-pos])::after {
+    left: 0;
+    transform: translateY(-4px);
+}
+.props-selected-title > .parent-back[data-tip]:not([data-tip-pos]):hover::after,
+.props-selected-title > .parent-back[data-tip]:not([data-tip-pos]):focus-visible::after {
+    transform: translateY(0);
+}
 .props-selected-title .props-selected-main > [data-tip]:not([data-tip-pos])::after {
     left: 0;
     transform: translateY(-4px);

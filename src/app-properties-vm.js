@@ -395,14 +395,16 @@ export function _renderVmProps(panel){
         + _seg('on', t('hv.mode.on'), t('hv.mode.onTip'))
         + _seg('off', t('hv.mode.off'), t('hv.mode.offTip'))
         + `</span>`;
-    const back = `<button type="button" class="toolbar-btn" data-act="vm-back" data-tip="${_esc(t('hv.vmBack', { host: hostName }))}" aria-label="${_esc(t('hv.vmBack', { host: hostName }))}"><i class="fas fa-arrow-left"></i></button>`;
+    const back = `<button type="button" class="parent-back" data-act="vm-back" data-tip="${_esc(t('hv.vmBack', { host: hostName }))}" aria-label="${_esc(t('hv.vmBack', { host: hostName }))}"><i class="fas fa-arrow-left"></i></button>`;
     // Accento colorato nell'intestazione: logo OS dal guest-OS dichiarato.
     const osIco = osIconHtmlFor({ vmGuest: vm.guestOs }, { accent: true, size: 20 });
     // Le frecce «espandi tutto / comprimi tutto» sono quelle del pannello dell'host: stesse azioni delegate,
     // che lavorano su ogni <details> di #props-panel (qui le sei fisarmoniche della scheda).
     const arrows = _propsToggleButtonsHtml();
     const header = _buildPropsHeader(vm.name || t('hv.vmUnnamed'), t('hv.vmOnHost', { host: hostName }), 'fa-display',
-        `<span class="props-toggles vm-head-actions">${stateSwitch}${arrows}${back}</span>`, '', osIco).replace(ICONA, () => stateIcon);
+        `<span class="props-toggles vm-head-actions">${stateSwitch}${arrows}</span>`, '', osIco).replace(ICONA, () => stateIcon)
+        // «Indietro» all'INIZIO della testata, come nelle altre schede (src/app-props-tiles.js): stesso posto e stesso aspetto.
+        .replace('<div class="props-selected-title">', () => '<div class="props-selected-title">' + back);
 
     // Sistema operativo: la lista copre i casi comuni, ma l'harness
     // «Personalizzato…» del pannello permette di digitarne uno qualsiasi — per

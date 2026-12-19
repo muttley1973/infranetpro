@@ -2161,6 +2161,38 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.equal(r.popoverHasRules, false, 'il menu delle automazioni non ha più le regole del progetto');
     });
 
+    await t.test('«Indietro» sta all\'INIZIO della testata, uguale in ogni scheda (VM, presa PDU, riquadro), e uno solo alla volta', async () => {
+      const r = await page.evaluate(() => {
+        try {
+          state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
+          state.nodes.length = 0; state.links.length = 0; state.ports = {};
+          state.nodes.push({ id: 'hvt', type: 'server', name: 'HV-T', x: 100, y: 100, ports: 1, vms: [{ id: 'v1', name: 'UNL', state: 'stopped' }] });
+          state.racks = [{ id: 'r1', name: 'R', sizeU: 12, x: 520, y: 140 }]; state.currentRack = 'r1';
+          state.nodes.push({ id: 'pdu', type: 'pdu', name: 'PDU-1', ports: 0, rackId: 'r1', rackU: 6, sizeU: 1, spec: { pduOutletCount: 4 }, powerOutlets: [{ name: 'P1' }, { name: 'P2' }] });
+          _invalidateIdx(); switchRightTab('props');
+          const misura = (sel) => { const e = document.querySelector('#props-panel ' + sel); if (!e) return null; const b = e.getBoundingClientRect(), h = document.querySelector('#props-panel .props-selected-title').getBoundingClientRect(); const primoVisibile = [...e.parentElement.children].find((c) => getComputedStyle(c).display !== 'none'); return { w: Math.round(b.width), h: Math.round(b.height), primo: e === primoVisibile, aSinistra: Math.round(b.left - h.left) <= 1, vis: getComputedStyle(e).display !== 'none' }; };
+          const out = {};
+          openVmProps('hvt', 'v1');
+          out.vm = misura('[data-act="vm-back"]');
+          const pill = document.querySelector('#props-panel .ptile'); if (pill) pill.click();
+          out.vmInArea = { padre: misura('[data-act="vm-back"]'), riquadro: misura('.ptile-back') };
+          selType = 'pdu-outlet'; selId = 'pdu::P1'; renderProps();
+          out.presa = misura('[data-act="pdu-outlet-back"]');
+          out.vecchioBottone = !!document.querySelector('#props-panel .pdu-outlet-back');
+          return Object.assign({ ok: true }, out);
+        } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
+      });
+      assert.ok(r.ok, 'nessun errore: ' + r.err);
+      assert.ok(r.vm && r.vm.primo && r.vm.aSinistra && r.vm.vis, 'scheda VM: «indietro» è il primo elemento, a sinistra, visibile: ' + JSON.stringify(r.vm));
+      assert.deepEqual([r.vm.w, r.vm.h], [44, 44], 'scheda VM: lo stesso bottone di quello dei riquadri (44×44)');
+      assert.equal(r.vmInArea.padre.vis, false, 'dentro un\'area il ritorno al padre si nasconde');
+      assert.ok(r.vmInArea.riquadro && r.vmInArea.riquadro.vis && r.vmInArea.riquadro.primo, 'e resta solo quello che torna al riepilogo, nello stesso posto');
+      assert.deepEqual([r.vmInArea.riquadro.w, r.vmInArea.riquadro.h], [44, 44]);
+      assert.ok(r.presa && r.presa.primo && r.presa.aSinistra, 'presa PDU: «indietro» è il primo elemento della testata: ' + JSON.stringify(r.presa));
+      assert.deepEqual([r.presa.w, r.presa.h], [44, 44], 'presa PDU: stesso bottone');
+      assert.equal(r.vecchioBottone, false, 'il vecchio bottone a tutta riga sotto la testata non c\'è più');
+    });
+
     await t.test('Storia: la riga del Sync dice cosa ha LETTO e quanti apparati non legge, mai «raggiungibili»', async () => {
       // La riga diceva «18/18 dispositivi · tutti raggiungibili» in un progetto da 47 apparati: i 18 erano
       // quelli con integrazione SNMP, gli unici che il Sync interroga. Qui la colla vera (pollAllSNMP →

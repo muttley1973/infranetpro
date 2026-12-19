@@ -814,7 +814,7 @@
 .ptile-home { display:flex; flex-direction:column; gap:6px; margin-top:6px; }
 .ptile { display:block; width:100%; text-align:left; background:var(--surface-2); border:1px solid var(--panel-border); border-radius:10px; padding:7px 10px; color:var(--text-main); font-family:var(--font-ui); cursor:pointer; }
 .ptile:hover { background:var(--surface-hover); border-color:var(--accent); }
-.ptile:focus-visible, .ptile-back:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+.ptile:focus-visible, .ptile-back:focus-visible, .parent-back:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
 .ptile-head { display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
 .ptile-head > i { color:var(--accent); width:16px; text-align:center; }
 .ptile-title { flex:1; }
@@ -842,9 +842,12 @@
 .ptile-bar { display:flex; align-items:center; gap:8px; min-height:32px; margin:0 0 8px; padding:0 0 6px; border-bottom:1px solid var(--panel-border); }
 .ptile-bar-title { flex:1; font-size:var(--fs-sm); font-weight:700; letter-spacing:.05em; text-transform:uppercase; }
 .ptile-bar .toolbar-btn[hidden] { display:none; }
-.ptile-back { width:44px; height:44px; flex:none; display:flex; align-items:center; justify-content:center; font-size:var(--fs-xl); background:var(--surface-2); border:1px solid var(--panel-border); border-radius:10px; color:var(--accent); cursor:pointer; }
-.ptile-back:hover { background:var(--surface-hover); border-color:var(--accent); }
+.ptile-back, .parent-back { width:44px; height:44px; flex:none; display:flex; align-items:center; justify-content:center; font-size:var(--fs-xl); background:var(--surface-2); border:1px solid var(--panel-border); border-radius:10px; color:var(--accent); cursor:pointer; }
+.ptile-back:hover, .parent-back:hover { background:var(--surface-hover); border-color:var(--accent); }
 .ptile-back[hidden] { display:none; }
+/* «Indietro» al PADRE (dalla VM all'host, dalla presa all'apparato): stesso bottone e stesso posto di quello fra riquadro e riepilogo. Dentro un'area
+   quello che serve e' l'altro (torna al riepilogo): questo riappare quando si e' al riepilogo, un livello sopra. */
+.props-selected-title.ptile-in .parent-back { display:none; }
 /* dentro un'area le sezioni non sono piu' fisarmoniche: il titolo e' un'intestazione, e da sola non serve */
 .ptile-area details.props-collapsible { border:0; border-bottom:1px solid var(--panel-border); border-radius:0; background:none; margin:0; }
 .ptile-area details.props-collapsible > summary { background:none; border:0; padding:11px 2px; }

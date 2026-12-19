@@ -811,7 +811,7 @@
            prendersi tutto lo spazio (flex:1 → 0 1 auto) e il blocco si espande al suo posto, allineato alla fine. Lo
            scope :has() serve perché .props-selected-main è condiviso da TUTTI i pannelli (device, porta, cavo,
            progetto), che devono restare invariati. */
-        .props-selected-title:has(.vm-head-actions) > span:first-child { flex:0 1 auto; }
+        .props-selected-title:has(.vm-head-actions) > .props-selected-main { flex:0 1 auto; }
         /* Le azioni (frecce, ritorno) non si restringono mai sotto il loro contenuto: prima, su un pannello
            stretto, si comprimevano e i pulsanti uscivano dal bordo (tagliati, il ritorno all'host irraggiungibile).
            Se titolo e azioni non stanno insieme, le azioni vanno a capo sotto il titolo invece di sparire.
@@ -824,7 +824,7 @@
         .vm-head-actions { flex:1 1 auto; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:6px; }
         .vm-head-actions .toolbar-btn, .vm-head-actions .props-toggle-btn { flex:none; }
         /* Col selettore Auto · On · Off nel titolo: e' il NOME a troncarsi (una riga), il selettore resta intero. */
-        #props-panel .props-selected-title:has(.vm-mode) > span:first-child { flex:1 1 0; min-width:0; }
+        #props-panel .props-selected-title:has(.vm-mode) > .props-selected-main { flex:1 1 0; min-width:0; }
         #props-panel .props-selected-title:has(.vm-mode) .vm-head-actions { flex:0 0 auto; }
         #props-panel .props-selected-title:has(.vm-mode) .props-selected-text > * { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
         /* Nota esplicativa dentro la scheda (stessa grammatica di .wifi-inherited). */
