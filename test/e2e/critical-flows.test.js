@@ -11956,7 +11956,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         await orgPage.waitForSelector('#org-geo-map .leaflet-pane', { state: 'attached', timeout: 15000 });
         await orgPage.waitForFunction(() => document.querySelectorAll('#org-geo-map .org-geo-pin').length === 3, null, { timeout: 10000 });
         // La sotto-header si aggiorna dopo il cambio di vista: la si aspetta (sotto carico, nella suite lunga, arrivava un attimo dopo).
-        await orgPage.waitForFunction(() => /Multisito/.test(document.getElementById('modern-subbar').textContent), null, { timeout: 5000 });
+        await orgPage.waitForFunction(() => /Organizzazione/.test(document.getElementById('modern-subbar').textContent), null, { timeout: 5000 });
         const acceso = await orgPage.evaluate(() => ({
           premuto: document.getElementById('btn-org').getAttribute('aria-pressed'),
           pavimento: getComputedStyle(document.getElementById('floor-canvas')).display,
@@ -11973,7 +11973,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.equal(acceso.rack, 'none', 'e nemmeno il rack');
         assert.equal(acceso.vlan, 'none', 'i selettori delle VLAN lasciano il posto al tile dei tipi di connessione');
         assert.ok(acceso.cassetto > 150 && acceso.carta > 200, 'la carta e il cassetto si dividono lo spazio (cassetto ' + acceso.cassetto + 'px, carta ' + acceso.carta + 'px)');
-        assert.match(acceso.briciola, /Multisito/, 'la sotto-header dice dove si è');
+        assert.match(acceso.briciola, /Organizzazione/, 'la sotto-header dice dove si è');
 
         // La barra del cassetto non si sovrappone alle schede, nemmeno con un testo più largo. In CI (Linux, un altro font) il
         // campo «Organizzazione» copriva «Sedi» e il clic su quella scheda non arrivava: tre flussi caduti dopo 30 s. Il testo si

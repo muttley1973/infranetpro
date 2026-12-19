@@ -146,6 +146,20 @@ body.view-multisite .ms-dock:not([hidden]) { display:flex; }
 .ms-org input:focus { outline:none; border-color:var(--accent); }
 .ms-org input:disabled { opacity:.6; cursor:not-allowed; }
 .ms-spacer { flex:1; }
+/* Azienda: logo e intestazione dei report. Si apre sopra la barra del cassetto (posizione dal JS). */
+#ms-brand-btn { flex:none; }
+.ms-brand { position:fixed; z-index:4000; width:420px; max-width:calc(100vw - 16px); box-sizing:border-box; padding:12px; background:var(--surface-2); border:1px solid var(--panel-border); border-radius:var(--radius-lg); box-shadow:var(--shadow-lg); color:var(--text-main); font-size:var(--fs-sm); }
+.ms-brand-title { font-weight:700; margin-bottom:8px; }
+.ms-brand-row { display:flex; gap:12px; align-items:flex-start; }
+.ms-brand-logo { width:110px; height:74px; flex:none; display:flex; align-items:center; justify-content:center; border:1px dashed var(--panel-border); border-radius:var(--radius-md); background:#fff; color:#475569; text-align:center; overflow:hidden; }
+.ms-brand-logo img { max-width:100%; max-height:100%; }
+.ms-brand-fields { flex:1; min-width:0; display:flex; flex-direction:column; gap:8px; }
+.ms-brand-fields label { display:flex; flex-direction:column; gap:3px; color:var(--text-muted); }
+.ms-brand-fields label.ms-brand-file { flex-direction:row; align-self:flex-start; color:var(--text-main); cursor:pointer; }
+.ms-brand-file input { display:none; }
+.ms-brand-fields input { box-sizing:border-box; width:100%; padding:5px 9px; background:var(--panel-bg); border:1px solid var(--panel-border); border-radius:var(--radius-md); color:var(--text-main); font:inherit; }
+.ms-brand-foot { display:flex; align-items:center; gap:8px; margin-top:10px; color:var(--text-muted); font-size:var(--fs-xs); }
+.ms-brand-foot span { flex:1; }
 .ms-dock .ms-search { margin:0; width:340px; min-width:130px; flex:0 4 340px; }
 .ms-dock .ms-search input { min-width:0; }
 .ms-sep { flex:none; width:1px; height:24px; background:#3a4756; }

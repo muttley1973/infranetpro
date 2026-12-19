@@ -51,7 +51,7 @@ import { showAlert, showConfirm, switchProject } from './app-core.js';
 import { registerClickActions, registerChangeActions, registerInputActions, registerKeydownActions, dispatchClick } from './app-delegation.js';
 import { buildInterSiteLayout, interSiteEdgePath } from '../lib/inter-site-layout.js';
 import { buildGeoMapModel, clusterMarkers } from '../lib/inter-site-geo-map.js';
-import { SITE_ROLES, INTER_SITE_STATES, WAN_ADDRESSING, WAN_SERVICE_TYPES,
+import { isOrgLogo, SITE_ROLES, INTER_SITE_STATES, WAN_ADDRESSING, WAN_SERVICE_TYPES,
   INTER_SITE_TRANSPORTS, INTER_SITE_TUNNELS, CARRIER_TRANSPORTS,
   knownProviders, parseCoordinate, normalizeGeo } from '../lib/inter-site.js';
 // I nomi con cui «Trova» può non riuscire: il vocabolario è quello della rotta, e
@@ -3003,6 +3003,54 @@ let _scrollKeys = { master: null, detail: null };
 /** L'ultima riga che si è portata sotto gli occhi: la si porta UNA volta per scelta, non a ogni ridisegno. */
 let _revealDone = '';
 
+// ── Azienda: logo e intestazione dei report PDF ──────────────────────────
+// Un riquadro che si apre dalla barra, accanto al nome. I dati stanno nell'organizzazione (una per installazione)
+// e si salvano col suo «Salva»; il PDF li legge dal SERVER (server/routes/export.js), non dal client.
+function _toggleBrand(open) {
+  let box = _el('ms-brand');
+  const btn = _el('ms-brand-btn');
+  const show = open !== undefined ? open : !box;
+  if (box) box.remove();
+  if (btn) btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+  if (!show || !btn) return;
+  box = document.createElement('div');
+  box.id = 'ms-brand'; box.className = 'ms-brand';
+  document.body.appendChild(box);
+  _renderBrand();
+  const r = btn.getBoundingClientRect();
+  box.style.left = Math.max(8, Math.min(r.left - 20, window.innerWidth - box.offsetWidth - 8)) + 'px';
+  box.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+}
+function _renderBrand() {
+  const box = _el('ms-brand');
+  if (!box) return;
+  const ro = !_isAdmin();
+  const logo = _st.org.logo;
+  box.innerHTML = `<div class="ms-brand-title">${escapeHTML(t('org.brandTitle'))}</div>
+    <div class="ms-brand-row">
+      <div class="ms-brand-logo">${logo ? `<img src="${escapeHTML(logo)}" alt="">` : `<span>${escapeHTML(t('org.logoNone'))}</span>`}</div>
+      <div class="ms-brand-fields">
+        <label>${escapeHTML(t('org.header'))}<input type="text" maxlength="200" data-input="org-header" value="${escapeHTML(_st.org.header || '')}" placeholder="${escapeHTML(t('org.headerPh'))}" ${ro ? 'disabled' : ''}></label>
+        <label class="toolbar-btn ms-brand-file">${escapeHTML(t('org.logoLoad'))}<input type="file" accept="image/png,image/jpeg,image/svg+xml" data-change="org-logo" ${ro ? 'disabled' : ''}></label>
+      </div>
+    </div>
+    <div class="ms-brand-foot"><span>${escapeHTML(t('org.brandHint'))}</span>
+      ${logo && !ro ? `<button type="button" class="toolbar-btn" data-act="org-logo-remove">${escapeHTML(t('org.logoRemove'))}</button>` : ''}
+      ${ro ? '' : `<button type="button" class="toolbar-btn primary" data-act="org-save">${escapeHTML(t('common.save'))}</button>`}</div>`;
+}
+function _setLogo(input) {
+  const f = input && input.files && input.files[0];
+  if (!f || !_isAdmin()) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    if (!isOrgLogo(reader.result)) { showAlert(t('org.logoBad')); return; }
+    _st.org.logo = reader.result; _touch(); _renderBrand();
+  };
+  reader.readAsDataURL(f);
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && _el('ms-brand')) _toggleBrand(false); });
+document.addEventListener('pointerdown', (e) => { const b = _el('ms-brand'); if (b && !b.contains(e.target) && !(e.target.closest && e.target.closest('#ms-brand-btn, .modal-overlay, .modal'))) _toggleBrand(false); }, true);
+
 /** Il nome dell'organizzazione nel campo di testa. Se ci si sta scrivendo dentro NON lo si tocca: rimetterci il
  *  valore del documento a metà frase farebbe saltare il cursore. */
 function _renderOrgName() {
@@ -3467,6 +3515,8 @@ function _openSite(siteId) {
 }
 
 registerClickActions({
+  'org-brand-toggle': () => _toggleBrand(),
+  'org-logo-remove': () => { if (!_isAdmin()) return; delete _st.org.logo; _touch(); _renderBrand(); },
   'org-zoom': (el) => _zoomMap(Number(el.dataset.delta) || 0, null),
   'org-zoom-fit': () => _fitMap(),
   // Il bottone «Multisito» della testata: un interruttore, non un'apertura.
@@ -3559,6 +3609,7 @@ registerClickActions({
 });
 
 registerInputActions({
+  'org-header': (el) => { _st.org.header = el.value; _touch(); },
   'org-name': (el) => { _st.org.name = el.value; _touch(); },
   // La ricerca dell'elenco: ridisegna SOLO l'elenco, non il campo in cui si sta scrivendo.
   'ms-filter': (el) => { _st.filter = el.value; _renderMaster(); },
@@ -3590,6 +3641,7 @@ registerKeydownActions({
 });
 
 registerChangeActions({
+  'org-logo': (el) => _setLogo(el),
   'org-field': (el) => _setField(el),
   // Una spunta per linea: si aggiunge o si toglie SOLO quella, invece di
   // ricostruire la lista dalla selezione di una casella multipla — che era il

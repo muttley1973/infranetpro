@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Your company on the dossier.** In the multi-site view, the button next to the name opens a panel for a **logo** (PNG, JPG or SVG, up to 500 KB; an SVG stays vector in the PDF) and a **header line**. The dossier cover shows the logo, the company name, the header line and the site of the project.
+
+### Changed
+
+- **«Multi-site» is now «Organization»**, so that a company with a single site finds where to fill in its details.
+
 ## [2.20.0] — 2026-12-18
 
 A server that checks by itself, sign-in your way, a technician you can trust, and a rack with its power cables — after a full smoke test of every function against the manual, the lab and a home network.

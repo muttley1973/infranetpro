@@ -106,7 +106,12 @@ router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ lim
       if (_lastRevised && reportData.handoff.cover.lastRevised == null) {
         reportData.handoff.cover.lastRevised = _lastRevised;
       }
-      _addCoverPage(doc, reportData.handoff.cover, _lang);
+      // Azienda e sede: le decide il SERVER (data/organization.json), mai il corpo della richiesta.
+      const _cover = reportData.handoff.cover;
+      let _org = {};
+      try { _org = readOrganization() || {}; } catch (_) { _org = {}; }
+      const _site = Number.isInteger(_pid) && _pid > 0 ? (_org.sites || []).find((x) => String(x.projectRef) === String(_pid)) : null;
+      _addCoverPage(doc, Object.assign({}, _cover, { company: _org.name || '', companyHeader: _org.header || '', logo: _org.logo || '', site: _site ? _site.name : '' }), _lang);
     }
 
     if (opts.includePlanimetria && hasPlanSvg) {
