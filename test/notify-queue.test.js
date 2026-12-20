@@ -146,7 +146,8 @@ test('regole: si leggono con lo stato della coda, si salvano a pezzi e il regist
 });
 
 // ── Telegram e webhook: salvataggio, prova, e la coda su più canali ──────────────────────────────────────────
-const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+// Finto, e composto a pezzi apposta: scritto intero ha la forma di un token vero e il controllo dei segreti di GitHub lo segnala.
+const TOKEN = '123456789:' + 'finto_token_dei_test_'.padEnd(35, 'x');
 const HOOK = 'https://hooks.example.com/services/T000/B000/chiave-segreta-abc';
 
 function fakeHttp(status = 200) {

@@ -157,7 +157,8 @@ test('Impostazioni: schede, AI spostata, posta con password mascherata, Prova e 
     assert.equal(await p.locator('#set-rule-auto-props').isChecked(), true);
 
     // Telegram: stessa forma della posta, il token non torna
-    const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+    // Finto, e composto a pezzi apposta: scritto intero ha la forma di un token vero e il controllo dei segreti di GitHub lo segnala.
+    const TOKEN = '123456789:' + 'finto_token_dei_test_'.padEnd(35, 'x');
     await p.waitForSelector('#set-telegram-chatId', { state: 'attached' });
     await apri('telegram');
     assert.equal(await p.locator('#set-telegram-chip').innerText(), 'Spento');

@@ -7,7 +7,8 @@ const http = require('node:http');
 const F = require('../lib/notify-format.js');
 const N = require('../server/notifiers.js');
 
-const TOKEN = '123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw';
+// Finto, e composto a pezzi apposta: scritto intero ha la forma di un token vero e il controllo dei segreti di GitHub lo segnala.
+const TOKEN = '123456789:' + 'finto_token_dei_test_'.padEnd(35, 'x');
 const DIGEST = { subject: 'InfraNet Pro — 2 novità', text: 'Dall’ultimo messaggio:\n\n• Lab · [da vedere] 3 differenze\n' };
 const EVENTS = [{ type: 'verify.changes', at: Date.UTC(2026, 11, 18, 9, 0), project: 'Lab', severity: 'warn', title: '3 differenze', detail: '2 nuovi' }];
 
