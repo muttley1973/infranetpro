@@ -1047,7 +1047,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.ok(r.panelHasIpRenew, 'il pannello del progetto ha il Rinnovo automatico IP (sezione Regole del progetto)');
     });
 
-    await t.test('IPAM × DHCP: card VLAN aperta mostra l\'Occupazione (lib/ipam.js, opzione A) coi lease come fonte', async () => {
+    await t.test('IPAM × DHCP: l\'occupazione sta nella riga della rete (lib/ipam.js, opzione A), coi lease contati', async () => {
       const r = await page.evaluate(() => {
         state = _buildDefaultState(); if (typeof _migrateState === 'function') _migrateState(state);
         state.nodes.length = 0; state.links.length = 0; state.ports = {};
@@ -1069,30 +1069,28 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         _prefixOpen.add('192.168.20.0/24');
         _renderFloorProps(panel);
         const withLeases = panel.innerHTML;
-        // Manual-first: senza lease il blocco resta (soli documentati) ma sparisce la fonte "DHCP".
+        // Manual-first: senza lease la riga conta i soli documentati e l'invito ad adottare sparisce.
         window._dhcpLeases = null;
         _renderFloorProps(panel);
         const noLeases = panel.innerHTML;
+        // La riga del gateway: etichetta e chip nello stesso contenitore.
+        const gwRow = panel.querySelector('.net-detail .net-gw-row');
         _prefixOpen.clear();
         return {
-          hasOcc: withLeases.indexOf('vlan-ipam-occ') >= 0,
-          hasDhcpSrc: withLeases.indexOf('vlan-ipam-occ-src') >= 0,
-          meta: withLeases.indexOf('3 / 254') >= 0,
-          dhcpOnlyChip: withLeases.indexOf('solo DHCP') >= 0,
-          freeChip: withLeases.indexOf('251 liberi') >= 0,
-          noLeaseStillOcc: noLeases.indexOf('vlan-ipam-occ') >= 0,
-          noLeaseNoSrc: noLeases.indexOf('vlan-ipam-occ-src') < 0,
-          noLeaseNoDhcpOnly: noLeases.indexOf('solo DHCP') < 0,
+          rowOcc: withLeases.indexOf('>3/254<') >= 0,
+          noBlock: withLeases.indexOf('vlan-ipam-occ"') < 0 && withLeases.indexOf('vlan-ipam-occ-bar') < 0,
+          adoptShown: withLeases.indexOf('vlan-ipam-occ-adopt') >= 0,
+          noLeaseRow: noLeases.indexOf('>2/254<') >= 0,
+          noLeaseNoAdopt: noLeases.indexOf('vlan-ipam-occ-adopt') < 0,
+          gwOneRow: !!(gwRow && gwRow.querySelector(':scope > label') && gwRow.querySelector(':scope > .net-chip')),
         };
       });
-      assert.ok(r.hasOcc, 'blocco Occupazione presente nella card IPAM aperta');
-      assert.ok(r.hasDhcpSrc, 'occhiello "DHCP" presente quando ci sono lease nel CIDR');
-      assert.ok(r.meta, 'occupazione = 3/254 (gateway + nodo + 1 solo-DHCP; lease scaduto ignorato da isLeaseStale)');
-      assert.ok(r.dhcpOnlyChip, 'legenda mostra il chip "solo DHCP"');
-      assert.ok(r.freeChip, 'legenda mostra gli IP liberi (251)');
-      assert.ok(r.noLeaseStillOcc, 'manual-first: senza lease il blocco Occupazione resta (soli documentati)');
-      assert.ok(r.noLeaseNoSrc, 'manual-first: senza lease sparisce la fonte "DHCP"');
-      assert.ok(r.noLeaseNoDhcpOnly, 'manual-first: senza lease niente chip "solo DHCP"');
+      assert.ok(r.rowOcc, 'occupazione = 3/254 nella riga (gateway + nodo + 1 solo-DHCP; lease scaduto ignorato da isLeaseStale)');
+      assert.ok(r.noBlock, 'il dettaglio non ripete il riquadro Occupazione');
+      assert.ok(r.adoptShown, 'l\'invito ad adottare i non documentati resta nel dettaglio');
+      assert.ok(r.noLeaseRow, 'manual-first: senza lease la riga conta i soli documentati (2/254)');
+      assert.ok(r.noLeaseNoAdopt, 'manual-first: senza lease niente invito ad adottare');
+      assert.ok(r.gwOneRow, 'gateway: etichetta e valore sulla stessa riga');
     });
 
     await t.test('IPAM × DHCP — Adotta dalla card: i "solo DHCP" diventano device documentati (no Verifica)', async () => {

@@ -111,45 +111,14 @@ registerInputActions({
     'bg-opacity': (el) => setBgImageOpacity(+el.value),
 });
 
-// Blocco "Occupazione" del dettaglio di una rete: barra di capacità + ripartizione
-// documentati / solo-DHCP / liberi (dati da _ipamUsageForPrefix → lib/ipam.js,
-// opzione A = realtà sul filo). La fonte "DHCP" appare solo se ci sono lease nel
-// CIDR (manual-first: senza lease il blocco resta utile coi soli documentati).
-// Solo numeri + stringhe t() fidate → nessun escape necessario.
-//
-// Su IPv6 la capacità NON esiste: 2^64 indirizzi non sono una barra di riempimento,
-// e `lib/ipam.js` restituisce apposta 0 invece di un numero plausibile. Senza questa
-// uscita anticipata il blocco stampava «0 / 0 · null%» sotto una barra vuota — una
-// cifra inventata al posto di un «non si conta».
-function _ipamOccHtml(u, vid, key){
-    const cap = u.capacity || 0;
-    if(!cap) return `<div class="vlan-ipam-occ" style="grid-column:1/-1">
-                        <div class="vlan-ipam-occ-hd"><span>${t('floor.occupancy')}</span>${u.leaseInCidr?`<span class="vlan-ipam-occ-src">DHCP</span>`:''}</div>
-                        <div class="vlan-ipam-occ-meta">${t('floor.ipDetected',{n:u.usedCount})}</div>
-                        ${!u.gatewayOk?`<div class="vlan-ipam-occ-warn">${t('floor.gwOutSubnet')}</div>`:''}
-                      </div>`;
-    const near = u.pct >= 90;                                  // subnet quasi piena → ambra
-    const docColor = near ? '#f5a623' : '#00d4ff';
-    // Terzo segmento: gli indirizzi che il piano IMPEGNA senza un apparato sopra.
-    // Grigio ardesia di proposito — non è una misura, è una scrittura: le altre
-    // due bande dicono che cosa si è VISTO, questa che cosa è stato PROMESSO.
-    // Senza una banda propria «31 di 254» sotto un solo apparato non si spiega.
-    const resCount = Number(u.reservedCount) || 0;
-    const docW = Math.min(100, (u.documentedCount / cap) * 100);
-    const dhcpW = Math.min(Math.max(100 - docW, 0), (u.dhcpOnlyCount / cap) * 100);
-    const resW = Math.min(Math.max(100 - docW - dhcpW, 0), (resCount / cap) * 100);
-    const legend = [`<span><i class="dot" style="background:${docColor}"></i>${t('floor.occDocumented',{n:u.documentedCount})}</span>`];
-    if(u.dhcpOnlyCount) legend.push(`<span><i class="dot" style="background:#f5a623"></i>${t('floor.occDhcpOnly',{n:u.dhcpOnlyCount})}</span>`);
-    if(resCount) legend.push(`<span><i class="dot" style="background:#8892a4"></i>${t('floor.occReserved',{n:resCount})}</span>`);
-    legend.push(`<span><i class="dot dot-free"></i>${t('floor.occFree',{n:u.freeCount})}</span>`);
-    return `<div class="vlan-ipam-occ${near?' near':''}" style="grid-column:1/-1">
-                        <div class="vlan-ipam-occ-hd"><span>${t('floor.occupancy')}</span>${u.leaseInCidr?`<span class="vlan-ipam-occ-src">DHCP</span>`:''}</div>
-                        <div class="vlan-ipam-occ-bar"><i style="width:${docW.toFixed(1)}%;background:${docColor}"></i><i style="width:${dhcpW.toFixed(1)}%;background:#f5a623"></i><i style="width:${resW.toFixed(1)}%;background:#8892a4"></i></div>
-                        <div class="vlan-ipam-occ-meta">${Number(u.usedCount)} / ${Number(cap)} · ${Number(u.pct)}%</div>
-                        <div class="vlan-ipam-occ-leg">${legend.join('')}</div>
-                        ${!u.gatewayOk?`<div class="vlan-ipam-occ-warn">${t('floor.gwOutSubnet')}</div>`:''}
-                        ${u.dhcpOnlyCount?`<div class="vlan-ipam-occ-adopt"><span><i class="fas fa-triangle-exclamation"></i> ${t('floor.occUndoc',{n:u.dhcpOnlyCount})}</span><button type="button" class="vlan-ipam-adopt-btn" data-act="adopt-from-leases" data-key="${escapeHTML(key)}">${t('floor.occAdopt')}</button></div>`:''}
-                      </div>`;
+// Gli indirizzi visti solo nei lease DHCP, con il tasto per adottarli (dati da
+// _ipamUsageForPrefix → lib/ipam.js). Il riquadro «Occupazione» del dettaglio non
+// c'è più: la misura sta nella riga della rete (`_netOccCellHtml`), col tooltip per
+// percentuale e prenotati. Qui resta solo l'azione, che non ha un'altra porta.
+// Su IPv6 (capacità 0) non compare. Solo numeri + stringhe t() fidate.
+function _ipamAdoptHtml(u, key){
+    if(!u.capacity || !u.dhcpOnlyCount) return '';
+    return `<div class="vlan-ipam-occ-adopt"><span><i class="fas fa-triangle-exclamation"></i> ${t('floor.occUndoc',{n:u.dhcpOnlyCount})}</span><button type="button" class="vlan-ipam-adopt-btn" data-act="adopt-from-leases" data-key="${escapeHTML(key)}">${t('floor.occAdopt')}</button></div>`;
 }
 
 // Dal chip della card VLAN alla rete: apre «Reti», apre il dettaglio di QUELLA rete
@@ -298,11 +267,9 @@ function _vlanBadgeHtml(vid){
     return `<span class="net-chip-vlan"><i class="vlan-dot" style="background:${escapeHTML(col)}"></i>VLAN ${Number(vid)}</span>`;
 }
 
-// L'occupazione della riga: una barra in miniatura piu' la frazione. E' la
-// STESSA misura del blocco «Occupazione» del dettaglio, con gli stessi colori e
-// la stessa soglia d'ambra — piccola e grande devono restare la stessa cosa, o
-// il colpo d'occhio dell'elenco e il numero del dettaglio finiscono per
-// smentirsi (→ definizioni duplicate motore/renderer).
+// L'occupazione della riga: una barra in miniatura piu' la frazione. E' l'UNICO
+// posto dove si legge: il dettaglio della rete non la ripete. Sopra il 90% va in
+// ambra. Il terzo dato, i prenotati, sta nel tooltip della riga (`_netRowTip`).
 //
 // Perche' una barra: sei frazioni con denominatori diversi (2/254, 7/254,
 // 21/254, 0/126) non si confrontano a occhio, e la domanda dell'elenco e'
@@ -414,24 +381,22 @@ function _netDetailHtml(p, usage){
                         <span class="toggle-track"></span>
                       </label>
                     </div>
-                    <div class="prop-group" style="grid-column:1/-1">
+                    <div class="prop-group net-gw-row" style="grid-column:1/-1">
                       <label>${t('f.gatewayIp')}</label>
-                      ${gw ? `<div class="net-chipfield">
-                          <span class="net-chip${usage.gatewayOk?'':' bad'}">
+                      ${gw ? `<span class="net-chip${usage.gatewayOk?'':' bad'}">
                             <span class="net-chip-cidr">${escapeHTML(gw)}</span>
                             <button type="button" class="net-chip-x" data-act="prefix-clear" data-key="${escapeHTML(key)}" data-field="gateway" data-tip="${t('floor.netGwClear')}"><i class="fas fa-trash-alt"></i></button>
-                          </span>
-                        </div>
-                        ${usage.gatewayOk?'':`<div class="vlan-ipam-hint warn">${gwHome ? t('floor.gwInOther',{ip:`<b>${escapeHTML(gw)}</b>`,cidr:`<b>${escapeHTML(gwHome.cidr)}</b>`}) : t('floor.gwInNone',{ip:`<b>${escapeHTML(gw)}</b>`})}</div>`}
-                        ${_netGwDeviceHtml(gw)}`
+                          </span>`
                         : `<input value="" placeholder="${t('floor.phGateway',{vid:vid==null?'':vid})}" data-change="prefix-field" data-key="${escapeHTML(key)}" data-field="gateway">`}
                     </div>
+                    ${gw && !usage.gatewayOk ? `<div class="vlan-ipam-hint warn">${gwHome ? t('floor.gwInOther',{ip:`<b>${escapeHTML(gw)}</b>`,cidr:`<b>${escapeHTML(gwHome.cidr)}</b>`}) : t('floor.gwInNone',{ip:`<b>${escapeHTML(gw)}</b>`})}</div>` : ''}
+                    ${_netGwDeviceHtml(gw)}
                     <div class="prop-group" style="grid-column:1/-1">
                       <label>DNS</label>
                       <input value="${escapeHTML(p.dns||'')}" placeholder="${t('floor.phDns')}" data-change="prefix-field" data-key="${escapeHTML(key)}" data-field="dns">
                     </div>
                     ${_netDcimHintHtml(p)}
-                    ${usage.cidr ? _ipamOccHtml(usage, vid, key) : ''}
+                    ${usage.cidr ? _ipamAdoptHtml(usage, key) : ''}
                   </div>
                 </div>`;
 }

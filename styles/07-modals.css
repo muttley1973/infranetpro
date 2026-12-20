@@ -602,20 +602,10 @@
         .vlan-ipam-hint { grid-column:1/-1; font-size:var(--fs-md); line-height:1.45; color:var(--text-muted); padding:6px 8px; border-radius: var(--radius-md); background:rgba(13,17,23,.35); border:1px solid rgba(255,255,255,.05); }
         .vlan-ipam-hint span { color:var(--text-main); }
         .vlan-ipam-hint.warn { color:#e3b341; border-color:rgba(227,179,65,.18); }
-        /* Occupazione IPAM (lib/ipam.js): barra di capacità + ripartizione + liberi. */
-        .vlan-ipam-occ { grid-column:1/-1; padding:7px 8px; border-radius:var(--radius-md); background:rgba(13,17,23,.35); border:1px solid rgba(255,255,255,.05); }
-        .vlan-ipam-occ.near { border-color:rgba(245,166,35,.22); }
-        .vlan-ipam-occ-hd { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:var(--fs-sm); color:var(--text-main); margin-bottom:6px; }
-        .vlan-ipam-occ-src { font-size:var(--fs-xs); line-height:1; color:var(--accent); background:rgba(0,212,255,.12); border:1px solid rgba(0,212,255,.3); border-radius:9px; padding:2px 7px; }
-        .vlan-ipam-occ-bar { height:8px; border-radius:4px; background:rgba(13,17,23,.6); border:1px solid rgba(255,255,255,.06); display:flex; overflow:hidden; }
-        .vlan-ipam-occ-bar i { display:block; height:100%; }
-        /* La cifra e' il verdetto del blocco: sta al corpo del pannello, non sotto. */
-        .vlan-ipam-occ-meta { font-size:var(--fs-md); font-weight:600; font-variant-numeric:tabular-nums; color:var(--text-main); margin-top:5px; }
-        .vlan-ipam-occ-leg { display:flex; flex-wrap:wrap; gap:5px 12px; margin-top:5px; font-size:var(--fs-sm); color:var(--text-muted); }
-        .vlan-ipam-occ-leg span { display:inline-flex; align-items:center; gap:4px; }
-        .vlan-ipam-occ-leg .dot { width:8px; height:8px; border-radius:50%; display:inline-block; flex-shrink:0; }
-        .vlan-ipam-occ-leg .dot-free { background:transparent; border:1px solid var(--text-muted); }
-        .vlan-ipam-occ-warn { margin-top:5px; font-size:var(--fs-xs); color:#e3b341; }
+        /* Gateway: etichetta e valore sulla stessa riga. */
+        .net-gw-row { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+        .net-gw-row label { margin:0; white-space:nowrap; }
+        .net-gw-row input { flex:1; min-width:0; width:auto; }
         /* Sezione «Reti»: il campo a chip, il dettaglio, l'elenco del piano. Cinque
            classi in tutto, nominate per quello che sono. Il badge di provenienza e'
            .drift-net-tag, quello gia' in uso: la provenienza si distingue con lo
@@ -873,7 +863,7 @@
         /* Fantasma del device mentre lo trascini sul pannello (il tile sul floor è
            clippato e non può salire sopra il pannello → mostriamo cosa stai portando). */
         .vm-drag-ghost { position:fixed; z-index:9999; pointer-events:none; transform:translate(10px,10px); display:none; align-items:center; gap:6px; background:var(--accent-soft); border:1px solid var(--accent); color:var(--accent); border-radius:var(--radius-md); padding:4px 9px; font-size:var(--fs-xs); white-space:nowrap; box-shadow:0 4px 14px rgba(0,0,0,.45); }
-        .vlan-ipam-occ-adopt { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; padding-top:7px; border-top:1px solid rgba(255,255,255,.05); font-size:var(--fs-xs); color:#e3b341; }
+        .vlan-ipam-occ-adopt { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; padding-top:7px; border-top:1px solid rgba(255,255,255,.05); font-size:var(--fs-xs); color:#e3b341; }
         .vlan-ipam-occ-adopt > span { display:inline-flex; align-items:center; gap:5px; min-width:0; }
         .vlan-ipam-adopt-btn { flex-shrink:0; background:var(--accent-soft); border:1px solid var(--accent); color:var(--text-main); border-radius:5px; padding:2px 10px; font-size:var(--fs-xs); cursor:pointer; }
         .vlan-ipam-adopt-btn:hover { background:rgba(0,212,255,.2); }
