@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "edf03efb7d",
+      "stamp": "94e095dd9f",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -78,7 +78,7 @@
     },
     "rack": {
       "num": 6,
-      "stamp": "68959c5a96",
+      "stamp": "0e7c83c63d",
       "it": {
         "title": "Il rack",
         "desc": "Il fronte realistico dell'armadio 19″: unità, porte, capacità disponibile, gateway.",
@@ -92,7 +92,7 @@
     },
     "cavi": {
       "num": 7,
-      "stamp": "58fd4e6fff",
+      "stamp": "21a76a6ae1",
       "it": {
         "title": "Cavi, connessioni e wireless",
         "desc": "Collegamenti chiari a colpo d'occhio, l'editor del cavo, il percorso fisico completo e le associazioni Wi-Fi “a onda”.",
@@ -106,7 +106,7 @@
     },
     "vlan": {
       "num": 8,
-      "stamp": "f53d8fadac",
+      "stamp": "5b2814e7f9",
       "it": {
         "title": "Reti, VLAN e colori",
         "desc": "Ogni VLAN un colore: i cavi si tingono da soli e la rete si legge a vista.",
@@ -134,7 +134,7 @@
     },
     "snmp": {
       "num": 10,
-      "stamp": "a7711e7b92",
+      "stamp": "dbdd5aefea",
       "it": {
         "title": "SNMP: scoperta e sincronizzazione",
         "desc": "Far raccontare la rete da sé — con SNMP v1, v2c e v3, anche senza credenziali al primo giro.",
@@ -190,7 +190,7 @@
     },
     "verifica": {
       "num": 14,
-      "stamp": "6315d50beb",
+      "stamp": "89953ee309",
       "it": {
         "title": "Verifica documentazione (Drift)",
         "desc": "Smetti di sperare che la doc sia giusta: l'app ti dice esattamente dove non lo è.",
@@ -260,7 +260,7 @@
     },
     "export": {
       "num": 19,
-      "stamp": "845cf43d0c",
+      "stamp": "0dad5fcaf4",
       "it": {
         "title": "Export, etichette e Dossier",
         "desc": "Far uscire la documentazione dall'app: la planimetria vettoriale nel dossier, etichette per i cavi, dossier di consegna.",
@@ -274,7 +274,7 @@
     },
     "netbox": {
       "num": 20,
-      "stamp": "fd9d30ea66",
+      "stamp": "96090bbb54",
       "it": {
         "title": "Importazione DCIM/IPAM (NetBox)",
         "desc": "Costruire un nuovo progetto InfraNet a partire da un NetBox già esistente, in sola lettura e senza sorprese.",
