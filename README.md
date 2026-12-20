@@ -10,8 +10,8 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="7,018 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C018%20%C2%B7%200%20failing-3fb950"></a>
-  <a href="#testing"><img alt="185 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-185%20real--browser%20flows-3fb950"></a>
+  <a href="#testing"><img alt="7,060 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C060%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="194 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-194%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
   <img alt="No database" src="https://img.shields.io/badge/database-none-8b949e">
@@ -140,17 +140,17 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 </p>
 
 <p align="center">
-  <img src="GitHub%20Images/Multisito.jpg" alt="InfraNet Pro — Multi-site: the map in place of the floor plan, the connection-type tile above it and, under it, a drawer of tables for sites, links, WAN lines and coherence, with the card of the chosen link" width="900"><br>
-  <em>Multi-site is a view of the workspace: the map takes the place of the floor plan, a tile filters the link types and the WAN access types, and a drawer underneath holds the sites, the links, the WAN lines and the counters of what does not add up — a table on the right, the card of the chosen row on the left. Double-click a site to walk down into its project.</em>
+  <img src="GitHub%20Images/Multisito.jpg" alt="InfraNet Pro — Organization: the map in place of the floor plan, the connection-type tile above it and, under it, a drawer of tables for sites, links, WAN lines and coherence, with the card of the chosen link" width="900"><br>
+  <em>Organization is a view of the workspace: the map takes the place of the floor plan, a tile filters the link types and the WAN access types, and a drawer underneath holds the sites, the links, the WAN lines and the counters of what does not add up — a table on the right, the card of the chosen row on the left. Double-click a site to walk down into its project.</em>
 </p>
 
 <p align="center">
-  <img src="GitHub%20Images/Multisito%20mappa.jpg" alt="InfraNet Pro — the Multi-site map: four sites on an OpenStreetMap background, with the links between them and the tile that filters link types" width="900"><br>
+  <img src="GitHub%20Images/Multisito%20mappa.jpg" alt="InfraNet Pro — the Organization map: four sites on an OpenStreetMap background, with the links between them and the tile that filters link types" width="900"><br>
   <em>Sites on a real map — each site where it really is, a circle with its state sign, the links drawn from site to site: the colour says up or down, the stroke says MPLS, IPsec or WireGuard, and the tile switches a type off. Your own server fetches and caches the OpenStreetMap tiles.</em>
 </p>
 
 <p align="center">
-  <img src="GitHub%20Images/Multisito%20mappa%20dettaglio.jpg" alt="InfraNet Pro — the Multi-site map zoomed in on Milan and Turin, with the roads and towns between them" width="900"><br>
+  <img src="GitHub%20Images/Multisito%20mappa%20dettaglio.jpg" alt="InfraNet Pro — the Organization map zoomed in on Milan and Turin, with the roads and towns between them" width="900"><br>
   <em>Zoom in and the streets are there — click a circle to pick the site (double-click it to open the project), a line to edit the link.</em>
 </p>
 
@@ -166,7 +166,7 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 
 <p align="center">
   <img src="GitHub%20Images/pannello%20Panoramica.png" alt="InfraNet Pro — the Dashboard: three columns of verdicts with the provenance of every figure" width="900"><br>
-  <em>Dashboard — three standing questions in three columns, every number carrying its <b>provenance</b>. <sub>(Shown in Italian — the whole UI ships in both languages.)</sub></em>
+  <em>Dashboard — three standing questions in three columns, every number carrying its <b>provenance</b>.</em>
 </p>
 
 <p align="center">
@@ -613,7 +613,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **978** of them.
-- `npm test` runs the full regression suite (currently **7,018 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **191 flows**).
+- `npm test` runs the full regression suite (currently **7,060 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **194 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.

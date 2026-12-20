@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [2.20.0] — 2026-12-19
+## [2.20.0] — 2026-12-20
 
 A server that checks by itself, sign-in your way, a technician you can trust, and a rack with its power cables — after a full smoke test of every function against the manual, the lab and a home network.
 
