@@ -255,8 +255,8 @@ function syncLabelExportUi(){
     if(grid)    grid.style.display   =isGeneric?'flex':'none';
     if(hint){
         hint.textContent=isCsv
-            ? 'CSV: una colonna per campo selezionato. Importalo nel tuo software etichette.'
-            : 'Suggerimento: stampa prima una pagina di PROVA su carta normale e appoggiala al foglio etichette per verificare l\'allineamento.';
+            ? _t('impexp.hintCsv','CSV: one column per selected field. Import it into your label software.')
+            : _t('impexp.hintPdf','Tip: print a TEST page on plain paper first and lay it over the label sheet to check the alignment.');
     }
     _renderLabelPreview();
 }
@@ -271,7 +271,7 @@ function _previewLines(r, fields){
     if(fields.has('vlan')&&r.vlan!=null) chips.push('V'+r.vlan+(r.vlanName?' '+r.vlanName:''));
     if(fields.has('tipo_cavo')&&r.cableType) chips.push(r.cableType);
     if(fields.has('lunghezza')&&r.lengthM!=null) chips.push(r.lengthM+'m');
-    if(fields.has('permanente')) chips.push(r.isPermanent?'permanente':'bretella');
+    if(fields.has('permanente')) chips.push(r.isPermanent?_t('impexp.permanent','permanent'):_t('impexp.patch','patch cord'));
     if(chips.length) lines.push({t:chips.join('  ·  '), cls:'m'});
     const inst=[]; if(fields.has('installato_il')&&r.installedAt) inst.push(r.installedAt);
     if(fields.has('installato_da')&&r.installedBy) inst.push(r.installedBy);
@@ -287,7 +287,7 @@ function _renderLabelPreview(){
     const fields=_selectedLabelFields();
     const rows=_cableLabelRows();
     const count=rows.length;
-    const head=`<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px">Anteprima — ${count} etichett${count===1?'a':'e'}</div>`;
+    const head=`<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px">${escapeHTML(_t('impexp.preview',`Preview — labels: ${count}`,{n:Number(count)}))}</div>`;
     if(!count){ box.innerHTML=head+`<div style="font-size:0.78rem;color:var(--text-muted)">${_t('impexp.noCables','No cables in the project.')}</div>`; return; }
 
     if(fmt==='csv'){

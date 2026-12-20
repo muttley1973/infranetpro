@@ -97,7 +97,7 @@
         .right-tab[hidden] { display:none; }   /* la scheda «Cambiamenti» esiste solo guardando il passato (hidden): senza questa regola display:flex del tema la mostrerebbe sempre */
         #changes-panel-wrap { flex:1; overflow-y:auto; display:none; min-height:0; }
         #changes-panel-wrap.active { display:block; }
-        #props-panel-wrap { flex:1; overflow-y:auto; padding:13px; display:none; }
+        #props-panel-wrap { flex:1; overflow-y:auto; overflow-x:hidden; padding:13px; display:none; }
         #props-panel-wrap.active { display:block; }
         /* ── Pannello Assistente AI (3ª tab) — gemello di props-panel-wrap ── */
         #ai-panel-wrap { flex:1; overflow-y:auto; display:none; min-height:0; }

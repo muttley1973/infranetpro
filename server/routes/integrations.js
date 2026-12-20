@@ -566,7 +566,7 @@ function _runCatalogUpdater(checkOnly) {
         return resolve({ available: true, counts: readCounts(), output: String(stdout || stderr || '').trim() });
       }
       readCounts();   // toglie il file temporaneo
-      if (error) return reject(new Error(String(stderr || stdout || error.message || error).trim()));
+      if (error) return reject(new Error(String(stderr || stdout || error.message || error).trim().replace(/\s*Se e' voluta, rilancia con --max-runtime-change=N\.?/, '')));   // il consiglio da riga di comando qui non serve
       resolve({ available: false, output: String(stdout || '').trim() });
     });
   });

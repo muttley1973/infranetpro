@@ -286,6 +286,7 @@ function _markCatalogApplied(node, tmpl, strategy) {
 function applyDeviceType(value) {
     const tmpl = _byKey[String(value || '').trim().toLowerCase()];
     const n = nodeById(store.selId);
+    if (!tmpl && String(value || '').trim()) { showOutcome(t('devtype.unknown', { model: String(value).trim().slice(0, 80) }), 'warn'); renderProps(); return; }
     if (!tmpl || !n || !confirmCompatibleType(n, tmpl)) return;
     // ⚠️ Un modello del catalogo RISCRIVE il conteggio porte, e può abbassarlo: i
     // cavi sulle porte tolte restano nel documento senza che nessuno li disegni.

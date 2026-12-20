@@ -417,7 +417,11 @@ async function saveRules() {
             quiet: { enabled: chk('set-rule-quiet'), from: val('set-rule-qfrom'), to: val('set-rule-qto') },
         };
         const { status, body } = await _json('/api/settings/notifications/rules', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        if (status === 200 && body && body.ok) { _fillRules(body.rules, body.state); _rmsg(t('set.rulesSaved'), 'ok'); return; }
+        if (status === 200 && body && body.ok) {
+            _fillRules(body.rules, body.state);
+            const kept = payload.maxPerDay !== '' && String(body.rules.maxPerDay) !== payload.maxPerDay.trim();
+            _rmsg(kept ? t('set.maxKept', { n: body.rules.maxPerDay }) : t('set.rulesSaved'), kept ? 'err' : 'ok'); return;
+        }
         _rmsg(t('set.saveErr'), 'err');
     } catch (_) { _rmsg(t('set.saveErr'), 'err'); }
     finally { _busy = false; }
@@ -441,7 +445,12 @@ async function saveMail() {
         const pw = _password();
         if (pw !== undefined) payload.password = pw;
         const { status, body } = await _json('/api/settings/notifications/mail', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-        if (status === 200 && body && body.ok) { _fill(body.settings.notifications.mail); _msg(t('set.saved'), 'ok'); return; }
+        if (status === 200 && body && body.ok) {
+            const saved = body.settings.notifications.mail;
+            _fill(saved);
+            const kept = String(saved.port) !== payload.port;
+            _msg(kept ? t('set.portKept', { port: saved.port }) : t('set.saved'), kept ? 'err' : 'ok'); return;
+        }
         if (body && body.error === 'recipients') _msg(t('set.errRecipients', { bad: (body.bad || []).join(', ') }), 'err');
         else if (body && body.error === 'from') _msg(t('set.errFrom'), 'err');
         else _msg(t('set.saveErr'), 'err');
@@ -476,9 +485,9 @@ function _when(iso) {
 
 function _what(e) {
     if (e.what === 'notifications.mail.test') return e.ok ? t('set.log.testOk') : t('set.log.testFail', { code: t('set.err.' + (e.code || 'protocol')) });
-    if (e.what === 'notifications.send') return e.ok ? t('set.log.sendOk', { n: e.n || 0 }) + ((e.channels || []).length ? ' · ' + e.channels.map((c) => t('set.ch.' + c)).join(', ') : '') : t('set.log.sendFail', { code: t('set.err.' + (e.code || 'protocol')) }) + (e.channel ? ' · ' + t('set.ch.' + e.channel) : '');
+    if (e.what === 'notifications.send') return e.ok ? t('set.log.sendOk', { n: e.n || 0 }) + ((e.channels || []).length ? ' · ' + e.channels.map((c) => t('set.ch.' + c)).join(', ') : '') : t('set.log.sendFail', { code: t('set.err.' + (e.code || 'protocol'), { status: e.status || '?' }) }) + (e.channel ? ' · ' + t('set.ch.' + e.channel) : '');
     const m = /^notifications\.(telegram|webhook)\.(test|save)$/.exec(e.what || '');
-    if (m && m[2] === 'test') return (e.ok ? t('set.log.chTestOk') : t('set.log.chTestFail', { code: t('set.err.' + (e.code || 'protocol')) })) + ' · ' + t('set.ch.' + m[1]);
+    if (m && m[2] === 'test') return (e.ok ? t('set.log.chTestOk') : t('set.log.chTestFail', { code: t('set.err.' + (e.code || 'protocol'), { status: e.status || '?' }) })) + ' · ' + t('set.ch.' + m[1]);
     if (m && m[2] === 'save') {
         const bits = (e.fields || []).map((f) => t('set.field.' + f));
         for (const s of (e.secrets || [])) bits.push(t(/removed$/.test(s) ? 'set.log.secretRemoved' : 'set.log.secretReplaced'));

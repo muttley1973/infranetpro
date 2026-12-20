@@ -48,6 +48,7 @@ const _vid = (el) => +el.dataset.vid;   // il vid nel template e' numerico → r
 const _vlanOpen = new Set();
 // Il filtro dell'elenco «Reti e VLAN»: solo vista, mai nel progetto. `mode`: all | vlanOnly (VLAN senza rete) | noVlan (reti senza VLAN).
 const _netFilter = { q: '', mode: 'all' };
+document.addEventListener('inp:project-loaded', () => { _netFilter.q = ''; _netFilter.mode = 'all'; });   // e' del progetto che si stava guardando
 registerClickActions({
     // Adotta i «solo DHCP» di UNA rete: la chiave e' il prefisso, non la VLAN —
     // l'occupazione e' del prefisso, e una rete senza VLAN non aveva candidati.

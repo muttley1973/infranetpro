@@ -146,7 +146,7 @@ router.post('/api/settings/notifications/:channel(telegram|webhook)/test', expre
     res.json({ ok: true });
   } catch (e) {
     const code = (e && e.code && notifiers.CODES.includes(e.code)) ? e.code : 'protocol';
-    store.logEvent({ by: _who(req), what: 'notifications.' + ch + '.test', ok: false, code });
+    store.logEvent({ by: _who(req), what: 'notifications.' + ch + '.test', ok: false, code, status: e && e.status });
     // il codice (e lo stato HTTP del webhook, che non è un segreto); mai l'indirizzo né il token
     res.json(Object.assign({ ok: false, code }, e && e.status ? { status: e.status } : {}));
   } finally {

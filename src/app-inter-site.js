@@ -425,6 +425,8 @@ async function _warmProjects(refs) {
 async function _save() {
   if (_st.saving) return;
   _st.saving = true; _render();
+  // Le reti che il modello scartera' si dicono: dopo il salvataggio il campo si ridisegna senza, e sparivano e basta.
+  const notNets = _sites().flatMap(s => _badNets(s.subnets || []));
   try {
     const r = await fetch(API, {
       method: 'PUT',
@@ -440,6 +442,7 @@ async function _save() {
     const j = await r.json().catch(() => null);
     if (!r.ok || !j) throw new Error('HTTP ' + r.status);
     _st.dropped = j.dropped || null;
+    if (notNets.length) showOutcome(t('org.netsDropped', { list: notNets.join(', ') }), 'warn');
     _adopt(j);   // ③ si adotta ciò che il server ha SCRITTO
     // La briciola «dove sono» della sotto-header legge la stessa organizzazione da
     // una cache sua: senza questo, rinominare qui una sede lascerebbe il vecchio
@@ -3043,7 +3046,11 @@ function _setLogo(input) {
   const reader = new FileReader();
   reader.onload = () => {
     if (!isOrgLogo(reader.result)) { showOutcome(t('org.logoBad'), 'err'); return; }
-    _st.org.logo = reader.result; _touch(); _renderBrand();
+    // L'intestazione giusta non basta: un PNG rotto passava, e il dossier usciva senza logo senza dirlo.
+    const probe = new Image();
+    probe.onload = () => { _st.org.logo = reader.result; _touch(); _renderBrand(); };
+    probe.onerror = () => showOutcome(t('org.logoBad'), 'err');
+    probe.src = reader.result;
   };
   reader.readAsDataURL(f);
 }

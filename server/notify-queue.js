@@ -112,7 +112,7 @@ async function tick(opts) {
     if (s.retryAfter && now < s.retryAfter) return { did: 'held', reason: 'retry' };
     const lastLang = plan.events[plan.events.length - 1].lang;
     const digest = rules.buildDigest(plan.events, lastLang, s.dropped);
-    const done = [], failed = {};
+    const done = [], failed = {}, failedStatus = {};
     for (const ch of on) {
       try {
         if (ch === 'mail') {
@@ -122,12 +122,12 @@ async function tick(opts) {
         } else if (ch === 'telegram') await senders.telegram(tg, digest);
         else await senders.webhook(wh, digest, plan.events);
         done.push(ch);
-      } catch (e) { failed[ch] = _code(e, ch === 'mail' ? mailer.CODES : notifiers.CODES); }
+      } catch (e) { failed[ch] = _code(e, ch === 'mail' ? mailer.CODES : notifiers.CODES); failedStatus[ch] = e && e.status; }
     }
     // ogni canale che ha fallito entra nel registro (la prima volta, poi al più una ogni 30 minuti per quel canale)
     for (const [ch, code] of Object.entries(failed)) {
       if (!s.failLog[ch] || now - s.failLog[ch] >= FAIL_LOG_EVERY_MS) {
-        settings.logEvent({ by: 'scheduler', what: 'notifications.send', ok: false, code, channel: ch });
+        settings.logEvent({ by: 'scheduler', what: 'notifications.send', ok: false, code, channel: ch, status: failedStatus[ch] });
         s.failLog[ch] = now;
       }
     }

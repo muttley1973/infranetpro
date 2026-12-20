@@ -773,7 +773,7 @@ function _powerInletsSectionHtml(n, facts){
             }
             opts += '</optgroup>';
         }
-        html += `<label class="pdu-connection-field"><span>${escapeHTML(t('pwi.connectLabel'))}</span><select data-change="power-connect" data-nid="${escapeHTML(n.id)}">${opts}</select></label>`;
+        html += `<label class="pdu-connection-field"><span>${escapeHTML(t('pwi.connectLabel'))}</span><select data-change="power-connect" data-no-manual="1" data-nid="${escapeHTML(n.id)}">${opts}</select></label>`;
     } else html += `<div class="pwg-empty">${escapeHTML(t('pwi.noPdu'))}</div>`;
     html += `<div class="pwi-by">${escapeHTML(t('pwi.declared'))}</div>`;
     inlets.forEach((inlet, index) => { html += _powerInletRowHtml(n, inlet, index); });

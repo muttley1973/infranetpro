@@ -217,15 +217,14 @@ export function applyRestoredState(snapState){
 }
 
 export async function switchProject(id) {
-    if (store._isDirty) {
-        showConfirm(t('pnl.seg.unsavedChanges'),
-            async () => { await loadProject(id); await loadProjectList(); },
-            () => { document.getElementById('project-select').value = store.currentProjectId; }
-        );
-    } else {
-        await loadProject(id);
-        await loadProjectList();
-    }
+    const back = () => { document.getElementById('project-select').value = store.currentProjectId; };
+    // Se il progetto non si legge (server spento, sessione scaduta) il selettore non resta su un nome che a schermo non c'e'.
+    const open = async () => {
+        try { await loadProject(id); await loadProjectList(); }
+        catch (e) { back(); showOutcome(t('msg.ui.openFailed', { message: e instanceof TypeError ? t('msg.net.serverDown') : (e.status === 401 ? t('msg.net.sessionDown') : e.message) }), 'err'); }
+    };
+    if (store._isDirty) showConfirm(t('pnl.seg.unsavedChanges'), open, back);
+    else await open();
 }
 
 // Un progetto che il tecnico ha appena creato o copiato e' suo (il server lo assegna): la pagina lo sa subito, senza riaprirlo.
@@ -388,7 +387,7 @@ export async function saveProject(opts = {}) {   // ASSE B: importata da app.js 
         // Autosave silenzioso: non rubare lo schermo con un alert; _isDirty resta
         // true (non abbiamo raggiunto _clearDirty) → il prossimo edit riprova.
         if (opts.quiet) { console.warn('[autosave] salvataggio fallito:', e && e.message); return; }
-        showOutcome(t('msg.ui.saveFailed',{message: e instanceof TypeError ? t('msg.net.serverDown') : (e.status === 401 ? t('msg.net.sessionDown') : e.message)}), 'err');   // server giu': in parole, non «Failed to fetch»
+        showOutcome(t('msg.ui.saveFailed',{message: e instanceof TypeError ? t('msg.net.serverDown') : (e.status === 401 ? t('msg.net.sessionDown') : (e.status === 413 ? t('msg.ui.tooBig') : e.message))}), 'err');   // server giu': in parole, non «Failed to fetch»
     }
 }
 
@@ -480,7 +479,9 @@ function _openModal(type, msg, defaultVal) {
     const cancel = document.getElementById('modal-cancel');
     inp.style.display    = type==='prompt'  ? 'block' : 'none';
     cancel.style.display = type!=='alert'   ? 'inline-flex' : 'none';
-    if (type==='prompt') { inp.value = defaultVal||''; setTimeout(()=>inp.focus(),60); }
+    if (type==='prompt') { inp.value = defaultVal||''; setTimeout(()=>{ inp.focus(); inp.select(); },60); }   // selezionato: scrivendo si sostituisce, non si accoda
+    // Il fuoco entra nella finestra (Invio e Tab non devono agire sulla pagina sotto). Su una conferma va su «Annulla»: Invio non cancella niente da solo.
+    else setTimeout(()=>document.getElementById(type==='alert'?'modal-ok':'modal-cancel').focus(),60);
     document.getElementById('modal-overlay').classList.add('open');
 }
 

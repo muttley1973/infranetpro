@@ -608,7 +608,7 @@ async function runDiscovery(){
     store._discRunning = true;   // gia' qui: un secondo clic mentre il piano arriva non deve far partire due scansioni
     let plan;
     try{ plan = await _discFetchPlan(subnet); }
-    catch(e){ plan = { ok:false, error: e.name==='AbortError' ? _dt('disc.planTimeout','Il server non ha risposto al piano di scansione entro 15 secondi.') : e.message }; }
+    catch(e){ plan = { ok:false, error: e.name==='AbortError' ? _dt('disc.planTimeout','Il server non ha risposto al piano di scansione entro 15 secondi.') : (e instanceof TypeError ? t('msg.net.serverDown') : e.message) }; }
     if(!store._discRunning) return;   // il dialogo si e' chiuso mentre il piano arrivava
     const planProblem = _discPlanProblemHtml(plan);
     if(planProblem){ document.getElementById('disc-progress').innerHTML = planProblem; store._discRunning = false; return; }
@@ -667,7 +667,7 @@ async function runDiscovery(){
                 data = await r.json();
             }catch(e){
                 if(ranges.length === 1 || !store._discRunning) throw e;   // una rete sola (o dialogo chiuso): come sempre, il messaggio sta nel catch qui sotto
-                failed.push({ range: ranges[i], error: e.name==='AbortError' ? _dt('disc.aborted','Scansione interrotta: il server non ha risposto in tempo.') : e.message });
+                failed.push({ range: ranges[i], error: e.name==='AbortError' ? _dt('disc.aborted','Scansione interrotta: il server non ha risposto in tempo.') : (e instanceof TypeError ? t('msg.net.serverDown') : e.message) });
                 continue;
             }finally{
                 clearTimeout(scanTimeout);
@@ -738,7 +738,7 @@ async function runDiscovery(){
         if(e.name==='AbortError'){
             document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.aborted','Scansione interrotta: il server non ha risposto in tempo.')}</span>`;
         } else {
-            document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.error','Errore')}: ${escapeHTML(e.message)}</span>`;
+            document.getElementById('disc-progress').innerHTML=`<span class="tm-err">${_dt('disc.error','Errore')}: ${escapeHTML(e instanceof TypeError ? t('msg.net.serverDown') : e.message)}</span>`;
         }
     }finally{
         if(scanTimeout) clearTimeout(scanTimeout);

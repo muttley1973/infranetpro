@@ -802,8 +802,15 @@ function deleteVlanColor(v){
     // Una rete e' un oggetto a parte e la VLAN un suo campo facoltativo: cancellare la VLAN NON cancella le sue reti, restano senza VLAN
     // (cancellare una rete, a sua volta, non tocca la VLAN). Prima le reti se ne andavano con la VLAN.
     for(const p of prefixesForVlan(store.state, +v)) upsertPrefix(store.state, { cidr: p.cidr, vlan: null });
+    _forgetVlanRoles(x => x === +v);
     if(store._filterVlan===+v) setVlanFilter(null);
     renderAll(); markDirty();
+}
+
+// I ruoli (endpoint, gestione, voce, nativa) stanno in elenchi a parte: vanno via con la VLAN.
+function _forgetVlanRoles(gone){
+    for(const k of ['guestVlans', 'mgmtVlans', 'voiceVlans']) if(Array.isArray(store.state[k])) store.state[k] = store.state[k].filter(x => !gone(+x));
+    if(store.state.nativeVlan != null && gone(+store.state.nativeVlan)) delete store.state.nativeVlan;
 }
 
 /** Rimuove tutte le VLAN dalla palette lasciando solo VLAN 1 (default implicito). */
@@ -814,6 +821,7 @@ function clearAllVlans(){
         pushHistory();
         store.state.vlanColors = {};
         store.state.vlanNames  = {};
+        _forgetVlanRoles(x => x !== 1);
         // Le reti sopravvivono TUTTE: «togli tutte le VLAN» non è «togli tutte le reti». Quelle che avevano una VLAN restano, senza VLAN
         // (come cancellando una VLAN sola); una /30 punto-punto non ne ha mai avuta una.
         store.state.ipam = { vlans:{}, prefixes: prefixesOf(store.state).map(p => Object.assign({}, p, { vlan: null })) };
@@ -1305,7 +1313,9 @@ function addVlanColor(){
     // a 4094 in silenzio, creando una seconda card «VLAN 4094» (gruppo G, smoke 06/09).
     const v=isValidVlanId(raw)?parseInt(String(raw).trim(),10):NaN;
     const c=document.getElementById('new-vlan-color').value;
-    if(!Number.isNaN(v)&&c){pushHistory();store.state.vlanColors[v]=c;renderAll();markDirty();}
+    if(Number.isNaN(v)){ _showToast(t('floor.vlanBadId'), 'warn'); return; }
+    if(store.state.vlanColors[v]){ _showToast(t('floor.vlanExists', { n: v }), 'warn'); return; }   // il colore di una VLAN esistente si cambia sulla sua riga
+    if(c){pushHistory();store.state.vlanColors[v]=c;renderAll();markDirty();}
 }
 
 // ASSE B (ritiro ponte): il pannello FLOOR (app-properties-floor.js) importa queste

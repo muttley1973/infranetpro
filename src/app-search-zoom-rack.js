@@ -940,7 +940,12 @@ function handleMapUpload(input){
         input.value=''; return;
     }
     const reader=new FileReader();
-    reader.onload=ev=>{pushHistory();store.state.bgImage=ev.target.result;renderAll();_updateFloorMenuState();markDirty();input.value='';};
+    reader.onload=ev=>{
+        const probe=new Image();
+        probe.onload=()=>{pushHistory();store.state.bgImage=ev.target.result;renderAll();_updateFloorMenuState();markDirty();input.value='';};
+        probe.onerror=()=>{ showAlert(t('msg.rack.notImage')); input.value=''; };
+        probe.src=ev.target.result;
+    };
     reader.readAsDataURL(file);
 }
 function clearMap(){pushHistory();store.state.bgImage=null;store.state.bgImageScale=1;renderAll();_updateFloorMenuState();markDirty();}

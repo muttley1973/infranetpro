@@ -68,6 +68,7 @@ function updateRadioCfg(nodeId, idx, field, value){
         // Larghezza di canale (MHz) e potenza di trasmissione (dBm): numeri veri. Un valore che non lo e' (testo, zero o
         // meno per la larghezza, meno di zero per la potenza) vale «non detto»: si toglie, non si inventa.
         const num = v === '' ? NaN : +v;
+        if(Number.isFinite(num) && (field === 'width' ? num > 320 : num > 40)){ _showToast(t('msg.ui.radioRange'), 'warn'); renderProps(); return; }
         if(Number.isFinite(num) && (field === 'width' ? num > 0 : num >= 0)) cfg[field] = num;
         else delete cfg[field];
     }
@@ -105,6 +106,7 @@ function _bssOf(nodeId, radioIdx, bssId){
 function updateBssCfg(nodeId, radioIdx, bssId, field, value){
     const bss = _bssOf(nodeId, radioIdx, bssId); if(!bss) return;
     const v = String(value == null ? '' : value).trim();
+    if(field === 'ssid' && v.length > 32){ _showToast(t('msg.ui.ssidLong'), 'warn'); renderProps(); return; }
     if(field === 'vlan' && v && !isValidVlanId(v)){ _showToast(t('msg.ui.vlanRange'), 'warn'); renderProps(); return; }   // 5000, -7: fuori da 1–4094
     if(v) bss[field] = (field === 'vlan') ? (parseInt(v, 10) || '') : v;
     else delete bss[field];
@@ -246,7 +248,7 @@ function _radioSsidsHtml(radio, nodeId, idx){
             <div class="cable-validate-txt"><b>${esc(i.title)}</b><span>${esc(i.why)}</span></div></div>`).join('')}</div>` : '';
         return `<div class="bss-row" style="border:1px solid var(--panel-border);border-radius:6px;padding:7px;margin-top:6px">
             <div class="prop-grid2">
-              <div class="prop-group"><label>SSID</label><input value="${esc(s.ssid || '')}" placeholder="${esc(_t('pnl.feat.ssidPh'))}" data-change="bss-cfg" ${u} data-field="ssid"></div>
+              <div class="prop-group"><label>SSID</label><input maxlength="32" value="${esc(s.ssid || '')}" placeholder="${esc(_t('pnl.feat.ssidPh'))}" data-change="bss-cfg" ${u} data-field="ssid"></div>
               <div class="prop-group"><label>VLAN</label><input type="number" min="1" max="4094" value="${esc(s.vlan || '')}" placeholder="1" data-change="bss-cfg" ${u} data-field="vlan" data-tip="${esc(_t('radio.vlanTip'))}"></div>
             </div>
             <div class="prop-grid2" style="grid-template-columns:1fr 1fr auto">

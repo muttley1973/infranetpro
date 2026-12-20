@@ -1041,6 +1041,16 @@ test('③ zero fibre LIBERE e zero fibre DICHIARATE non sono la stessa cosa', ()
   assert.equal(fibreFull.margin.headline.key, 'freeSfp');
 });
 
+test('③ PoE: budget dichiarato ma nessuna classe letta = margine ignoto, non «0 W»', () => {
+  const o = buildOverview({
+    types: TYPES, nodes: [{ id: 'sw1', type: 'switch' }],
+    caps: [{ id: 'sw1', caps: { poe: { budgetW: 370, poePorts: 0 } } }], fleet: {},
+    spare: { totals: { free: 10, ports: 24 } },
+  });
+  assert.equal(rowOf(o.margin, 'poe').value, 1);
+  assert.equal(rowOf(o.margin, 'poe').extra.headroomW, null);
+});
+
 test('③ PoE e banda uplink non dichiarati: «non dichiarato», mai 0 W', () => {
   const o = buildOverview({
     types: TYPES, nodes: [{ id: 'sw1', type: 'switch' }, { id: 'sw2', type: 'switch' }],

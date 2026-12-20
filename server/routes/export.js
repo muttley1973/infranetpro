@@ -228,10 +228,6 @@ router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ lim
       if (_project && _project.state) applyDeviceTenant(assets, _project.state.nodes);
       _addAssetRegisterPages(doc, assets, hName, hDate, _lastRevised, _lang);
     }
-    // Dossier di consegna (N4): storia modifiche in coda
-    if (opts.includeChangelog && reportData && reportData.handoff) {
-      _addChangelogPages(doc, reportData.handoff.changelog, hName, hDate, _lang);
-    }
     // Porte libere (capacità): pagina A4 opzionale.
     if (opts.includeSpare && reportData && reportData.spare) {
       _addSparePages(doc, reportData.spare, hName, hDate, _lang);
@@ -306,6 +302,11 @@ router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ lim
     if (opts.includePowerCables && reportData) {
       const ps = reportData.powerState && typeof reportData.powerState === 'object' ? reportData.powerState : {};
       _addPowerCablePages(doc, buildPowerCableReport({ nodes: Array.isArray(ps.nodes) ? ps.nodes : [], racks: Array.isArray(ps.racks) ? ps.racks : [], powerCables: ps.powerCables }), hName, hDate, _lang);
+    }
+
+    // Dossier di consegna (N4): storia modifiche, per ultima
+    if (opts.includeChangelog && reportData && reportData.handoff) {
+      _addChangelogPages(doc, reportData.handoff.changelog, hName, hDate, _lang);
     }
 
     // ── Scadenza della risposta ────────────────────────────────────────────────

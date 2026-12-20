@@ -788,7 +788,7 @@ ${_renderMembersList()}
 </div>
 ${_haPairOn ? `<div class="prop-row2">
   <div class="prop-group"><label>${t('f.peerDevice')}</label>
-    <select data-change="ha-pair-peer" data-harole="${escapeHTML(_haRole)}" data-hamode="${escapeHTML(_haMode)}" data-tip="${t('pnl.node.haPeerTip')}">
+    <select data-change="ha-pair-peer" data-no-manual="1" data-harole="${escapeHTML(_haRole)}" data-hamode="${escapeHTML(_haMode)}" data-tip="${t('pnl.node.haPeerTip')}">
       ${_haPeerOptions || `<option disabled selected>${t('o.noEligible')}</option>`}
     </select>
   </div>
@@ -983,7 +983,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                       </label>
                     </div>
                     ${state.racks.length > 1 ? `<div class="prop-group"><label>${t('f.parentRack')}</label>
-                        <select data-change="move-node-to-rack" data-nid="${n.id}" data-curr="${escapeHTML(n.rackId||'')}">
+                        <select data-change="move-node-to-rack" data-no-manual="1" data-nid="${n.id}" data-curr="${escapeHTML(n.rackId||'')}">
                             ${state.racks.map(r => `<option value="${escapeHTML(r.id)}" ${r.id===n.rackId?'selected':''}>${escapeHTML(r.name)} (${r.sizeU||42}U)</option>`).join('')}
                         </select>
                     </div>` : ''}

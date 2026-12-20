@@ -733,7 +733,7 @@
         <div class="um-form">
           <h3><i class="fas fa-user-plus"></i> <span data-i18n="um.newUser">Nuovo utente</span></h3>
           <div class="um-row">
-            <input type="text" id="um-new-username" data-i18n-ph="um.phUsername" placeholder="Nome utente" autocomplete="off">
+            <input type="text" id="um-new-username" maxlength="64" data-i18n-ph="um.phUsername" placeholder="Nome utente" autocomplete="off">
             <input type="password" id="um-new-password" placeholder="Password" autocomplete="new-password">
           </div>
           <div class="um-row">
@@ -1445,14 +1445,14 @@
         <div id="lblexp-grid" style="display:none;flex-direction:column;gap:6px;border-top:1px solid var(--panel-border);padding-top:10px">
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.gridTitle">Griglia generica (mm)</span>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
-            <label style="font-size:var(--fs-2xs)">colonne<input type="number" id="lblg-cols" value="4" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
-            <label style="font-size:var(--fs-2xs)">righe<input type="number" id="lblg-rows" value="10" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
-            <label style="font-size:var(--fs-2xs)">largh. et.<input type="number" id="lblg-labelW" value="48" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
-            <label style="font-size:var(--fs-2xs)">alt. et.<input type="number" id="lblg-labelH" value="25" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
-            <label style="font-size:var(--fs-2xs)">marg. sx<input type="number" id="lblg-marginLeft" value="8" min="0" style="width:100%"></label>
-            <label style="font-size:var(--fs-2xs)">marg. alto<input type="number" id="lblg-marginTop" value="12" min="0" style="width:100%"></label>
-            <label style="font-size:var(--fs-2xs)">passo X<input type="number" id="lblg-pitchX" value="49" min="1" style="width:100%"></label>
-            <label style="font-size:var(--fs-2xs)">passo Y<input type="number" id="lblg-pitchY" value="27" min="1" style="width:100%"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.cols">colonne</span><input type="number" id="lblg-cols" value="4" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.rows">righe</span><input type="number" id="lblg-rows" value="10" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.labelW">largh. et.</span><input type="number" id="lblg-labelW" value="48" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.labelH">alt. et.</span><input type="number" id="lblg-labelH" value="25" min="1" style="width:100%" oninput="syncLabelExportUi()"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.marginLeft">marg. sx</span><input type="number" id="lblg-marginLeft" value="8" min="0" style="width:100%"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.marginTop">marg. alto</span><input type="number" id="lblg-marginTop" value="12" min="0" style="width:100%"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.pitchX">passo X</span><input type="number" id="lblg-pitchX" value="49" min="1" style="width:100%"></label>
+            <label style="font-size:var(--fs-2xs)"><span data-i18n="lbl.g.pitchY">passo Y</span><input type="number" id="lblg-pitchY" value="27" min="1" style="width:100%"></label>
           </div>
         </div>
 

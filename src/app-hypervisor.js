@@ -22,6 +22,7 @@ import { expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: selId/selType dopo l'assorbimento
 import { escapeHTML, normalizeMacAddress } from './app-util.js';
 import { postSnmpRead } from './app-snmp.js';   // POST di UNA lettura SNMP con scadenza lato client (mai `fetch` nudo su /api/poll)
+import { isValidIpv6 } from '../lib/ipv6.js';
 import { nodeById, markDirty, pushHistory, recordSnapshot, _invalidateIdx, getNodeDisplayName, _showToast, _removeNodeById, _nextNodeId } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { propagateVlans, _ensureVlanColor } from './app-vlan-autopoll.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderProps, _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
@@ -184,6 +185,8 @@ export function updateVmNic(nodeId, vmId, nicId, field, value){
         nics.push(nic);
     }
     if(v) nic[field] = v; else delete nic[field];
+    if(v && field === 'mac' && !/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v)) _showToast(t('msg.ui.macOdd', { v: v.slice(0, 40) }), 'warn');
+    if(v && ((field === 'ip' && !/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)(\/\d{1,2})?$/.test(v)) || (field === 'ip6' && !isValidIpv6(v.split('/')[0])))) _showToast(t('msg.ui.addrOdd', { v: v.slice(0, 40) }), 'warn');
     if(field === 'vlan'){
         const list = parseVlanList(nic.vlan);
         if(typeof _ensureVlanColor === 'function') list.forEach(x => { if(x > 1) _ensureVlanColor(x); });

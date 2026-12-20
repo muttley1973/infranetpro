@@ -159,6 +159,7 @@ function nextUserId(users) {
 // deve poter entrare con la password esistente qualunque essa sia. Ritorna un
 // messaggio d'errore (stringa) o null se accettabile.
 const MIN_PASSWORD_LEN = 8;
+const MAX_USERNAME_LEN = 64;   // oltre, la finestra Utenti si sfonda (un nome utente non e' un testo)
 function _passwordError(pw) {
   if (typeof pw !== 'string' || pw.length < MIN_PASSWORD_LEN) {
     return `La password deve avere almeno ${MIN_PASSWORD_LEN} caratteri`;
@@ -615,6 +616,9 @@ function createUser(req, res) {
   }
   if (typeof username !== 'string') {
     return res.status(400).json({ ok: false, error: 'Username non valido' });
+  }
+  if (username.length > MAX_USERNAME_LEN) {
+    return res.status(400).json({ ok: false, error: `Username troppo lungo: massimo ${MAX_USERNAME_LEN} caratteri` });
   }
   if (!userRoles.includes(role)) {
     return res.status(400).json({ ok: false, error: 'Ruolo non valido' });

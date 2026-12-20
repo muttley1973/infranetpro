@@ -111,7 +111,9 @@ function _preview(){
     const lines = [];
     // A bandierina: la prima riga ripetuta nelle due meta' (come il PDF, server/label-sheet.js).
     if(_wrap()){
-        lines.push(`<div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-fold"></div>`, `<div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div>`);
+        for(const fold of [`<div class="pcab-lbl-fold"></div>`, '']){
+            lines.push(`<div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`, fold);
+        }
     } else {
         lines.push(`<div class="pcab-lbl-l1">${dot}${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`);
         if(chips.length) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(chips.join('  ·  '))}</div>`);

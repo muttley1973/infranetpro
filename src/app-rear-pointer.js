@@ -152,7 +152,11 @@ export function rearPointerDown(e){
     const pending = store._powerLink;
     if(pending && pending.fromOutlet && e.button === 2 && _inletFromEvent(e)){ e.preventDefault(); e.stopPropagation(); return true; }
     // Tasto destro su una presa del PDU: parte un cavo verso l'ingresso di un device (il verso opposto di quello dall'ingresso).
-    const outletCell = e.button === 2 && e.target && e.target.closest ? e.target.closest('.pdu-power-outlet') : null;
+    // L'area di clic di un ALTRO cavo puo' passare sopra la presa: col tasto destro vale la presa che c'e' sotto.
+    const under = e.button === 2 && onCable && document.elementsFromPoint
+        ? document.elementsFromPoint(e.clientX, e.clientY).find(x => x.closest && x.closest('.pdu-power-outlet')) : null;
+    const hitAt = under || e.target;
+    const outletCell = e.button === 2 && hitAt && hitAt.closest ? hitAt.closest('.pdu-power-outlet') : null;
     if(outletCell && !isReadOnly()){
         const pduEl = outletCell.closest('.rack-device');
         const pduId = outletCell.dataset.pduNode || (pduEl && pduEl.dataset.id);

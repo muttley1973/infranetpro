@@ -172,6 +172,8 @@ body.view-multisite .ms-dock:not([hidden]) { display:flex; }
 @container ms-bar (max-width:1560px) { .ms-tab i { display:none; } .ms-tab { padding:0 11px; } .ms-dock .ms-search { min-width:96px; } }
 @container ms-bar (max-width:1320px) { .ms-org-lab { display:none; } }
 @container ms-bar (max-width:1120px) { .ms-dock .ms-search { display:none; } }
+/* Tablet in verticale: nemmeno cosi stretta la barra ci sta. Scorre, e «Aggiungi una sede» e «Salvato» restano raggiungibili. */
+@media (max-width:1100px) { .ms-dock-bar { overflow-x:auto; overflow-y:hidden; } .ms-spacer { min-width:0; } }
 .ms-collapse { flex:none; width:32px; height:32px; display:grid; place-items:center; background:transparent; border:1px solid var(--panel-border); border-radius:var(--radius-md); color:var(--text-muted); cursor:pointer; }
 .ms-collapse:hover { color:var(--text-main); background:var(--surface-hover); }
 .ms-collapse:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }

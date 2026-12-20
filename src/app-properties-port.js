@@ -29,6 +29,7 @@ import { renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsSectionI
 import { _vlanLabel } from './app-popup.js';   // ritiro ponte: funzioni disc/props/vlan/hv (ex win.*) — carica anche le azioni CONDIVISE port-field/port-speed
 import { _floorAccessVlanRow, _outletTypeSelectHtml, _pduOutletGroupFieldHtml } from './app-properties-node-devices.js';
 import { outletType } from '../lib/power-outlet.js';
+import { cableAtOutlet } from '../lib/power-cable.js';
 import { powerGroups } from '../lib/power-groups.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { getPassivePortLagInfo, clearPortField, setPortField, removePortFromLag, togglePortVlanLock } from './app-ports.js';   // ritiro ponte + ASSE B: fn del dominio porta (ex win.*)
 import { registerClickActions, registerChangeActions, registerBlurActions } from './app-delegation.js';   // ASSE B: handler del pannello PORTA via event delegation (ex on* inline)
@@ -104,6 +105,13 @@ function _pduOutletLabel(outlet, index){
     return String(outlet?.label || outlet?.name || outlet?.display || `P${index + 1}`);
 }
 
+// Il cavo che la persona aveva registrato su questa presa e che ora non c'e' piu': da qui si riapre la sua scheda (e «Ripristina»).
+function _lostCableHtml(node, index){
+    const c = cableAtOutlet(store.state, node.id, index);
+    if(!c || c.status === 'ok') return '';
+    return `<button type="button" class="toolbar-btn row-btn" data-act="power-cable-open" data-nid="${escapeHTML(node.id)}" data-pindex="${Number(index)}"><i class="fas fa-plug-circle-exclamation"></i> ${escapeHTML(t('pcab.openRegistered'))}</button>`;
+}
+
 export function _renderPduOutletProps(panel){
     const entry = _pduOutletEntry(store.selId, false);
     if(!entry){
@@ -156,6 +164,7 @@ export function _renderPduOutletProps(panel){
         <div class="prop-group"><label>${escapeHTML(t('pdu.outletType'))}</label>${_outletTypeSelectHtml(outletType(outlet), node.id, index)}</div>
         ${_pduOutletGroupFieldHtml(node, index, outlet, powerGroups(node))}
         ${connectionHtml}
+        ${_lostCableHtml(node, index)}
         ${technical ? `<div class="snmp-bar" style="margin:0 0 10px"><span class="sb">NetBox</span>${escapeHTML(technical)}</div>` : ''}
         <div class="prop-group"><label>${t('common.status')}</label>
             <div class="pdu-outlet-status-editor">

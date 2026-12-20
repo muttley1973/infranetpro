@@ -205,7 +205,7 @@ export function shelfSectionHtml(n) {
     for (const g of shelfGuests(store.state.nodes, n.id)) rows += _rowHtml(g);
     for (const f of store.state.nodes) if (canSitOnShelf(f) && !shelfOf(store.state.nodes, f)) options += _optionHtml(f);
     const head = `<div class="prop-group shelf-section" data-shelf-drop="${escapeHTML(n.id)}"><label>${escapeHTML(t('shelf.title'))}</label>`;
-    const pick = `<select data-change="shelf-add" data-nid="${escapeHTML(n.id)}"><option value="">${escapeHTML(t('shelf.add'))}</option>`;
+    const pick = `<select data-change="shelf-add" data-no-manual="1" data-nid="${escapeHTML(n.id)}"><option value="">${escapeHTML(t('shelf.add'))}</option>`;
     return head + rows + pick + options + '</select></div>';
 }
 

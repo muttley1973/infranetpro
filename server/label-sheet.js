@@ -158,9 +158,21 @@ function _drawCell(doc, row, x, y, w, h, fields, wrap) {
   // da entrambi i lati quando si avvolge il cavo. Si ignorano gli altri campi.
   if (wrap) {
     const halfH = ch / 2;
-    const fs = Math.max(5, Math.min(_fitFont(doc, labelTxt, cw, Math.min(10, halfH * 0.6), 5), halfH * 0.7));
-    _line(doc, labelTxt, cx, cy + (halfH - fs) / 2, cw, fs, { bold: true });
-    _line(doc, labelTxt, cx, cy + halfH + (halfH - fs) / 2, cw, fs, { bold: true });
+    const second = String(row.flagSecond || '');
+    if (!second) {
+      const fs = Math.max(5, Math.min(_fitFont(doc, labelTxt, cw, Math.min(10, halfH * 0.6), 5), halfH * 0.7));
+      _line(doc, labelTxt, cx, cy + (halfH - fs) / 2, cw, fs, { bold: true });
+      _line(doc, labelTxt, cx, cy + halfH + (halfH - fs) / 2, cw, fs, { bold: true });
+      return;
+    }
+    // Due righe per meta' (presa e destinazione): il corpo si riduce finche' ci stanno entrambe.
+    const lineH = halfH / 2;
+    const size = (txt) => Math.max(4, Math.min(_fitFont(doc, txt, cw, Math.min(9, lineH * 0.85), 4), lineH * 0.9));
+    const a = size(labelTxt), b = size(second);
+    for (const top of [cy, cy + halfH]) {
+      _line(doc, labelTxt, cx, top + (lineH - a) / 2, cw, a, { bold: true });
+      _line(doc, second, cx, top + lineH + (lineH - b) / 2, cw, b, {});
+    }
     return;
   }
 

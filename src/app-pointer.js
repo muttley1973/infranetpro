@@ -22,7 +22,7 @@ import { absorbNodeAsVm } from './app-hypervisor.js';   // import di un tile com
 import { focusNode, renderRackTabs, switchRack, toggleRackPanel, updateTransforms } from './app-search-zoom-rack.js';   // ritiro ponte: funzioni rack/zoom/search (ex win.*)
 import { moveShelfGuests, dropOnShelf, updateShelfDrop, clearShelfDrop, placeOnShelf } from './app-shelf.js';
 import { canSitOnShelf, dropBackKey } from '../lib/shelf.js';
-import { closePop, _hideTopoTip } from './app-popup.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
+import { closePop, _hideTopoTip, clearTraceHint } from './app-popup.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
 import { _isLeafEndpoint, _autoLinkEndpoint } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*)
 import { _routingPickPort } from './app-cabling-editor.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
 import { _focusLagForPort, _toggleLagPort } from './app-ports.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
@@ -274,6 +274,15 @@ function onDragStart(e){
     e.dataTransfer.effectAllowed='copy';
 }
 
+function _nextName(base){
+    const prefix = base + ' ';
+    const max = store.state.nodes.reduce((m, x) => {
+        const n = String(x.name || '');
+        return n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length)) ? Math.max(m, Number(n.slice(prefix.length))) : m;
+    }, 0);
+    return prefix + (max + 1);
+}
+
 function handleDrop(e,zone){
     if(isReadOnly()) return;   // rete sotto il blocco della libreria: niente rilascio che aggiunga un apparato
     const t=e.dataTransfer.getData('text/plain');
@@ -282,7 +291,7 @@ function handleDrop(e,zone){
     if(!t||!TYPES[t]) return;
     store._paletteDragType='';
     const d=TYPES[t];
-    const n={id:_nextNodeId(t),type:t,typeManual:true,name:d.name+' '+Math.floor(Math.random()*100),ports:d.ports};
+    const n={id:_nextNodeId(t),type:t,typeManual:true,name:_nextName(d.name),ports:d.ports};
     const spec=_ensureNodeSpec(n);
 
     // Una tessera della planimetria lasciata SUL RIPIANO nel rack: nasce in planimetria e ci sta sopra.
@@ -464,7 +473,7 @@ function handlePointerDown(e){
         return;   // in ogni caso non azzerare store.highPath/popup: il cavo ha il suo onclick
     }
 
-    closePop(); store.highPath.clear(); store._physicalTraceActive=false;
+    closePop(); store.highPath.clear(); store._physicalTraceActive=false; clearTraceHint();
 
     const port=e.target.closest('[data-pid]');
     const pduOutlet=e.target.closest('[data-pdu-outlet]');

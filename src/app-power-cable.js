@@ -176,6 +176,7 @@ export function powerCablesCsv(state){
 registerClickActions({
     'power-cable-restore': (el) => restore(el.dataset.cid),
     'power-cable-goto': (el) => goto(el.dataset.nid),
+    'power-cable-open': (el) => openPowerCableAt(el.dataset.nid, Number.parseInt(el.dataset.pindex, 10)),
 });
 registerChangeActions({
     'power-cable-field': (el) => setField(el.dataset.cid, el.dataset.pcfield, el.value),

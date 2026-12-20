@@ -785,7 +785,7 @@
         .vm-row:hover { border-color:var(--accent); background:var(--accent-soft); }
         .vm-row:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
         .vm-row-dot { flex:none; font-size:var(--fs-2xs); }
-        .vm-row-name { flex:0 1 auto; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .vm-row-name { flex:0 0 auto; max-width:60%; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         .vm-row-sum { flex:1 1 auto; min-width:0; font-size:var(--fs-xs); color:var(--text-muted);
                       overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:right; }
         .vm-row-btn { flex:none; padding:2px 7px; margin:0; }

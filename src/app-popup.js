@@ -85,7 +85,8 @@ export function _showPhysicalCablePath(linkId){
     if(typeof setPropsSectionState==='function') setPropsSectionState('link-physical-path', true);
     if(typeof switchRightTab==='function') switchRightTab('props');
     renderAll();
-    _showToast(t('msg.ui.physicalPathHighlighted'), 'ok');
+    clearTraceHint();
+    store._traceHint = _showToast(t('msg.ui.physicalPathHighlighted'), 'ok');
 }
 
 // Selezione di un segmento dalla fisarmonica "Percorso fisico" (pannello cavo):
@@ -404,6 +405,12 @@ store._topoData    = null;   // { nodes[], edges[] } — ultimo grafo rilevato  
 store._topoAdjacencies = [];
 store._topoVisible = false;  // overlay attivo sulla planimetria              (var: idem)
 store._viewMode    = 'map';  // 'map' | 'topology'                           (var: idem)
+/** Toglie dagli Avvisi il suggerimento del percorso fisico (la sua ×, cosi' il contatore si aggiorna). */
+export function clearTraceHint(){
+    const x = store._traceHint && store._traceHint.querySelector && store._traceHint.querySelector('button');
+    if(x) x.click();
+    store._traceHint = null;
+}
 store._physicalTraceActive = false; // in topologia mostra il cablaggio fisico solo su richiesta  (var: letto dal bundle src/app-topology-overlay.js via win.*)
 // Cache FDB (MAC table) degli switch, popolata durante poll/topology.
 // { switchNodeId: { "aa:bb:cc:dd:ee:ff": "GigabitEthernet1", ... } }
@@ -498,7 +505,7 @@ export function toggleTopoWlanFilter(){
 export function _applyViewMode(){
     document.body.classList.toggle('view-topology', store._viewMode==='topology');
     document.body.classList.toggle('view-map', store._viewMode==='map');
-    if(store._viewMode!=='topology') store._physicalTraceActive=false;
+    if(store._viewMode!=='topology'){ store._physicalTraceActive=false; clearTraceHint(); }
     document.body.classList.toggle('physical-trace-active', store._physicalTraceActive);
     _updateFloorToolbarVisibility();
     renderTopoOverlay();

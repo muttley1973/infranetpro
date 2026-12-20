@@ -116,6 +116,12 @@ async function _save(id) {
     const f = $('dl-form');
     if (f) for (const c of f.querySelectorAll('[data-f]')) item[c.dataset.f] = c.value;
     if (id) item.id = id;
+    // «-5» diventava 5: si dice invece di correggere in silenzio.
+    if (item.notice && !/^[\s,;]*([1-9]\d*[\s,;]*)*$/.test(item.notice)) {
+        const msg = f && f.querySelector('.um-msg');
+        if (msg) { msg.textContent = t('dl.err.notice'); msg.className = 'um-msg err'; }
+        return;
+    }
     const body = await _call('/api/settings/deadlines', _json('PUT', item));
     if (body && body.ok) { _items = body.items; _open = null; _draft = null; _error = ''; _render(); return; }
     // Il modulo tiene ciò che si è scritto: si cambia solo il messaggio.

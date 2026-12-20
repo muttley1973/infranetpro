@@ -30,6 +30,7 @@ import { showAlert, showOutcome, saveProject } from './app-core.js';   // savePr
 import { createSnapshot } from './app-snapshots.js';   // snapshot pre-import (ciclo benigno: solo a runtime)
 import { registerClickActions, registerChangeActions, initDelegation } from './app-delegation.js';   // ASSE B: event delegation (ritiro onclick/onchange inline)
 import { isReadOnly } from './app-viewer-lock.js';   // un visualizzatore (o chi guarda il PASSATO) non cancella, non salva con Ctrl+S
+import { clearTraceHint } from './app-popup.js';
 import { clearSearch } from './app-search-zoom-rack.js';   // ramo Escape: era una chiamata bare a una fn module-local → ReferenceError
 import { closeTopToolModal, initModalA11y } from './app-modal-a11y.js';   // M9: a11y dei tool-modal (Esc chiude, focus-trap)
 import { removeSelectedOutlet } from './app-pdu-outlets.js';
@@ -814,6 +815,9 @@ export function bindEventsOnce() {
             // (convenzione dialog: Esc chiude il livello in cima, non tocca ciò che
             // sta sotto). Chiude via la X reale del modale → gira il suo cleanup.
             if (closeTopToolModal()) return;
+            // I menu della barra (account, Importa/Esporta, Automazioni) si chiudono con Esc come ogni livello aperto.
+            const _menu = ['user-dropdown', 'impexp-dropdown', 'automation-dropdown'].map(id => document.getElementById(id)).find(d => d && d.style.display && d.style.display !== 'none');
+            if (_menu) { _menu.style.display = 'none'; return; }
             clearSearch();
             // P1.5: Esc esce dalla modalita' instradamento cavo (ha priorita').
             if (typeof _routingLinkId !== 'undefined' && _routingLinkId &&
@@ -829,6 +833,7 @@ export function bindEventsOnce() {
                 selId = null; selType = null;
                 highPath.clear();
                 _physicalTraceActive = false;
+                clearTraceHint();
                 closePop();
                 if (typeof _clearTopoHighlight === 'function') _clearTopoHighlight();
                 if (typeof _hideTopoTip === 'function') _hideTopoTip();
@@ -1319,6 +1324,9 @@ function setNodeRadioCount(id, k){
     const n = nodeById(id); if(!n) return;
     let kk = parseInt(k, 10) || 0;
     if(n.type === 'ap') kk = Math.max(1, kk);   // AP = sempre wireless: min 1 radio
+    pushHistory();
+    // Una radio che se ne va porta con se' le sue associazioni: senza, la scheda dell'AP continuava a elencare un client spento.
+    state.links = state.links.filter(l => ![l.src, l.dst].some(pid => { const p = parseRadioPid(pid); return p && p.nodeId === id && p.idx >= kk; }));
     if(typeof setRadioCount === 'function') setRadioCount(n, kk);   // puro (lib/radio.js)
     markDirty(); renderAll(); renderProps();
 }
@@ -1892,7 +1900,7 @@ function updateN(k,v){
     if(n.type==='pdu'&&k==='pduUsbPorts') v=normalizePduPortCount(v, 3, 0);
     if(n.type==='pdu'&&k==='pduExpansionPorts') v=normalizePduPortCount(v, 2, 0);
     if(fixedRackLabel&&k==='name') v=fixedRackLabel;
-    if(k==='mac') v=normalizeMacAddress(v);
+    if(k==='mac'){ v=normalizeMacAddress(v); if(v && !/^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(v)) _showToast(t('msg.ui.macOdd', { v: v.slice(0, 40) }), 'warn'); }
     if(k==='sizeU'){const rs=getNodeRackSize(n);v=normalizeNumber(v,TYPES[n.type]?.sizeU||1,1,rs);n.rackU=normalizeNumber(n.rackU,1,1,rs-v+1);}
     if(k==='rackU'){const su=n.sizeU!==undefined?n.sizeU:TYPES[n.type]?.sizeU||1,rs=getNodeRackSize(n);v=normalizeNumber(v,1,1,rs-su+1);}
     // undefined = «non dichiarato»: si CANCELLA la chiave invece di scriverci sopra. Senza

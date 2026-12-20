@@ -439,6 +439,7 @@ function logEvent(entry) {
   if (Array.isArray(e.secrets)) rec.secrets = e.secrets.filter((f) => typeof f === 'string').slice(0, 10);
   if (typeof e.ok === 'boolean') rec.ok = e.ok;
   if (e.code) rec.code = _str(e.code, 40);
+  if (Number.isInteger(e.status)) rec.status = e.status;   // il codice HTTP del webhook: non e' un segreto, e senza la frase resta col buco
   if (Number.isInteger(e.n) && e.n >= 0) rec.n = e.n;
   if (typeof e.channel === 'string') rec.channel = _str(e.channel, 20);
   if (Array.isArray(e.channels)) rec.channels = e.channels.filter((c) => typeof c === 'string').map((c) => _str(c, 20)).slice(0, 5);

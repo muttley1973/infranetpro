@@ -21,6 +21,7 @@ import { escapeHTML } from './app-util.js';
 import { typeName } from './app-types.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { healthToleranceRows, applyHealthTolerances, clearHealthTolerances, setHealthThreshold, ensureHealthLoaded, healthRepaint } from './app-health.js';
+import { _showToast } from './app.js';
 
 const _num = (x) => Number(x).toLocaleString(getLang());
 const _numS = (x) => Number(x).toLocaleString(getLang(), { maximumFractionDigits: 2 });
@@ -311,11 +312,18 @@ registerClickActions({
         _patchAll();
     },
 });
+// Avviso piu' alto del critico: la soglia critica scatterebbe per prima. Si dice, non si corregge.
+function _checkOrder(el){
+    const row = el.closest('.tol-row, .tol-pj');
+    const read = k => { const i = row && row.querySelector(`.tol-in[data-key="${k}"]`); const v = i ? (i.value || i.placeholder) : ''; return v === '' || v === '—' ? NaN : Number(v); };
+    const w = read('warn'), c = read('crit');
+    if(w > c) _showToast(t('msg.ui.tempOrder', { w, c }), 'warn');
+}
 registerChangeActions({
     // un campo di UN apparato: la regola e' della libreria (un valore uguale a quello del progetto non e' un'eccezione)
-    'tol-cell': (el) => { applyHealthTolerances('node', [el.dataset.nid], { [el.dataset.key]: el.value }); _patchAll(el); },
+    'tol-cell': (el) => { applyHealthTolerances('node', [el.dataset.nid], { [el.dataset.key]: el.value }); _patchAll(el); _checkOrder(el); },
     // un campo del PROGETTO: cambia anche il segnaposto di tutte le righe
-    'tol-proj': (el) => { setHealthThreshold(el.dataset.key, el.value); _patchAll(el); },
+    'tol-proj': (el) => { setHealthThreshold(el.dataset.key, el.value); _patchAll(el); _checkOrder(el); },
     'tol-type': (el) => { _st.type = el.value || ''; _renderBody(); },
 });
 registerInputActions({
