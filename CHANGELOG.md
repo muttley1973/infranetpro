@@ -57,6 +57,7 @@ A server that checks by itself, sign-in your way, a technician you can trust, an
 
 ### Changed
 
+- **The project rule «Snapshot on each verify» is now «Log each verify in History».** It adds a row under History → Verifications, not a copy you can restore; the setting itself does not change.
 - **The server's round is now called «Network presence».** The same name everywhere (menu, sub-header, Overview, notices, permissions, History), and its runs are «checks», so they are no longer confused with **Verify**. In a network's detail the separate occupancy block is gone: the measure is in the network's row, and the gateway sits on one line.
 
 - **Results are notices, not dialogs.** The outcome of an action (saved, failed, read, imported, applied) now appears in the notices under the header instead of a window to close. A refusal that explains why still asks for an OK, and so does a result that comes up while another window covers the header.
