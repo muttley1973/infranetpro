@@ -31,11 +31,10 @@
 //      alla 2.3.1 — un lockfile incoerente. Qui i due campi del PROGETTO si
 //      leggono per STRUTTURA (JSON.parse), che è l'ancora più stretta che
 //      esista ai due blocchi di primo livello. → test «trappola B».
-//   C) nel README di versioni ce ne sono SEI, non una: sotto il banner corrente
-//      stanno i banner delle release passate («📰 **v2.11.1 — …**»), che devono
-//      restare al loro numero. L'ancora quindi non è «una vX.Y.Z nel README» ma
-//      la formula del banner CORRENTE, «What's new (v…)», che è l'unica cosa a
-//      distinguerlo dallo storico. → test «trappola C».
+//   C) nel README possono comparire anche versioni passate, che devono restare
+//      al loro numero (oggi lo storico sta solo nel CHANGELOG). L'ancora quindi
+//      non è «una vX.Y.Z nel README» ma la formula del banner CORRENTE,
+//      «What's new (v…)», e di banner ce n'è UNO. → test «trappola C».
 const { test } = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -54,8 +53,8 @@ const readmeTxt = read('README.md');
 // il guard legge QUEL posto e non una versione qualsiasi capitata nella pagina.
 // Nessun `\b` dopo la `v` (trappola A).
 const LOGIN_RE = /<div class="lf-app">\s*InfraNet Pro v(\d+\.\d+\.\d+)\s*<\/div>/;
-// ④ L'ancora del README è la formula del banner CORRENTE: i banner storici qui
-// sotto dicono «📰 **v2.11.1 — …**» e non devono essere letti (trappola C).
+// ④ L'ancora del README è la formula del banner CORRENTE: un'eventuale versione
+// passata citata altrove non deve essere letta (trappola C).
 const README_RE = /What's new \(v(\d+\.\d+\.\d+)\)/;
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
 
@@ -136,19 +135,14 @@ test('versione: trappola B — il lockfile si legge per struttura, non a tappeto
   assert.strictEqual(lock.packages[''].name, pkg.name, 'packages[""] non è il pacchetto di radice');
 });
 
-test('versione: trappola C — nel README il banner corrente è UNO, lo storico non si tocca', () => {
-  // Il README elenca anche le release passate: cercarci «una vX.Y.Z» prenderebbe
-  // sei numeri, cinque dei quali DEVONO restare vecchi.
+test('versione: trappola C — nel README il banner corrente è UNO', () => {
+  // Lo storico dei rilasci sta nel CHANGELOG; se un banner passato torna nel
+  // README va scritto in forma storica, non come secondo «What's new».
   const banner = (readmeTxt.match(/What's new \(v/g) || []).length;
   assert.strictEqual(banner, 1,
     `il README ha ${banner} banner «What's new (v…)»: il guard ne legge uno solo. ` +
     'A ogni rilascio il banner precedente va riscritto nella forma storica ' +
     '(«📰 **vX.Y.Z — …**»), altrimenti resta un secondo numero corrente non controllato.');
-
-  const tutte = (readmeTxt.match(/v\d+\.\d+\.\d+/g) || []).length;
-  assert.ok(tutte > 1,
-    'atteso anche lo storico dei rilasci nel README: se le versioni citate fossero una ' +
-    'sola, questo test non starebbe più difendendo niente — ricontrolla il file.');
 });
 
 test('versione: nel lockfile ogni dipendenza concorda col suo `resolved`', () => {

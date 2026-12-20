@@ -99,24 +99,13 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - 🖥️ **Windows:** double-click `avvia.bat`. Details in [Installation](#installation) and [Configuration](#configuration).
 - **Your first five minutes:** *New project* → **Add device** → give it an IP → **Properties → Integration** → community → **Poll**. Then **Discover subnet** on your LAN, and press **Verify** to see your document compared against the live network, row by row.
 
-> 📰 **What's new (v2.20.0) — A server that checks by itself, sign-in your way, and a technician you can trust.**
->
-> - **A Settings window and notices:** mail, Telegram and a webhook tell you when a Verify finds something new or the server's round needs a look — with your own rules for how often, how many a day and quiet hours.
-> - **Sign-in your way:** a second factor (TOTP), Microsoft, Google, AWS, Okta, Keycloak, Authentik or any OpenID provider, and *My account* for every role.
-> - **Network presence:** with the page closed, the server checks that every documented IP still answers and prepares proposals that you approve — nothing is written by itself.
-> - **Roles and powers:** a Technician role with a Dashboard of its own, and a **permissions table** where a trusted technician is given administrator powers row by row — SNMP credentials stay protected.
-> - **The rack and the labels:** power cables are objects with their own card, reports and labels; the place written on the device (`s=` `r=` `u=`) is read back; front-panel ports drawn as connectors. InfraNet Pro now needs **Node.js 22**.
->
-> Earlier:
-> - **v2.19.0** — the rack gets a rear and a shelf, and a quiet device finally gets its cable; network tools by hand on a device.
-> - **v2.18.1** — switches, servers and power devices read better, and Discover recognises far more of them.
-> - **v2.18.0** — see how your network was with the Time Machine, get help on the panel you are in, and know which spanning-tree a switch runs.
-> - **v2.17.0** — device health read at every Sync, and Discover that scans several networks in one go.
-> - **v2.16.0** — click a switch port and read its traffic, errors and state live, in one panel order every properties panel shares.
-> - **v2.15.0** — Multi-site is a view of the workspace: the map takes the place of the floor plan, and the search finds the jack, the interface and the serial number.
-> - **v2.14.0** — what NetBox declares now comes in as fields: virtual machines, Wi-Fi, port speed, duplex and PoE.
->
-> Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
+📰 **What's new (v2.20.0)**
+
+<p align="center">
+  <img src="GitHub%20Images/whats-new.png" width="880" alt="InfraNet Pro 2.20.0: it reads your devices, then it draws the network. It draws the cables from what is written on the switch ports; it reads room, rack and unit straight from the device; it notices moves and asks you before changing anything. Also: the server keeps checking by itself, company login and two factors, power cables with labels, one list for VLANs and networks.">
+</p>
+
+Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
