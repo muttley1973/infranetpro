@@ -12007,12 +12007,12 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
 
         // La barra del cassetto non si sovrappone alle schede, nemmeno con un testo più largo. In CI (Linux, un altro font) il
         // campo «Organizzazione» copriva «Sedi» e il clic su quella scheda non arrivava: tre flussi caduti dopo 30 s. Il testo si
-        // allarga con la spaziatura fra le lettere, così la prova non dipende dai font che ha la macchina. ⚠️ 2,4 px e non meno: con
-        // 1,2 px su Windows il campo ci stava ancora e il taglio si vedeva solo in CI. E il campo non deve uscire dal SUO riquadro:
-        // ritagliato non copre nessuno, ma è tagliato a metà.
+        // allarga con la spaziatura fra le lettere. E il campo non deve uscire dal SUO riquadro: ritagliato non copre nessuno, ma è
+        // tagliato a metà. ⚠️ Quanto spazio manca dipende dal font (con 1,2 px su Windows ci stava anche prima, con 2,4 px su Linux
+        // non basta nemmeno togliere la parola): su ogni macchina si controlla la regola, a questa larghezza la parola non c'è.
         const barra = await orgPage.evaluate(async () => {
           const st = document.createElement('style');
-          st.textContent = '.ms-dock-bar, .ms-dock-bar * { letter-spacing: 2.4px !important; }';
+          st.textContent = '.ms-dock-bar, .ms-dock-bar * { letter-spacing: 1.2px !important; }';
           document.head.appendChild(st);
           await new Promise(r => setTimeout(r, 200));
           const schede = [...document.querySelectorAll('#ms-tabs .ms-tab')];
@@ -12025,7 +12025,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           const prima = schede[0].getBoundingClientRect();
           const bar = document.querySelector('.ms-dock-bar');
           const riquadro = document.querySelector('.ms-org').getBoundingClientRect();
-          const esito = { schede: schede.length, coperte, campoR: Math.round(campo.right), riquadroR: Math.round(riquadro.right), primaX: Math.round(prima.x), sbordo: bar.scrollWidth - bar.clientWidth };
+          const esito = { schede: schede.length, coperte, campoR: Math.round(campo.right), riquadroR: Math.round(riquadro.right), primaX: Math.round(prima.x), parola: getComputedStyle(document.querySelector('.ms-org-lab')).display, sbordo: bar.scrollWidth - bar.clientWidth };
           st.remove();
           return esito;
         });
@@ -12034,6 +12034,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.ok(barra.campoR <= barra.primaX, 'il campo del nome finisce prima della prima scheda (campo a ' + barra.campoR + ' px, scheda a ' + barra.primaX + ' px)');
         assert.ok(barra.campoR <= barra.riquadroR, 'il campo del nome non è tagliato dal suo riquadro (campo a ' + barra.campoR + ' px, riquadro a ' + barra.riquadroR + ' px)');
         assert.equal(barra.sbordo, 0, 'la barra non sborda');
+        assert.equal(barra.parola, 'none', 'a questa larghezza la parola «Organizzazione» lascia il posto al campo');
 
         // Acceso, il bottone della testata è cyan pieno come «Verifica» (stesso fondo e stesso colore del testo): è un interruttore.
         // Il mouse resta SOPRA il bottone dopo il clic, e l'hover lo scurisce (come quello di «Verifica»): lo si sposta prima di confrontare.
