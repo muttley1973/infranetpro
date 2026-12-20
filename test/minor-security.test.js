@@ -67,3 +67,16 @@ test('il progetto importato da un tecnico gli viene assegnato (altrimenti non pu
   const src = fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'integrations.js'), 'utf8');
   assert.match(src, /await saveProject\(nuovo, name, state, now, now\);\s+const u = req\.session && req\.session\.user;\s+auth\.assignProject\(u, nuovo\);/);
 });
+
+// Un CSV nuovo nasce senza difesa: chi costruisce le righe (join per ; o ,) e le scarica come text/csv deve passare da csvSafe.
+test('ogni modulo che scrive un CSV passa le celle da csvSafe', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const files = ['export.js', ...fs.readdirSync(path.join(root, 'src')).filter((f) => f.endsWith('.js')).map((f) => 'src/' + f)];
+  const scrive = files.filter((f) => {
+    const s = fs.readFileSync(path.join(root, f), 'utf8');
+    return /text\/csv/.test(s) && /\.join\(['"][;,]['"]\)/.test(s);
+  });
+  assert.ok(scrive.length >= 5, 'il riconoscimento vede i moduli che scrivono CSV');
+  assert.deepEqual(scrive.filter((f) => !/csvSafe\(/.test(fs.readFileSync(path.join(root, f), 'utf8'))), []);
+});

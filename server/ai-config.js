@@ -203,6 +203,8 @@ function setConfig(patch) {
     key = p.key.trim();                       // l'a-capo incollato insieme alla chiave non e' parte della chiave
     if (key && !KEY_RE.test(key)) throw _configError('key_invalid', 'chars');
   }
+  // Una chiave salvata vale per QUELL'origine (come il token DCIM): cambiata senza una chiave nuova, partirebbe verso un altro server.
+  if (p.key === undefined && key && new URL(endpoint, 'http://x').origin !== new URL(cur.endpoint, 'http://x').origin) key = '';
   const next = {
     enabled: typeof p.enabled === 'boolean' ? p.enabled : cur.enabled,
     endpoint,

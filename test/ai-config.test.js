@@ -153,3 +153,13 @@ test('ambito «wan»: SPENTO finche\' non lo si accende, anche con una configura
   assert.equal(ai.setConfig({ scope: { ports: true } }).scope.wan, true, 'un altro interruttore non lo tocca');
   assert.equal(ai.setConfig({ scope: { wan: false } }).scope.wan, false);
 });
+
+test('una chiave salvata non segue l\'endpoint su un\'altra origine', () => {
+  ai.setConfig({ endpoint: 'https://uno.example/v1', key: 'chiave-inventata' });
+  ai.setConfig({ endpoint: 'https://uno.example/v2' });
+  assert.equal(ai.getConfigWithKey().key, 'chiave-inventata', 'stessa origine: resta');
+  ai.setConfig({ endpoint: 'https://due.example/v1' });
+  assert.equal(ai.getConfigWithKey().key, '', 'altra origine: si butta');
+  ai.setConfig({ endpoint: 'https://tre.example/v1', key: 'altra-inventata' });
+  assert.equal(ai.getConfigWithKey().key, 'altra-inventata', 'con una chiave nuova vale quella');
+});

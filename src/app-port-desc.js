@@ -26,6 +26,7 @@
 // progetto è: una presa a muro col suo nome, o la porta di un patch panel nel suo
 // nome «pannello-numero» (col numero che il frontale mostra, offset compresi).
 import { t } from './_bridge.js';
+import { csvSafe } from '../lib/csv-safe.js';   // una cella che il foglio di calcolo non esegue
 import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
@@ -178,7 +179,7 @@ function portDescExportCsv() {
         rows.push([it.rack, it.device, it.port, it.text, _srcLabel(it.source), it.inFormat ? it.jack : '',
             it.inFormat ? it.note : '', t(it.inFormat ? 'pd.yes' : 'pd.no'), _jackLabel(it.jackState), it.jackWhere]);
     }
-    const esc = (v) => { const s = String(v == null ? '' : v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const esc = (v) => { const s = csvSafe(v); return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const csv = '﻿' + rows.map((r) => r.map(esc).join(';')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');

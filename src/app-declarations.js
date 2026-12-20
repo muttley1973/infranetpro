@@ -12,6 +12,7 @@
 // Manual-first / no-invenzioni: la stanza si deduce dal rettangolo «Stanza» che contiene il rack e, se non c'è, non si scrive.
 import { t, getLang } from './_bridge.js';
 import { groupByVendor } from '../lib/node-label.js';   // lo stesso costruttore scritto in modi diversi = un gruppo
+import { csvSafe } from '../lib/csv-safe.js';   // una cella che il foglio di calcolo non esegue
 import { store } from './store.js';
 import { escapeHTML, uid, postJsonWithDeadline } from './app-util.js';
 import { registerChangeActions, registerClickActions, registerInputActions, registerToggleActions } from './app-delegation.js';
@@ -453,7 +454,7 @@ function _download(name, text, mime) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function _wbCsv(items) {
-    const esc = (v) => { const x = String(v == null ? '' : v); return /[",;\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    const esc = (v) => { const x = csvSafe(v); return /[",;\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
     const rows = [t('dw.csv.cols').split(';')].concat(items.map((i) => [i.name, i.ip, i.familyLabel, t('dw.st.' + i.status), i.project.rack, i.project.unit, i.read.text, i.needsWrite && i.writable ? i.text : '']));
     return '﻿' + rows.map((r) => r.map(esc).join(';')).join('\r\n');
 }
