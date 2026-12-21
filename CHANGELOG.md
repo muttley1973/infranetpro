@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- **“Route through pass-through” refused real links.** A desktop NAS, a smartphone or a homelab on the floor was treated as a rack switch, so its cable could not be routed through a wall outlet or a patch panel. They are now work-area devices, like a PC.
+- **A link between two active devices can now be routed through patch panels** (or through fiber drawers), one panel at a time: switch → panel → panel → switch.
+
 ## [2.20.0] — 2026-12-20
 
 A server that checks by itself, sign-in your way, a technician you can trust, and a rack with its power cables — after a full smoke test of every function against the manual, the lab and a home network.

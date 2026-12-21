@@ -194,8 +194,8 @@ test('validMidTypes: quale tappa serve per quel cavo (per il toast context-aware
   assert.deepEqual(validMidTypes('pc', 'switch').sort(), ['patchpanel', 'voip', 'wallport']);
   // wall port ↔ patch panel (livelli adiacenti 1↔2): nessuna tappa possibile
   assert.deepEqual(validMidTypes('wallport', 'patchpanel'), []);
-  // switch ↔ switch (stesso livello attivo): nessuna tappa possibile → []
-  assert.deepEqual(validMidTypes('switch', 'switch'), []);
+  // switch ↔ switch: il collegamento fra due apparati passa dai pannelli (rame o fibra), mai da una presa
+  assert.deepEqual(validMidTypes('switch', 'switch'), ['patchpanel', 'fiberdrawer']);
 });
 
 test('canRouteThrough: NON allungare un segmento gia\' al suo posto', () => {
@@ -255,8 +255,7 @@ test('canRouteThrough: il cassetto ottico NON sta mai fra estremi di rame o work
   assert.equal(canRouteThrough('fiberdrawer', 'fiberdrawer', 'wallport'), false);
 });
 
-test('canRouteThrough: un cassetto fra due apparati attivi, o fra cassetti, non e\' una dorsale', () => {
-  assert.equal(canRouteThrough('switch', 'fiberdrawer', 'switch'), false, 'come il patch panel: serve un altro pannello a un capo');
+test('canRouteThrough: un cassetto fra cassetti, o verso un pannello di rame, non e\' una dorsale', () => {
   assert.equal(canRouteThrough('fiberdrawer', 'fiberdrawer', 'fiberdrawer'), false);
   assert.equal(canRouteThrough('fiberdrawer', 'fiberdrawer', 'patchpanel'), false, 'un pannello di rame non e\' una dorsale in fibra');
 });
@@ -272,7 +271,7 @@ test('validMidTypes: per un cavo cassetto↔switch la tappa e\' un altro cassett
   assert.deepEqual(validMidTypes('wallport', 'switch'), ['patchpanel']);
   assert.deepEqual(validMidTypes('pc', 'switch').sort(), ['patchpanel', 'voip', 'wallport']);
   assert.deepEqual(validMidTypes('patchpanel', 'switch'), ['patchpanel']);
-  assert.deepEqual(validMidTypes('switch', 'switch'), []);
+  assert.deepEqual(validMidTypes('switch', 'switch'), ['patchpanel', 'fiberdrawer']);
 });
 
 test('validateCablingChain: dorsale in fibra switch → cassetto → cassetto → switch = nessun warning', () => {
@@ -454,4 +453,34 @@ test('eligibleMidPorts: solo porte con almeno 2 slot liberi', () => {
   const pids = res.map(x => x.pid);
   assert.deepEqual(pids, ['pp1-2', 'wp1-1']);          // pp1-1 esclusa
   assert.equal(res[0].free, 2);
+});
+
+// ---------- I due difetti segnalati il 21/12: il NAS da tavolo «era uno switch», e fra due apparati niente pannelli ----------
+
+test('cablingHierLevel: ogni apparato di pavimento con indirizzo e\' un capo di lavoro, non un apparato da rack', () => {
+  // La tabella dei livelli e' scritta a mano: un tipo nuovo dimenticato cadeva a 3 (= switch) e non si poteva piu' instradare.
+  const { TYPES } = require('../lib/type-catalog.js');
+  const fuori = Object.keys(TYPES)
+    .filter((k) => TYPES[k].isFloor && TYPES[k].hasIP)
+    .filter((k) => cablingHierLevel(k) >= 1);
+  assert.deepEqual(fuori, []);
+});
+
+test('validMidTypes: un NAS da tavolo, uno smartphone, un homelab si instradano come un PC', () => {
+  for (const tipo of ['nasdesktop', 'mobile', 'homelab']) {
+    assert.deepEqual(validMidTypes(tipo, 'switch'), validMidTypes('pc', 'switch'), tipo);
+  }
+});
+
+test('canRouteThrough: fra due apparati attivi si inseriscono i pannelli, poi il secondo (dorsale intera)', () => {
+  for (const [a, b] of [['switch', 'switch'], ['switch', 'router'], ['firewall', 'switch'], ['switch', 'mediaconv']]) {
+    assert.equal(canRouteThrough(a, 'patchpanel', b), true, a + ' ↔ ' + b);
+    assert.equal(canRouteThrough(a, 'wallport', b), false, 'una presa ha un solo lato infrastruttura: ' + a + ' ↔ ' + b);
+    assert.equal(canRouteThrough(a, 'voip', b), false);
+  }
+  // dopo il primo pannello, il secondo si inserisce sul tratto switch↔pannello
+  assert.equal(canRouteThrough('switch', 'patchpanel', 'patchpanel'), true);
+  assert.equal(canRouteThrough('switch', 'fiberdrawer', 'switch'), true);
+  assert.equal(canRouteThrough('switch', 'fiberdrawer', 'fiberdrawer'), true);
+  assert.equal(validateCablingChain(['switch', 'patchpanel', 'patchpanel', 'switch']).ok, true);
 });
