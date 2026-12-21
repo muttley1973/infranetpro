@@ -547,3 +547,22 @@ test('splitLinkThrough: fra due pannelli decide l\'armadio; verso la presa e\' s
   assert.ok(!('isPermanent' in tratto('pp3-1')), 'armadi diversi: non specificato');
   assert.equal(tratto('wp1-1').isPermanent, true, 'pannello → presa: nel muro');
 });
+
+// ---------- i due capi di un collegamento (la storia di un cavo li usa) ----------
+test('cablePath / cableEndsIndex: da un tratto qualsiasi si arriva ai due capi, attraverso i passanti', () => {
+  const { cablePath, cableEndsIndex } = require('../lib/cable-history.js');
+  const isPT = (p) => /^(pp|wp)/.test(p);
+  const links = [{ id: '1', src: 'pc-1', dst: 'wp-1' }, { id: '2', src: 'pp-2', dst: 'wp-1' }, { id: '3', src: 'pp-2', dst: 'sw-3' }, { id: '4', src: 'sw-9', dst: 'pp-7' }];
+  assert.deepEqual(cablePath(links, links[1], isPT), ['sw-3', 'pp-2', 'wp-1', 'pc-1']);
+  assert.deepEqual(cablePath(links, links[0], isPT), ['pc-1', 'wp-1', 'pp-2', 'sw-3']);
+  const idx = cableEndsIndex(links, isPT);
+  assert.equal(idx.get('pp-2'), 'pc-1|sw-3');
+  assert.equal(idx.get('pc-1'), 'pc-1|sw-3');
+  assert.equal(idx.get('pp-7'), 'pp-7|sw-9', 'un tratto che finisce su un passante libero ha quello come capo');
+});
+
+test('cablePath: un anello di soli passanti non gira all\'infinito', () => {
+  const { cablePath } = require('../lib/cable-history.js');
+  const links = [{ id: '1', src: 'pp-1', dst: 'pp-2' }, { id: '2', src: 'pp-2', dst: 'pp-1' }];
+  assert.ok(cablePath(links, links[0], () => true).length <= 3);
+});

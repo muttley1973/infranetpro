@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **The History has a “By cable” view.** One collapsible block per connection, named by its two ends, with every line about it: drawn, routed through a panel or an outlet, hop removed, changed (run type, cable type, category, medium, length, status, with before and after; notes only as “changed”), deleted. Routing and those changes were not recorded before; a device removal now says how many cables went with it, and a Sync how many it added and removed. Lines written earlier stay in the date view.
+
 ### Fixed
 - **“Route through pass-through” refused real links.** A desktop NAS, a smartphone or a homelab on the floor was treated as a rack switch, so its cable could not be routed through a wall outlet or a patch panel. They are now work-area devices, like a PC.
 - **A link between two active devices can now be routed through patch panels** (or through fiber drawers), one panel at a time: switch → panel → panel → switch.

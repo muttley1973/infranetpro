@@ -237,3 +237,35 @@ test('⚠️ la stessa voce mandata subito E col Salva non si raddoppia', () => 
   assert.equal(dopoSalva.entries.length, 2, 'la voce di giro non e\' duplicata e la modifica (solo col Salva) c\'e\'');
   assert.equal(dopoSalva.entries.filter(e => e.action === 'snmp-sync').length, 1);
 });
+
+// ---------- storia per cavo ----------
+test('buildAuditEntry: i due capi restano sulla voce solo se ci sono (le voci vecchie non cambiano forma)', () => {
+  assert.equal(buildAuditEntry({ action: 'cable-add', cable: 'a-1|b-1' }).cable, 'a-1|b-1');
+  assert.ok(!('cable' in buildAuditEntry({ action: 'device-add' })));
+  const log = foldAudit([{ ts: '2026-01-01T00:00:00Z', action: 'cable-add', cable: 'a-1|b-1' }], []).entries;
+  assert.equal(log[0].cable, 'a-1|b-1', 'il passaggio dal server non li perde');
+});
+
+test('groupAuditByCable: un gruppo per cavo, il piu\' recente in cima, e dice se esiste ancora', () => {
+  const { groupAuditByCable } = require('../lib/cable-history.js');
+  // oggi: un solo collegamento pc-1 … sw-3 (passa da pp-2)
+  const oggi = new Map([['pc-1', 'pc-1|sw-3'], ['sw-3', 'pc-1|sw-3'], ['pp-2', 'pc-1|sw-3']]);
+  const g = groupAuditByCable([
+    { ts: '2026-01-01T10:00:00Z', action: 'cable-add', cable: 'pp-2|sw-3' },     // montato un pezzo alla volta
+    { ts: '2026-01-01T11:00:00Z', action: 'cable-add', cable: 'pc-1|sw-3' },
+    { ts: '2026-01-01T09:00:00Z', action: 'cable-remove', cable: 'nas-1|sw-8' },  // non c'e' piu'
+    { ts: '2026-01-01T12:00:00Z', action: 'device-add' },                          // non e' un cavo
+  ], oggi);
+  assert.deepEqual(g.map((x) => [x.key, x.current, x.entries.length]), [['pc-1|sw-3', true, 2], ['nas-1|sw-8', false, 1]]);
+  assert.equal(g[0].entries[0].ts, '2026-01-01T11:00:00Z', 'dentro, la piu\' recente per prima');
+});
+
+// ---------- la riga del Sync conta i cavi ----------
+const { describeSnmpSync } = require('../lib/snmp-sync-audit.js');
+const tKey = (k, v) => k + (v ? ':' + v.n : '');
+
+test('cavi aggiunti e tolti: solo se ce ne sono', () => {
+  assert.equal(describeSnmpSync({ ok: 1, err: 0, total: 1 }, null, tKey).summary, 'audit.snmpAllOk');
+  assert.equal(describeSnmpSync({ ok: 1, err: 0, total: 1, cablesAdded: 3, cablesRemoved: 1 }, null, tKey).summary,
+    'audit.snmpAllOk · audit.snmpCablesAdded:3 · audit.snmpCablesRemoved:1');
+});

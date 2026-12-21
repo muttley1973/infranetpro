@@ -4,11 +4,12 @@
 // intrecciato con le view-state del floor/rack). expose() preserva la superficie window;
 // i 9 export ESM restano raggiungibili da ./app.js (re-export), consumatori invariati.
 // ============================================================
+import { cablePath, cableEndsKey } from '../lib/cable-history.js';   // i due capi di un collegamento
 import { expose, t } from "./_bridge.js";
 import { TYPES, isPatchLike } from "./app-types.js";
 import { renderAll } from "./app-render-core.js";
 import { renderProps } from "./app-properties.js";
-import { markDirty, pushHistory, getNodeByPortId, getNodeDisplayName, renderCables, _showToast } from "./app.js";   // cicli benigni: uso solo a runtime
+import { markDirty, pushHistory, getNodeByPortId, getNodeDisplayName, renderCables, _showToast, logAudit, _isLinearPassThroughPort } from "./app.js";   // cicli benigni: uso solo a runtime
 import { parseRadioPid, radioLabelForPid } from "../lib/radio.js";   // il nome di una radio sta sul modello, non nel pid
 // Bare globals (no-undef OFF): state - panelNumberOffset/panelChainReaches (lib/frontpanel.js) -
 // abbreviateName (lib/abbrev.js) - _normalizeLinkMetadata (lib/link-model.js).
@@ -112,6 +113,50 @@ export function promoteLinkToManual(id){
     _showToast(t('msg.ui.linkConfirmedManual'), 'ok');
 }
 
+// ── Storia di un cavo ─────────────────────────────────────────────────
+// Ogni riga porta i due capi del collegamento intero: instradarlo cambia i tratti, non i capi.
+/** Scrive in Storia una riga su `link` (che deve stare in `state.links`: per una rimozione si chiama PRIMA di toglierlo). */
+export function logCable(action, link, summary){
+    const path = cablePath(state.links, link, _isLinearPassThroughPort);
+    if(!path.length) return;
+    const a = path[0], b = path[path.length - 1];
+    const whole = [a, b].includes(link.src) && [a, b].includes(link.dst);
+    // Un cambio su un tratto solo di un percorso dice anche QUALE tratto.
+    const where = (!whole && action === 'cable-change') ? _cableAutoLabel(link) + ': ' : '';
+    logAudit(action, {
+        target: (whole && link.label) || _cableAutoLabel({ src: a, dst: b }),
+        summary: summary ? where + summary : '',
+        cable: cableEndsKey(state.links, link, _isLinearPassThroughPort),
+    });
+}
+
+/** Per dove passa il collegamento di `link`, in parole (le tappe in mezzo), o «collegamento diretto». */
+export function cableViaText(link){
+    const stops = cablePath(state.links, link, _isLinearPassThroughPort).slice(1, -1).map(pid => {
+        const n = getNodeByPortId(pid);
+        if(!n) return pid;
+        return n.type === 'wallport' ? getNodeDisplayName(n) : `${getNodeDisplayName(n)} ${_portTagForLabel(n, pid)}`;
+    });
+    return stops.length ? t('audit.cable.via', { path: stops.join(' → ') }) : t('audit.cable.direct');
+}
+
+// I campi di cui la Storia tiene il prima e il dopo (il colore e il resto dell'aspetto no).
+const _CABLE_LOGGED = ['isPermanent', 'cableType', 'cableCategory', 'medium', 'length', 'cableStatus', 'notes'];
+const _CABLE_STATUS = { active: 'port.statusActive', inactive: 'port.statusInactive', to_replace: 'cable.toReplace' };
+function _cableValueText(key, v){
+    if(v === undefined || v === null || v === '') return t('common.unspecifiedM').replace(/^\W+|\W+$/g, '');   // senza i trattini da menu a tendina
+    if(key === 'isPermanent') return v ? 'permanent link' : t('cable.patchCord');
+    if(key === 'length') return v + ' m';
+    if(key === 'cableStatus' && _CABLE_STATUS[v]) return t(_CABLE_STATUS[v]);
+    return String(v);
+}
+function _logCableChange(link, key, before){
+    if(!_CABLE_LOGGED.includes(key) || (before ?? '') === (link[key] ?? '')) return;
+    // Delle note si dice solo che sono cambiate: il testo puo' contenere una password.
+    logCable('cable-change', link, key === 'notes' ? t('audit.cable.notes')
+        : `${t('audit.cable.f.' + key)}: ${_cableValueText(key, before)} → ${_cableValueText(key, link[key])}`);
+}
+
 /** Imposta o cancella l'etichetta manuale di un cavo. */
 export function setCableLabel(id, val){
     const l=state.links.find(x=>x.id===id); if(!l) return;
@@ -144,6 +189,7 @@ export function setLinkProp(id, key, val){
     if(same) return;
     pushHistory();
     _promoteLinkToManual(l);
+    const before=l[key];
     if(v===''||v===null||v===undefined) {
         delete l[key];
         if(key==='length') delete l.lengthM;
@@ -152,6 +198,7 @@ export function setLinkProp(id, key, val){
         if(key==='length') l.lengthM = v;
     }
     _normalizeLinkMetadata(l);
+    _logCableChange(l, key, before);
     markDirty();
     renderProps();
 }

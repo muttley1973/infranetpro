@@ -416,6 +416,8 @@ async function pollAllSNMP(opts){
     // (Come applyPollResult piu' sotto: noHistory.)
     if(!(opts && (opts.silent || opts.dataOnly))) pushHistory();
     const _syncStartedAt = Date.now();   // le cache dei vicini riscritte da qui in poi sono di QUESTO giro
+    const _cablePairs = () => new Set((store.state.links || []).map(l => [l.src, l.dst].sort().join('|')));
+    const _cablesBefore = _cablePairs();
 
     // Snapshot del DOCUMENTATO prima del poll (i campi base verranno sovrascritti):
     // serve a ricalcolare la PRESENZA dopo il Sync → i device assenti si ingrigiscono
@@ -538,7 +540,10 @@ async function pollAllSNMP(opts){
     // Testo e conteggio sono puri (lib/snmp-sync-audit.js); `computeSubbarStats` e' la definizione
     // di «apparato» che usa tutta l'app (stanze e passivi di cablaggio non contano).
     const _auditStats = (typeof computeSubbarStats === 'function') ? computeSubbarStats(store.state.nodes, TYPES) : null;
-    const _syncLine = logAudit('snmp-sync', describeSnmpSync({ ok, err, total }, _auditStats, t));
+    const _cablesAfter = _cablePairs();
+    const cablesAdded = [..._cablesAfter].filter(k => !_cablesBefore.has(k)).length;
+    const cablesRemoved = [..._cablesBefore].filter(k => !_cablesAfter.has(k)).length;
+    const _syncLine = logAudit('snmp-sync', describeSnmpSync({ ok, err, total, cablesAdded, cablesRemoved }, _auditStats, t));
     // Il giro del monitoraggio automatico non lo salva nessuno: la sua riga va sul disco da sola
     // (v. persistAuditEntries), altrimenti la scheda Modifiche si ferma all'ultimo Salva.
     persistAuditEntries([_syncLine]);

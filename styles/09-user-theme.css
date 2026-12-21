@@ -728,7 +728,7 @@ body.spare-mode .port-led.spare-suspect {
 .pd-row:hover { background: var(--surface-hover); }
 .pd-row-head { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); font-weight: 700; border-bottom: 1px solid var(--panel-border); border-radius: 0; }
 .pd-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* La fisarmonica: il titolo dell'apparato e' un bottone a tutta riga, coi conteggi in pillole. */
+/* La fisarmonica: il titolo e' un bottone a tutta riga, coi conteggi in pillole (descrizioni di porta, Storia per cavo). */
 .pd-group { border-bottom: 1px solid var(--panel-border); }
 .pd-group-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; background: none; border: 0; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
 .pd-group-head:hover { background: var(--surface-hover); }
@@ -740,6 +740,15 @@ body.spare-mode .port-led.spare-suspect {
 .pd-chip-look { border-color: var(--probe-warn); color: var(--probe-warn); font-weight: 700; }
 .pd-group-body { display: flex; flex-direction: column; gap: 1px; padding: 0 0 8px 22px; }
 .pd-group-body[hidden] { display: none; }
+/* Storia: la scelta «Per data / Per cavo» e il gruppo di un collegamento. Ancorata in alto come il report di porta:
+   aprendo un gruppo il titolo cliccato resta sotto il mouse. */
+#audit-overlay { align-items: flex-start; }
+#audit-overlay .drift-modal { width: min(760px, 94vw); margin-top: 7vh; }
+#audit-overlay .pd-group-name { flex: 0 1 330px; }
+.audit-view { display: inline-flex; flex: none; border: 1px solid var(--panel-border); border-radius: var(--radius-md); overflow: hidden; }
+.audit-view button { padding: 6px 14px; background: none; border: 0; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.audit-view button.active { background: var(--surface-hover); color: var(--accent); font-weight: 700; }
+.audit-gone { color: var(--text-muted); text-decoration: line-through; }
 .pd-port, .pd-src { color: var(--text-muted); font-size: var(--fs-md); }
 /* Un gradino sotto il corpo delle altre liste: e' la colonna piu' lunga (64-70 caratteri) e a --fs-lg
    chiedeva ~570px, piu' di quanti la finestra a 1080 ne dia senza tagliare le altre. */

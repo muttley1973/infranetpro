@@ -8,6 +8,7 @@ import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { uid, portAnchorEl } from './app-util.js';   // portAnchorEl: evidenzia il LED della tappa, non un controllo del pannello
 import { markDirty, getNodeByPortId, getNodeDisplayName, pushHistory, _showToast, _invalidateIdx, switchRightTab, getWallPortLabel, getPortMaxConnections, _isLinearPassThroughPort, _getPassThroughMode } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { logCable, cableViaText } from './app-cables.js';   // la riga di Storia di un instradamento
 import { seedPortActive, releasePortActive } from '../lib/port-state.js';   // il cavo semina «attiva», mai sopra a una misura
 import { renderProps } from './app-properties.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderAll } from './app-render-core.js';   // ritiro ponte fase 2: funzioni (ex win.*)
@@ -239,6 +240,7 @@ export function _routingPickPort(midPid){
         store.state.links.push(_normalizeLinkMetadata(newRec));
         _markPortActive(midPid); _markPortActive(otherEnd); _markPortActive(info.reuse);
         if(typeof _invalidateIdx === 'function') _invalidateIdx();
+        logCable('cable-route', newRec, cableViaText(newRec));
         store.selType = 'link'; store.selId = newRec.id;
         store.highPath.clear();
         const midNode0 = getNodeByPortId(midPid);
@@ -272,6 +274,8 @@ export function _routingPickPort(midPid){
     }
     if(typeof _invalidateIdx === 'function') _invalidateIdx();
 
+    logCable('cable-route', res.links[0], cableViaText(res.links[0]));
+
     // Seleziona il 1° tratto: l'utente vede il risultato e può re-instradare.
     store.selType = 'link'; store.selId = res.links[0].id;
     store.highPath.clear();
@@ -304,6 +308,8 @@ export function removeRouteHop(midPid){
     _markPortActive(res.link.src); _markPortActive(res.link.dst);
     _refreshPortActiveState(midPid);   // tappa liberata → torna grigia
     if(typeof _invalidateIdx === 'function') _invalidateIdx();
+
+    logCable('cable-unroute', res.link, cableViaText(res.link));
 
     store.selType = 'link'; store.selId = res.link.id;
     store.highPath.clear();

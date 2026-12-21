@@ -8,7 +8,8 @@
 // ============================================================
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
-import { nodeById, markDirty, getNodeByPortId, getPortNodeId, getNodeDisplayName, pushHistory, takeSnapshot, recordSnapshot, renderCables, _invalidateIdx, switchRightTab, _showToast, _linksForPort, _nextNodeId, _isRadioPid, logAudit, _renderModeIndicator, _promoteLinkToManual, canAddConnection, _createLinkRecord, getPortMaxConnections, getNodeRackSize, getRackSize, _validateWallPortConnection, _cableAutoLabel } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
+import { nodeById, markDirty, getNodeByPortId, getPortNodeId, getNodeDisplayName, pushHistory, takeSnapshot, recordSnapshot, renderCables, _invalidateIdx, switchRightTab, _showToast, _linksForPort, _nextNodeId, _isRadioPid, logAudit, _renderModeIndicator, _promoteLinkToManual, canAddConnection, _createLinkRecord, getPortMaxConnections, getNodeRackSize, getRackSize, _validateWallPortConnection } from './app.js';
+import { logCable } from './app-cables.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
 import { propagateVlans, setVlanFilter } from './app-vlan-autopoll.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { renderTopoOverlay } from './app-topology-overlay.js';   // ritiro ponte fase 2: funzioni (ex win.*)
 import { seedPortActive } from '../lib/port-state.js';   // il cavo semina «attiva», mai sopra a una misura
@@ -923,7 +924,7 @@ function _tryFinishLink(tgt){
     // Wireless = connessione radio↔radio (tipologia distinta dal cavo fisico).
     if(_connKind==='wireless') _newLink.wireless=true;
     store.state.links.push(_newLink);
-    if(typeof logAudit==='function') logAudit('cable-add', { target:_newLink.label||_cableAutoLabel(_newLink) });
+    logCable('cable-add', _newLink);
     if(!store.state.ports[store.linkStart]) store.state.ports[store.linkStart]={};
     if(!store.state.ports[tgt])      store.state.ports[tgt]={};
     seedPortActive(store.state.ports[store.linkStart]);   // un seme, non una lettura: NON scavalca uno stato misurato

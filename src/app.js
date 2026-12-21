@@ -971,7 +971,7 @@ function initDraggablePopups(){
 // ETICHETTE CAVI estratte in ./app-cables.js (split app.js #2). Import+re-export:
 // import per la chiamata interna a _cableAutoLabel (logAudit cable-remove) e re-export
 // per i consumatori ESM che importano queste fn da ./app.js.
-import { _patchPanelOffset, _patchPanelChainOptions, _dispName, toggleAbbrevNames, _cableAutoLabel, _promoteLinkToManual, promoteLinkToManual, setCableLabel, setLinkProp } from "./app-cables.js";
+import { logCable, _patchPanelOffset, _patchPanelChainOptions, _dispName, toggleAbbrevNames, _cableAutoLabel, _promoteLinkToManual, promoteLinkToManual, setCableLabel, setLinkProp } from "./app-cables.js";
 export { _patchPanelOffset, _patchPanelChainOptions, _dispName, toggleAbbrevNames, _cableAutoLabel, _promoteLinkToManual, promoteLinkToManual, setCableLabel, setLinkProp };
 
 // ============================================================
@@ -2223,7 +2223,8 @@ function deleteNode(){
     pushHistory();
     const rid=selId;
     const _dn=nodeById(rid);
-    if(_dn) logAudit('device-remove', { target:getNodeDisplayName(_dn)||_dn.name||rid, summary:TYPES[_dn.type]?.name||_dn.type });
+    const _detached=state.links.filter(l=>isPortOnNode(l.src,rid)||isPortOnNode(l.dst,rid)).length;   // i cavi che se ne vanno con lui
+    if(_dn) logAudit('device-remove', { target:getNodeDisplayName(_dn)||_dn.name||rid, summary:(TYPES[_dn.type]?.name||_dn.type)+(_detached?' · '+t('audit.cablesDetached',{n:_detached}):'') });
     _removeNodeById(rid);
     selId=null;selType=null; renderAll(); markDirty();
 }
@@ -2248,7 +2249,7 @@ export function deleteLink(id){
             _showToast(t('msg.ui.cableDeleted'), 'ok');
         }
     }
-    if(link) logAudit('cable-remove', { target: link.label || _cableAutoLabel(link) });
+    if(link) logCable('cable-remove', link);
     state.links=state.links.filter(x=>x.id!==lid);
     selType=null; selId=null; renderAll(); markDirty();
 }

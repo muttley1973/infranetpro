@@ -11,10 +11,11 @@
 //
 // La logica dati/azioni degli snapshot vive in app-snapshots.js (create/restore/
 // fetch); qui solo il DOM del pannello.
+import { cableEndsIndex, groupAuditByCable } from '../lib/cable-history.js';
 import { expose, t, getLang, auditToCsv, auditActionLabel, ACTION_LABELS } from './_bridge.js';
 import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
-import { nodeById, getNodeDisplayName } from './app.js';
+import { nodeById, getNodeDisplayName, _cableAutoLabel, _isLinearPassThroughPort } from './app.js';
 import { registerClickActions, registerInputActions } from './app-delegation.js';
 import { closeReportMenu } from './app-auth.js';
 import { fetchTimeline, fetchSnapshots, restoreSnapshot, createManualPoint } from './app-snapshots.js';
@@ -25,6 +26,8 @@ import { tmParseAt } from '../lib/time-machine.js';   // il timbro del server e'
 
 let _auditFilter = '';
 let _activeTab = 'audit';   // 'audit' | 'timeline' | 'snapshots'
+let _auditView = 'date';    // Modifiche: 'date' (una lista) | 'cable' (un gruppo per collegamento)
+const _openCables = new Set();
 
 export function openAuditLog(tab){ _auditFilter = ''; _activeTab = (tab === 'timeline' || tab === 'snapshots') ? tab : 'audit'; _renderStoria(); }
 function _closeAuditLog(){ const ov = document.getElementById('audit-overlay'); if(ov) ov.style.display = 'none'; }
@@ -49,6 +52,10 @@ function _auditEnsureOverlay(){
                 '<button class="toolbar-btn storia-clear" data-act="storia-clear" id="storia-clear" data-tip-pos="left" style="margin-left:auto"><i class="fas fa-trash" aria-hidden="true"></i></button>' +
               '</div>' +
               '<div class="audit-toolbar" id="audit-toolbar">' +
+                '<span class="audit-view" role="group">' +
+                  '<button type="button" data-act="audit-view" data-view="date" id="audit-view-date"></button>' +
+                  '<button type="button" data-act="audit-view" data-view="cable" id="audit-view-cable"></button>' +
+                '</span>' +
                 '<input id="audit-filter" type="text" data-input="audit-filter">' +
                 '<button id="audit-export" class="toolbar-btn soft" data-act="audit-export" data-tip-pos="left"><i class="fas fa-file-csv"></i> <span id="audit-export-lbl"></span></button>' +
               '</div>' +
@@ -88,6 +95,8 @@ function _auditRefreshChrome(){
     const fi = document.getElementById('audit-filter'); if(fi) fi.placeholder = _tA('audit.filter','Filtra per dispositivo, utente o azione…');
     const ex = document.getElementById('audit-export'); if(ex) ex.setAttribute('data-tip', _tA('audit.exportTip','Scarica la storia in CSV'));
     const el = document.getElementById('audit-export-lbl'); if(el) el.textContent = _tA('audit.exportCsv','Esporta CSV');
+    const vd = document.getElementById('audit-view-date'); if(vd) vd.textContent = t('audit.viewDate');
+    const vc = document.getElementById('audit-view-cable'); if(vc) vc.textContent = t('audit.viewCable');
 }
 
 function setAuditFilter(v){ _auditFilter = String(v || ''); if(_activeTab === 'audit') _renderAuditList(); }
@@ -104,6 +113,7 @@ function openAuditForNode(nodeId){
 const _AUDIT_ICONS = {
     'device-add':'fa-plus', 'device-remove':'fa-trash', 'device-rename':'fa-pen',
     'cable-add':'fa-link', 'cable-remove':'fa-link-slash', 'vlan-change':'fa-tag',
+    'cable-route':'fa-route', 'cable-unroute':'fa-route', 'cable-change':'fa-pen',
     'snmp-sync':'fa-network-wired', 'auto-run':'fa-robot', 'drift-apply':'fa-arrows-rotate', 'restore':'fa-clock-rotate-left',
     'project-create':'fa-folder-plus', 'project-rename':'fa-folder', 'history-clear':'fa-trash',
 };
@@ -198,9 +208,14 @@ function _renderAuditList(){
     const locale = getLang();
     const sysLbl = _tA('audit.system','sistema');
     const q = _auditFilter.trim().toLowerCase();
+    for(const v of ['date', 'cable']){
+        const b = document.getElementById('audit-view-' + v);
+        if(b){ b.classList.toggle('active', v === _auditView); b.setAttribute('aria-pressed', String(v === _auditView)); }
+    }
     const _searchable = e => [_auditActLabel(e.action), e.target, e.summary, e.user].filter(Boolean).join(' ').toLowerCase();
     const rows = log.slice().reverse().filter(e => !q || _searchable(e).includes(q));
     if(!log.length){ box.innerHTML = _emptyState('fa-pen-clip', 'audit.emptyTitle', 'audit.empty', true); return; }
+    if(_auditView === 'cable'){ _renderCableGroups(box, log, q, _searchable); return; }
     if(!rows.length){ box.innerHTML = `<div class="drift-empty">${escapeHTML(_tA('audit.noResults','Nessun risultato per il filtro.'))}</div>`; return; }
     // ⚠️ Il giornale arriva fino ad AUDIT_CAP_DEFAULT (10.000): disegnarlo tutto
     // vorrebbe dire 10.000 righe in un solo innerHTML. Si mostra la finestra più
@@ -210,18 +225,63 @@ function _renderAuditList(){
     const capped = rows.length > shown.length
         ? `<div class="drift-empty">${escapeHTML(_tA('audit.capped','', { n: shown.length, tot: rows.length }))}</div>`
         : '';
-    box.innerHTML = capped + shown.map(e => {
-        let when = e.ts; try { when = new Date(e.ts).toLocaleString(locale); } catch(_){}
-        const ic = _AUDIT_ICONS[e.action] || 'fa-circle';
-        const tgt = e.target ? ` <b>«${escapeHTML(e.target)}»</b>` : '';
-        const sum = e.summary ? ` <span class="audit-sum">${escapeHTML(e.summary)}</span>` : '';
-        return `<div class="audit-row">
-            <i class="fas ${ic} audit-ic"></i>
+    box.innerHTML = capped + shown.map(e => _auditRow(e, locale, sysLbl, true)).join('');
+}
+
+// Una riga del giornale. Nella vista per cavo il nome del cavo sta gia' nel titolo del gruppo.
+function _auditRow(e, locale, sysLbl, withTarget){
+    let when = e.ts; try { when = new Date(e.ts).toLocaleString(locale); } catch(_){}
+    const ic = _AUDIT_ICONS[e.action] || 'fa-circle';
+    const tgt = (withTarget && e.target) ? ` <b>«${escapeHTML(e.target)}»</b>` : '';
+    const sum = e.summary ? ` <span class="audit-sum">${escapeHTML(e.summary)}</span>` : '';
+    return `<div class="audit-row">
+            <i class="fas ${escapeHTML(ic)} audit-ic"></i>
             <div class="audit-main"><span class="audit-act">${escapeHTML(_auditActLabel(e.action))}</span>${tgt}${sum}
               <div class="audit-meta">${escapeHTML(when)} · ${escapeHTML(e.user || sysLbl)}</div></div>
         </div>`;
+}
+
+// «oggi 15:50», «ieri 18:20», poi la data.
+function _lastWhen(ts, locale){
+    const d = new Date(ts); if(!Number.isFinite(d.getTime())) return String(ts);
+    const time = d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    if(d.toDateString() === new Date().toDateString()) return t('audit.today', { time });
+    if(d.toDateString() === yesterday.toDateString()) return t('audit.yesterday', { time });
+    return d.toLocaleDateString(locale);
+}
+
+// Un gruppo per collegamento, chiuso: nel titolo i due capi, quante righe e quando l'ultima. In cima l'ultimo toccato.
+function _renderCableGroups(box, log, q, searchable){
+    const locale = getLang(), sysLbl = t('audit.system');
+    const name = (g) => {
+        const [a, b] = g.key.split('|');
+        // Finche' il collegamento esiste il nome segue i rinomina; dopo, resta quello scritto sull'ultima riga.
+        return g.current ? _cableAutoLabel({ src: a, dst: b }) : (g.entries[0].target || g.key);
+    };
+    const groups = groupAuditByCable(log, cableEndsIndex(store.state.links || [], _isLinearPassThroughPort))
+        .map(g => ({ ...g, name: name(g) }))
+        .filter(g => !q || g.name.toLowerCase().includes(q) || g.entries.some(e => searchable(e).includes(q)));
+    if(!groups.length){ box.innerHTML = `<div class="drift-empty">${escapeHTML(t(q ? 'audit.noResults' : 'audit.noCables'))}</div>`; return; }
+    const shown = groups.slice(0, _AUDIT_VIEW_MAX);
+    box.innerHTML = shown.map(g => {
+        const open = _openCables.has(g.key);
+        const n = g.entries.length;
+        const chips = [_chip(n === 1 ? t('audit.changes1') : t('audit.changes', { n }))];
+        if(!g.current) chips.push(_chip(t('audit.gone')));
+        chips.push(_chip(_lastWhen(g.entries[0].ts, locale)));
+        const rows = g.entries.map(e => _auditRow(e, locale, sysLbl, false));
+        return `<div class="pd-group">
+            <button type="button" class="pd-group-head" data-act="audit-cable" data-cable="${escapeHTML(g.key)}" aria-expanded="${open ? 'true' : 'false'}">
+                <i class="fas fa-chevron-${open ? 'down' : 'right'}"></i>
+                <span class="pd-group-name${g.current ? '' : ' audit-gone'}" title="${escapeHTML(g.name)}">${escapeHTML(g.name)}</span>
+                <span class="pd-chips">${chips.join('')}</span>
+            </button>
+            <div class="pd-group-body"${open ? '' : ' hidden'}>${rows.join('')}</div>
+        </div>`;
     }).join('');
 }
+function _chip(text){ return `<span class="pd-chip">${escapeHTML(text)}</span>`; }
 
 // ── Scheda VERIFICHE (timeline leggera, Fase 3) ──────────────────────
 // ⚠️ «Divergenze» ha UNA definizione e vive nel Drift Report. Questa riga ne
@@ -459,6 +519,14 @@ registerClickActions({
     'audit-export': () => exportAuditCsv(),
     'storia-tab':   (el) => _setTab(el.dataset.tab),
     'storia-clear': () => _clearActiveTab(),
+    'audit-view':   (el) => { _auditView = el.dataset.view === 'cable' ? 'cable' : 'date'; _renderAuditList(); },
+    'audit-cable':  (el) => {
+        const key = el.getAttribute('data-cable'), open = el.getAttribute('aria-expanded') !== 'true';
+        if(open) _openCables.add(key); else _openCables.delete(key);
+        el.setAttribute('aria-expanded', String(open));
+        el.nextElementSibling.hidden = !open;
+        el.querySelector('i').className = 'fas fa-chevron-' + (open ? 'down' : 'right');
+    },
     'snap-create':  () => createManualPoint((rec) => { if(_activeTab === 'snapshots') _renderSnapshotsTab(rec ? { type:'ok', msg: t('snap.pointCreated') } : { type:'err', msg: t('snap.pointFailed') }); }),
     'snap-restore': (el) => { const at = el.dataset.at; restoreSnapshot(el.dataset.sid, { at }, (ok) => { if(_activeTab === 'snapshots') _renderSnapshotsTab(ok ? { type:'ok', msg: t('snap.restoreDone', { when: at }) } : { type:'err', msg: t('snap.restoreFailed') }); }); },
 });

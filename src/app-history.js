@@ -239,7 +239,7 @@ export function logAudit(action, info){
     if(typeof appendAudit !== 'function') return;
     if(!Array.isArray(state.auditLog)) state.auditLog = [];
     const user = (typeof _currentUser === 'object' && _currentUser && _currentUser.username) ? _currentUser.username : 'sistema';
-    appendAudit(state.auditLog, { user, action, target: info.target, summary: info.summary });
+    appendAudit(state.auditLog, { user, action, target: info.target, summary: info.summary, cable: info.cable });
     markDirty();
     return state.auditLog[state.auditLog.length - 1];   // la voce appena scritta: chi la vuole mandare subito al server la riceve
 }
