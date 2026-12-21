@@ -10,6 +10,7 @@
 // «Prova» manda UN messaggio con i campi del modulo (non ancora salvati) e non salva niente.
 // Server: server/routes/settings.js + server/settings-store.js (parametri, registro) + server/mailer.js (SMTP).
 // ============================================================
+import { renderTagsPane } from './app-tags.js';
 import { t, getLang } from './_bridge.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { ssoName } from './app-settings-sso.js';
@@ -18,7 +19,7 @@ import { loadDeadlines } from './app-settings-deadlines.js';   // la scheda «Sc
 import { loadCatalog } from './app-settings-catalog.js';   // la scheda «Cataloghi»
 import { showConfirm } from './app-core.js';
 
-const TABS = ['notif', 'deadlines', 'catalog', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
+const TABS = ['notif', 'deadlines', 'catalog', 'tags', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
 
 let _saved = null;            // la posta come l'ha detta il server (senza password)
@@ -551,6 +552,7 @@ export function settingsSwitchTab(name) {
     if (name === 'ai' && typeof _aiCfgLoad === 'function') _aiCfgLoad();   // glue di app-ai.js (bundle): rilegge la config a ogni apertura
     if (name === 'deadlines') loadDeadlines();
     if (name === 'catalog') loadCatalog();   // stato e sorgente del catalogo: si rileggono a ogni apertura
+    if (name === 'tags') renderTagsPane();
     if (name === 'log') loadLog();
 }
 
@@ -578,6 +580,7 @@ function _markDirty() {
 registerClickActions({
     'settings-open': () => openSettings('notif'),
     // Il rimando al catalogo: dalla finestra NetBox e dal selettore dei modelli (che non hanno piu' i comandi). Chiude la finestra NetBox, se c'e'.
+    'tags-manage': () => openSettings('tags'),   // dal tag di un apparato alla pagina che li gestisce
     'catalog-manage': () => { const d = document.getElementById('dcim-overlay'); if (d && d.classList.contains('open')) { const x = d.querySelector('[data-act="dcim-close"]'); if (x) x.click(); } openSettings('catalog'); },
     'settings-close': () => closeSettings(),
     'settings-backdrop': (el, ev) => { if (ev.target === el) closeSettings(); },

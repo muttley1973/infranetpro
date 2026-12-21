@@ -809,6 +809,16 @@
 .ptile-fields { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); column-gap:8px; align-items:end; }
 .ptile-fields > .prop-group:first-child, .ptile-fields > .prop-group.prop-wide { grid-column:1 / -1; }   /* nome/id e «Utente assegnato»: a tutta riga, non un terzo */
 .ptile-fields > .prop-group > label { font-size:var(--fs-xs); }
+/* Apparato in rack: dimensione, posizione, colore e armadio su UNA riga (nome e tag stanno a tutta riga, `.prop-wide`). */
+.ptile-fields:has(> .prop-u) { grid-template-columns:minmax(0, 62px) minmax(0, 62px) 1fr; }
+.ptile-fields:has(> .prop-rack) { grid-template-columns:minmax(0, 62px) minmax(0, 62px) minmax(0, 1fr) auto; }
+/* Colore e «Reset» in fondo alla riga; i tag restano dopo, a tutta riga. */
+.ptile-fields:has(> .prop-u) > .ptile-color { order:1; justify-self:end; }
+.ptile-fields:has(> .prop-u) > .tag-field { order:2; }
+/* I tag accanto al nome (il tipo resta sotto, a tutta riga). */
+.props-selected-text:has(> .tag-pill) { display:flex; flex-direction:row; flex-wrap:wrap; justify-content:flex-start; align-items:center; column-gap:12px; row-gap:5px; }
+.props-selected-text:has(> .tag-pill) > .props-selected-subtitle { flex-basis:100%; }
+.props-selected-title .tag-pill { text-transform:none; letter-spacing:0; }
 .ptile-color label > span:first-child { display:none !important; }
 .ptile-color label { justify-content:flex-end !important; min-height:32px; }
 .ptile-home { display:flex; flex-direction:column; gap:6px; margin-top:6px; }

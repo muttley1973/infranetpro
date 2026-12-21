@@ -18,6 +18,7 @@ import { nodeById, getNodeDisplayName, selected, _patchPanelOffset, _enableManua
 import { renderAll } from './app-render-core.js';   // P4: re-render dopo adozione/scarto del retype proposto
 import { TYPES, typeName, _nodeSpecView, _fixedRackLabel, _frontPanelState, isPatchLike } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
 import { _propsSectionIsOpen, _buildNetAccessHtml, renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsIconForType, _buildPatchPanelPreview, _buildDcimSourceHtml } from './app-properties.js';   // ritiro ponte: builder pannello (ex win.*)
+import { tagFieldHtml, tagHeaderHtml } from './app-tags.js';
 import { osIconHtmlFor } from '../lib/os-icon.js';   // icona OS (accento colorato nell'intestazione device)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { fiberDrawerStats, fiberSlotPlan, fiberNodeSlots, fiberCompositionStats, FIBER_MODULES, FIBER_ROW_SLOTS } from '../lib/fiber-slot.js';   // conti e limite di una fila del cassetto ottico, e la sua composizione
@@ -961,14 +962,14 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                     }
                 }
 
-                h+=`<div class="prop-group"><label>${t('field.nameId')}</label><input ${isRackFiller?'disabled':''} value="${escapeHTML(isRackFiller?fixedName:(n.name||''))}" placeholder="${escapeHTML(d.name)}" data-change="update-n" data-nfield="name"></div>
-                    <div class="prop-group"><label>${t('f.sizeU')}</label><input type="number" min="1" max="${rs}" value="${escapeHTML(n.sizeU!==undefined?n.sizeU:d.sizeU)}" data-change="update-n" data-nfield="sizeU" data-ncoerce="int" data-ndef="${d.sizeU}" data-nmin="1" data-nmax="${rs}"></div>
+                h+=`<div class="prop-group prop-wide"><label>${t('field.nameId')}</label><input ${isRackFiller?'disabled':''} value="${escapeHTML(isRackFiller?fixedName:(n.name||''))}" placeholder="${escapeHTML(d.name)}" data-change="update-n" data-nfield="name"></div>
+                    <div class="prop-group prop-u"><label title="${escapeHTML(t('f.sizeU'))}">${t('f.sizeUShort')}</label><input type="number" min="1" max="${rs}" value="${escapeHTML(n.sizeU!==undefined?n.sizeU:d.sizeU)}" data-change="update-n" data-nfield="sizeU" data-ncoerce="int" data-ndef="${d.sizeU}" data-nmin="1" data-nmax="${rs}"></div>
                     ${(() => {
                         const fromTop = isRackTopNumbered(n.rackId);
                         const sU = n.sizeU!==undefined?n.sizeU:d.sizeU;
                         const shown = fromTop ? rackUToVisible(n.rackId, n.rackU, sU) : n.rackU;
                         const lbl = fromTop ? t('f.posUTop') : t('f.posUBottom');
-                        return `<div class="prop-group"><label>${lbl}</label><input type="number" min="1" max="${rs}" value="${escapeHTML(shown)}" data-change="update-racku" data-fromtop="${fromTop?'1':'0'}" data-rackid="${escapeHTML(n.rackId)}" data-su="${escapeHTML(sU)}" data-rs="${rs}"></div>`;
+                        return `<div class="prop-group"><label title="${escapeHTML(lbl)}">${t('f.posUShort')}</label><input type="number" min="1" max="${rs}" value="${escapeHTML(shown)}" data-change="update-racku" data-fromtop="${fromTop?'1':'0'}" data-rackid="${escapeHTML(n.rackId)}" data-su="${escapeHTML(sU)}" data-rs="${rs}"></div>`;
                     })()}
                     <div class="prop-group">
                       <label style="display:flex;align-items:center;justify-content:space-between">
@@ -982,7 +983,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                         </span>
                       </label>
                     </div>
-                    ${state.racks.length > 1 ? `<div class="prop-group"><label>${t('f.parentRack')}</label>
+                    ${state.racks.length > 1 ? `<div class="prop-group prop-rack"><label>${t('f.parentRack')}</label>
                         <select data-change="move-node-to-rack" data-no-manual="1" data-nid="${n.id}" data-curr="${escapeHTML(n.rackId||'')}">
                             ${state.racks.map(r => `<option value="${escapeHTML(r.id)}" ${r.id===n.rackId?'selected':''}>${escapeHTML(r.name)} (${r.sizeU||42}U)</option>`).join('')}
                         </select>
@@ -1398,7 +1399,14 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
             // (bottone Elimina ora nel menu kebab dell'header del pannello)
         }
         // Il riepilogo sta IN FONDO: in cima spingeva sotto il bordo dello schermo la zona «VM» del pannello host (il trascinamento di un apparato sulla zona non arrivava).
-        panel.innerHTML = _panelHeader + h + deviceSummary;
+        if(!d.isStructural){   // il campo Tag chiude i campi in testa, prima delle sezioni
+            const _cut = h.indexOf('<details');
+            h = _cut < 0 ? h + tagFieldHtml(n) : h.slice(0, _cut) + tagFieldHtml(n) + h.slice(_cut);
+        }
+        // i tag dell'apparato accanto al nome, in testa
+        const _small = '<small class="props-selected-subtitle">';
+        const _head = d.isStructural ? _panelHeader : _panelHeader.replace(_small, () => tagHeaderHtml(n) + _small);
+        panel.innerHTML = _head + h + deviceSummary;
         if (store._currentUser?.role === 'technician') {
             panel.querySelectorAll('.snmp-section input, .snmp-section select, [data-act="snmp-poll"]').forEach(el => { el.disabled = true; });
         }

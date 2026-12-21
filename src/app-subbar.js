@@ -26,6 +26,7 @@ import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: st
 import { FILTER_ROUTED } from './app-popup.js';     // il valore «instradato» del filtro ha UNA definizione, non una stringa ricopiata qui
 import { orgContextFor, orgContextReady, orgContextLoad } from './app-org-context.js';
 import { noticesEl } from './app-notices.js';
+import { nodeFilterInfo, setNodeFilter } from './app-tags.js';
 import { autoRunEl } from './app-automation.js';   // il giro automatico sul server: com'e' andato l'ultimo e quante proposte aspettano
 
 // Nome progetto: la fonte viva e' la <select> dell'header (si aggiorna al cambio
@@ -157,6 +158,8 @@ function _vlanFilterEl() {
   const wrap = document.createElement('div');
   wrap.className = 'msb-vlan';
   const vid = store._filterVlan;
+  const node = nodeFilterInfo();
+  if (node) return _filterChip(wrap, node.text, node.color, t('tags.noticeTip'), () => setNodeFilter(null));
   if (vid == null) return wrap;                     // :empty -> nascosto
   wrap.setAttribute('role', 'button');
   wrap.setAttribute('tabindex', '0');
@@ -175,6 +178,18 @@ function _vlanFilterEl() {
   wrap.appendChild(txt);
   const x = document.createElement('i'); x.className = 'fas fa-times msb-vlan-x'; wrap.appendChild(x);
   const clear = () => { if (typeof setVlanFilter === 'function') setVlanFilter(null); };
+  wrap.addEventListener('click', clear);
+  wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clear(); } });
+  return wrap;
+}
+
+// Lo stesso avviso per il filtro per tag o per tipo: pallino, nome, × che lo toglie.
+function _filterChip(wrap, label, color, tip, clear) {
+  wrap.setAttribute('role', 'button'); wrap.setAttribute('tabindex', '0'); wrap.title = tip;
+  const ico = document.createElement('i'); ico.className = 'fas fa-filter'; wrap.appendChild(ico);
+  if (color) { const dot = document.createElement('i'); dot.className = 'vlan-dot msb-vlan-dot'; dot.style.background = color; wrap.appendChild(dot); }
+  const txt = document.createElement('span'); txt.className = 'msb-vlan-txt'; txt.textContent = label; wrap.appendChild(txt);
+  const x = document.createElement('i'); x.className = 'fas fa-times msb-vlan-x'; wrap.appendChild(x);
   wrap.addEventListener('click', clear);
   wrap.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clear(); } });
   return wrap;

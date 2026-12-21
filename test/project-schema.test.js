@@ -94,7 +94,8 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
   // La coppia / cluster HA in `spec` (pannello HA): nessun progetto del campione ne aveva una dichiarata.
   // `ifMacs`/`otherMacs` (gli indirizzi delle porte di un apparato) e `fdbVlansUnread`/`unreadVlan` (VLAN di cui uno switch non ha
   // dato la tabella MAC, 17/12): li scrive solo una lettura fatta da quella versione in poi.
-  const attesi = new Set(['haPeer', 'haRole', 'haMode', 'haSync', 'haGroupId',
+  // `tags` (i tag dati a mano dalla scheda) e' nato dopo il censimento.
+  const attesi = new Set(['tags', 'haPeer', 'haRole', 'haMode', 'haSync', 'haGroupId',
     'ifMacs', 'otherMacs', 'fdbVlansUnread', 'unreadVlan',
     'proof', 'modelMatch', 'portsMeasured', 'osTypeMeasured', 'portsReal',
     // Le soglie di salute che l'UTENTE scrive nel progetto (sensori, 25/11): una dichiarazione che compare solo dopo che qualcuno

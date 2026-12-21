@@ -474,6 +474,10 @@ const CAPS = {
     // ritornava uno di due letterali, e lo scanner non fa analisi interprocedurale).
     // Una deroga motivata resta comunque una deroga: il modo migliore di chiuderla
     // non è dimostrarla, è che sparisca il codice che la chiedeva.
+    // Tag (21/12): sono PEZZI DI HTML composti qui accanto (menu, righe, pallino, campo, riga delle Impostazioni), che lo
+    // scanner non segue fra funzioni e ternari. Ogni valore che ci entra passa da escapeHTML dove il pezzo nasce, e il
+    // colore di un tag e' normalizzato a #rrggbb (lib/tags.js).
+    'src/app-tags.js': 7,
     'src/app.js': 1,
 };
 

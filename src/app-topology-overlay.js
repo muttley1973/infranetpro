@@ -4,7 +4,8 @@ import { escapeHTML } from './app-util.js';
 import { shelfRackOf } from './app-shelf.js';   // cicli benigni: uso solo a runtime
 import { frontOf } from '../lib/rack-pair.js';   // la coppia davanti + dietro: il dietro non ha un segnaposto suo
 import { nodeById, getPortNodeId, _showToast, _chainAmbiguousLinkIds, _chainVlanColors } from './app.js';   // ritiro ponte: funzioni del nucleo (ex win.*)
-import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
+import { TYPES } from './app-types.js';
+import { legendMode, legendHeadHtml, legendValuesHtml, legendDropdownHtml, legendClick, nodeFilterLinks } from './app-tags.js';   // barra «Filtra VLAN / Tag / Tipo»   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { _portDisplayName } from './app-ports.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
 import { _getLinkTrunk, showVlanMembers, setVlanFilter, _linkIsTrunk } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*)
 import { _linkPaintVlan, CABLE_NEUTRAL } from './app-link-color.js';   // colore del cavo: una definizione sola
@@ -53,6 +54,10 @@ let _topoLegendBound = false;
 // discovery, render core) non ce l'hanno: si ricorda l'ultimo valore noto invece
 // di far lampeggiare via il numero a ogni ridisegno della barra.
 let _topoHidden = { wireless: 0, wired: 0 };
+// L'icona di un ruolo di VLAN nel menu (il nome sta nel title).
+function _roleIcon(icon, label){
+    return `<i class="fas ${escapeHTML(icon)}" title="${escapeHTML(label)}" aria-label="${escapeHTML(label)}" role="img"></i>`;
+}
 export function _renderTopoLegend(hidden){
     if(hidden) _topoHidden = hidden;
     const el = document.getElementById('topo-legend');
@@ -69,6 +74,9 @@ export function _renderTopoLegend(hidden){
     if(!_topoLegendBound){
         el.addEventListener('click', e => {
             if(!el.classList.contains('mode-interactive')) return;
+            if(legendClick(e)){ _renderTopoLegend(); return; }
+            const _members = e.target.closest('[data-leg="members"]');
+            if(_members){ store._legendMenu = null; _renderTopoLegend(); showVlanMembers(parseInt(_members.dataset.value, 10)); return; }
             // Pillola TRUNK: evidenzia i collegamenti trunk (attenua il resto).
             if(e.target.closest('.topo-leg-trunk')){
                 if(typeof toggleTopoTrunkFilter === 'function') toggleTopoTrunkFilter();
@@ -89,6 +97,7 @@ export function _renderTopoLegend(hidden){
             // ramo VLAN: la pastiglia ne condivide la classe (è quello il punto) e
             // `parseInt(undefined)` cadrebbe muta nel NaN.
             if(e.target.closest('[data-routed]')){
+                store._legendMenu = null;
                 setVlanFilter(store._filterVlan === FILTER_ROUTED ? null : FILTER_ROUTED);
                 return;
             }
@@ -97,6 +106,7 @@ export function _renderTopoLegend(hidden){
             const vid = parseInt(pill.dataset.vid, 10);
             if(isNaN(vid)) return;
             if(typeof setVlanFilter !== 'function') return;
+            store._legendMenu = null;
             setVlanFilter(store._filterVlan === vid ? null : vid);
         });
         el.addEventListener('dblclick', e => {
@@ -108,24 +118,32 @@ export function _renderTopoLegend(hidden){
             if(isNaN(vid)) return;
             if(typeof showVlanMembers === 'function') showVlanMembers(vid);
         });
+        // Un clic fuori chiude il menu aperto. In cattura: dentro la barra il bersaglio e' ancora attaccato quando si guarda.
+        document.addEventListener('click', e => {
+            if(store._legendMenu && !el.contains(e.target)){ store._legendMenu = null; _renderTopoLegend(); }
+        }, true);
         _topoLegendBound = true;
     }
     const vlanIds = Object.keys(store.state.vlanColors || {}).map(Number).filter(v=>!isNaN(v)).sort((a,b)=>a-b);
-    const titleLabel = isInteractive ? t('pnl.disc.filterVlan') : t('pnl.disc.legendVlan');
-    let html = `<div class="topo-leg-title"><i class="fas fa-filter"></i>${titleLabel}</div>`;
-    if(!vlanIds.length){
+    let html = legendHeadHtml();
+    if(legendMode() !== 'vlan'){
+        html += legendValuesHtml();
+    } else if(!vlanIds.length){
         html += `<span class="topo-leg-empty">${t('pnl.disc.noVlanDefined')}</span>`;
     } else {
-        html += `<div class="topo-leg-vlan-list">`;
         const guestSet = new Set((store.state.guestVlans || []).map(Number));
+        const vlanPills = [];
         vlanIds.forEach(vid => {
             const col = store.state.vlanColors[vid] || '#8b949e';
             const name = store.state.vlanNames?.[vid] || '';
             const isActive = isInteractive && store._filterVlan === vid;
             const isGuest = guestSet.has(vid);
-            // Tratteggio = indicatore passivo "endpoint" (il toggle vive nel pannello VLAN).
-            const tip = (name ? `VLAN ${vid} — ${name}` : `VLAN ${vid}`) + (isGuest ? ' · ' + t('pnl.disc.vlanGuestSuffix') : '');
-            html += `<span class="topo-leg-vlan${isActive?' active':''}${isGuest?' guest':''}" data-vid="${vid}" data-tip="${escapeHTML(tip)}" data-tip-pos="bottom" style="background:${col}2e;color:${col}"><span class="vlan-dot" style="background:${col}"></span>${vid}</span>`;
+            // Il ruolo dichiarato della VLAN, con le stesse icone del pannello VLAN. Solo quello dichiarato: il nome non basta.
+            const roles = [];
+            if(isGuest) roles.push(_roleIcon('fa-user-group', t('tags.role.guest')));
+            if((store.state.mgmtVlans || []).map(Number).includes(vid)) roles.push(_roleIcon('fa-screwdriver-wrench', t('tags.role.mgmt')));
+            if((store.state.voiceVlans || []).map(Number).includes(vid)) roles.push(_roleIcon('fa-phone', t('tags.role.voice')));
+            vlanPills.push(`<div class="topo-leg-row"><span class="topo-leg-vlan topo-leg-item${isActive?' active':''}${isGuest?' guest':''}" data-vid="${vid}"><span class="vlan-dot" style="background:${col}"></span><span class="topo-leg-name">${escapeHTML(name ? vid + ' · ' + name : String(vid))}</span><span class="topo-leg-roles">${roles.join('')}</span></span><button type="button" class="topo-leg-members" data-leg="members" data-value="${vid}" title="${escapeHTML(t('tags.members'))}" aria-label="${escapeHTML(t('tags.members'))}"><i class="fas fa-users-viewfinder"></i></button></div>`);
         });
         // Questa è la legenda delle VLAN, e le voci non-VLAN sono i NEUTRI che non
         // hanno altro modo di farsi scoprire. Il trunk non è fra questi: il suo
@@ -160,14 +178,16 @@ export function _renderTopoLegend(hidden){
         // NON si può escapare — ci sono dentro le sue virgolette — quindi è un ternario
         // fra due letterali, che è la forma che lo scanner sa leggere.
         const _neutro = (chiave, mostra, cls, filtrabile) => mostra
-            ? `<span class="${escapeHTML(cls)}"${filtrabile ? ' data-routed="1"' : ' style="cursor:default"'}`
+            ? `<span class="${escapeHTML(cls)} topo-leg-item"${filtrabile ? ' data-routed="1"' : ' style="cursor:default"'}`
               + ` data-tip="${escapeHTML(t('legend.' + chiave + 'Tip'))}" data-tip-pos="bottom"`
               + ` style="background:${CABLE_NEUTRAL}2e;color:${CABLE_NEUTRAL}">`
               + `<span class="vlan-dot" style="background:${CABLE_NEUTRAL}"></span>${escapeHTML(t('legend.' + chiave))}</span>`
             : '';
-        html += _neutro('routedLink', _hasRouted, 'topo-leg-vlan' + (_routedActive ? ' active' : ''), true)
+        const _neutri = _neutro('routedLink', _hasRouted, 'topo-leg-vlan' + (_routedActive ? ' active' : ''), true)
              +  _neutro('conflictLink', _hasConflict, 'topo-leg-novlan', false);
-        html += `</div>`;
+        const _fv = store._filterVlan;
+        const _current = _fv == null ? '' : (_fv === FILTER_ROUTED ? t('legend.routedLink') : 'VLAN ' + _fv + (store.state.vlanNames?.[_fv] ? ' · ' + store.state.vlanNames[_fv] : ''));
+        html += legendDropdownHtml({ all: t('tags.all.vlan'), current: _current, color: (_fv != null && _fv !== FILTER_ROUTED) ? (store.state.vlanColors[_fv] || '') : '', rows: [...vlanPills, _neutri] });
     }
     // Pillola TRUNK (solo in topologia): toggle che evidenzia i collegamenti
     // trunk attenuando il resto — stesso modello interattivo del filtro VLAN.
@@ -235,8 +255,9 @@ function _buildTopoModel(){
     // Chi sta su un ripiano è dentro l'armadio e non ha un riquadro suo: le sue linee partono dal rack.
     const insideRack = {};
     for(const n of store.state.nodes){ const rack = shelfRackOf(n); if(rack) insideRack[n.id] = rack.id; }
+    const _tagLinks = nodeFilterLinks();   // col filtro per tag o tipo, solo i collegamenti che toccano la scelta
     return {
-        nodes: store.state.nodes, links: store.state.links, racks: store.state.racks,
+        nodes: store.state.nodes, links: _tagLinks ? store.state.links.filter(l => _tagLinks.has(l.id)) : store.state.links, racks: store.state.racks,
         insideRack,
         types: TYPES,
         topoData: store._topoData,

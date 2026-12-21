@@ -1,3 +1,4 @@
+import { nodeFilterLinks } from './app-tags.js';
 import { win, projectFormat, expose, t, mergeLeaseSources } from './_bridge.js';
 // lib PURA e STATELESS: import ESM diretto (meta ASSE A) invece di win.* (il ponte
 // è al floor 268). Non è registrata come <script>, quindi la regola "non importare
@@ -1611,8 +1612,10 @@ function _renderCablesNow(){
     if(!suppressRackOverlays) drawPowerCables(rov, vp, getRackCablePath);
 
     // --- Cavi normali (stessa posizione logica) ---
+    const _tagLinks = nodeFilterLinks();   // col filtro per tag o tipo, solo i collegamenti che toccano la scelta
     state.links.forEach(l=>{
         if(!shouldRenderLink(l)) return;
+        if(_tagLinks && !_tagLinks.has(l.id)) return;
         const ends = _getLinkDrawEndpoints(l);
         if(!ends.src || !ends.dst) return;
         // Nascondi il cavo se uno dei due nodi floor è fuori dalla VLAN filtro

@@ -846,6 +846,7 @@ export function clearAllNetworks(){
 
 export function setVlanFilter(vid){
     store._filterVlan = vid;
+    if(vid != null) store._nodeFilter = null;   // un filtro alla volta
     // Il chip del filtro e' reso dalla sotto-header (src/app-subbar.js: _vlanFilterEl)
     // a partire da store._filterVlan: renderAll -> renderSubbar lo aggiorna. Niente
     // piu' badge nell'header da sincronizzare a mano.

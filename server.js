@@ -178,6 +178,8 @@ app.use(require('./server/routes/projects'));
 // Il livello SOPRA i progetti: sedi, uplink WAN e collegamenti inter-sede.
 // UNA per installazione (data/organization.json).
 app.use(require('./server/routes/organization'));
+// I tag degli apparati: un catalogo per installazione (data/tags.json).
+app.use(require('./server/routes/tags'));
 // «Trova» (server/routes/geocode.js): dall'indirizzo di una sede a un punto
 // PROPOSTO. L'unica uscita verso Internet dell'organizzazione, e solo a un clic.
 app.use(require('./server/routes/geocode'));

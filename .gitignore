@@ -121,6 +121,7 @@ data/notify-state.json*
 # controllo (aliases/overrides/exclusions).
 data/organization.json
 data/organization.json.bak
+data/tags.json*
 data/device-types-canonical.json
 
 # -------------------------------------------------------

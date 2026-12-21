@@ -6,6 +6,7 @@
 // Tutto lo stato condiviso (selId, _topo*, _filterVlan, _propsTabHold, _rightTab,
 // _rackCollapsed, _spareActive, ...) vive su window → win.*.
 // ============================================================
+import { nodeDimmedByFilter, rackFilterMark, nodeFilterColor } from './app-tags.js';
 import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML, hexToRgba, normalizePortStatus, floorNodeEl, rackDeviceEl } from './app-util.js';
@@ -357,6 +358,8 @@ function _buildRackIconEl(rack, fI){
     el.style.cssText = `left:${rack.x}px;top:${rack.y}px`;
     const devs = store.state.nodes.filter(n => TYPES[n.type]?.isRack && n.rackId===rack.id);
     const devCount = devs.length;
+    const _mark = rackFilterMark(devs);
+    el.className += _mark.cls;
     const devNames = devs.slice(0,3).map(n => escapeHTML(n.name||n.hostname||n.type)).join(' · ') + (devs.length>3?' …':'');
     // Badge connessioni verso floor node (visibile solo con overlay topologia attivo)
     const floorLinkCount = store._topoVisible ? _getRackFloorLinks(rack.id).length : 0;
@@ -364,7 +367,8 @@ function _buildRackIconEl(rack, fI){
         ? `<span class="floor-rack-floor-badge" data-tip="${t('pnl.gen.floorLinksTip',{n:floorLinkCount})}">${floorLinkCount}</span>` : '';
     el.innerHTML = `<div class="floor-rack-icon"><i class="fas fa-server"></i>${devCount>0?`<span class="floor-rack-badge">${devCount}</span>`:''}</div>`
         + `<div class="floor-rack-name">${escapeHTML(rack.name)}${floorBadge}</div>`
-        + (devNames ? `<div class="floor-rack-devs">${devNames}</div>` : '');
+        + (devNames ? `<div class="floor-rack-devs">${devNames}</div>` : '')
+        + _mark.html;
     // Hover per rack non corrente: mostra anteprima connessioni (Proposta C)
     if(!isActive && store._topoVisible){
         el.addEventListener('mouseenter', ()=>{ store._hoverRackId=rack.id; renderTopoOverlay(); });
@@ -402,6 +406,7 @@ function _rimuoviRackIcons(fI){
 /** @typedef {{key:string, structural:boolean, className:string, cssText:string, title:string, html:string}} FloorNodeDesc */
 /** Col filtro VLAN acceso: questo apparato della planimetria NON sta su quella VLAN (né una porta, né un cavo, né una radio). */
 function _dimmedByVlan(n, def){
+    if(store._nodeFilter) return nodeDimmedByFilter(n);   // filtro per tag o per tipo (stessa resa)
     if(!store._filterVlan) return false;
     const pc2 = n.ports!==undefined?n.ports:def.ports;
     for(let i=1;i<=pc2;i++){
@@ -451,7 +456,7 @@ function _buildFloorNodeEl(n, def, absentCls){
     // lib nessun tile viene nascosto, meglio di nasconderne di sbagliati.
     const _isEp = win.isTopoEndpointType;
     const _epCls = (typeof _isEp === 'function' && _isEp(def)) ? ' topo-endpoint' : '';
-    let _cls = `floor-node ${store.selId===n.id?'selected':''}${_selectedPortOnNode?' port-selected':''}${_nodeDim?' vlan-dim':''}${_epCls}${absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}${isShelfHidden(n) ? ' shelf-hidden' : ''}`;
+    let _cls = `floor-node ${store.selId===n.id?'selected':''}${_selectedPortOnNode?' port-selected':''}${_nodeDim?' vlan-dim':''}${(store._nodeFilter && !_nodeDim)?' tag-hit':''}${_epCls}${absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}${isShelfHidden(n) ? ' shelf-hidden' : ''}`;
     // ⭐ IL COLORE DELLA PRESENZA PRENDE UNA PAROLA. Alone rosso, grigio
     // desaturato e anello grigio erano l'unico posto dell'app in cui uno stato si
     // diceva SOLO col colore — e il commento qui sotto, scritto per l'anello SNMP,
@@ -567,6 +572,7 @@ function _renderAllNow(){
     // stessa informazione del transform della tela. Due punti che scrivono la
     // stessa proprietà si contraddicono al primo dei due che cambia.
     paintFloorGrid();
+    if(typeof fI?.style?.setProperty === 'function') fI.style.setProperty('--hit', nodeFilterColor());   // il colore di cio' che il filtro accende
     if(store.state.bgImage){ bg.src=store.state.bgImage; bg.style.display='block'; bg.style.transform=`scale(${store.state.bgImageScale||1})`; bg.style.opacity=(store.state.bgImageOpacity ?? 0.4); }
     else { bg.style.display='none'; }
 
@@ -651,7 +657,8 @@ function _renderAllNow(){
             // ogni nodo): rosso solo con IP + subnet sondata + assenza affidabile, grigio se
             // non raggiunta, niente overlay senza IP, e snmpStatus 'ok' lo azzera (device
             // riacceso+risponde = di nuovo pieno). Il dato c'era nel Drift; ora si vede sul telaio.
-            let _clsDev=`rack-device type-${n.type} ${store.selId===n.id?'selected':''}${_lldpDisc?' lldp-discovered':''}${_snmpStateCls}${_absentCls}${tmMarkClass(_ttMarks(), 'nodes', n.id)}`;
+            const _filtDim = nodeDimmedByFilter(n) && !store.state.nodes.some(x => x.shelfId === n.id && !nodeDimmedByFilter(x)) ? ' filter-dim' : '';
+            let _clsDev=`rack-device type-${n.type} ${store.selId===n.id?'selected':''}${_lldpDisc?' lldp-discovered':''}${_snmpStateCls}${_absentCls}${_filtDim}${tmMarkClass(_ttMarks(), 'nodes', n.id)}`;
             const sU=n.sizeU!==undefined?n.sizeU:def.sizeU;
             const rackBg = _rackDeviceBg(n.color);
             const _cssDev=`grid-row:${rs-n.rackU-sU+2}/span ${sU}`+(rackBg?(n.type==='shelf'?`;border-bottom-color:${rackBg}`:`;background:${rackBg}`):'');   // sul ripiano il colore e' quello della linea
