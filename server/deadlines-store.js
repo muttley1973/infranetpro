@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { atomicWriteFile, readJsonWithBak, listProjects, loadProject } = require('./projects-store');
 const D = require('../lib/deadlines');
+const B = require('../lib/device-backup');
 
 const FILE = process.env.INFRANET_DEADLINES_FILE || (process.env.INFRANET_SETTINGS_FILE
   ? process.env.INFRANET_SETTINGS_FILE.replace(/\.json$/i, '') + '-deadlines.json'
@@ -58,6 +59,23 @@ function fromDevices() {
   return out.sort((a, b) => a.expires.localeCompare(b.expires) || a.name.localeCompare(b.name));
 }
 
+/** I backup di configurazione scaduti (l'ultimo e' piu' vecchio di «ogni quanto»): SOLA LETTURA, come le garanzie. `expires` e' il giorno in cui sono scaduti: se qualcuno rifa il backup cambia, e un nuovo ritardo avvisa di nuovo. */
+function backupsLate(now) {
+  const out = [];
+  let projects;
+  try { projects = listProjects() || []; } catch (_) { return out; }
+  for (const p of projects) {
+    let pr;
+    try { pr = loadProject(p.id); } catch (_) { continue; }
+    const nodes = pr && pr.state && Array.isArray(pr.state.nodes) ? pr.state.nodes : [];
+    for (const n of nodes) {
+      const s = B.backupState(n, now);
+      if (s.state === 'late') out.push({ id: `node:${p.id}:${n.id}:backup`, expires: new Date(s.dueAt).toISOString().slice(0, 10) });
+    }
+  }
+  return out;
+}
+
 function list() { return _public(_read()); }
 
 /** Crea (senza id) o aggiorna (con id). Errori: 'invalid' · 'missing' · 'full'. */
@@ -95,6 +113,7 @@ function takeDue(now) {
   let expired = 0, soon = 0;
   const before = _seen(), seen = {};
   const dev = { eol: 0, eolSoon: 0, warranty: 0, warrantySoon: 0 };
+  let backupLate = 0;
   let changed = false;
   for (const x of fromDevices()) {
     const th = D.reachedThreshold(x.expires, now);
@@ -106,6 +125,11 @@ function takeDue(now) {
     const k = x.type === 'eol' ? 'eol' : 'warranty';
     dev[th === 0 ? k : k + 'Soon']++;
   }
+  for (const x of backupsLate(now)) {            // un avviso per ritardo: finche' la data di scadenza e' la stessa non si ripete
+    const old = before[x.id] && before[x.id].expires === x.expires ? before[x.id] : null;
+    seen[x.id] = old || { expires: x.expires, th: 0 };
+    if (!old) { changed = true; backupLate++; }
+  }
   for (const x of items) {
     const th = D.reachedThreshold(x.expires, now, x.notice);
     if (th === null || (Number.isInteger(x.notified) && x.notified <= th)) continue;
@@ -113,7 +137,7 @@ function takeDue(now) {
     if (th === 0) expired++; else soon++;
   }
   if (expired || soon || changed) _write(items, seen);
-  return Object.assign({ expired, soon }, dev);
+  return Object.assign({ expired, soon }, dev, backupLate ? { backupLate } : {});
 }
 
 /** Il certificato PUBBLICO (PEM o DER) → nome e scadenza. Una chiave privata si rifiuta: qui non deve arrivare. */

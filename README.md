@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>100 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>101 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>99 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>100 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -115,7 +115,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 100 pages in Italian, 99 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 101 pages in Italian, 100 in English.</sub>
 </p>
 
 <p align="center">
@@ -199,6 +199,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - **Properties as tiles.** A device, a cable, a port, a room or the project opens as a summary with one tile per area; a tile opens its area at full height, with a back button, instead of a stack of accordions.
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
+- **Device backups** — each device says where its configuration backup is, with which tool, when it was made, how often it should be and when someone last tried to restore it; a printable page lists the network devices with the most exposed first, and a late backup raises one notice. InfraNet keeps the pointer, never the configuration.
 - **Backup and restore from the app** — *Settings → Backup*: download the installation as one file (Full, LAN only, WAN only, or part by part), password-protected when it holds credentials; restore reads the file first, sets the current state aside, and writes only what you ticked.
 - **Tags and one map filter** — give devices your own tags (what they are for, how much they matter), managed in *Settings → Tags*, one list for the installation. The filter bar switches between **VLAN, tag and device type**: the chosen devices stay lit on the floor plan and in the rack, everything else fades, and the header says which filter is on. Tags are written by you only.
 - **Who to call** — a supplier list per project (name, phone, hours); each device names its supplier, contract and expiry. A tile at the bottom of the device panel, and a printable one-page sheet from the user menu: who looks after what, the internet lines with their circuit, and what has nobody to call.
@@ -289,7 +290,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~100-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~101-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -610,7 +611,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **998** of them.
+- `npm run check` parses every JS source of the product — **1002** of them.
 - `npm test` runs the full regression suite (currently **7,060 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **194 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 

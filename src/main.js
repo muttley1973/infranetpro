@@ -40,7 +40,8 @@ import './app-time-machine.js';   // la barra Time Machine: l'evoluzione del pro
 import './app-guide.js';   // la scheda «Guida» del pannello destro: orientamento rapido in sei passi
 import './app-spare.js';
 import './app-port-desc.js';
-import './app-support.js';   // «Chi chiamare»: fornitori, riquadro dell'apparato, pagina da stampare
+import './app-support.js';
+import './app-device-backup.js';   // «Chi chiamare»: fornitori, riquadro dell'apparato, pagina da stampare
 import './app-management.js';
 import './app-stack-ha.js';
 import './app-panel-skin.js';

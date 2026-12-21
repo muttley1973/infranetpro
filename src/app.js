@@ -6,6 +6,7 @@ import { win, projectFormat, expose, t, mergeLeaseSources } from './_bridge.js';
 // funzioni pure → nessuno snapshot congelato possibile. Il bundle la pubblica
 // comunque su window (UMD) per eventuali consumatori classic.
 import { canonicalizeIpv6 } from '../lib/ipv6.js';
+import { normalizeDays } from '../lib/device-backup.js';
 import { nodeIdOfPort } from '../lib/port-id.js';
 import { tmMarkClass, tmLinkKey } from '../lib/time-machine.js';   // «solo i cambiamenti» nel passato: evidenzia i cavi cambiati, attenua gli altri
 import { numericPortCeiling, orphansIfPortCount } from '../lib/port-inventory.js';   // quali porte ESISTONO: serve a dire cosa resta scollegato abbassando il conteggio
@@ -1968,6 +1969,7 @@ function updateN(k,v){
 // credenziali embedded è RIFIUTATO (mai persistito). `by` = tracciamento d'audit.
 function setNodeBackup(nid, key, val){
     const n = nodeById(nid); if(!n) return;
+    pushHistory();
     if(!n.backup) n.backup = {};
     if(key === 'ref'){
         const v = (typeof validateBackupRef === 'function') ? validateBackupRef(val) : { ok:true, value:String(val==null?'':val).trim() };
@@ -1983,19 +1985,40 @@ function setNodeBackup(nid, key, val){
     n.backup.by = 'user';
     // Audit SENZA il valore del path (potrebbe essere sensibile): solo l'esito.
     if(typeof logAudit === 'function') logAudit('backup-ref', { target: n.name||n.id, summary: key==='ref' ? (n.backup.ref ? 'ref set' : 'ref cleared') : ('method: '+(n.backup.method||'—')) });
-    if(!n.backup.ref && !n.backup.method && !n.backup.at) delete n.backup;   // tutto vuoto → niente oggetto
+    if(!n.backup.ref && !n.backup.method && !n.backup.at && !n.backup.everyDays && !n.backup.testedAt) delete n.backup;   // tutto vuoto → niente oggetto
     markDirty(); renderAll();
 }
 // Segna «backup fatto ora» (finché non arriva l'auto-update dall'API premium).
 function markNodeBackupNow(nid){
     const n = nodeById(nid); if(!n) return;
+    pushHistory();
     if(!n.backup) n.backup = {};
     n.backup.at = new Date().toISOString();
     n.backup.by = 'user';
     if(typeof logAudit === 'function') logAudit('backup-mark', { target: n.name||n.id, summary: n.backup.at });
     markDirty(); renderAll();
 }
+// «Ogni quanto» (giorni, 1–365; vuoto = predefinito 30) e «prova di ripristino fatta ora»: la data in cui qualcuno ha rimesso davvero quella configurazione su un apparato.
+function setNodeBackupEvery(nid, val){
+    const n = nodeById(nid); if(!n) return;
+    const days = normalizeDays(val);
+    pushHistory();
+    if(!n.backup) n.backup = {};
+    if(days) n.backup.everyDays = days; else delete n.backup.everyDays;
+    if(!n.backup.ref && !n.backup.method && !n.backup.at && !n.backup.everyDays && !n.backup.testedAt) delete n.backup;
+    markDirty(); renderAll();
+}
+function markNodeBackupTested(nid){
+    const n = nodeById(nid); if(!n) return;
+    pushHistory();
+    if(!n.backup) n.backup = {};
+    n.backup.testedAt = new Date().toISOString();
+    n.backup.by = 'user';
+    if(typeof logAudit === 'function') logAudit('backup-test', { target: n.name||n.id, summary: n.backup.testedAt });
+    markDirty(); renderAll();
+}
 registerChangeActions({
+    'backup-every':  (el) => setNodeBackupEvery(el.dataset.node, el.value),
     'backup-ref':    (el) => setNodeBackup(el.dataset.node, 'ref', el.value),
     'backup-method': (el) => setNodeBackup(el.dataset.node, 'method', el.value),
     // Campo semplice del device selezionato, per delegation invece che con un
@@ -2024,6 +2047,7 @@ registerChangeActions({
 });
 registerClickActions({
     'backup-mark-now': (el) => markNodeBackupNow(el.dataset.node),
+    'backup-test-now': (el) => markNodeBackupTested(el.dataset.node),
     // Coda ASSE B (netmapper.html static): le 3 tab del pannello destro (rack/props/ai).
     'right-tab':       (el) => switchRightTab(el.dataset.tab),
 });

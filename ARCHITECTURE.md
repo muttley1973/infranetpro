@@ -360,6 +360,7 @@ lib/                   Shared browser + test modules (the heart of the app)
   netnames.js linkstate.js correlate.js cabling.js
   tags.js           The tag list and the node filter: colours, limits, normalisation, which tags a node carries, counts per tag and
                     `nodeMatches` (tag or type). A node holds tag IDS in `tags`; only a person writes them  (pure)
+  device-backup.js  The state of a device's configuration backup from what is declared on `node.backup` (`ref`, `method`, `at`, `everyDays` 1–365 default 30, `testedAt`): `backupState` (none · never · fresh · late, days late), `testState`, `backupSheet` (network types + any device with a backup, most exposed first) (pure; server/deadlines-store.js uses it for the late-backup notice)
   support.js        Who to call: `state.suppliers` (id, name, phone, hours; at most 100) and the node fields `supplierId` / `contractRef`; `supportApplies(type)` (no passive objects), `normalizeSuppliers`, `dialHref`, `supportSheet(state, uplinks, now)` — suppliers with their devices, expiry from the existing `warrantyUntil` (soon = 60 days), lines, devices with nobody to call (pure)
   cable-history.js  The two ends of a connection through passives (`cablePath`, `cableEndsKey`) and the journal grouped by them:
                     routing changes the segments, not the ends. Imported by src/ only, not a page <script>  (pure)
@@ -892,6 +893,7 @@ src/app-settings.js   The Settings window: tabs (Notifications, Expiry dates, Ca
 src/app-tags.js       Tags in the page: the copy of /api/tags, the map filter (`store._nodeFilter`, one filter at a time with the VLAN one),
                     the two menus of the filter bar, the field and the header pills of the device card, the Settings pane.
 src/app-settings-backup.js  The Backup tab of Settings: the download card (ready choices, parts, projects, password or «without credentials») and the restore card (read → parts and projects → confirm). Passwords are read at the click and emptied; the file field is one hidden node reused across redraws.
+src/app-device-backup.js  The Configuration backup section of the device card (state chip, pointer, method, every N days, Done now, Tested now) and the printable Device backups page (`backup-sheet-open`, `#bkd-overlay`). The setters are in app.js (`setNodeBackup`, `setNodeBackupEvery`, `markNodeBackupNow`, `markNodeBackupTested`), each one undoable.
 src/app-support.js    Who to call in the page: the last tile of the device panel (supplier, contract, expiry, add / edit / delete a supplier, undoable) and the printable one-page sheet (`support-sheet-open`, `#support-overlay`; the internet lines come from `orgUplinksOfProject`).
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.

@@ -103,3 +103,33 @@ test('avviso: solo numeri, mai nomi', () => {
   assert.strictEqual(e.title, 'Scadenze: 1 scaduta, 2 in scadenza');
   assert.ok(rules.EVENT_TYPES.includes(e.type));
 });
+
+test('backup in ritardo: un avviso per ritardo, di nuovo solo se il backup si rifa e scade ancora; nessuno per chi non ha un backup', () => {
+  const day = 86400000;
+  const proj = (nodes) => fs.writeFileSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'), JSON.stringify({ id: 1, name: 'Lab', state: { nodes } }));
+  proj([
+    { id: 'sw1', type: 'switch', name: 'Core', backup: { method: 'manual', at: new Date(NOW - 45 * day).toISOString() } },
+    { id: 'sw2', type: 'switch', name: 'Access', backup: { method: 'manual', at: new Date(NOW - 5 * day).toISOString() } },
+    { id: 'sw3', type: 'switch', name: 'Nuovo' },
+    { id: 'sw4', type: 'switch', name: 'Senza data', backup: { method: 'manual' } },
+  ]);
+  const due = store.takeDue(NOW);
+  assert.strictEqual(due.backupLate, 1, 'solo Core: gli altri sono aggiornati, senza backup o senza data');
+  assert.strictEqual(store.takeDue(NOW).backupLate, undefined, 'non si ripete finche\' e\' lo stesso ritardo');
+  assert.strictEqual(store.takeDue(NOW + 3 * day).backupLate, undefined, 'nemmeno il giorno dopo');
+  assert.strictEqual(rules.deadlineEvent(due, 'it').title, 'Backup: 1 backup in ritardo');
+  assert.strictEqual(rules.deadlineEvent(due, 'en').title, 'Backups: 1 device backup(s) late');
+  assert.match(rules.deadlineEvent(due, 'it').detail, /Backup degli apparati/);
+  // si rifa il backup e poi scade di nuovo: un nuovo avviso
+  proj([{ id: 'sw1', type: 'switch', name: 'Core', backup: { method: 'manual', at: new Date(NOW - 20 * day).toISOString() } }]);
+  assert.strictEqual(store.takeDue(NOW).backupLate, undefined, 'aggiornato: niente');
+  assert.strictEqual(store.takeDue(NOW + 40 * day).backupLate, 1, 'passati altri 30 giorni: di nuovo in ritardo');
+  fs.rmSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'));
+});
+
+test('l\'avviso misto resta «Scadenze» e dice anche i backup', () => {
+  const e = rules.deadlineEvent({ expired: 1, soon: 0, backupLate: 2, at: NOW }, 'it');
+  assert.strictEqual(e.title, 'Scadenze: 1 scaduta, 2 backup in ritardo');
+  assert.match(e.detail, /Scadenze/);
+  assert.strictEqual(rules.deadlineEvent({ expired: 0, soon: 0 }, 'it'), null);
+});
