@@ -1,7 +1,7 @@
 // Test per le primitive pure dell'editor segmenti cabling (lib/cabling.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { splitLinkThrough, mergeLinksThrough, eligibleMidPorts, portConnectionCount, cablingAdjacencyValid, cablingHierLevel, canRouteThrough, validMidTypes, validateCablingChain, chainAmbiguousLinkIds, chainVlanColorMap } = require('../lib/cabling.js');
+const { splitLinkThrough, mergeLinksThrough, eligibleMidPorts, portConnectionCount, cablingAdjacencyValid, cablingHierLevel, canRouteThrough, validMidTypes, validateCablingChain, chainAmbiguousLinkIds, chainVlanColorMap, wallPortRole } = require('../lib/cabling.js');
 
 let _n = 0;
 const uid = (p) => `${p}-test-${++_n}`;
@@ -202,8 +202,6 @@ test('canRouteThrough: NON allungare un segmento gia\' al suo posto', () => {
   // PC↔wallport (0↔1): niente sta in mezzo → non instradabile
   assert.equal(canRouteThrough('pc', 'patchpanel', 'wallport'), false);
   assert.equal(canRouteThrough('pc', 'wallport', 'wallport'), false);
-  // patchpanel↔switch (2↔3): una presa(1) non sta tra 2 e 3 → bloccata
-  assert.equal(canRouteThrough('patchpanel', 'wallport', 'switch'), false);
 });
 
 test('canRouteThrough: eccezione cross-connect patchpanel↔patchpanel (MDF/IDF)', () => {
@@ -270,7 +268,7 @@ test('validMidTypes: per un cavo cassetto↔switch la tappa e\' un altro cassett
   // i casi di rame di prima restano IDENTICI: il cassetto non compare dove non puo' stare
   assert.deepEqual(validMidTypes('wallport', 'switch'), ['patchpanel']);
   assert.deepEqual(validMidTypes('pc', 'switch').sort(), ['patchpanel', 'voip', 'wallport']);
-  assert.deepEqual(validMidTypes('patchpanel', 'switch'), ['patchpanel']);
+  assert.deepEqual(validMidTypes('patchpanel', 'switch'), ['patchpanel', 'wallport']);
   assert.deepEqual(validMidTypes('switch', 'switch'), ['patchpanel', 'fiberdrawer']);
 });
 
@@ -483,4 +481,69 @@ test('canRouteThrough: fra due apparati attivi si inseriscono i pannelli, poi il
   assert.equal(canRouteThrough('switch', 'fiberdrawer', 'switch'), true);
   assert.equal(canRouteThrough('switch', 'fiberdrawer', 'fiberdrawer'), true);
   assert.equal(validateCablingChain(['switch', 'patchpanel', 'patchpanel', 'switch']).ok, true);
+});
+
+// ---------- Uno switch in un'altra stanza, attaccato alla presa a muro (21/12) ----------
+
+test('wallPortRole: alla presa stanno un pannello (il cablaggio fisso) e un apparecchio, anche uno switch', () => {
+  const { TYPES } = require('../lib/type-catalog.js');
+  const ruolo = (t, leaf) => wallPortRole(t, TYPES[t], leaf);
+  for (const t of ['patchpanel', 'fiberdrawer']) assert.equal(ruolo(t, false), 'panel', t);
+  for (const t of ['switch', 'router', 'firewall', 'mediaconv', 'ups']) assert.equal(ruolo(t, false), 'device', t);
+  assert.equal(ruolo('pc', true), 'endpoint');
+  assert.equal(ruolo('nasdesktop', true), 'endpoint');
+  assert.equal(ruolo('wallport', false), 'invalid');
+  assert.equal(ruolo('room', false), 'invalid');
+  assert.equal(wallPortRole('boh', undefined, false), 'invalid');
+});
+
+test('canRouteThrough: la presa si inserisce fra il pannello e lo switch dell\'altra stanza', () => {
+  for (const attivo of ['switch', 'router', 'firewall']) {
+    assert.equal(canRouteThrough('patchpanel', 'wallport', attivo), true, attivo);
+    assert.equal(canRouteThrough(attivo, 'wallport', 'patchpanel'), true, attivo + ' (ordine inverso)');
+  }
+  assert.equal(canRouteThrough('switch', 'wallport', 'switch'), false, 'senza pannello no');
+  assert.equal(canRouteThrough('fiberdrawer', 'wallport', 'switch'), false, 'la presa e\' rame');
+  assert.equal(canRouteThrough('patchpanel', 'wallport', 'mediaconv'), false);
+  assert.equal(validateCablingChain(['switch', 'patchpanel', 'wallport', 'switch']).ok, true);
+});
+
+// ---------- Il ponte fra due prese sul patch panel (21/12) ----------
+
+test('validateCablingChain: ponte fra due prese sul patch panel (switch in due stanze) = nessun warning', () => {
+  const ponte = ['switch', 'wallport', 'patchpanel', 'patchpanel', 'wallport', 'switch'];
+  assert.deepEqual(validateCablingChain(ponte).warnings, []);
+  // lo stesso ponte fra il PC di una stanza e lo switch dell'altra
+  assert.deepEqual(validateCablingChain(['pc', 'wallport', 'patchpanel', 'patchpanel', 'wallport', 'switch']).warnings, []);
+});
+
+test('validateCablingChain: non e\' un ponte se manca la seconda porta di pannello o c\'e\' un altro disordine', () => {
+  const codici = (t) => validateCablingChain(t).warnings.map((w) => w.code);
+  // una porta di pannello sola non puo' avere due tratte fisse
+  assert.ok(codici(['switch', 'wallport', 'patchpanel', 'wallport', 'switch']).includes('non-monotone'));
+  // pannelli di fila ma senza le due prese: resta il percorso che sale e ridiscende
+  assert.ok(codici(['pc', 'patchpanel', 'wallport', 'switch']).includes('non-monotone'));
+  assert.ok(codici(['switch', 'wallport', 'patchpanel', 'patchpanel', 'switch', 'wallport']).includes('non-monotone'));
+});
+
+test('splitLinkThrough: fra due porte dello STESSO pannello c\'e\' una bretella, non un cavo posato', () => {
+  let n = 0; const uid = () => 'x' + (++n);
+  const isPT = (p) => /^(pp|wp)/.test(p);
+  const r = splitLinkThrough({ id: 'l', src: 'pp1-2', dst: 'sw-1' }, 'pp1-3', { uid, isPassThrough: isPT });
+  assert.equal(r.links[0].isPermanent, false, 'pp1-2 → pp1-3 e\' un ponticello sul pannello');
+  // senza sapere in che armadio stanno, due pannelli diversi restano tratta fissa
+  const r2 = splitLinkThrough({ id: 'l', src: 'pp1-2', dst: 'sw-1' }, 'pp2-3', { uid, isPassThrough: isPT });
+  assert.equal(r2.links[0].isPermanent, true);
+});
+
+test('splitLinkThrough: fra due pannelli decide l\'armadio; verso la presa e\' sempre posa fissa', () => {
+  let n = 0; const uid = () => 'x' + (++n);
+  const isPT = (p) => /^(pp|wp)/.test(p);
+  const armadi = { pp1: 'rackA', pp2: 'rackA', pp3: 'rackB' };
+  const rackOf = (pid) => armadi[pid.split('-')[0]] || '';
+  const tratto = (mid) => splitLinkThrough({ id: 'l', src: 'pp1-2', dst: 'sw-1' }, mid, { uid, isPassThrough: isPT, rackOf }).links[0];
+  assert.equal(tratto('pp2-3').isPermanent, false, 'stesso armadio: e\' un cavetto');
+  // armadi diversi: puo' essere un cavetto volante o un cavo in canalina → non si indovina
+  assert.ok(!('isPermanent' in tratto('pp3-1')), 'armadi diversi: non specificato');
+  assert.equal(tratto('wp1-1').isPermanent, true, 'pannello → presa: nel muro');
 });

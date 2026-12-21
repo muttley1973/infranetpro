@@ -1364,10 +1364,8 @@ function _wallPortConnectionRole(wpPid, otherPid){
     const wp = getNodeByPortId(wpPid);
     const other = getNodeByPortId(otherPid);
     if(wp?.type !== 'wallport') return null;
-    if(!other || other.type === 'wallport') return 'invalid';
-    if(TYPES[other.type]?.isRack || TYPES[other.type]?.isActive || TYPES[other.type]?.isPassive) return 'infrastructure';
-    if(_isLeafEndpoint(other.type, other)) return 'endpoint';
-    return 'invalid';
+    if(!other) return 'invalid';
+    return wallPortRole(other.type, TYPES[other.type], _isLeafEndpoint(other.type, other));
 }
 
 function _wallPortHasRole(wpPid, role, ignoreLinkId=''){
@@ -1382,11 +1380,13 @@ export function _validateWallPortConnection(aPid, bPid, ignoreLinkId=''){
         if(getNodeByPortId(wpPid)?.type !== 'wallport') continue;
         const role = _wallPortConnectionRole(wpPid, otherPid);
         if(role === 'invalid'){
-            return {ok:false, message:'Una presa a muro puo collegare solo un endpoint e un collegamento infrastrutturale.'};
+            return {ok:false, message:t('msg.rack.wallOnlyPanelAndDevice')};
         }
         if(role && _wallPortHasRole(wpPid, role, ignoreLinkId)){
-            const side = role === 'endpoint' ? 'lato stanza' : 'lato infrastruttura';
-            return {ok:false, message:`La presa ${getWallPortLabel(getNodeByPortId(wpPid))||wpPid} ha gia occupato il ${side}.`};
+            const wp = getWallPortLabel(getNodeByPortId(wpPid))||wpPid;
+            const message = role === 'panel' ? t('msg.rack.wallHasPanel',{wp})
+                : role === 'device' ? t('msg.rack.wallHasDevice',{wp}) : t('msg.rack.wallHasEndpoint',{wp});
+            return {ok:false, message};
         }
     }
     return {ok:true};

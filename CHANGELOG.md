@@ -5,6 +5,9 @@
 ### Fixed
 - **“Route through pass-through” refused real links.** A desktop NAS, a smartphone or a homelab on the floor was treated as a rack switch, so its cable could not be routed through a wall outlet or a patch panel. They are now work-area devices, like a PC.
 - **A link between two active devices can now be routed through patch panels** (or through fiber drawers), one panel at a time: switch → panel → panel → switch.
+- **A switch or router in another room can be documented behind a wall outlet** (switch → patch panel → outlet → switch), drawn by hand or with “Route through pass-through”. The outlet's refusal messages are now translated.
+- **Two outlets bridged on the patch panel** (device → outlet → panel → panel → outlet → device) are no longer flagged as an abnormal path.
+- **A jumper between two panels is no longer called a permanent link.** “Route through pass-through” now writes “patch cord” between two panel ports in the same rack, and leaves the type unspecified between two racks, where it can be a flying patch cord or a cable in a tray. Runs to a wall outlet are still permanent links.
 
 ## [2.20.0] — 2026-12-20
 

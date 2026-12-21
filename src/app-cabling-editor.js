@@ -253,6 +253,7 @@ export function _routingPickPort(midPid){
     const res = win.splitLinkThrough(link, midPid, {
         uid: uid,
         isPassThrough: _isLinearPassThroughPort,
+        rackOf: pid => { const n = getNodeByPortId(pid); return (n && n.rackId && !TYPES[n.type]?.isFloor) ? n.rackId : ''; },
         linksForCapacity: store.state.links.filter(l => l.id !== linkId),
         maxConn: getPortMaxConnections(midPid),
     });
