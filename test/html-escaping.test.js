@@ -448,6 +448,8 @@ const CAPS = {
     // o gia' scappati. Lo scanner non segue un array che arriva da un parametro, quindi non puo' dimostrarlo —
     // stessa causa e stessa forma di `_summaryBits.join(' · ')` in app-properties-link.js. Il test e2e «Scheda VM:
     // frecce…» prova il caso peggiore: un ruolo con markup resta testo, nessun elemento, nessun codice eseguito.
+    // 1: `phone`, il numero di un fornitore gia' passato da escapeHTML dentro un <a href="tel:…">: il collegamento si compone solo con le cifre (lib/support.js `dialHref`).
+    'src/app-support.js': 1,
     'src/app-properties-vm.js': 17,
     'src/app-properties.js': 15,
     // +1: `${powerOutletSvg(type)}`, la forma di una presa del PDU. E' una COSTANTE delle tavole di lib/power-outlet.js: il tipo sceglie il

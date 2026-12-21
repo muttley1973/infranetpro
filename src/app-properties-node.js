@@ -19,6 +19,8 @@ import { renderAll } from './app-render-core.js';   // P4: re-render dopo adozio
 import { TYPES, typeName, _nodeSpecView, _fixedRackLabel, _frontPanelState, isPatchLike } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES) + nome localizzato
 import { _propsSectionIsOpen, _buildNetAccessHtml, renderProps, _buildPropsHeader, _propsToggleButtonsHtml, _propsIconForType, _buildPatchPanelPreview, _buildDcimSourceHtml } from './app-properties.js';   // ritiro ponte: builder pannello (ex win.*)
 import { tagFieldHtml, tagHeaderHtml } from './app-tags.js';
+import { supportSectionHtml } from './app-support.js';
+import { supportApplies } from '../lib/support.js';
 import { osIconHtmlFor } from '../lib/os-icon.js';   // icona OS (accento colorato nell'intestazione device)
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { fiberDrawerStats, fiberSlotPlan, fiberNodeSlots, fiberCompositionStats, FIBER_MODULES, FIBER_ROW_SLOTS } from '../lib/fiber-slot.js';   // conti e limite di una fila del cassetto ottico, e la sua composizione
@@ -1396,6 +1398,7 @@ ${_fdRow1Html}${_fdRow2Html}${_fdOverHtml}${_fdModulesBlock}${_fdComposeHtml}
                             data-change="update-n" data-nfield="notes">${escapeHTML(n.notes||'')}</textarea>
                 </div>
             </div></details>`;
+            if(supportApplies(n.type)) h += supportSectionHtml(n);   // «Chi chiamare», in fondo
             // (bottone Elimina ora nel menu kebab dell'header del pannello)
         }
         // Il riepilogo sta IN FONDO: in cima spingeva sotto il bordo dello schermo la zona «VM» del pannello host (il trascinamento di un apparato sulla zona non arrivava).

@@ -65,6 +65,13 @@ export function orgContextLoad() {
   return _c.inflight;
 }
 
+/** Le linee internet della sede che dichiara di essere questo progetto ([] se non lo e', o se l'organizzazione non e' arrivata). */
+export function orgUplinksOfProject(projectId) {
+  const ctx = orgContextFor(projectId);
+  if (!ctx || !_c.org || !Array.isArray(_c.org.uplinks)) return [];
+  return _c.org.uplinks.filter(u => u && String(u.siteId) === ctx.siteId);
+}
+
 /** Dimentica quel che si sapeva: la prossima `orgContextLoad()` rilegge davvero.
  *  La chiama il pannello dopo aver SALVATO — rinominare una sede lì e vedere il
  *  vecchio nome nella barra sarebbe la stessa verità raccontata in due modi. */

@@ -21,6 +21,7 @@ const AREAS = [
     { key: 'power', icon: 'fa-plug-circle-bolt', sections: ['power-inlets', 'pdu-input', 'pdu-power-connections', 'power-groups'] },
     { key: 'manage', icon: 'fa-gear', sections: ['integration', 'ha', 'backup', 'sensors-health', 'neighbors-health'] },
     { key: 'notes', icon: 'fa-note-sticky', sections: ['panel-skin', 'notes'] },
+    { key: 'support', icon: 'fa-phone-volume', sections: ['support'] },   // in fondo: chi chiamare per questo apparato
 ];
 // Il pannello del progetto (nessuna selezione): una sezione per area.
 const FLOOR_AREAS = [
@@ -124,6 +125,13 @@ function _vlanOcc(r) {
 /** Le righe di un riquadro: pochi dati veri, letti da cio' che il pannello ha gia' disegnato (mai piu' di quattro). */
 function _tileRows(key, area, sections) {
     let rows = [];
+    if (key === 'support') {
+        const d = (sections[0] && sections[0].dataset) || {};
+        if (!d.supName) return [[t('support.supplier'), '—']];
+        const r = [[t('support.supplier'), d.supName], [t('support.phone'), d.supPhone || '—', 'sup-phone'], [t('support.contract'), d.supContract || '—']];
+        if (d.supUntil) r.push([t('support.untilLabel'), d.supUntil, d.supWarn ? 'warn' : '']);
+        return r;
+    }
     if (key === 'sheet') rows = _fieldRows(area, SHEET_TILE);
     if (key === 'net') rows = _fieldRows(area, NET_TILE).slice(0, 2);
     if (key === 'specs') rows = _firstFields(area);

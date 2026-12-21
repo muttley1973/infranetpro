@@ -359,6 +359,7 @@ lib/                   Shared browser + test modules (the heart of the app)
   netnames.js linkstate.js correlate.js cabling.js
   tags.js           The tag list and the node filter: colours, limits, normalisation, which tags a node carries, counts per tag and
                     `nodeMatches` (tag or type). A node holds tag IDS in `tags`; only a person writes them  (pure)
+  support.js        Who to call: `state.suppliers` (id, name, phone, hours; at most 100) and the node fields `supplierId` / `contractRef`; `supportApplies(type)` (no passive objects), `normalizeSuppliers`, `dialHref`, `supportSheet(state, uplinks, now)` — suppliers with their devices, expiry from the existing `warrantyUntil` (soon = 60 days), lines, devices with nobody to call (pure)
   cable-history.js  The two ends of a connection through passives (`cablePath`, `cableEndsKey`) and the journal grouped by them:
                     routing changes the segments, not the ends. Imported by src/ only, not a page <script>  (pure)
   app-version.js    The version under the logo and where its click goes: `versionLabel` ("v2.18.1" or '' —
@@ -889,6 +890,7 @@ src/app-settings.js   The Settings window: tabs (Notifications, Expiry dates, Ca
                     the log. src/app-settings-catalog.js: the Catalogues tab — the hardware card (status, check — which also reports the differences — and update: the routes of /api/integrations/dcim/catalog — and the source form) and the OUI and PEN cards (update from the internet, load from file, back to the previous one: /api/settings/catalogs…); the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
 src/app-tags.js       Tags in the page: the copy of /api/tags, the map filter (`store._nodeFilter`, one filter at a time with the VLAN one),
                     the two menus of the filter bar, the field and the header pills of the device card, the Settings pane.
+src/app-support.js    Who to call in the page: the last tile of the device panel (supplier, contract, expiry, add / edit / delete a supplier, undoable) and the printable one-page sheet (`support-sheet-open`, `#support-overlay`; the internet lines come from `orgUplinksOfProject`).
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
 src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come
