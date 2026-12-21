@@ -346,6 +346,81 @@ test('the port description census reads the keyed form', () => {
   assert.equal(stato('p=PP-A-2; w=WA-09'), 'unknown');
 });
 
+const room = (id, name, x) => ({ id, type:'room', name, x, y:0, w:100, h:100 });
+const rooms = [room('office1', 'Ufficio 1', 0), room('office2', 'Ufficio 2', 120)];
+const officeNodes = NODES.map(n => n.id === 'wa2' ? { ...n, x:160, y:50 } : n).concat(rooms);
+const labeledPort = (alias, desc) => {
+  const ports = porte('', desc);
+  ports['sw1-2'].alias = alias;
+  return ports;
+};
+
+test('optional s= allows any key order and keeps both old formats', () => {
+  const { parsePortDescription } = require('../lib/port-descriptions.js');
+  const parsed = parsePortDescription('S = Ufficio 2 W=WA-02; p=PP-2 | s=nota');
+  assert.deepEqual(parsed, { inFormat:true, jack:'PP-2 · WA-02', note:'s=nota', panel:'PP-2', outlet:'WA-02', room:'Ufficio 2' });
+  assert.equal(parsePortDescription('w=WA-02; s=').room, undefined);
+  assert.equal(parsePortDescription('s=Ufficio 2').inFormat, false);
+  assert.equal(parsePortDescription('WA-02 | s=nota').note, 's=nota');
+  assert.equal(parsePortDescription('w=WA-02; s=Ufficio 2 · nota', { separator:'·' }).room, 'Ufficio 2');
+});
+
+test('s= resolves same-named outlets by the room in the floor plan', async () => {
+  const m = monta({
+    nodes: [...officeNodes, { ...presa('same', 'WA-02'), x:40, y:50 }, A],
+    ports: labeledPort('p=PP-2; w=WA-02; s=ufficio-2'),
+    table: su('Gi1/2', PA),
+  });
+  await m.sync();
+  assert.deepEqual(tutto(m), DISEGNATA);
+  assert.deepEqual(m.cavi('same-1'), []);
+  assert.deepEqual(m.righe(), []);
+  const html = run(m.ctx, `selId = 'sw1-2'; selType = 'port';
+    const portPanel = document.createElement('div'); _renderPortProps(portPanel); portPanel.innerHTML;`);
+  assert.match(html, /PP-2 → WA-02 · Ufficio 2 \(planimetria\)/);
+});
+
+test('a same-named outlet in the declared room cannot override the drawn run elsewhere', async () => {
+  const m = monta({
+    nodes: [...officeNodes, { ...presa('same', 'WA-02'), x:40, y:50 }, A],
+    ports: labeledPort('p=PP-2; w=WA-02; s=Ufficio 1'),
+    links: [WALL], table: su('Gi1/2', PA),
+  });
+  await m.sync();
+  assert.deepEqual(m.cavi('wa2-1'), ['pp-2 manual']);
+  assert.deepEqual(m.cavi('same-1'), []);
+  assert.deepEqual(m.cavi('pcA-1'), []);
+  assert.deepEqual(m.righe().filter(r => r.reason === 'room').map(r => [r.said, r.drawn]), [['Ufficio 1', 'Ufficio 2']]);
+});
+
+test('a different room blocks inferred cabling and Verify reports both rooms', async () => {
+  const m = monta({ nodes: [...officeNodes, A], ports: labeledPort('p=PP-2; w=WA-02; s=Ufficio 1'),
+    links: [CORD, WALL], table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(tutto(m), { sw:['pp-2 manual'], pp:['sw1-2 manual', 'wa2-1 manual'], pc:[] });
+  const report = buildDriftReport({ outletMoved:m.righe() }, {}, []);
+  assert.deepEqual(report.outletMoved.map(r => [r.reason, r.said, r.drawn, r.outletName, r.source]),
+    [['room', 'Ufficio 1', 'Ufficio 2', 'WA-02', 'snmp']]);
+});
+
+test('Verify checks the alias even when a manual description defines the cable', async () => {
+  const m = monta({ nodes: [...officeNodes, A], ports: labeledPort('w=WA-02; s=Ufficio 1', CHAIN),
+    table: su('Gi1/2', PA) });
+  await m.sync();
+  assert.deepEqual(tutto(m), DISEGNATA);
+  assert.deepEqual(m.righe().map(r => [r.reason, r.said, r.drawn, r.source]), [['room', 'Ufficio 1', 'Ufficio 2', 'snmp']]);
+});
+
+test('an outlet outside all rooms is unverified and a duplicate without a matching room stays ambiguous', async () => {
+  const alias = 'p=PP-2; w=WA-02; s=Ufficio 2';
+  const unmapped = monta({ ports: labeledPort(alias) });
+  assert.deepEqual(unmapped.righe().map(r => [r.reason, r.said, r.outletName]), [['roomUnmapped', 'Ufficio 2', 'WA-02']]);
+  const duplicate = monta({ nodes: [...NODES, presa('same', 'WA-02'), A], ports:labeledPort(alias), table:su('Gi1/2', PA) });
+  await duplicate.sync();
+  assert.deepEqual(tutto(duplicate), { sw:[], pp:[], pc:[] });
+  assert.deepEqual(duplicate.righe().map(r => r.reason), ['ambiguous']);
+});
+
 // ── An outlet another device holds ──────────────────────────────────────────
 
 test('a device whose outlet is held by a hand-drawn cable gets a row instead of silence, and nothing moves', async () => {

@@ -28,7 +28,8 @@ import { _normMacKey } from '../lib/netnames.js';   // Layer 4c: normalizzazione
 import { pduManagementPortCount } from '../lib/pdu-layout.js';
 import { directConnectionPairs } from '../lib/direct-connection.js';   // Layer 5: Direct Connection Theorem (pura, bundle-only)
 import { endpointAttachDecision, walkRun, outletBehind, outletVerdict, outletFinding } from '../lib/endpoint-attach.js';
-import { portDescription, parsePortDescription, documentJacks, matchJacks } from '../lib/port-descriptions.js';
+import { portDescription, parsePortDescription, documentJacks, matchJacks, jackKey } from '../lib/port-descriptions.js';
+import { roomAtPoint } from '../lib/declaration-writeback.js';
 import { persistAuditEntries } from './app-history.js';
 import { _linkTouchesPort, _linkAdjacentPorts } from '../lib/link-model.js';
 import { candidateOnEndpoint, settleEndpointCables, isInferredEndpointLink } from '../lib/endpoint-cable.js';   // un endpoint a UNA porta ha UN cavo (pura)   // Layer 4: cosa fare di un endpoint foglia (pura, bundle-only)
@@ -420,9 +421,12 @@ function _runGraph({ described = false } = {}){
 }
 function _isDescribedRun(l){ return !!l.autoLinked && l.protocol === 'PORT-DESC'; }
 
-function _documentedJacks(){
-    return documentJacks(store.state.nodes, {
+function _documentedJacks(withRooms = false){
+    const nodes = store.state.nodes;
+    const rooms = withRooms ? nodes.filter(n => n.type === 'room') : [];
+    return documentJacks(nodes, {
         outletLabel: getWallPortLabel,
+        outletRoom: n => roomAtPoint(n, rooms),
         nodeName: getNodeDisplayName,
         isPanel: isPatchLike,
         portCount: n => (n.ports !== undefined) ? n.ports : (TYPES[n.type]?.ports || 0),
@@ -432,16 +436,17 @@ function _documentedJacks(){
 }
 
 // What the DESCRIPTION of a switch port NAMES, as ports of the drawing: the panel port its patch cord goes to and the
-// wall outlet (`p=PP-A-2; w=WA-02 | text`, or `WA-02 | text`). Exactly one match per name, or that name says nothing
+// wall outlet (`p=PP-A-2; w=WA-02; s=Office 2`, or `WA-02 | text`). Exactly one match per name, or that name says nothing
 // and is listed in `missing`: the program compares names, it does not guess.
-function _describedNames(swPid){
+function _describedNames(text, jacks){
     const out = { panel:'', outlet:'', keyed:false, missing:[] };
-    const text = portDescription(store.state.ports[swPid]).text;
     if(!text) return out;
     const parsed = parsePortDescription(text, { separator: store.state.portDescSeparator });
     if(!parsed.inFormat) return out;
     out.keyed = parsed.panel !== undefined;
-    for(const m of matchJacks(parsed, _documentedJacks())){
+    out.room = parsed.room || '';
+    out.outletLabel = parsed.outlet || '';
+    for(const m of matchJacks(parsed, jacks || _documentedJacks(!!parsed.room))){
         if(m.hits.length === 1) out[m.hits[0].kind] = m.hits[0].pid;
         else out.missing.push({ name:m.name, found:m.hits.length });
     }
@@ -499,17 +504,41 @@ function _chainClash(swPid, panel, outlet){
 }
 
 // The chain a port description declares. A panel port named alone is followed down the drawn wall run to its outlet.
-function _describedRun(swPid){
-    const named = _describedNames(swPid);
-    const outlet = named.outlet || (named.panel ? _outletBehindPanel(named.panel) : '');
-    return { ...named, outlet, clash: named.keyed ? _chainClash(swPid, named.panel, outlet) : null };
+function _describedRun(swPid, text = portDescription(store.state.ports[swPid]).text, jacks){
+    const named = _describedNames(text, jacks);
+    const unresolvedOutlet = !!(named.room && named.outletLabel && !named.outlet);
+    const panelOutlet = named.panel && (named.room || !named.outlet) ? _outletBehindPanel(named.panel) : '';
+    const outlet = unresolvedOutlet ? '' : named.outlet || panelOutlet;
+    const clash = named.keyed ? _chainClash(swPid, named.panel, outlet) : null;
+    const drawnOutlet = named.room ? outletBehind(swPid, _runGraph()) : '';
+    const checkedOutlet = drawnOutlet || panelOutlet || outlet;
+    const drawnRoom = named.room && checkedOutlet
+        ? roomAtPoint(getNodeByPortId(checkedOutlet), store.state.nodes) : '';
+    const roomMismatch = !!(drawnRoom && jackKey(drawnRoom) !== jackKey(named.room));
+    return { ...named, outlet, clash, checkedOutlet, drawnRoom, roomMismatch, blocked: !!clash || roomMismatch || unresolvedOutlet };
 }
 function _describedOutlet(swPid){ return _describedRun(swPid).outlet; }
+
+export function portOutletLocation(pid){
+    const port = store.state.ports[pid];
+    if(!port) return null;
+    const description = portDescription(port);
+    if(!description.text) return null;
+    const run = _describedRun(pid, description.text);
+    if(run.blocked || !run.outlet) return null;
+    const room = run.drawnRoom || roomAtPoint(getNodeByPortId(run.outlet), store.state.nodes);
+    return {
+        panel: run.panel ? _documentedJacks().find(j => j.pid === run.panel)?.label : '',
+        outlet: _outletName(run.outlet),
+        room: room || run.room,
+        source: room ? 'plan' : description.source === 'measured' ? 'snmp' : 'description',
+    };
+}
 
 // Which outlet a switch port serves: description first, checked against the drawing.
 function _outletForPort(swPid){
     const d = _describedRun(swPid);
-    if(d.clash) return { outlet:'', conflict:{ described:d.outlet, drawn:'', feeding:[], chain:true } };
+    if(d.blocked) return { outlet:'', conflict:{ described:d.outlet, drawn:'', feeding:[], chain:true } };
     const feeding = d.outlet ? walkRun(d.outlet, _runGraph()).ends : [];
     return outletVerdict(swPid, outletBehind(swPid, _runGraph()), d.outlet, feeding);
 }
@@ -556,7 +585,7 @@ function _outletAttachment(swPid, epPid, announced = false){
 function _addDescribedRun(swPid, wp, confidence){
     const made = [];
     const d = wp ? _describedRun(swPid) : null;
-    if(!d || d.outlet !== wp || d.clash) return made;
+    if(!d || d.outlet !== wp || d.blocked) return made;
     const g = _runGraph({ described:true });
     if(walkRun(wp, g).ends.length) return made;
     const end = _runEnd(wp, g);
@@ -588,7 +617,7 @@ function _dropStaleDescribedRuns(){
         const n = getNodeByPortId(x);
         return !!n && !_isLeafEndpoint(n.type, n) && test(n);
     }));
-    const declared = Object.keys(store.state.ports).map(_describedRun).filter(d => d.panel && d.outlet && !d.clash);
+    const declared = Object.keys(store.state.ports).map(pid => _describedRun(pid)).filter(d => d.panel && d.outlet && !d.clash);
     const stale = store.state.links.filter(l => {
         if(!_isDescribedRun(l)) return false;
         if(passive(l.src) && passive(l.dst)){   // a wall run
@@ -620,7 +649,7 @@ function _redrawDescribedRuns(){
         const n = getNodeByPortId(swPid);
         if(!n || _isLeafEndpoint(n.type, n) || TYPES[n.type]?.isPassive) continue;
         const d = _describedRun(swPid);
-        if(!d.keyed || !d.outlet || d.clash) continue;
+        if(!d.keyed || !d.outlet || d.blocked) continue;
         made += _addDescribedRun(swPid, d.outlet, 0.85).length;
     }
     if(made) _invalidateIdx();
@@ -727,7 +756,7 @@ export function _outletDriftRows(){
 // What a `p=/w=` line says that the project does not: a name it does not have, or a piece drawn another way. Needs no
 // device on the port: the line is checked against the drawing.
 function _chainRows(){
-    const jacks = _documentedJacks();
+    const jacks = _documentedJacks(true);
     const name = pid => {
         if(getNodeByPortId(pid)?.type === 'wallport') return _outletName(pid);
         return jacks.find(j => j.pid === pid)?.label || _switchPortName(pid);
@@ -736,9 +765,20 @@ function _chainRows(){
     for(const swPid of Object.keys(store.state.ports)){
         const n = getNodeByPortId(swPid);
         if(!n || _isLeafEndpoint(n.type, n) || TYPES[n.type]?.isPassive) continue;
-        const d = _describedRun(swPid);
-        if(!d.keyed) continue;
+        const port = store.state.ports[swPid];
+        const description = portDescription(port);
+        const d = _describedRun(swPid, description.text, jacks);
         const base = { kind:'chain', nodeId:n.id, label:_switchPortName(swPid), swPid };
+        // Check the measured alias even when a manual description is used for cabling.
+        const alias = portDescription({ alias:port?.alias, ifName:port?.ifName }).text;
+        const aliasRun = alias && alias !== description.text ? _describedRun(swPid, alias, jacks) : null;
+        const roomRun = aliasRun?.room ? aliasRun : d;
+        if(roomRun.room && roomRun.checkedOutlet && (roomRun.roomMismatch || !roomRun.drawnRoom)){
+            rows.push({ ...base, reason:roomRun.roomMismatch ? 'room' : 'roomUnmapped',
+                said:roomRun.room, drawn:roomRun.drawnRoom, outletName:name(roomRun.checkedOutlet),
+                source:roomRun === aliasRun || description.source === 'measured' ? 'snmp' : 'description' });
+        }
+        if(!d.keyed) continue;
         for(const m of d.missing) rows.push({ ...base, reason: m.found ? 'ambiguous' : 'unknown', said:m.name, drawn:'' });
         if(d.clash) rows.push({ ...base, reason:'drawn', said:[d.panel, d.outlet].filter(Boolean).map(name).join(' → '), drawn:d.clash.map(name).join(' → ') });
         // Two switch ports whose descriptions name the SAME panel port or outlet: a jack takes one cable, so at least one line is wrong

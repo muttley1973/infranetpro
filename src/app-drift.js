@@ -817,7 +817,14 @@ export function _driftRowHtml(cat, r){
         const upBtn = `<button class="drift-act apply" data-act="drift-apply-ip" data-key="${esc(r.key)}" data-tip="${t('drift.tipUpdateIp')}"><i class="fas fa-arrows-rotate"></i></button>`;
         actions = `${upBtn}${ignBtn}${invBtn}`;
     } else if(cat === 'outletMoved' && r.kind === 'chain'){
-        const sub = t({ drawn:'drift.chainSub', unknown:'drift.chainUnknownSub', ambiguous:'drift.chainAmbiguousSub', claimed:'drift.chainClaimedSub' }[r.reason] || 'drift.chainSub', { said: `<b>${esc(r.said)}</b>`, drawn: `<b>${esc(r.drawn)}</b>` });
+        const key = {
+            drawn:'drift.chainSub', unknown:'drift.chainUnknownSub', ambiguous:'drift.chainAmbiguousSub',
+            claimed:'drift.chainClaimedSub', room:'drift.chainRoomSub', roomUnmapped:'drift.chainRoomUnmappedSub',
+        }[r.reason] || 'drift.chainSub';
+        const sub = t(key, {
+            said: `<b>${esc(r.said)}</b>`, drawn: `<b>${esc(r.drawn)}</b>`, outlet: `<b>${esc(r.outletName || '')}</b>`,
+            source: t(r.source === 'snmp' ? 'drift.chainSourceAlias' : 'drift.chainSourceDescription'),
+        });
         main = `<span class="drift-row-main">${esc(r.label)}</span><span class="drift-row-sub">${sub}</span>`;
         actions = `${ignBtn}${invBtn}`;
     } else if(cat === 'outletMoved' && r.kind === 'taken'){

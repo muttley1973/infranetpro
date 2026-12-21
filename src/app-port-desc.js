@@ -34,6 +34,7 @@ import { markDirty, getNodeDisplayName, getWallPortLabel } from './app.js';
 import { portNumLabel } from './app-ports.js';
 import { TYPES, isPatchLike } from './app-types.js';
 import { portDescriptionCensus, documentJacks } from '../lib/port-descriptions.js';
+import { roomAtPoint } from '../lib/declaration-writeback.js';
 import { _spareBuildDevices } from './app-spare.js';
 
 let _report = null;   // ultimo censimento calcolato (per l'export)
@@ -77,8 +78,10 @@ function _separator() {
 
 // Le prese che il PROGETTO documenta, come nomi (la chiave la fa la lib: una sola definizione).
 function _knownJacks() {
+    const rooms = store.state.nodes.filter(n => n.type === 'room');
     return documentJacks(store.state.nodes, {
         outletLabel: getWallPortLabel,
+        outletRoom: n => roomAtPoint(n, rooms),
         nodeName: getNodeDisplayName,
         isPanel: isPatchLike,
         portCount: (n) => (n.ports !== undefined) ? n.ports : ((TYPES[n.type] || {}).ports || 0),

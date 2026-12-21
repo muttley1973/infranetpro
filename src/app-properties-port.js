@@ -39,6 +39,7 @@ import { normalizePduOutletCount, outletStatusText, pduOutletStatusState, pduOut
 import { pduConnectionDeviceSelect } from './app-pdu-connection.js';
 import { TRANSCEIVERS, normalizeTransceiver, linkMedium, transceiverVsCable } from '../lib/port-transceiver.js';   // cosa c'e' dentro un alloggiamento: dichiarato, e confrontato col cavo
 import { portLiveHtml, bindPortLive } from './app-port-live.js';   // la card «Lettura dal vivo» (traffico, errori, stato): foglia, non importa app.js
+import { portOutletLocation } from './app-autolink.js';
 
 // ASSE B (ritiro ponte): azioni delegate SPECIFICHE del pannello Proprieta' PORTA.
 // I campi stato/descrizione/velocita'/VLAN usano le azioni CONDIVISE port-field/
@@ -76,6 +77,14 @@ function _pduOutletSelectionParts(selection){
 }
 
 function _pduOutletSource(node){ return pduOutletSource(node); }   // la definizione sta in lib/pdu-layout.js
+
+function _portOutletLocationHtml(pid){
+    const location = portOutletLocation(pid);
+    if(!location?.room) return '';
+    const route = [location.panel, location.outlet].filter(Boolean).join(' → ');
+    const source = t({ plan:'port.outletRoomPlan', snmp:'port.outletRoomAlias', description:'port.outletRoomDescription' }[location.source]);
+    return `<div class="prop-hint">${escapeHTML(route)} · ${escapeHTML(location.room)} (${escapeHTML(source)})</div>`;
+}
 
 function _pduOutletEntry(selection, create=false){
     const parts = _pduOutletSelectionParts(selection);
@@ -425,6 +434,7 @@ export function _renderPortProps(panel){
             <div class="prop-group"><label>${t('common.description')}${_ctyMark(pi.desc||'', pi.desc||'', fieldSource(pi, 'desc', pi.alias) === 'measured')}</label>
               <input value="${escapeHTML(pi.desc||'')}" placeholder="${escapeHTML(pi.alias||pi.ifName||t('pnl.dev.phDescEg'))}"
                      data-change="port-field" data-pid="${pid}" data-pfield="desc">
+              ${_passiveConduit || _floorLeaf ? '' : _portOutletLocationHtml(pid)}
             </div>
             ${_ifaceAddrGroup}
             ${_passiveConduit ? `<div class="prop-group"><label>${t('common.status')}${_ctyMark(effStatus, effStatus, portStatusSource(pi) === 'measured')}</label>
