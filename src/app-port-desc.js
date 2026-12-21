@@ -38,6 +38,7 @@ import { _spareBuildDevices } from './app-spare.js';
 
 let _report = null;   // ultimo censimento calcolato (per l'export)
 let _colW = null;     // larghezze scelte (px) per le colonne, in questa sessione; null = quelle di default
+const _openDevs = new Set();   // apparati aperti nella fisarmonica: restano aperti se il report si ridisegna
 
 // Applica le larghezze scelte alla tabella (e le toglie quando si ripristina). Le colonne
 // sono variabili CSS, non stili sulle celle: una sola riga da cambiare per tutte le righe.
@@ -114,6 +115,28 @@ const _srcLabel = (s) => t(s === 'declared' ? 'ov.prov.declared' : 'ov.prov.meas
 // L'esito del confronto, in parole. Vuoto = non valutabile, o la porta non nomina una presa.
 const _jackLabel = (st) => (st ? t('pd.st.' + st) : '');
 
+// Le porte raccolte per apparato (per id: due apparati possono avere lo stesso nome), con i conteggi del titolo.
+// Prima chi ha prese da guardare, poi per nome; dentro, l'ordine del censimento.
+function _byDevice(items) {
+    const map = new Map();
+    for (const it of items) {
+        const id = String(it.id);
+        let g = map.get(id);
+        if (!g) map.set(id, g = { id, device: it.device, rack: it.rack, items: [], jacks: 0, unknown: 0, ambiguous: 0 });
+        g.items.push(it);
+        if (it.inFormat) g.jacks++;
+        if (it.jackState === 'unknown') g.unknown++;
+        if (it.jackState === 'ambiguous') g.ambiguous++;
+    }
+    return [...map.values()].sort((a, b) => (b.unknown + b.ambiguous) - (a.unknown + a.ambiguous)
+        || a.device.localeCompare(b.device, undefined, { numeric: true }));
+}
+
+// Una pillola del titolo; `look` = da guardare (ambra).
+function _chip(text, look) {
+    return `<span class="pd-chip${look ? ' pd-chip-look' : ''}">${escapeHTML(text)}</span>`;
+}
+
 function openPortDescReport() {
     const rep = _compute();
     const sep = _separator();
@@ -148,21 +171,39 @@ function openPortDescReport() {
         // Prima ciò che si guarda (il censimento le ordina): le fuori formato, poi le prese sconosciute o ambigue.
         // Una maniglia sul bordo destro di ogni colonna tranne l'ultima: trascina = ridimensiona, doppio clic = ripristina.
         const rs = `<i class="pd-rs" title="${esc(t('pd.resizeTip'))}"></i>`;
-        const head = `<div class="pd-row pd-row-head"><span>${t('pd.colDevice')}${rs}</span><span>${t('pd.colPort')}${rs}</span><span>${t('pd.colText')}${rs}</span><span>${t('pd.colJack')}${rs}</span><span title="${esc(t('pd.inDocTip'))}">${t('pd.colInDoc')}${rs}</span><span>${t('pd.colSource')}</span></div>`;
-        const rows = rep.items.map((it) => {
+        const head = `<div class="pd-row pd-row-head"><span>${t('pd.colPort')}${rs}</span><span>${t('pd.colText')}${rs}</span><span>${t('pd.colJack')}${rs}</span><span title="${esc(t('pd.inDocTip'))}">${t('pd.colInDoc')}${rs}</span><span>${t('pd.colSource')}</span></div>`;
+        const row = (it) => {
             const st = it.jackState;
             const tip = st === 'known' ? it.jackWhere : (st ? t('pd.jack' + st.charAt(0).toUpperCase() + st.slice(1) + 'Tip') : '');
             // Una riga si APRE con un clic: il testo va a capo e si legge intero (nelle celle è tagliato a una riga).
             return `<div class="pd-row${it.inFormat ? '' : ' is-off'}" data-act="portdesc-row" role="button" aria-expanded="false" title="${esc(t('pd.rowTip'))}">
-            <span class="pd-dev" title="${esc(it.rack ? it.rack + ' · ' + it.device : it.device)}">${esc(it.device)}</span>
-            <span class="pd-port" title="${esc(it.port)}">${esc(it.port)}</span>
+            <span class="pd-port"title="${esc(it.port)}">${esc(it.port)}</span>
             <span class="pd-text" title="${esc(it.text)}">${esc(it.text)}</span>
             <span class="pd-jack">${it.inFormat ? esc(it.jack) : `<span class="pd-none" data-tip="${esc(t('pd.offFormatTip', { sep }))}">—</span>`}</span>
             <span class="pd-st${st === 'unknown' || st === 'ambiguous' ? ' pd-st-look' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${st ? esc(_jackLabel(st)) : '<span class="pd-none">—</span>'}</span>
             <span class="pd-src">${esc(_srcLabel(it.source))}</span>
         </div>`;
+        };
+        const groups = _byDevice(rep.items).map((g) => {
+            const open = _openDevs.has(g.id);
+            // Il riassunto nel titolo, con la stessa regola per tutti: porte descritte = con presa + senza presa,
+            // e quante prese sono da guardare. Niente zeri.
+            const n = g.items.length;
+            const chips = [_chip(n === 1 ? t('pd.acc.ports1') : t('pd.acc.ports', { n }))];
+            if (g.jacks) chips.push(_chip(t('pd.acc.jacks', { n: g.jacks })));
+            if (n > g.jacks) chips.push(_chip(t('pd.acc.noJack', { n: n - g.jacks })));
+            if (g.unknown) chips.push(_chip(g.unknown === 1 ? t('pd.acc.unknown1') : t('pd.acc.unknown', { n: g.unknown }), true));
+            if (g.ambiguous) chips.push(_chip(g.ambiguous === 1 ? t('pd.acc.ambiguous1') : t('pd.acc.ambiguous', { n: g.ambiguous }), true));
+            return `<div class="pd-group">
+            <button type="button" class="pd-group-head" data-act="portdesc-device" data-dev="${esc(g.id)}" aria-expanded="${open ? 'true' : 'false'}">
+                <i class="fas fa-chevron-${open ? 'down' : 'right'}"></i>
+                <span class="pd-group-name" title="${esc(g.rack ? g.rack + ' · ' + g.device : g.device)}">${esc(g.device)}</span>
+                <span class="pd-chips">${chips.join('')}</span>
+            </button>
+            <div class="pd-group-body"${open ? '' : ' hidden'}>${head}${g.items.map(row).join('')}</div>
+        </div>`;
         }).join('');
-        body = `<div class="pd-table${_colW ? ' is-custom' : ''}"${_colW ? ` style="--pd-cols:${esc(_colW.map((w) => w + 'px').join(' '))}"` : ''}>${head}${rows}</div>`;
+        body = `<div class="pd-table${_colW ? ' is-custom' : ''}"${_colW ? ` style="--pd-cols:${esc(_colW.map((w) => w + 'px').join(' '))}"` : ''}>${groups}</div>`;
     }
     document.getElementById('portdesc-body').innerHTML = header + body;
 }
@@ -205,6 +246,15 @@ registerClickActions({
     'portdesc-close': () => _close(),
     'portdesc-export': () => portDescExportCsv(),
     'overview-portdesc-report': () => openPortDescReport(),
+    // Apre/chiude il gruppo di un apparato, senza ridisegnare il report.
+    'portdesc-device': (el) => {
+        const id = el.getAttribute('data-dev');
+        const open = el.getAttribute('aria-expanded') !== 'true';
+        if (open) _openDevs.add(id); else _openDevs.delete(id);
+        el.setAttribute('aria-expanded', String(open));
+        el.nextElementSibling.hidden = !open;
+        el.querySelector('i').className = 'fas fa-chevron-' + (open ? 'down' : 'right');
+    },
     // Apre/chiude una riga: la classe fa andare a capo il testo (v. stili `.pd-row.is-open`).
     'portdesc-row': (el) => {
         const open = !el.classList.contains('is-open');

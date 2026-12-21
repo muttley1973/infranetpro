@@ -9,6 +9,10 @@
 - **Two outlets bridged on the patch panel** (device → outlet → panel → panel → outlet → device) are no longer flagged as an abnormal path.
 - **A jumper between two panels is no longer called a permanent link.** “Route through pass-through” now writes “patch cord” between two panel ports in the same rack, and leaves the type unspecified between two racks, where it can be a flying patch cord or a cable in a tray. Runs to a wall outlet are still permanent links.
 
+### Changed
+
+- **Port descriptions are grouped by device.** Each device is a collapsible block whose title says how many ports have a description, how many name a jack and how many do not, and how many of those jacks are not found in the project. Devices with something to check come first.
+
 ## [2.20.0] — 2026-12-20
 
 A server that checks by itself, sign-in your way, a technician you can trust, and a rack with its power cables — after a full smoke test of every function against the manual, the lab and a home network.

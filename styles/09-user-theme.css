@@ -702,13 +702,15 @@ body.spare-mode .port-led.spare-suspect {
 .l3-st-auto { color: var(--active-color); opacity: .85; }
 .l3-st-warn { color: #e3b341; }
 .l3-st-none { color: var(--inactive-color); }
-/* Overlay «Descrizioni di porta» — tabella dispositivo · porta · descrizione · presa · nel documento · origine.
+/* Overlay «Descrizioni di porta» — un gruppo per apparato (chiuso, col riassunto nel titolo); dentro: porta · descrizione · presa · nel documento · origine.
    A 1080px (e non a 780 come L3): la colonna che conta e' la DESCRIZIONE, e un testo di 64-70
    caratteri ha bisogno di ~450px per non finire nei puntini. Stessa struttura della tabella L3
    (griglia, ellissi per cella con min-width:0: un ifName lungo non deve allargare la modale).
-   Nessun colore d'allarme: le righe FUORI formato salgono in cima, ma non sono un errore — la
-   convenzione e' facoltativa. */
-#portdesc-overlay .drift-modal { width: min(1080px, 94vw); }
+   Niente rosso: non sono errori, la convenzione e' facoltativa. Nel titolo dell'apparato l'ambra
+   segna le prese da guardare; dentro, le righe FUORI formato stanno in cima. */
+/* Ancorata in alto e non centrata: aprendo un apparato la finestra cresce verso il basso, e il titolo cliccato resta sotto il mouse. */
+#portdesc-overlay { align-items: flex-start; }
+#portdesc-overlay .drift-modal { width: min(1080px, 94vw); margin-top: 7vh; }
 #portdesc-overlay .spare-summary-sub { font-size: var(--fs-md); }
 .pd-sep { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: var(--fs-sm); color: var(--text-muted); }
 .pd-sep input { width: 44px; text-align: center; font-size: var(--fs-md); }
@@ -718,15 +720,26 @@ body.spare-mode .port-led.spare-suspect {
 .pd-table.is-custom .pd-row { width: max-content; min-width: 100%; }
 .pd-row {
     display: grid;
-    /* Dispositivo, porta e presa hanno un TETTO: oltre non servono, e lo spazio va alla descrizione,
+    /* Porta e presa hanno un TETTO: oltre non servono, e lo spazio va alla descrizione,
        che e' l'unica colonna che si legge davvero. Con i tetti la descrizione prende il resto. */
-    grid-template-columns: var(--pd-cols, minmax(100px, 144px) minmax(100px, 126px) minmax(300px, 1fr) minmax(52px, 56px) 84px 76px);
+    grid-template-columns: var(--pd-cols, minmax(100px, 170px) minmax(300px, 1fr) minmax(56px, 80px) minmax(84px, 110px) minmax(76px, 90px));
     align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--radius-md); font-size: var(--fs-lg);
 }
 .pd-row:hover { background: var(--surface-hover); }
 .pd-row-head { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: .4px; color: var(--text-muted); font-weight: 700; border-bottom: 1px solid var(--panel-border); border-radius: 0; }
 .pd-row > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pd-dev { color: var(--text-main); font-weight: 600; }
+/* La fisarmonica: il titolo dell'apparato e' un bottone a tutta riga, coi conteggi in pillole. */
+.pd-group { border-bottom: 1px solid var(--panel-border); }
+.pd-group-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 8px; background: none; border: 0; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.pd-group-head:hover { background: var(--surface-hover); }
+.pd-group-head i { width: 12px; flex: none; color: var(--text-muted); font-size: var(--fs-xs); }
+.pd-group-name { flex: 0 0 190px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-lg); font-weight: 700; }
+.pd-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-chip { border: 1px solid var(--panel-border); border-radius: 10px; padding: 1px 9px; font-size: var(--fs-sm); color: var(--text-muted); white-space: nowrap; }
+/* Prese sconosciute o ambigue: ambra, da guardare (non e' un errore: niente rosso). */
+.pd-chip-look { border-color: var(--probe-warn); color: var(--probe-warn); font-weight: 700; }
+.pd-group-body { display: flex; flex-direction: column; gap: 1px; padding: 0 0 8px 22px; }
+.pd-group-body[hidden] { display: none; }
 .pd-port, .pd-src { color: var(--text-muted); font-size: var(--fs-md); }
 /* Un gradino sotto il corpo delle altre liste: e' la colonna piu' lunga (64-70 caratteri) e a --fs-lg
    chiedeva ~570px, piu' di quanti la finestra a 1080 ne dia senza tagliare le altre. */
