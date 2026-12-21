@@ -16,7 +16,7 @@ import { win, expose, t } from './_bridge.js';
 import { store } from './store.js';   // ritiro ponte fase 3: stato condiviso (ex win.*)
 import { escapeHTML } from './app-util.js';
 import { vlanPillHtml } from './app-vlan-pill.js';   // la VLAN e' una pillola, ovunque
-import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml, _buildNetAccessHtml, _powerLiveHtml, renderProps } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
+import { _buildDeviceBrandModelPreview, _propsSectionIsOpen, _buildInventoryFieldsHtml, _buildNetAccessHtml, _powerLiveHtml, _osFieldHtml, renderProps } from './app-properties.js';   // ritiro ponte fase 2+: funzioni/builder (ex win.*)
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
 import { MAX_PDU_OUTLETS, normalizePduOutletCount, pduManagementMode, pduManagementPortCount, pduSerialPortCount, pduAuxiliaryPortCount,  pduOutletStatusState, pduOutletConnection, hasPowerOutlets, rendersOutletGrid, pduOutletSource } from '../lib/pdu-layout.js';
 import { MAX_POWER_INLETS, POWER_INLET_TYPES, normalizeInlets, connectionsTo, powerCables, outletChoices, powerSummary, poeSources } from '../lib/power-inlets.js';   // ingressi di alimentazione dichiarati + chi li alimenta (letto dalle prese)
@@ -1122,20 +1122,6 @@ export function _nodeDeviceChainHtml(n, d){
                         <option value="Altro"   ${selected(n.brand,'Altro')}>${t('o.other')}</option>
                     </select></div>
                     <div class="prop-group"><label>${t('field.model')}</label><input value="${escapeHTML(n.model||'')}" placeholder="OptiPlex 7090, ThinkCentre…" data-change="update-n" data-nfield="model"></div>
-                    <div class="prop-group"><label>${t('f.os')}</label><select data-change="update-n" data-nfield="osType" data-ncoerce="stropt">
-                        <option value=""        ${selected(n.osType||'','')}>${t('common.unspecifiedM')}</option>
-                        <option value="win11"   ${selected(n.osType,'win11')}>Windows 11</option>
-                        <option value="win10"   ${selected(n.osType,'win10')}>Windows 10</option>
-                        <option value="win-srv" ${selected(n.osType,'win-srv')}>Windows Server</option>
-                        <option value="ubuntu"  ${selected(n.osType,'ubuntu')}>Ubuntu</option>
-                        <option value="debian"  ${selected(n.osType,'debian')}>Debian</option>
-                        <option value="fedora"  ${selected(n.osType,'fedora')}>Fedora</option>
-                        <option value="rhel"    ${selected(n.osType,'rhel')}>RHEL / CentOS</option>
-                        <option value="suse"    ${selected(n.osType,'suse')}>openSUSE</option>
-                        <option value="linux"   ${selected(n.osType,'linux')}>Linux (altro)</option>
-                        <option value="macos"   ${selected(n.osType,'macos')}>macOS</option>
-                        <option value="altro"   ${selected(n.osType,'altro')}>${t('o.other')}</option>
-                    </select></div>
                     <div class="prop-group"><label>${t('field.connection')}</label><select data-change="update-n" data-nfield="connection" data-ncoerce="stropt">
                         <option value="" ${selected(n.connection||'','')}>${t('o.notDeclared')}</option>
                         <option value="wired"    ${selected(n.connection,'wired')}>${t('o.wiredEth')}</option>
@@ -1165,14 +1151,6 @@ export function _nodeDeviceChainHtml(n, d){
                         <option value="Altro"     ${selected(n.brand,'Altro')}>${t('o.other')}</option>
                     </select></div>
                     <div class="prop-group"><label>${t('field.model')}</label><input value="${escapeHTML(n.model||'')}" placeholder="iPhone 15, iPad Air, Galaxy…" data-change="update-n" data-nfield="model"></div>
-                    <div class="prop-group"><label>${t('f.os')}</label><select data-change="update-n" data-nfield="osType" data-ncoerce="stropt">
-                        <option value=""        ${selected(n.osType||'','')}>${t('common.unspecifiedM')}</option>
-                        <option value="ios"     ${selected(n.osType,'ios')}>iOS</option>
-                        <option value="ipados"  ${selected(n.osType,'ipados')}>iPadOS</option>
-                        <option value="android" ${selected(n.osType,'android')}>Android</option>
-                        <option value="windows" ${selected(n.osType,'windows')}>Windows</option>
-                        <option value="altro"   ${selected(n.osType,'altro')}>${t('o.other')}</option>
-                    </select></div>
                     <div class="prop-group"><label>${t('f.ownership')}</label><select data-change="update-n" data-nfield="ownership" data-ncoerce="stropt">
                         <option value="" ${selected(n.ownership||'','')}>${t('o.notDeclared')}</option>
                         <option value="corporate" ${selected(n.ownership,'corporate')}>${t('o.corporate')}</option>
@@ -1593,14 +1571,6 @@ export function _nodeDeviceChainHtml(n, d){
                         <option value="1080p" ${selected(n.resolution,'1080p')}>Full HD 1080p</option>
                         <option value="8k"    ${selected(n.resolution,'8k')}>8K</option>
                     </select></div>
-                    <div class="prop-group"><label>${t('f.os')}</label><select data-change="update-n" data-nfield="tvOs" data-ncoerce="stropt">
-                        <option value=""           ${selected(n.tvOs||'','')}>${t('common.unspecifiedM')}</option>
-                        <option value="tizen"      ${selected(n.tvOs,'tizen')}>Tizen (Samsung)</option>
-                        <option value="webos"      ${selected(n.tvOs,'webos')}>webOS (LG)</option>
-                        <option value="android-tv" ${selected(n.tvOs,'android-tv')}>Android TV</option>
-                        <option value="google-tv"  ${selected(n.tvOs,'google-tv')}>Google TV</option>
-                        <option value="altro"      ${selected(n.tvOs,'altro')}>${t('o.otherProprietary')}</option>
-                    </select></div>
                     <div class="prop-group"><label>${t('field.connection')}</label><select data-change="update-n" data-nfield="connection" data-ncoerce="stropt">
                         <option value="" ${selected(n.connection||'','')}>${t('o.notDeclared')}</option>
                         <option value="wired"    ${selected(n.connection,'wired')}>${t('o.wiredEth')}</option>
@@ -1738,20 +1708,6 @@ export function _nodeDeviceChainHtml(n, d){
                         <input value="${escapeHTML(n.srvCpu||'')}" placeholder="${t('pnl.dev.phSrvCpu')}" data-change="update-n" data-nfield="srvCpu"></div>
                     <div class="prop-group"><label>RAM (GB)</label>
                         <input type="number" min="1" max="65536" value="${n.srvRamGb ?? ''}" placeholder="64" data-change="update-n" data-nfield="srvRamGb" data-ncoerce="intopt"></div>
-                    <div class="prop-group"><label>${t('f.os')}</label><select data-change="update-n" data-nfield="srvOs" data-ncoerce="stropt">
-                        <option value=""         ${selected(n.srvOs||'','')}>${t('common.unspecifiedM')}</option>
-                        <option value="win-srv"  ${selected(n.srvOs,'win-srv')}>Windows Server</option>
-                        <option value="ubuntu"   ${selected(n.srvOs,'ubuntu')}>Ubuntu</option>
-                        <option value="debian"   ${selected(n.srvOs,'debian')}>Debian</option>
-                        <option value="rhel"     ${selected(n.srvOs,'rhel')}>RHEL / Rocky / Alma</option>
-                        <option value="fedora"   ${selected(n.srvOs,'fedora')}>Fedora</option>
-                        <option value="suse"     ${selected(n.srvOs,'suse')}>openSUSE / SLES</option>
-                        <option value="bsd"      ${selected(n.srvOs,'bsd')}>FreeBSD / TrueNAS</option>
-                        <option value="proxmox"  ${selected(n.srvOs,'proxmox')}>Proxmox VE</option>
-                        <option value="esxi"     ${selected(n.srvOs,'esxi')}>VMware ESXi</option>
-                        <option value="hyperv"   ${selected(n.srvOs,'hyperv')}>Hyper-V</option>
-                        <option value="altro"    ${selected(n.srvOs,'altro')}>${t('o.other')}</option>
-                    </select></div>
                     <div class="prop-group"><label>${t('f.localStorage')}</label>
                         <input type="number" min="0" max="10000" step="0.5" value="${n.srvStorageTb ?? ''}" placeholder="2" data-change="update-n" data-nfield="srvStorageTb" data-ncoerce="floatopt"></div>
                     ${_vmSectionHtml(n)}
@@ -1948,6 +1904,20 @@ export function _nodeDeviceChainHtml(n, d){
                 </div></details>`;
             }
     const facts = (d.isActive || d.hasIP || _powerInletsOwner(n)) ? devicePowerFacts(n) : null;
+    // Gli apparati senza il blocco d'inventario (PC, telefoni, TV, stampanti…): il «Sistema operativo» sta in testa alle loro caratteristiche.
+    const _def = TYPES[n.type] || {};
+    if(!_def.isPassive && !_def.isStructural && !(h + _devSpecHtml).includes('data-os-field')){
+        const os = _osFieldHtml(n), body = '<div class="props-collapsible-body">';
+        // Subito dopo «Modello», dov'era il vecchio menu di PC e telefoni; senza un modello, in testa alle caratteristiche. Le fisarmoniche
+        // di alcuni tipi stanno in `h`, di altri in `_devSpecHtml`: si guarda in tutte e due.
+        const afterModel = /data-nfield="model"[^>]*><\/div>/;
+        const put = (html, re) => html.replace(re, (m) => m + os);
+        if(afterModel.test(_devSpecHtml)) _devSpecHtml = put(_devSpecHtml, afterModel);
+        else if(afterModel.test(h)) h = put(h, afterModel);
+        else if(_devSpecHtml.includes(body)) _devSpecHtml = _devSpecHtml.replace(body, () => body + os);
+        else if(h.includes(body)) h = h.replace(body, () => body + os);
+        else h += os;
+    }
     return { h, devSpec: _devSpecHtml, net: _floorNet, power: _powerInletsSectionHtml(n, facts), powerPreview: facts?.preview };
 }
 

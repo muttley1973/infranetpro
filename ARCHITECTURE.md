@@ -666,11 +666,15 @@ lib/                   Shared browser + test modules (the heart of the app)
                     hypervisor-platform → which logo + brand colour, with a CONFIDENCE
                     gate: a specific logo only from an authoritative source (sysDescr /
                     manual / guest-OS / platform), a grey family glyph from a TTL hint,
-                    nothing when unknown. Emits <use href="#os-…">  (pure)
-  os-icon-sprite.js AUTO-GENERATED inline <symbol> sprite (20 logos): Simple Icons
-                    (CC0, mono, currentColor) + VectorLogoZone (CC0) & dashboard-icons
-                    (Apache-2.0) COLOUR marks (own viewBox/colours) + 3 original glyphs
-                    (windows/hypervisor/netdev). Injected once by src/app-os-icons.js  (data)
+                    nothing when unknown. Emits <use href="#os-…">. It is also the ONE map behind the
+                    device «Operating system» list: the codes, which node field holds them (`srvOs` on a server,
+                    `tvOs` on a TV, `osType` otherwise; in `spec` or flat), the keyword reading used once to fill the
+                    list from the old «Firmware / OS» text (schema < 4). Logos show in panel headers, the floor card and VM rows, never as the floor icon  (pure)
+  os-icon-sprite.js Inline <symbol> sprite: marks from Simple Icons (CC0), dashboard-icons (Apache-2.0), VectorLogoZone and
+                    Wikimedia Commons (public-domain files; two of them PNG, written inside the sprite),
+                    cleaned to drawing elements only with ids made unique (test/os-icon.test.js holds that);
+                    Apple, MikroTik and the generic glyphs stay single-colour (currentColor) to follow the theme.
+                    Injected once by src/app-os-icons.js  (data)
   ai-grounding.js   extractEntities + checkGrounding (citations + anti-invention)  (pure)
   ai-draft.js       splitDraftBlocks (segments AI reply → text + Ansible draft cards)  (pure)
   onboarding.js     nextStep(summary) → deterministic «next step» chip (onboarding §4d)  (pure)

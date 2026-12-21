@@ -97,7 +97,7 @@ const _PASSIVE_NO_IP_TYPES = new Set(['wallport', 'patchpanel', 'fiberdrawer', '
 function _device(d) {
   return _compact({
     id: d.id, name: d.name, type: d.type, ip: d.ip, ip6: d.ip6 || undefined, mac: d.mac, hostname: d.hostname,
-    vlan: d.vlan, brand: d.brand, model: d.model, serial: d.serial, firmware: d.firmware,
+    vlan: d.vlan, brand: d.brand, model: d.model, serial: d.serial, firmware: d.firmware, os: d.os,
     passive: _PASSIVE_NO_IP_TYPES.has(d.type) ? true : undefined,
     rack: d.rack ? _compact({ name: d.rack.name, u: d.rack.u }) : undefined,
     snmp: d.snmp || undefined, wireless: d.wireless || undefined,

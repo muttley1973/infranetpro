@@ -19,6 +19,7 @@ import { sourceRows } from '../lib/dcim-source-view.js';   // cosa DICHIARA il D
 import { fieldSource } from '../lib/field-provenance.js';   // da dove viene il valore che il campo mostra: marcato da una lettura, o confermato da quella di adesso
 import { STATUSES, normalizeStatus, statusFinding } from '../lib/device-status.js';   // stato operativo dichiarato: cambia la LETTURA del silenzio, mai la misura
 import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (ex TYPES)
+import { nodeOsCode, nodeOsField, osChoices } from '../lib/os-icon.js';   // il menu «Sistema operativo»: voci e campo
 import { _isLeafEndpoint, _autoLinkEndpointUI } from './app-autolink.js';   // ritiro ponte: funzioni nucleo/tipi/autolink (ex win.*) + (ASSE B coda) bottone auto-link
 
 import { _mgmtRow } from './app-management.js';   // ritiro ponte: coda funzioni A (batch 1/2) (ex win.*)
@@ -178,8 +179,22 @@ registerClickActions({
 // builder (inventario e Rete & Accesso), quindi sta qui e non dentro uno dei due.
 //   · modello / matricola / firmware (`kind === 'id'`) → li legge l'apparato e la Verifica li confronta:
 //     chiuso, la Verifica non li contesta (si chiude da solo quando li scrivi tu)
+// «Sistema operativo»: un menu solo per ogni apparato (le voci da lib/os-icon.js). Un hypervisor o un homelab ha gia' la «Piattaforma», che e' il suo.
+export function _osFieldHtml(n){
+    if(n.type === 'hypervisor' || n.type === 'homelab') return '';
+    const current = nodeOsCode(n);
+    const choices = osChoices(n.type, current);
+    const opt = ([code, name]) => `<option value="${escapeHTML(code)}"${code === current ? ' selected' : ''}>${escapeHTML(name || t(code ? 'o.other' : 'o.notDeclared'))}</option>`;
+    // Due gruppi: gli apparati di rete e le distribuzioni Linux.
+    const group = (key, label) => `<optgroup label="${escapeHTML(label)}">${choices.filter((c) => c[2] === key).map(opt).join('')}</optgroup>`;
+    const opts = choices.filter((c) => !c[2] && c[0] !== 'altro').map(opt).join('')
+        + group('net', t('os.groupNet')) + group('linux', 'Linux')
+        + choices.filter((c) => c[0] === 'altro').map(opt).join('');
+    return `<div class="prop-group" data-os-field><label>${t('f.os')}</label><div style="display:flex;gap:5px;align-items:center"><select style="flex:1;min-width:0" data-change="update-n" data-nfield="${escapeHTML(nodeOsField(n.type))}" data-ncoerce="stropt">${opts}</select>${_lockBtn('os',!!n.osManual,'os')}</div></div>`;
+}
+
 function _lockBtn(field, locked, kind){
-    const _k = kind === 'id' ? (locked?'lock.idLocked':'lock.idUnlocked')
+    const _k = kind === 'os' ? (locked?'lock.osLocked':'lock.osUnlocked') : kind === 'id' ? (locked?'lock.idLocked':'lock.idUnlocked')
         : kind ? (locked?'lock.declLocked':'lock.declUnlocked') : (locked?'lock.locked':'lock.unlocked');
     return `<button type="button" class="toolbar-btn" style="padding:2px 7px;margin:0;font-size:var(--fs-sm);line-height:1${locked?';color:var(--accent);border-color:var(--accent)':''}" data-tip="${t(_k)}" aria-label="${t(_k)}" aria-pressed="${locked?'true':'false'}" data-act="node-lock" data-field="${field}"><i class="fas fa-lock${locked?'':'-open'}"></i></button>`;
 }
@@ -275,7 +290,7 @@ export function _buildInventoryFieldsHtml(n, d){
         <div class="prop-group"><label>${t('field.brand')}${_ctyMark(n.brand, inventory.brand, _copiato('brand'))}</label><input value="${escapeHTML(n.brand||'')}" placeholder="${placeholders.brand}" data-change="node-field" data-field="brand"></div>
         <div class="prop-group"><label>${t('field.model')}${_ctyMark(n.model, inventory.model, _copiato('model'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.model||'')}" placeholder="${placeholders.model}" data-change="node-field" data-field="model">${_lockBtn('model',!!n.modelManual,'id')}</div></div>
         <div class="prop-group"><label>${t('field.serial')}${_ctyMark(n.serialNumber, inventory.serialNumber, _copiato('serialNumber'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.serialNumber||'')}" placeholder="${placeholders.serialNumber}" data-change="node-field" data-field="serialNumber">${_lockBtn('serialNumber',!!n.serialNumberManual,'id')}</div></div>
-        <div class="prop-group"><label>Firmware / OS${_ctyMark(n.firmwareVer, inventory.firmwareVer, _copiato('firmwareVer'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.firmwareVer||'')}" placeholder="${placeholders.firmwareVer}" data-change="node-field" data-field="firmwareVer">${_lockBtn('firmwareVer',!!n.firmwareVerManual,'id')}</div></div>
+        <div class="prop-group"><label>${t('field.firmwareVersion')}${_ctyMark(n.firmwareVer, inventory.firmwareVer, _copiato('firmwareVer'))}</label><div style="display:flex;gap:5px;align-items:center"><input style="flex:1;min-width:0" value="${escapeHTML(n.firmwareVer||'')}" placeholder="${placeholders.firmwareVer}" data-change="node-field" data-field="firmwareVer">${_lockBtn('firmwareVer',!!n.firmwareVerManual,'id')}</div></div>${_osFieldHtml(n)}
     <div class="prop-group"><label>${t('field.status')}</label><div style="display:flex;gap:5px;align-items:center"><select style="flex:1" data-tip="${t('field.statusTip')}" data-change="node-field-manual" data-field="status">${statusOpts}</select>${_lockBtn('status',!!n.statusManual,true)}</div></div>
         <div class="prop-group"><label>${t('field.warranty')}</label><input type="date" value="${escapeHTML(n.warrantyUntil||'')}" data-tip="${t('field.warrantyTip')}" data-change="node-field" data-field="warrantyUntil"></div>
         <div class="prop-group"><label>${t('field.eol')}</label><input type="date" value="${escapeHTML(n.eolDate||'')}" data-tip="${t('field.eolTip')}" data-change="node-field" data-field="eolDate"></div>

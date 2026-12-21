@@ -198,9 +198,10 @@ test('integrità sprite: ogni chiave prodotta ha un <symbol> e viceversa', () =>
     assert.ok(sprite.includes('id="os-' + k + '"'), `sprite senza os-${k}`);
   }
   assert.match(sprite, /fill="currentColor"/);
-  // i monocromatici hanno viewBox 24x24 + fill=currentColor; azure è a COLORI:
+  // i monocromatici (Apple, MikroTik e i glifi generici) seguono il colore del tema; gli altri portano i loro:
   // viewBox proprio e NESSUN currentColor sul suo <symbol> (colori/gradienti propri).
-  assert.equal(OS_ICON_SYMBOLS.linux.mono, true);
+  for (const k of ['macos', 'mikrotik', 'netdev']) assert.equal(OS_ICON_SYMBOLS[k].mono, true, k);
+  for (const k of ['linux', 'android', 'windows', 'bsd', 'cisco', 'fortinet']) assert.equal(OS_ICON_SYMBOLS[k].mono, false, k);
   assert.equal(OS_ICON_SYMBOLS.azure.mono, false);
   assert.equal(OS_ICON_SYMBOLS.vmware.mono, false);   // VMware = logo a colori (dashboard-icons)
   const azureSym = sprite.match(/<symbol id="os-azure"[^>]*>/)[0];
@@ -209,4 +210,17 @@ test('integrità sprite: ogni chiave prodotta ha un <symbol> e viceversa', () =>
   const vmwareSym = sprite.match(/<symbol id="os-vmware"[^>]*>/)[0];
   assert.match(vmwareSym, /viewBox="0 0 605 604"/);
   assert.doesNotMatch(vmwareSym, /fill="currentColor"/);
+});
+
+// Le icone vengono da fuori e lo sprite entra nel DOM come markup: dentro ci stanno solo disegni.
+test('sprite: nessun contenuto attivo, nessun riferimento esterno, nessuno stile che coli sulle altre icone, id unici', () => {
+  // l'unica immagine ammessa e' un PNG scritto dentro al file (Extreme, Yealink): niente SVG annidati, niente indirizzi
+  const PNG = /<image width="\d+" height="\d+" href="data:image\/png;base64,[A-Za-z0-9+/=]+"\/?>(<\/image>)?/g;
+  assert.equal((osIconSprite().match(PNG) || []).length, 2);
+  const sprite = osIconSprite().replace(PNG, '');
+  assert.doesNotMatch(sprite, /<(script|style|foreignObject|image|a|animate|set)\b/i);
+  assert.doesNotMatch(sprite, /\son[a-z]+\s*=|javascript:|data:|url\(\s*["']?(?!#)/i);
+  for (const m of sprite.matchAll(/href="([^"]*)"/g)) assert.match(m[1], /^#/, 'href esterno: ' + m[1]);
+  const ids = [...sprite.matchAll(/\sid="([^"]*)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'id doppi nello sprite');
 });

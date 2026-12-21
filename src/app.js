@@ -17,6 +17,7 @@ import { escapeHTML, uid, normalizeNumber, normalizePortStatus, normalizeMacAddr
 import { TYPES, typeName, typeShort } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi (prima letto dal global implicito) + nome localizzato
 import { nodeLabelParts } from '../lib/node-label.js';   // lib pura importata ESM: come si LEGGE il nome di un device
 import { addrFamily } from '../lib/cidr.js';   // cos'e' un indirizzo: una definizione sola (campo IP del device)
+import { migrateNodeOs, OS_NODE_FIELDS } from '../lib/os-icon.js';   // «Sistema operativo»: migrazione dal vecchio testo, un campo solo
 import { forgetFromRead } from '../lib/field-provenance.js';   // la regola: scrivere a mano toglie la provenienza «copiato dalla lettura»
 import { shortcutAction, isTextEditingTarget } from '../lib/undo-history.js';   // quale tasto e' annulla/ripeti, e quando il tasto e' del campo di testo
 import { repairUnsafeIds } from '../lib/id-safety.js';   // un id è un nome, non HTML: lo stato caricato con id strani viene riparato (e i riferimenti con lui)
@@ -520,6 +521,8 @@ export function _migrateState(s, opts) {
     // rinumera `_normalizeProjectNodeIds` più sotto.
     repairUnsafeIds(s, (p) => uid(p));
     _coerceModelNumerics(s);
+    // Schema < 4: dal vecchio «Firmware / OS» al menu «Sistema operativo». Una volta sola, prima della compattazione che porta il campo in `spec`.
+    if (!(incomingSchemaVersion >= 4)) migrateNodeOs(s.nodes);
     if (Array.isArray(s.nodes)) s.nodes.forEach(_compactNodeSpec);
     // Migrazione VLAN endpoint floor: i vecchi campi spec (vlanPc/vlanIot/…) erano
     // scollegati dal motore. Spostiamo il valore documentato (>1) sull'override di
@@ -1925,6 +1928,11 @@ function updateN(k,v){
     // Tipo scelto a mano = pinnato (manual-first): Discovery/Verifica non lo ricambiano.
     if(k==='type') n.typeManual = true;
     if(k==='brand') n.brandManual = v !== undefined && !!String(v).trim();
+    // Il sistema operativo e' UNA scelta: resta in un campo solo (quello del tipo) e si blocca da se', come gli altri scritti a mano.
+    if(OS_NODE_FIELDS.includes(k)){
+        for(const other of OS_NODE_FIELDS) if(other !== k){ delete n[other]; if(n.spec) delete n.spec[other]; }
+        n.osManual = v !== undefined && !!String(v).trim();
+    }
     // Modello, matricola e firmware scritti a mano = bloccati: la Verifica non li ridiscute a ogni scansione
     // (lib/identity-reconcile.js). Vuoto = sblocca, come per marca e nome. `n[lock]=false` e non `delete`, come brandManual.
     if(identityLockFlag(k)) n[identityLockFlag(k)] = v !== undefined && !!String(v).trim();
