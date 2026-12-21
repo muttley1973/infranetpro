@@ -14,6 +14,11 @@ test('Dockerfile: sedi, linee WAN e logo (organization.json) stanno nel volume',
   assert.match(read('.dockerignore'), /^data\/organization\.json/m, 'e non entra mai cotto nell\'immagine');
 });
 
+test('Dockerfile: il catalogo dei tag (tags.json) sta nel volume', () => {
+  assert.match(read('Dockerfile'), /INFRANET_TAGS_FILE=\/data\/tags\.json/);
+  assert.match(read('.dockerignore'), /^data\/tags\.json/m, 'e non entra mai cotto nell\'immagine');
+});
+
 test('immagine Docker: gli script che il tasto «Cataloghi» esegue ci sono, e git per il catalogo hardware', () => {
   const ign = read('.dockerignore').split(/\r?\n/).map((l) => l.trim());
   assert.ok(!ign.includes('scripts'), 'scripts/ (update-oui-db, update-pen-db, update-device-types) serve a runtime');

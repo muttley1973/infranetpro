@@ -27,6 +27,7 @@ data/settings*.json*
 data/notify-state.json*
 # Sedi, linee WAN, collegamenti e logo dell'organizzazione: nel volume (INFRANET_ORG_FILE), mai nell'immagine.
 data/organization.json*
+data/tags.json*
 
 # Catalogo canonico (33 MB, rigenerabile via `npm run update-device-types`):
 # non serve a runtime (solo un statSync per lo stato) e gonfierebbe l'immagine.

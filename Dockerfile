@@ -35,6 +35,7 @@ ENV INFRANET_PROJECTS_DIR=/data/projects \
     INFRANET_DCIM_CONFIG_FILE=/data/dcim-config.json \
     INFRANET_SETTINGS_FILE=/data/settings.json \
     INFRANET_ORG_FILE=/data/organization.json \
+    INFRANET_TAGS_FILE=/data/tags.json \
     INFRANET_CATALOGS_DIR=/data/catalogs \
     INFRANET_SESSION_SECRET_FILE=/data/.session-secret \
     HOST=0.0.0.0 \

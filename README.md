@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>97 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>100 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>97 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>99 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -115,7 +115,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 97 pages in Italian, 97 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 100 pages in Italian, 99 in English.</sub>
 </p>
 
 <p align="center">
@@ -199,6 +199,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - **Properties as tiles.** A device, a cable, a port, a room or the project opens as a summary with one tile per area; a tile opens its area at full height, with a back button, instead of a stack of accordions.
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
+- **Tags and one map filter** — give devices your own tags (what they are for, how much they matter), managed in *Settings → Tags*, one list for the installation. The filter bar switches between **VLAN, tag and device type**: the chosen devices stay lit on the floor plan and in the rack, everything else fades, and the header says which filter is on. Tags are written by you only.
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
 - Catalogue of NVR, SD-WAN edge, VPN concentrator, door controller and panelboard; stacking (StackWise, VSF, Virtual Chassis, IRF) and HA pairs; UPS and PDU outlet groups. Outlets are dragged: move one with its cable, drop a new one from the library (17 connector types), remove it with Del.
 - **Network presence**, a round that runs by itself on the server (the free *Presence* level): with the page closed, the server checks that every documented IP still answers and prepares **proposals** for devices whose address changed — nothing reaches the document until someone approves. Interval of 1, 6, 12 or 24 hours and a time window on the server's clock, **Check now**, one check at a time and never over manual work; a sub-header indicator, a proposals box in the Overview and **Apply** with a mandatory "before" snapshot and an undo point. Off by default, per project.
@@ -209,7 +210,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - Operating-system logos, only from an authoritative source; nothing when the OS is unknown.
 - **A card when you rest the pointer on a floor-plan device** — the logo of the OS you declared before the name; then type, brand and model, the assigned user, address, MAC, VLAN and **where the cable ends**: the device or switch port it reaches through wall sockets and patch panels, not the socket in the middle. A state line appears only when something measured it, with the word and the reason; a missing fact is simply not shown. Read-only: it changes neither the selection nor the project.
 - **Time Machine — how the project changed over time, and how it was** — a bar under the map (closed at first, open it from its tab; the rack keeps its full height): the number of nodes and cables over time, a point for every snapshot of the project, the change journal and the Verify runs. The **mouse wheel zooms the time window** around the pointer, from a year down to 15 minutes; Shift + wheel or dragging scrolls it. Click a snapshot and the page shows the project **as it was, read-only** — plan, rack and properties — with a strip under the bar and a *Changes* tab in the right panel that says what changed since, field by field (*before → after*; a click takes you to the field), with what a Sync merely filled in kept apart; *Back to now* gives the live state back, unsaved work included, and *Restore this version…* first saves the project as it is now. Snapshots are thinned, never thrown away: all of the last 48 hours, then hourly for a week, daily for three months, weekly for a year, monthly after. Administrators only.
-- Sub-header with breadcrumb, active VLAN filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
+- Sub-header with breadcrumb, active filter and project stats (and a *Read-only* mark for a viewer account); multiple projects; a focused dark UI.
 
 **🏢 Organization (multi-site)**
 - The floor above a project: an organisation — with its **logo, which the dossier cover shows together with the company name and the project's site — only for projects linked to a site** — and its sites (each a *reference* to its project), the WAN uplinks each one buys and the links between sites.
@@ -225,7 +226,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - Every row opens in place and leads to where the thing is edited: a cable traces its physical path, a VLAN opens its panel.
 - A bar with the **Summary** and one entry per card — LAN, Conformance, Expansion, **Recoverability (DR)**, **Security & Services**, **Health** — each opening full screen. A footnote under each names what it is *not* looking at.
 - **Device labels**: the place written on the device itself (`s=Server Room; r=Main Rack; u=26 | free text`, in the field every device already has), read back and compared with the project. Open the **Location** row: once, three steps (how it is written, what would be written for each device with its CLI lines, the vendors InfraNet has no line for — one entry per vendor, with the assistant able to propose it); every day, a device that says another place gets **Apply** / **Ignore**. InfraNet never writes to a device: it prepares the text (CLI, Ansible draft, CSV).
-- Reports: free ports, port descriptions, L3 map, change history — with CSV.
+- Reports: free ports, port descriptions (grouped by device), L3 map, change history — with CSV.
 
 **📡 Live SNMP**
 - v1 / v2c / v3 discovery of interfaces, VLANs, LAG, LLDP/CDP neighbours and ENTITY-MIB inventory; wireless associations from the bridge FDB and the L3 neighbour table.
@@ -233,7 +234,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - Topology walk, off-segment discovery through the SNMP ARP table, port mapping by ifName, deep scan with confidence scoring, mDNS/SSDP/ONVIF listen; one device per chassis — the rows of one box (several NICs, one gateway per VLAN) are folded together on authoritative keys only (its own IP table, serial number, the SNMPv3 engine read without credentials, mDNS UUID), never on a name or a MAC; the imported device remembers its addresses, and you can join rows by hand when nothing can decide. An address silent to ping is also tried on TCP, so a path that rate-limits ICMP does not hide hosts.
 - A port shut on purpose is told apart from one simply without link, in the rack, the PDF and draw.io. A port without link for three verifies is **grey**, like an empty one; the warning sits on its **cable** (dashed and faded), and a port whose cable was removed goes back to neutral at the next Verify.
 - **What is a port is decided by what the device proves, for any vendor or firmware.** A switch running Linux can answer with its own CPU NIC, its bridge and its management VLAN as "interfaces", next to the real ports: children such as `lan1.10` become logical sub-interfaces, and the ambiguous ones are listed under **Service interfaces** in the node panel, where you choose *Service / It is a port / Ignore* per name — nothing shifts the port numbers. A read that comes back incomplete (the bridge table cut by a timeout) decides nothing and never adds ports. *Interface health* counts the ports only.
-- **The cable chain in one line on the switch port.** Write `p=PP-A-2; w=WA-02 | office 3` (patch panel port, wall socket) in the port description: when a device is seen there the Sync draws, as inferred, the patch cord, the in-wall run and the device, through the panel; Verify says which segment the drawing contradicts, or which name the project does not have. Cables you drew are never touched.
+- **The cable chain in one line on the switch port.** Write `p=PP-A-2; w=WA-02 | office 3` (patch panel port, wall socket; an optional `s=Office 2` names the room of the socket, checked against the floor plan) in the port description: when a device is seen there the Sync draws, as inferred, the patch cord, the in-wall run and the device, through the panel; Verify says which segment the drawing contradicts, or which name the project does not have. Cables you drew are never touched.
 - **A neighbour heard through an unmanaged switch is not a cable.** An unmanaged switch forwards LLDP, so the switch above "hears" a PC two hops away; the proof it is not a direct cable is on the same port's MAC table (many MACs, or the MAC of a documented device), and such a neighbour is reported as *behind a shared segment* instead of being drawn.
 - **Reality Check / Drift Report** — ten categories: consistent ports, state discrepancies, hardware identity changed, IP change on the same MAC, documented-but-absent, not verifiable, on-network-but-undocumented, ghost cables, cables on a shut port, connectors and cable chain.
 - **Honest presence** — red only from a signal a live host cannot suppress; a merely silent device, or one on a subnet the sweep never reached, is *not verified*, never wrongly absent.
@@ -264,6 +265,8 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - A radio also declares its channel width, transmit power and RF role (access point or station); a radio link carries its distance, status, description and its own security. What the DCIM says of a WLAN (owner, group, scope, description) is shown read-only under the SSID.
 
 **🧵 Cabling**
+- **Route an existing cable through passives** — switch → patch panel → socket → device, panel to panel between two cabinets, a switch behind a wall socket, two sockets bridged in the cabinet; a run to a socket is a permanent link, a jumper between panels of one cabinet a patch cord.
+- **A history per cable** — besides the log by date, the History groups every line about one connection (drawn, routed, hop removed, changed with before and after, deleted).
 - Segment editor on the TIA-568 hierarchy, copper and fibre reach validation, end-to-end physical path trace, progressive patch-panel numbering.
 - The passive layer stays true by derivation: the run inside the wall never changes, so the wall socket is derived from the switch port.
 - Printable label sheets (Avery, Dymo) and CSV.
@@ -284,7 +287,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~97-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~100-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 
@@ -370,6 +373,7 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 | `/data/settings.json` | notification channels (mail password, Telegram token, webhook address) and rules |
 | `/data/settings-log.json`, `/data/settings-notify.json`, `/data/settings-deadlines.json` | the settings log, the queue of notices waiting to go out, the expiry dates |
 | `/data/organization.json` | the organization: sites, WAN lines, inter-site links and the company logo |
+| `/data/tags.json` | the list of tags |
 | `/data/catalogs` | vendor lists and hardware models updated from the app |
 | `/data/.session-secret` | session signing secret, when `SESSION_SECRET` is not supplied |
 
@@ -385,6 +389,7 @@ Everything InfraNet Pro keeps is plain files. Copy them **while the server is st
 | `skins/` | `/data/skins` |
 | `users.json`, `api-tokens.json`, `.session-secret` | `/data/users.json`, `/data/api-tokens.json`, `/data/.session-secret` |
 | `data/organization.json` (sites, WAN lines, links, logo) | `/data/organization.json` |
+| `data/tags.json` (the list of tags) | `/data/tags.json` |
 | `data/settings.json`, `data/settings-log.json`, `data/notify-state.json`, `data/deadlines.json` | `/data/settings.json`, `settings-log.json`, `settings-notify.json`, `settings-deadlines.json` |
 | `data/ai-config.json`, `data/dcim-config.json` | `/data/ai-config.json`, `/data/dcim-config.json` |
 | `data/catalogs/` (lists updated from the app) | `/data/catalogs` |

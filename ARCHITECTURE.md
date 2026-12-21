@@ -100,6 +100,9 @@ server/organization-store.js  data/organization.json — ONE organisation per in
 server/routes/organization.js  GET (open) returns the organisation with its coherence audit in
                        one call; PUT (admin) re-normalises the body and reports what was written
                        and what was refused. The reasoning is in §4 (data flow) and §8.
+server/tags-store.js, server/routes/tags.js  data/tags.json (env INFRANET_TAGS_FILE, `/data/tags.json` in Docker) — ONE tag list per installation,
+                       in a file of its own because the «Sites» panel replaces organization.json whole. GET (any signed-in user), PUT behind
+                       `organization.edit` with If-Match / 409; normalised by lib/tags.js on read and write, atomic with .bak.
 server/routes/projects.js  Project CRUD, and the two halves of an honest save: a file-derived
                        ETag (never `updated_at`) refuses a superseded PUT with 409, and a DIRTY
                        EPOCH (src/app-core.js) keeps the unsaved signal lit for an edit made mid-save.
@@ -354,6 +357,10 @@ lib/                   Shared browser + test modules (the heart of the app)
                     that wins. A segment key is only comparable against one built from
                     the SAME prefix list — producer and consumer must be handed it  (pure)
   netnames.js linkstate.js correlate.js cabling.js
+  tags.js           The tag list and the node filter: colours, limits, normalisation, which tags a node carries, counts per tag and
+                    `nodeMatches` (tag or type). A node holds tag IDS in `tags`; only a person writes them  (pure)
+  cable-history.js  The two ends of a connection through passives (`cablePath`, `cableEndsKey`) and the journal grouped by them:
+                    routing changes the segments, not the ends. Imported by src/ only, not a page <script>  (pure)
   app-version.js    The version under the logo and where its click goes: `versionLabel` ("v2.18.1" or '' —
                     never "vundefined") and the changelog URL. The server says the version
                     (`/api/auth/me`, from package.json): not a fifth place to touch at a release  (pure)
@@ -615,7 +622,8 @@ lib/                   Shared browser + test modules (the heart of the app)
                     always wins; or read from the device: `alias`, i.e. ifAlias), and — when the
                     caller passes the jacks the PROJECT documents — whether the jack named in the
                     text EXISTS: `known` / `unknown` / `ambiguous`. The keyed form `p=…; w=…` (`matchJacks`: `p=` finds only panel
-                    ports, `w=` only wall outlets) is read as well. By KEY (`jackKey`: lower
+                    ports, `w=` only wall outlets) is read as well; an optional `s=` names the room of the outlet, compared with the
+                    Room it is drawn in (`roomAtPoint`, lib/declaration-writeback.js) and used to tell two outlets of one name apart. By KEY (`jackKey`: lower
                     case, every run of spaces, dots, underscores and dashes becomes ONE dash;
                     separators are kept, so «PP11-4» is not «PP1-14»). A project with no jacks
                     documented gives NO verdict (`jackEvaluable: false`), not «unknown» for all.
@@ -873,8 +881,10 @@ src/app-rear-view.js   The rack REAR (the «Interfaces | Power» switch's state 
                        and fans drawn as connector shapes at their own place and real size, and the power cables from an
                        inlet to a PDU outlet. A cable is not new data: it is the connection written ON THE
                        OUTLET, read from the other side. A leaf (store + pure libs), so the renderer imports it.
-src/app-settings.js   The Settings window: tabs (Notifications, Catalogues, AI assistant, Test and log), the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
+src/app-settings.js   The Settings window: tabs (Notifications, Expiry dates, Catalogues, Tags, AI assistant, Test and log), the mail card, the rules card and the Telegram / webhook cards (drawn from one definition),
                     the log. src/app-settings-catalog.js: the Catalogues tab — the hardware card (status, check — which also reports the differences — and update: the routes of /api/integrations/dcim/catalog — and the source form) and the OUI and PEN cards (update from the internet, load from file, back to the previous one: /api/settings/catalogs…); the NetBox window and the model picker only link to it (`catalog-manage`). src/app-notify.js: the browser tells the server a Verify finished (counts only).
+src/app-tags.js       Tags in the page: the copy of /api/tags, the map filter (`store._nodeFilter`, one filter at a time with the VLAN one),
+                    the two menus of the filter bar, the field and the header pills of the device card, the Settings pane.
 src/app-power-cable.js  The power cable's CARD in the right-hand panel (selection `power-cable`, opened by a click on the rear cable): ends,
                     type / length / colour / note, **Restore**, the CSV export (`powerCablesCsv`). Writes go through one history step.
 src/app-power-cable-labels.js  The label dialog (from the card: one cable; from Export: all): format, copies, extra fields, preview. Rows come
@@ -1243,7 +1253,8 @@ plain one-value call for everything that has nobody to tell. The "one snapshot o
 project, and its preview lists the projects already born from any of the same sites. The page lists the VLANs that have a colour, so the import
 gives one to every VLAN the DCIM declares (`vlanPaletteColor`, lib/link-vlan-color.js — the palette the page uses too). The floor-plan image is a sidecar under `projects/assets/`; timeline and
 snapshot history are separate files under `projects/history/<id>/`, written atomically
-with `fsync` and pruned when a project is deleted. So is the **change journal** (`audit.json`),
+with `fsync` and pruned when a project is deleted. So is the **change journal** (`audit.json`; a line about a cable carries
+`cable: "pidA|pidB"`, the two ends of the whole connection, which is what the History groups by),
 which normally reaches the disk when the project is *saved*; the lines that record a **run**
 rather than a change to the document (`RUN_ACTIONS` in `lib/audit-log.js`, today the Sync) are
 sent at once to `PUT /api/projects/:id/history/audit`, like presence and observations — the

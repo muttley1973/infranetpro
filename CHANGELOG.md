@@ -5,9 +5,11 @@
 ### Added
 
 - **Tags.** Give devices your own tags (for example what they are for, or how much they matter): assign them from the device card, manage them in Settings → Tags (create, rename, recolour, delete; one list for the whole installation). Tags are manual only. The map filter bar now switches between VLAN, tag and type from one menu, with a second menu listing the values: the chosen devices stay lit on the floor plan and in the rack, everything else fades, and the header says which filter is on. VLANs marked as guest, management or voice show their icon in the menu.
+- **The room of a wall outlet in the port description.** `p=PP-A-2; w=WA-02; s=Office 2`: the room is compared with the Room the outlet is drawn in on the floor plan. If they differ, the Verify says so and the cable is not drawn; the port panel shows panel → outlet · room and where the room comes from. Between two outlets with the same name, the room says which.
 - **The History has a “By cable” view.** One collapsible block per connection, named by its two ends, with every line about it: drawn, routed through a panel or an outlet, hop removed, changed (run type, cable type, category, medium, length, status, with before and after; notes only as “changed”), deleted. Routing and those changes were not recorded before; a device removal now says how many cables went with it, and a Sync how many it added and removed. Lines written earlier stay in the date view.
 
 ### Fixed
+- **Tags were not on the Docker volume.** The list of tags is now written to `/data/tags.json`, so a new container keeps it.
 - **“Route through pass-through” refused real links.** A desktop NAS, a smartphone or a homelab on the floor was treated as a rack switch, so its cable could not be routed through a wall outlet or a patch panel. They are now work-area devices, like a PC.
 - **A link between two active devices can now be routed through patch panels** (or through fiber drawers), one panel at a time: switch → panel → panel → switch.
 - **A switch or router in another room can be documented behind a wall outlet** (switch → patch panel → outlet → switch), drawn by hand or with “Route through pass-through”. The outlet's refusal messages are now translated.
