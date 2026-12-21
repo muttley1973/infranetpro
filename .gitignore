@@ -183,3 +183,6 @@ data/tile-cache/
 
 # Cataloghi aggiornati dall'app (OUI, PEN, modelli hardware): il file di fabbrica sta in data/, questo e' dell'installazione
 data/catalogs/
+
+# Backup dell'installazione e copie messe da parte prima di un ripristino (dati dell'installazione)
+data/backups/

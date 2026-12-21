@@ -199,6 +199,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - **Properties as tiles.** A device, a cable, a port, a room or the project opens as a summary with one tile per area; a tile opens its area at full height, with a back button, instead of a stack of accordions.
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
+- **Backup and restore from the app** — *Settings → Backup*: download the installation as one file (Full, LAN only, WAN only, or part by part), password-protected when it holds credentials; restore reads the file first, sets the current state aside, and writes only what you ticked.
 - **Tags and one map filter** — give devices your own tags (what they are for, how much they matter), managed in *Settings → Tags*, one list for the installation. The filter bar switches between **VLAN, tag and device type**: the chosen devices stay lit on the floor plan and in the rack, everything else fades, and the header says which filter is on. Tags are written by you only.
 - **Who to call** — a supplier list per project (name, phone, hours); each device names its supplier, contract and expiry. A tile at the bottom of the device panel, and a printable one-page sheet from the user menu: who looks after what, the internet lines with their circuit, and what has nobody to call.
 - **Fiber drawer** — a passive 1U drawer whose vertical slots show the openings of the connector you declare (LC duplex or quad, SC, SC duplex, ST, FC, MTP/MPO). A window composes it slot by slot, with blank plates: drag a module, or tap it and sweep over the slots with a finger. Ports follow the modules, and before you apply it says which cables sit on ports that move. A cable that is not fibre — or is the other family, single-mode against multimode — on a fibre-only panel is flagged in the cable's panel.
@@ -382,7 +383,7 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 
 ## Backup and upgrade
 
-Everything InfraNet Pro keeps is plain files. Copy them **while the server is stopped** (or at least not saving), and keep the copy somewhere safe: it holds credentials.
+**From the app:** *Settings → Backup* downloads one file with what you choose (the table below is what goes in) and restores it, on this or on another installation — see below. **By hand:** everything InfraNet Pro keeps is plain files. Copy them **while the server is stopped** (or at least not saving), and keep the copy somewhere safe: it holds credentials.
 
 | Native install (next to `server.js`) | Docker (on the volume) |
 |---|---|
@@ -399,7 +400,9 @@ The names `notify-state.json` and `deadlines.json` become `settings-notify.json`
 
 **Upgrade (native):** stop the server, `git pull`, `npm install`, start it. **Upgrade (Docker):** see [Docker](#docker). Your data is not touched by either; open the new version on a copy first if you want to be sure.
 
-**Restore:** stop the server, put the files back where they were, start it. The saved projects open as they were.
+**Restore by hand:** stop the server, put the files back where they were, start it. The saved projects open as they were.
+
+**Backup from the app** (administrator): five parts — *Projects* (with photos, history and the tag list), *Organization*, *Settings* (notifications, expiry dates, permissions, SSO, AI, NetBox), *Access* (users and API tokens), *Library* (skins, updated catalogues) — and three ready choices: **Full**, **LAN only** (the projects), **WAN only** (the organization). The file is compressed and, with a password of 8 or more characters, encrypted with AES-256-GCM; **there is no way to recover a lost password**. *Without credentials* needs no password: Settings and Access stay out and the SNMP credentials of the projects are blanked. `.session-secret` is never included (it only signs cookies; the second-factor secrets are in the users file). To restore, choose the file and press *Read the file*: you see what it holds and what it would replace, and nothing is written. *Restore* then sets the current state aside in `data/backups` (`/data/backups` in Docker; `INFRANET_BACKUP_DIR` moves it), keeps the last 5, writes only the parts and projects you ticked, never deletes what the file lacks, and refuses a file made by a newer version. After restoring Access, sign in again if the page asks. `INFRANET_BACKUP_MAX_MB` (default 512) is the largest file the restore accepts.
 
 ---
 
@@ -607,7 +610,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **992** of them.
+- `npm run check` parses every JS source of the product — **998** of them.
 - `npm test` runs the full regression suite (currently **7,060 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **194 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 

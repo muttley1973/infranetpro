@@ -180,6 +180,8 @@ app.use(require('./server/routes/projects'));
 app.use(require('./server/routes/organization'));
 // I tag degli apparati: un catalogo per installazione (data/tags.json).
 app.use(require('./server/routes/tags'));
+// Il backup e il ripristino dell'installazione (solo amministratore): server/routes/backup.js, formato in server/backup-format.js.
+app.use(require('./server/routes/backup'));
 // «Trova» (server/routes/geocode.js): dall'indirizzo di una sede a un punto
 // PROPOSTO. L'unica uscita verso Internet dell'organizzazione, e solo a un clic.
 app.use(require('./server/routes/geocode'));

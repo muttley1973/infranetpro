@@ -17,9 +17,10 @@ import { ssoName } from './app-settings-sso.js';
 import { accEnhance, accSummary } from './app-settings-acc.js';
 import { loadDeadlines } from './app-settings-deadlines.js';   // la scheda «Scadenze»
 import { loadCatalog } from './app-settings-catalog.js';   // la scheda «Cataloghi»
+import { loadBackup } from './app-settings-backup.js';   // la scheda «Backup»
 import { showConfirm } from './app-core.js';
 
-const TABS = ['notif', 'deadlines', 'catalog', 'tags', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
+const TABS = ['notif', 'deadlines', 'catalog', 'tags', 'backup', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
 
 let _saved = null;            // la posta come l'ha detta il server (senza password)
@@ -509,6 +510,8 @@ function _what(e) {
     if (cd) return t('set.log.catalog.data.' + cd[1], { name: String(e.channel || '').toUpperCase() }) + (cd[1] === 'update' && (e.fields || [])[0] ? ' ' + t('set.log.catalog.from.' + e.fields[0]) : '') + (e.n != null ? ' · ' + e.n : '');
     const cs = /^catalog\.source\.(save|reset)$/.exec(e.what || '');
     if (cs) return t('set.log.catalog.' + cs[1]) + (cs[1] === 'save' && (e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.catalog.' + f)).join(', ') : '');
+    const bk = /^backup\.(download|restore)$/.exec(e.what || '');
+    if (bk) return t('bk.log.' + bk[1]) + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('bk.part.' + f)).join(', ') : '');
     if (e.what === 'access.permissions.save') return t('set.log.perm.save') + ((e.fields || []).length ? ': ' + e.fields.map((f) => { const m = /^(.+):(technician|viewer):(on|off)$/.exec(f); return m ? t('set.perm.cap.' + m[1]) + ' · ' + t(m[2] === 'viewer' ? 'set.sso.role.viewer' : 'set.sso.role.technician') + ' ' + t(m[3] === 'on' ? 'set.perm.on' : 'set.perm.off') : (f === 'reset' ? t('set.perm.reset') : f); }).join(', ') : '');
     if (e.what === 'notifications.queue.clear') return t('set.log.queueClear') + (e.n != null ? ': ' + e.n : '');
     if (e.what === 'notifications.rules.save') return t('set.log.rulesSave') + ((e.fields || []).length ? ': ' + e.fields.map((f) => t('set.field.' + f)).join(', ') : '');
@@ -553,6 +556,7 @@ export function settingsSwitchTab(name) {
     if (name === 'deadlines') loadDeadlines();
     if (name === 'catalog') loadCatalog();   // stato e sorgente del catalogo: si rileggono a ogni apertura
     if (name === 'tags') renderTagsPane();
+    if (name === 'backup') loadBackup();   // cosa c'e' adesso: si rilegge a ogni apertura
     if (name === 'log') loadLog();
 }
 

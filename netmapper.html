@@ -825,7 +825,7 @@
 
 <!-- ===== MODAL IMPOSTAZIONI (solo amministratore) ===== -->
 <div id="settings-overlay" class="tool-modal-overlay" data-act="settings-backdrop">
-  <div id="settings-modal" class="tool-modal" style="width:680px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div id="settings-modal" class="tool-modal" style="width:780px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="tool-modal-header um-header">
       <h3 id="settings-title"><i class="fas fa-gear"></i><span data-i18n="set.title">Impostazioni</span></h3>
       <button class="toolbar-btn" data-act="settings-close" style="padding:4px 8px"><i class="fas fa-times"></i></button>
@@ -843,6 +843,9 @@
       <button class="um-tab" id="set-tab-tags" data-act="settings-tab" data-tab="tags">
         <i class="fas fa-tags"></i> <span data-i18n="tags.tab">Tag</span>
       </button>
+      <button class="um-tab" id="set-tab-backup" data-act="settings-tab" data-tab="backup">
+        <i class="fas fa-box-archive"></i> <span data-i18n="bk.tab">Backup</span>
+      </button>
       <button class="um-tab" id="set-tab-ai" data-act="settings-tab" data-tab="ai">
         <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
       </button>
@@ -855,6 +858,10 @@
       <div class="um-pane" id="set-pane-tags">
         <p class="set-intro" data-i18n="tags.intro">Crea, rinomina, ricolora ed elimina i tag. Valgono per tutta l'organizzazione; si assegnano dalla scheda dell'apparato.</p>
         <div id="set-tags-body"></div>
+      </div>
+      <!-- ===== Pane BACKUP (src/app-settings-backup.js) ===== -->
+      <div class="um-pane" id="set-pane-backup">
+        <div id="set-backup-body"></div>
       </div>
       <!-- ===== Pane NOTIFICHE ===== -->
       <div class="um-pane active" id="set-pane-notif">
