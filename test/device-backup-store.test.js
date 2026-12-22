@@ -91,3 +91,21 @@ test('la scrittura è atomica con copia .bak e non lascia temporanei', () => {
   assert.ok(fs.existsSync(store.FILE + '.bak'));
   assert.deepEqual(fs.readdirSync(dir).filter((n) => /\.tmp/.test(n)), []);
 });
+
+// ── Le prove di ripristino MISURATE: stesso file, ma non sono osservazioni ──
+test('le prove di ripristino: si scrivono, si leggono, non contano come backup e sopravvivono a una scrittura di osservazioni', () => {
+  reset();
+  const NOW2 = Date.parse('2026-12-22T10:00:00Z');
+  assert.equal(store.recordTest(1, 'a', { file: 'sw-a_2026-12-21.cfg' }, NOW2), true);
+  assert.deepEqual(store.readTests(1), { a: { at: '2026-12-22T10:00:00.000Z', file: 'sw-a_2026-12-21.cfg' } });
+  assert.deepEqual(store.readProject(1, NOW2), {}, 'non e\' un backup');
+  store.record([{ projectId: 1, nodeId: 'a', source: 'folder', status: 'success', at: NOW2 }], NOW2);   // una scrittura delle osservazioni non butta le prove
+  assert.equal(store.readTests(1).a.file, 'sw-a_2026-12-21.cfg');
+  assert.equal(store.recordTest(1, '__proto__', { file: 'x' }, NOW2), false);
+  assert.equal(store.recordTest(1, 'b', { file: '../../etc/passwd' }, NOW2), true);
+  assert.equal(store.readTests(1).b.file, '', 'un nome di file non valido non si tiene');
+  assert.equal(store.pruneProject(1, ['a']) > 0, true, 'l\'apparato tolto dal progetto perde la prova');
+  assert.deepEqual(Object.keys(store.readTests(1)), ['a']);
+  assert.equal(store.dropProject(1), true);
+  assert.deepEqual(store.readTests(1), {});
+});

@@ -71,10 +71,58 @@ function _store(o, raw) {
 /** L'esito vero (riuscito o no) di una voce gia' scritta, da portare dietro a un «in corso». */
 const _lastOf = (e) => (!e ? undefined : (e.status === 'success' || e.status === 'failed') ? { status: e.status, at: e.at, size: e.size } : e.last);
 
-function _write(all) {
+// Le PROVE DI RIPRISTINO misurate (un ripristino riuscito che l'amministratore ha dichiarato «prova»): { "<progetto>": { "<apparato>": { at, file } } }.
+// Stanno nello stesso file ma NON sono osservazioni di una fonte: non contano come backup.
+const FILE_RE = /^[A-Za-z0-9._-]{1,120}$/;
+function _readTests() {
+  const v = readJsonWithBak(FILE, { shape: 'object' }).value;
+  const src = v && v.tests && typeof v.tests === 'object' ? v.tests : {};
+  const out = Object.create(null);
+  let np = 0;
+  for (const pid of Object.keys(src)) {
+    if (!_okKey(pid) || ++np > MAX_PROJECTS || !src[pid] || typeof src[pid] !== 'object') continue;
+    const mp = Object.create(null);
+    let nn = 0;
+    for (const nid of Object.keys(src[pid])) {
+      const e = src[pid][nid];
+      if (!_okKey(nid) || ++nn > MAX_NODES || !e || typeof e !== 'object') continue;
+      const at = Date.parse(e.at);
+      if (!Number.isFinite(at) || at <= 0) continue;
+      mp[nid] = { at: new Date(at).toISOString(), file: typeof e.file === 'string' && FILE_RE.test(e.file) ? e.file : '' };
+    }
+    if (Object.keys(mp).length) out[pid] = mp;
+  }
+  return out;
+}
+
+function _write(all, tests) {
   const dir = path.dirname(FILE);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  atomicWriteFile(FILE, JSON.stringify({ v: 1, projects: all }, null, 2), 0o600);
+  const t = tests || _readTests();
+  const doc = { v: 1, projects: all };
+  if (Object.keys(t).length) doc.tests = t;
+  atomicWriteFile(FILE, JSON.stringify(doc, null, 2), 0o600);
+}
+
+/** Le prove di ripristino misurate di un progetto: { idApparato: { at (ISO), file } }. */
+function readTests(projectId) {
+  const mp = _readTests()[String(projectId)] || {};
+  const out = {};
+  for (const nid of Object.keys(mp)) out[nid] = Object.assign({}, mp[nid]);
+  return out;
+}
+
+/** Registra una prova di ripristino riuscita: l'apparato, il file rimesso, il momento. */
+function recordTest(projectId, nodeId, info, now) {
+  const pid = String(projectId == null ? '' : projectId), nid = String(nodeId == null ? '' : nodeId);
+  if (!_okKey(pid) || !_okKey(nid)) return false;
+  const t = _readTests();
+  const mp = t[pid] || (t[pid] = Object.create(null));
+  if (!mp[nid] && Object.keys(mp).length >= MAX_NODES) return false;
+  const at = Number.isFinite(now) ? now : Date.now();
+  mp[nid] = { at: new Date(at).toISOString(), file: info && typeof info.file === 'string' && FILE_RE.test(info.file) ? info.file : '' };
+  _write(_read(), t);
+  return true;
 }
 
 /** Le osservazioni di un progetto: { idApparato: { fonte: {status, at, size, seen} } }. «In corso» troppo vecchio diventa «sconosciuto». */
@@ -122,12 +170,14 @@ function record(entries, now) {
 function pruneProject(projectId, validNodeIds) {
   const all = _read();
   const mp = all[String(projectId)];
-  if (!mp) return 0;
   const valid = new Set((validNodeIds || []).map(String));
   let n = 0;
-  for (const nid of Object.keys(mp)) if (!valid.has(nid)) { delete mp[nid]; n++; }
-  if (n) { if (!Object.keys(mp).length) delete all[String(projectId)]; _write(all); }
-  return n;
+  if (mp) for (const nid of Object.keys(mp)) if (!valid.has(nid)) { delete mp[nid]; n++; }
+  const t = _readTests(), tp = t[String(projectId)];
+  let nt = 0;
+  if (tp) { for (const nid of Object.keys(tp)) if (!valid.has(nid)) { delete tp[nid]; nt++; } if (!Object.keys(tp).length) delete t[String(projectId)]; }
+  if (n || nt) { if (mp && !Object.keys(mp).length) delete all[String(projectId)]; _write(all, t); }
+  return n + nt;
 }
 
 /**
@@ -168,11 +218,12 @@ function dropSource(source) {
 
 /** A progetto eliminato. */
 function dropProject(projectId) {
-  const all = _read();
-  if (!all[String(projectId)]) return false;
-  delete all[String(projectId)];
-  _write(all);
+  const all = _read(), t = _readTests();
+  const had = !!all[String(projectId)] || !!t[String(projectId)];
+  if (!had) return false;
+  delete all[String(projectId)]; delete t[String(projectId)];
+  _write(all, t);
   return true;
 }
 
-module.exports = { FILE, RUNNING_TTL_MS, readProject, record, forget, dropSource, pruneProject, dropProject };
+module.exports = { FILE, RUNNING_TTL_MS, readProject, readTests, recordTest, record, forget, dropSource, pruneProject, dropProject };

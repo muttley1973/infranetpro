@@ -21,7 +21,7 @@ let _projects = [], _templates = [];
 let _replacing = false;          // «Sostituisci»: il campo del token e' aperto
 let _busy = '';                  // 'save' | 'test'
 let _msg = ['', ''];
-let _typed = { url: null, project: null, template: null, token: '' };   // quel che c'e' nei campi finche' la pagina e' ridisegnata; il token si svuota appena salvato
+let _typed = { url: null, project: null, template: null, restore: null, token: '' };   // quel che c'e' nei campi finche' la pagina e' ridisegnata; il token si svuota appena salvato
 
 function _btn(cls, icon, label, act, disabled) {
     const b = _el('button', cls); b.type = 'button'; b.dataset.act = act; if (disabled) b.disabled = true;
@@ -39,15 +39,16 @@ function _field(labelText, forId) {
     row.appendChild(lab);
     return row;
 }
-function _select(id, items, current, change) {
+function _select(id, items, current, change, noneLabel) {
     const sel = document.createElement('select'); sel.id = id; sel.dataset.change = change;
-    const none = document.createElement('option'); none.value = ''; none.textContent = t('bkdsem.pick'); sel.appendChild(none);
+    const none = document.createElement('option'); none.value = ''; none.textContent = noneLabel || t('bkdsem.pick'); sel.appendChild(none);
     for (const it of items) { const o = document.createElement('option'); o.value = String(it.id); o.textContent = it.name || ('#' + it.id); if (it.id === current) o.selected = true; sel.appendChild(o); }
     return sel;
 }
 
 function _read() {
-    const u = $('bkdsem-url'), p = $('bkdsem-project'), m = $('bkdsem-template'), k = $('bkdsem-token');
+    const u = $('bkdsem-url'), p = $('bkdsem-project'), m = $('bkdsem-template'), k = $('bkdsem-token'), q = $('bkdsem-restore');
+    if (q) _typed.restore = q.value;
     if (k) _typed.token = k.value;
     if (u) _typed.url = u.value;
     if (p) _typed.project = p.value;
@@ -61,6 +62,7 @@ function _draw() {
     const url = _typed.url !== null ? _typed.url : (_s ? _s.url : '');
     const projectId = _typed.project !== null ? _num(_typed.project) : (_s ? _s.projectId : 0);
     const templateId = _typed.template !== null ? _num(_typed.template) : (_s ? _s.templateId : 0);
+    const restoreId = _typed.restore !== null ? _num(_typed.restore) : (_s ? _s.restoreTemplateId || 0 : 0);
     const complete = !!(_s && _s.url && _s.tokenSet && _s.projectId && _s.templateId);
 
     const head = _el('div', 'set-card-head');
@@ -89,6 +91,9 @@ function _draw() {
     const fProj = _field(t('bkdsem.project'), 'bkdsem-project'); fProj.appendChild(_select('bkdsem-project', _projects.length || !projectId ? _projects : [{ id: projectId, name: '#' + projectId }], projectId, 'devbk-sem-project'));
     const fTpl = _field(t('bkdsem.template'), 'bkdsem-template'); fTpl.appendChild(_select('bkdsem-template', _templates.length || !templateId ? _templates : [{ id: templateId, name: '#' + templateId }], templateId, 'devbk-sem-template'));
     pair.append(fProj, fTpl);
+    const fRes = _field(t('bkdsem.restoreTemplate'), 'bkdsem-restore'); fRes.style.flex = 'none';
+    fRes.appendChild(_select('bkdsem-restore', _templates.length || !restoreId ? _templates : [{ id: restoreId, name: '#' + restoreId }], restoreId, 'devbk-sem-restore', t('bkdsem.restoreNone')));
+    fRes.appendChild(_el('small', 'set-hint', t('bkdsem.restoreHint')));
 
     const buttons = _el('div', 'um-row'); buttons.style.cssText = 'gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px';
     buttons.append(
@@ -96,7 +101,7 @@ function _draw() {
         _btn('um-btn primary', _busy === 'save' ? 'fa-spinner fa-spin' : 'fa-floppy-disk', t('bkdset.save'), 'devbk-sem-save', !!_busy),
     );
     const msg = _el('div', 'um-msg' + (_msg[1] ? ' ' + _msg[1] : ''), _msg[0]); msg.setAttribute('role', 'status');
-    _card.replaceChildren(head, _el('p', 'set-intro', t('bkdsem.intro')), fUrl, fTok, pair, buttons, msg, _el('small', 'set-hint', t('bkdsem.hint')));
+    _card.replaceChildren(head, _el('p', 'set-intro', t('bkdsem.intro')), fUrl, fTok, pair, fRes, buttons, msg, _el('small', 'set-hint', t('bkdsem.hint')));
     if (keepFocus) { const f = $(keepFocus); if (f && f.focus) f.focus(); }
 }
 
@@ -148,13 +153,13 @@ async function _test(silent) {
 
 async function _save() {
     _read();
-    const body = { url: ($('bkdsem-url') || {}).value !== undefined ? $('bkdsem-url').value.trim() : undefined, projectId: _num(_typed.project !== null ? _typed.project : (_s ? _s.projectId : 0)), templateId: _num(_typed.template !== null ? _typed.template : (_s ? _s.templateId : 0)) };
+    const body = { url: ($('bkdsem-url') || {}).value !== undefined ? $('bkdsem-url').value.trim() : undefined, projectId: _num(_typed.project !== null ? _typed.project : (_s ? _s.projectId : 0)), templateId: _num(_typed.template !== null ? _typed.template : (_s ? _s.templateId : 0)), restoreTemplateId: _num(_typed.restore !== null ? _typed.restore : (_s ? _s.restoreTemplateId || 0 : 0)) };
     if (_typed.token) body.token = _typed.token;
     _busy = 'save'; _msg = ['', '']; _draw();
     try {
         const r = await _json('PUT', '/api/settings/device-backup/semaphore', body);
         if (!r.ok) _msg = [_errText(r.body && r.body.error, r.status), 'err'];
-        else { _s = r.body.settings; _replacing = false; _typed = { url: null, project: null, template: null, token: '' }; _msg = [t('bkdsem.saved'), 'ok']; refreshObservations(true); }
+        else { _s = r.body.settings; _replacing = false; _typed = { url: null, project: null, template: null, restore: null, token: '' }; _msg = [t('bkdsem.saved'), 'ok']; refreshObservations(true); }
     } catch (_) { _msg = [_errText('', 0), 'err']; }
     _busy = ''; _draw();
 }
@@ -177,6 +182,7 @@ registerClickActions({
 });
 registerChangeActions({
     // un altro progetto: i modelli sono quelli di quel progetto, e il modello scelto non vale piu'
-    'devbk-sem-project': () => { _read(); _typed.template = ''; _test(true); },
+    'devbk-sem-project': () => { _read(); _typed.template = ''; _typed.restore = ''; _test(true); },
+    'devbk-sem-restore': () => { _read(); },
     'devbk-sem-template': () => { _read(); },
 });

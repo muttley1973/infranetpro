@@ -4,6 +4,7 @@
 //    GET  /api/device-backup/observations?project=ID   cosa hanno visto gli strumenti (chi e' entrato) + le fonti registrate
 //    POST /api/device-backup/sync                       (amministratore) legge adesso gli strumenti
 //    POST /api/projects/:id/device-backup/run           (voce «devicebackup.run») lancia il backup di UN apparato con la fonte che lo sa fare
+//    GET  /api/projects/:id/device-backup/restore/versions?node=ID · POST …/restore/dry · POST …/restore/start · GET …/restore/jobs/:job   (SOLO amministratore) il ripristino, con i suoi freni (server/device-backup-restore.js)
 //  Le osservazioni stanno in un file a lato dei progetti (server/device-backup-store.js): leggerle non muove l'ETag di nessun progetto.
 // ============================================================
 const express = require('express');
@@ -14,14 +15,29 @@ const store = require('../device-backup-store');
 const { safeProjectId, loadProject } = require('../projects-store');
 const settings = require('../settings-store');
 const B = require('../../lib/device-backup');
+const restore = require('../device-backup-restore');
 
 const router = express.Router();
+
+/** I metodi per cui il ripristino e' pronto: c'e' chi ripristina (con il suo modello) E chi elenca le versioni. */
+function _restoreMethods() {
+  const all = providers.all();
+  const listers = new Set();
+  for (const p of all) if (p.capabilities.list && providers.configOf(p.id)) for (const m of p.methods) listers.add(m);
+  const out = new Set();
+  for (const p of all) {
+    if (!(p.capabilities.restore && p.capabilities.run && typeof p.status === 'function')) continue;
+    const c = providers.configOf(p.id);
+    if (c && c.restoreTemplateId) for (const m of p.methods) if (listers.has(m)) out.add(m);
+  }
+  return [...out];
+}
 
 router.get('/api/device-backup/observations', (req, res) => {
   const id = safeProjectId(req.query.project);
   if (id === null) return res.status(400).json({ ok: false, code: 'bad-project', error: 'project non valido' });
   const last = sync.lastResult();
-  res.json({ ok: true, observations: store.readProject(id), providers: providers.describe().map((p) => Object.assign(p, { configured: !!providers.configOf(p.id) })), lastSync: last ? last.at : null });
+  res.json({ ok: true, observations: store.readProject(id), tests: store.readTests(id), restoreMethods: _restoreMethods(), providers: providers.describe().map((p) => Object.assign(p, { configured: !!providers.configOf(p.id) })), lastSync: last ? last.at : null });
 });
 
 router.post('/api/device-backup/sync', auth.requireAdmin, async (req, res) => {
@@ -63,6 +79,43 @@ router.post('/api/projects/:id/device-backup/run', auth.requireCap('devicebackup
   const who = (req.session && req.session.user && (req.session.user.username || req.session.user.id)) || '?';
   try { settings.logEvent({ by: String(who), what: 'deviceBackup.run', channel: source, target: device.name }); } catch (_) { /* il registro non ferma il lancio */ }
   res.json({ ok: true, taskId: out && out.taskId != null ? out.taskId : null });
+});
+
+// ── Il ripristino (solo amministratore) ───────────────────────────────────────────────────────────────────────────────
+const _who = (req) => String((req.session && req.session.user && (req.session.user.username || req.session.user.id)) || '?');
+const _HTTP = { 'no-node': 404, 'no-name': 400, 'no-restore': 409, 'no-list': 409, 'no-version': 400, 'confirm-mismatch': 400, 'dry-required': 409, 'too-soon': 429, busy: 429, 'busy-global': 429 };
+const _fail = (res, code) => res.status(_HTTP[code] || 502).json({ ok: false, code: String(code || 'error').slice(0, 40) });
+const _pid = (req, res) => { const pid = safeProjectId(req.params.id); if (pid === null) { res.status(400).json({ ok: false, code: 'bad-project' }); return null; } return pid; };
+const _str = (v) => (typeof v === 'string' ? v : '');
+
+router.get('/api/projects/:id/device-backup/restore/versions', auth.requireAdmin, async (req, res) => {
+  const pid = _pid(req, res); if (pid === null) return;
+  const r = await restore.versions(pid, _str(req.query.node), Date.now());
+  if (!r.ok) return _fail(res, r.code);
+  res.json({ ok: true, versions: r.versions });
+});
+
+router.post('/api/projects/:id/device-backup/restore/dry', auth.requireAdmin, express.json({ limit: '5kb' }), async (req, res) => {
+  const pid = _pid(req, res); if (pid === null) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const r = await restore.startDry(pid, _str(b.node), _str(b.file), _who(req), Date.now());
+  if (r.error) return _fail(res, r.error);
+  res.json({ ok: true, job: r.job });
+});
+
+router.post('/api/projects/:id/device-backup/restore/start', auth.requireAdmin, express.json({ limit: '5kb' }), async (req, res) => {
+  const pid = _pid(req, res); if (pid === null) return;
+  const b = req.body && typeof req.body === 'object' ? req.body : {};
+  const r = await restore.startRestore(pid, _str(b.node), { file: _str(b.file), confirm: _str(b.confirm), isTest: b.isTest === true }, _who(req), Date.now());
+  if (r.error) return _fail(res, r.error);
+  res.json({ ok: true, job: r.job });
+});
+
+router.get('/api/projects/:id/device-backup/restore/jobs/:job', auth.requireAdmin, (req, res) => {
+  const pid = _pid(req, res); if (pid === null) return;
+  const j = restore.getJob(req.params.job);
+  if (!j || String(j.projectId) !== String(pid)) return res.status(404).json({ ok: false, code: 'no-job' });
+  res.json({ ok: true, job: j });
 });
 
 module.exports = router;

@@ -102,6 +102,31 @@ function scan(dir, keys, now) {
   return { files: fileNames.length, found };
 }
 
+const NAME_RE = /^[A-Za-z0-9._-]{1,120}$/;
+const MAX_VERSIONS = 50;
+
+/**
+ * Le VERSIONI di un apparato: i file della cartella (solo direttamente nella cartella) che sono suoi, dal piu' recente. Nome, data e dimensione: mai il contenuto.
+ * Un nome con caratteri fuori da `A-Za-z0-9._-` non si elenca: e' quello che poi si passa allo strumento per rimetterlo.
+ * @returns {{name:string, at:number, size:number}[]}
+ */
+function list(ctx, device) {
+  const t = ctx && Number.isFinite(ctx.now) ? ctx.now : Date.now();
+  const root = openRoot(ctx.config.path);
+  const key = _lower(device && device.key);
+  if (!key) return [];
+  let top;
+  try { top = fs.readdirSync(root, { withFileTypes: true }); } catch (_) { throw Object.assign(new Error('unreadable'), { code: 'unreadable' }); }
+  const out = [];
+  for (const d of top.slice(0, MAX_TOP)) {
+    if (!d.isFile() || !NAME_RE.test(d.name) || !keysOf(d.name).has(key)) continue;
+    const st = _statFile(root, d.name);
+    if (st && st.mtimeMs <= t + FUTURE_SLACK_MS) out.push({ name: d.name, at: Math.floor(st.mtimeMs), size: st.size });
+  }
+  out.sort((a, b) => b.at - a.at || (a.name < b.name ? 1 : -1));
+  return out.slice(0, MAX_VERSIONS);
+}
+
 /** Per la sincronizzazione: i file trovati → osservazioni nella forma del contratto. */
 function observe(ctx, devices) {
   const keys = devices.map((d) => d.key);
@@ -135,9 +160,10 @@ const provider = Object.freeze({
   tier: 'free',
   methods: ['ansible', 'rancid', 'oxidized', 'git', 'manual'],
   allDevices: true,
-  capabilities: { observe: true },
+  capabilities: { observe: true, list: true },
   observe,
+  list,
   test: (ctx) => probe(ctx.config.path, [], ctx.now),
 });
 
-module.exports = { provider, scan, probe, fileMatches, keysOf, openRoot, observe };
+module.exports = { provider, scan, probe, fileMatches, keysOf, openRoot, observe, list };

@@ -38,9 +38,21 @@ test('una data illeggibile non e\' una data: resta «mai fatto»', () => {
 });
 
 test('prova di ripristino: mai, o da quanti giorni', () => {
-  assert.deepEqual(B.testState({ backup: {} }, NOW), { tested: false, days: null });
-  assert.deepEqual(B.testState({ backup: { testedAt: daysAgo(90) } }, NOW), { tested: true, days: 90 });
-  assert.deepEqual(B.testState({}, NOW), { tested: false, days: null });
+  const pick = (x) => ({ tested: x.tested, days: x.days, measured: x.measured });
+  assert.deepEqual(pick(B.testState({ backup: {} }, NOW)), { tested: false, days: null, measured: false });
+  assert.deepEqual(pick(B.testState({ backup: { testedAt: daysAgo(90) } }, NOW)), { tested: true, days: 90, measured: false });
+  assert.deepEqual(pick(B.testState({}, NOW)), { tested: false, days: null, measured: false });
+});
+
+test('prova di ripristino MISURATA: vale la piu\' recente fra dichiarata e misurata, col suo segno', () => {
+  const pick = (x) => ({ tested: x.tested, days: x.days, measured: x.measured });
+  assert.deepEqual(pick(B.testState({}, NOW, { at: daysAgo(3) })), { tested: true, days: 3, measured: true }, 'senza dichiarata vale la misurata');
+  assert.deepEqual(pick(B.testState({ backup: { testedAt: daysAgo(90) } }, NOW, { at: daysAgo(3) })), { tested: true, days: 3, measured: true });
+  assert.deepEqual(pick(B.testState({ backup: { testedAt: daysAgo(1) } }, NOW, { at: daysAgo(3) })), { tested: true, days: 1, measured: false }, 'la dichiarata e\' piu\' recente');
+  assert.deepEqual(pick(B.testState({}, NOW, { at: 'non una data' })), { tested: false, days: null, measured: false });
+  assert.deepEqual(pick(B.testState({}, NOW, null)), { tested: false, days: null, measured: false });
+  const sheet = B.backupSheet({ nodes: [{ id: 'a', type: 'switch', name: 'SW', backup: { method: 'manual' } }] }, NOW, {}, { a: { at: daysAgo(2) } });
+  assert.deepEqual([sheet.rows[0].tested, sheet.rows[0].testDays, sheet.rows[0].testMeasured], [true, 2, true]);
 });
 
 test('la pagina: solo apparati di rete (e chi ha un backup dichiarato), i piu\' scoperti in cima', () => {

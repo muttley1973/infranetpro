@@ -37,10 +37,13 @@ async function startFakeSemaphore(opts = {}) {
         if (m) return state.templates[m[1]] ? send(200, state.templates[m[1]]) : send(404, { error: 'not found' });
         m = /^\/api\/project\/(\d+)\/tasks\/last$/.exec(p);
         if (m && req.method === 'GET') return send(200, state.tasks.slice().sort((a, b) => b.id - a.id).slice(0, 200));
+        m = /^\/api\/project\/(\d+)\/tasks\/(\d+)$/.exec(p);
+        if (m && req.method === 'GET') { const t = state.tasks.find((x) => x.id === Number(m[2])); return t ? send(200, t) : send(404, { error: 'not found' }); }
         m = /^\/api\/project\/(\d+)\/tasks$/.exec(p);
         if (m && req.method === 'POST') {
           let j; try { j = JSON.parse(body); } catch (_) { return send(400, { error: 'json' }); }
-          const task = { id: state.nextId++, template_id: j.template_id, status: 'waiting', limit: j.limit, created: new Date().toISOString() };
+          const task = { id: state.nextId++, template_id: j.template_id, status: 'waiting', limit: j.limit, created: new Date().toISOString(), dry_run: !!j.dry_run, environment: j.environment };
+          if (state.onLaunch) state.onLaunch(task, j);
           state.tasks.push(task); state.launched.push(j);
           return send(201, task);
         }

@@ -181,12 +181,12 @@ function _normalizeDeviceBackup(raw) {
   const m = (r.semaphore && typeof r.semaphore === 'object') ? r.semaphore : {};
   return {
     folder: { path: _catalogDir(f.path) || '' },
-    semaphore: { url: _semUrl(m.url) || '', token: _semToken(m.token) || '', projectId: _semId(m.projectId) || 0, templateId: _semId(m.templateId) || 0 },
+    semaphore: { url: _semUrl(m.url) || '', token: _semToken(m.token) || '', projectId: _semId(m.projectId) || 0, templateId: _semId(m.templateId) || 0, restoreTemplateId: _semId(m.restoreTemplateId) || 0 },
   };
 }
 /** La forma per il browser: mai il token. */
 function _maskDeviceBackup(d) {
-  return { folder: { path: d.folder.path }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, tokenSet: !!d.semaphore.token } };
+  return { folder: { path: d.folder.path }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, restoreTemplateId: d.semaphore.restoreTemplateId, tokenSet: !!d.semaphore.token } };
 }
 function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
 
@@ -428,7 +428,7 @@ function getDeviceBackupSemaphoreForTest(override) {
 /**
  * Salva l'accesso a Semaphore. `patch` = { url?, token?, projectId?, templateId? }; un campo non mandato non cambia; `token` '' lo toglie.
  * Se l'indirizzo cambia e il token non viene mandato, il token salvato si butta (non va a un altro server). Cambiare progetto azzera il modello, se non e' mandato.
- * Error: 'url' · 'token' · 'projectId' · 'templateId'. Il registro dice QUALI campi, mai il token.
+ * Error: 'url' · 'token' · 'projectId' · 'templateId' · 'restoreTemplateId' (il modello di RIPRISTINO e' facoltativo: 0 = spento). Il registro dice QUALI campi, mai il token.
  */
 function setDeviceBackupSemaphore(patch, actor) {
   const p = (patch && typeof patch === 'object') ? patch : {};
@@ -441,10 +441,12 @@ function setDeviceBackupSemaphore(patch, actor) {
   if (token === null) return { error: 'token' };
   const projectId = p.projectId === undefined ? cur.projectId : _semId(p.projectId);
   if (projectId === null) return { error: 'projectId' };
-  let templateId = p.templateId === undefined ? (projectId !== cur.projectId ? 0 : cur.templateId) : _semId(p.templateId);
+  const templateId = p.templateId === undefined ? (projectId !== cur.projectId ? 0 : cur.templateId) : _semId(p.templateId);
   if (templateId === null) return { error: 'templateId' };
-  const next = { url, token: (!tokenSent && url !== cur.url) ? '' : token, projectId, templateId };
-  const fields = ['url', 'projectId', 'templateId'].filter((k) => next[k] !== cur[k]);
+  const restoreTemplateId = p.restoreTemplateId === undefined ? (projectId !== cur.projectId ? 0 : cur.restoreTemplateId) : _semId(p.restoreTemplateId);
+  if (restoreTemplateId === null) return { error: 'restoreTemplateId' };
+  const next = { url, token: (!tokenSent && url !== cur.url) ? '' : token, projectId, templateId, restoreTemplateId };
+  const fields = ['url', 'projectId', 'templateId', 'restoreTemplateId'].filter((k) => next[k] !== cur[k]);
   const secrets = next.token !== cur.token ? ['token'] : [];
   state.deviceBackup.semaphore = next;
   _write(state);

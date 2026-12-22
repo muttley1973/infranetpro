@@ -149,15 +149,44 @@ async function run(ctx, device) {
   return { taskId: Number.isFinite(id) ? id : null };
 }
 
+/**
+ * Lancia il modello di RIPRISTINO su UN apparato, con UN file. Passa solo `limit` = il nome nel posto e `backup_file` = il nome della versione
+ * (gia' ripulito: A-Za-z0-9._-, scelto fra quelli elencati dal server); `dry_run` = Ansible in modalita' di controllo, non scrive.
+ */
+async function restore(ctx, device, version, opts) {
+  const cfg = ctx.config;
+  if (!cfg.restoreTemplateId) throw _err('no-restore-template');
+  if (!device || !KEY_RE.test(String(device.key))) throw _err('bad-device');
+  const name = version && typeof version.name === 'string' ? version.name : '';
+  if (!/^[A-Za-z0-9._-]{1,120}$/.test(name)) throw _err('bad-version');
+  const r = await request(cfg, 'POST', '/api/project/' + cfg.projectId + '/tasks', {
+    template_id: cfg.restoreTemplateId, limit: String(device.key), environment: JSON.stringify({ backup_file: name }), dry_run: !!(opts && opts.dryRun), message: 'InfraNet Pro',
+  });
+  const id = r.body && typeof r.body === 'object' ? Number(r.body.id) : NaN;
+  return { taskId: Number.isFinite(id) ? id : null };
+}
+
+/** Come sta andando UN lavoro (lanciato da noi): solo lo stato e il momento, mai l'output. */
+async function status(ctx, taskId) {
+  const id = Number(taskId);
+  if (!Number.isInteger(id) || id <= 0) throw _err('bad-task');
+  const t = (await request(ctx.config, 'GET', '/api/project/' + ctx.config.projectId + '/tasks/' + id)).body;
+  if (!t || typeof t !== 'object') return { status: 'unknown' };
+  const st = mapStatus(t.status), at = taskTime(t);
+  return (st === 'success' || st === 'failed') && at === null ? { status: 'unknown' } : { status: st, at: at === null ? undefined : at };
+}
+
 const provider = Object.freeze({
   id: 'semaphore',
   label: 'Ansible (Semaphore)',
   tier: 'free',
   methods: ['ansible'],
-  capabilities: { observe: true, run: true },
+  capabilities: { observe: true, run: true, restore: true },
   observe,
   run,
+  restore,
+  status,
   test: (ctx) => probe(ctx.config, ctx.config.projectId),
 });
 
-module.exports = { provider, request, probe, observe, run, mapStatus, taskTime, newestByDevice, KEY_RE };
+module.exports = { provider, request, probe, observe, run, restore, status, mapStatus, taskTime, newestByDevice, KEY_RE };

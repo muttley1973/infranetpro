@@ -116,8 +116,24 @@ test('la fonte rispetta il contratto del registro', () => {
   P._reset();
   assert.equal(P.register(F.provider), true);
   const d = P.describe().find((x) => x.id === 'folder');
-  assert.deepEqual([d.tier, d.capabilities], ['free', { observe: true }]);
+  assert.deepEqual([d.tier, d.capabilities], ['free', { observe: true, list: true }]);
   assert.deepEqual(d.methods, ['ansible', 'rancid', 'oxidized', 'git', 'manual']);
   assert.ok(!('config' in d) && !JSON.stringify(d).includes('function'));
   P._reset();
+});
+
+test('l\'elenco delle versioni: i file dell\'apparato dal piu\' recente; mai il contenuto, mai un nome fuori dal charset', () => {
+  const d = tmp();
+  put(d, 'sw-a_2026-12-10.cfg', 'vecchio', day(12));
+  put(d, 'sw-a_2026-12-21.cfg', 'nuovo di zecca', day(1));
+  put(d, 'sw-a_2026-12-15 copia.cfg', 'nome con spazio', day(7));      // fuori dal charset: non si elenca
+  put(d, 'sw-a-lab_2026-12-21.cfg', 'di un altro', day(1));
+  put(d, 'sw-b.cfg', 'x', day(3));
+  put(d, 'sw-a_2027-01-01.cfg', 'dal futuro', -30);
+  put(d, 'sw-a/config', 'in sottocartella', day(2));                    // solo direttamente nella cartella
+  const list = F.list({ config: { path: d }, now: NOW }, { key: 'SW-A' });
+  assert.deepEqual(list.map((v) => v.name), ['sw-a_2026-12-21.cfg', 'sw-a_2026-12-10.cfg']);
+  assert.deepEqual(list.map((v) => v.size), [14, 7]);
+  assert.deepEqual(F.list({ config: { path: d }, now: NOW }, { key: '' }), []);
+  assert.throws(() => F.list({ config: { path: path.join(d, 'non-esiste') }, now: NOW }, { key: 'sw-a' }), (e) => e.code === 'missing');
 });

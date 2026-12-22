@@ -42,6 +42,7 @@ import './app-spare.js';
 import './app-port-desc.js';
 import './app-support.js';
 import './app-device-backup.js';   // «Chi chiamare»: fornitori, riquadro dell'apparato, pagina da stampare
+import './app-device-restore.js';  // «Ripristina…»: la finestra a tre passi (solo amministratore)
 import './app-management.js';
 import './app-stack-ha.js';
 import './app-panel-skin.js';

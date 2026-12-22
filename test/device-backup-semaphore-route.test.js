@@ -55,9 +55,9 @@ test('salvare l\'accesso: il token entra, non esce, sta solo nel file del server
   for (const u of ['http://u:p@host:3000', 'http://host:3000?x=1', 'host:3000', '']) if (u) assert.equal((await j('PUT', '/api/settings/device-backup/semaphore', { url: u })).status, 400, u);
   const ok = await j('PUT', '/api/settings/device-backup/semaphore', { url: fake.url + '/', token: TOKEN, projectId: 1, templateId: 4 });
   assert.equal(ok.status, 200);
-  assert.deepEqual(ok.body.settings, { url: fake.url, projectId: 1, templateId: 4, tokenSet: true });
+  assert.deepEqual(ok.body.settings, { url: fake.url, projectId: 1, templateId: 4, restoreTemplateId: 0, tokenSet: true });
   const g = await j('GET', '/api/settings');
-  assert.deepEqual(g.body.settings.deviceBackup.semaphore, { url: fake.url, projectId: 1, templateId: 4, tokenSet: true });
+  assert.deepEqual(g.body.settings.deviceBackup.semaphore, { url: fake.url, projectId: 1, templateId: 4, restoreTemplateId: 0, tokenSet: true });
   assert.ok(!(await all()).includes(TOKEN), 'mai nelle risposte ne\' nel registro');
   assert.equal(JSON.parse(fs.readFileSync(process.env.INFRANET_SETTINGS_FILE, 'utf8')).deviceBackup.semaphore.token, TOKEN, 'sta nel file del server');
   const log = JSON.stringify((await j('GET', '/api/settings/log')).body);

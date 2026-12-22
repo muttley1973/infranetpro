@@ -14,7 +14,8 @@
 //      observe(ctx, devices) → [{ key, status, at, size? }]      // l'ultimo esito per apparato (status: success | failed | running | unknown)
 //      run(ctx, device)      → { taskId }                         // lancia il backup di UN apparato
 //      list(ctx, device)     → [{ name, at, size? }]              // le versioni disponibili (mai il contenuto)
-//      restore(ctx, device, version, opts) → { taskId }           // lancia il ripristino di UN apparato da UNA versione
+//      restore(ctx, device, version, opts) → { taskId }           // lancia il ripristino di UN apparato da UNA versione ({ name }); opts.dryRun = solo controllo, non scrive
+//      status(ctx, taskId)   → { status, at? }                    // (facoltativo) come sta andando UN lavoro lanciato da run/restore: success | failed | running | unknown
 //      test(ctx)             → { ok, info? }                      // l'accesso funziona?
 //    }
 //  `ctx` = { config, now }: la configurazione della fonte (con i suoi segreti) la tiene il nucleo e la passa solo a lei.
@@ -44,6 +45,7 @@ function register(p) {
     if (!caps[k] && p[k] != null) throw new Error('provider ' + p.id + ': ha ' + k + ' ma non lo dichiara');
   }
   if (p.allDevices != null && typeof p.allDevices !== 'boolean') throw new Error('provider ' + p.id + ': allDevices e\' un booleano');
+  if (p.status != null && typeof p.status !== 'function') throw new Error('provider ' + p.id + ': status non e\' una funzione');
   if (p.test != null && typeof p.test !== 'function') throw new Error('provider ' + p.id + ': test non e\' una funzione');
   _providers.set(p.id, Object.freeze(Object.assign({}, p, { capabilities: Object.freeze(Object.assign({}, caps)) })));
   return true;
