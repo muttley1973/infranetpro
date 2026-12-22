@@ -22,7 +22,7 @@ function _ago(days) { return days === 0 ? t('bkd.today') : days === 1 ? t('bkd.y
 /** Il bollino dello stato: testo e classe. */
 function _chip(s, long) {
     if (s.state === 'late') return { cls: 'late', text: long ? t('bkd.lateLong', { n: s.overdue }) : t('bkd.late', { n: s.overdue }) };
-    return { cls: s.state === 'fresh' ? 'ok' : s.state === 'never' ? 'none' : 'bad', text: t('bkd.state.' + s.state) };
+    return { cls: s.state === 'fresh' ? 'ok' : s.state === 'never' ? 'none' : 'bad', text: t('bkd.state.' + s.state) };   // «Non riuscito» e «Nessun backup»: rosso
 }
 
 // ── La sezione nella scheda ───────────────────────────────────────────
@@ -51,7 +51,7 @@ export function backupSectionHtml(n) {
 function _sheetHtml(sheet) {
     if (!sheet.total) return `<div class="drift-allok" style="background:none;border-color:var(--hairline);color:var(--text-muted)">${escapeHTML(t('bkd.empty'))}</div>`;
     const c = sheet.counts;
-    const sum = ['none', 'never', 'late', 'fresh'].filter((k) => c[k]).map((k) => `<span class="bkd-chip ${k === 'late' ? 'late' : k === 'fresh' ? 'ok' : k === 'never' ? 'none' : 'bad'}">${escapeHTML(c[k])} · ${escapeHTML(t('bkd.state.' + k))}</span>`).join(' ');
+    const sum = ['none', 'failed', 'never', 'late', 'fresh'].filter((k) => c[k]).map((k) => `<span class="bkd-chip ${k === 'late' ? 'late' : k === 'fresh' ? 'ok' : k === 'never' ? 'none' : 'bad'}">${escapeHTML(c[k])} · ${escapeHTML(t('bkd.state.' + k))}</span>`).join(' ');
     const rows = sheet.rows.map((r) => {
         const chip = _chip(r, false);
         const last = r.days === null ? '—' : _ago(r.days);

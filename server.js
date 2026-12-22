@@ -182,6 +182,8 @@ app.use(require('./server/routes/organization'));
 app.use(require('./server/routes/tags'));
 // Il backup e il ripristino dell'installazione (solo amministratore): server/routes/backup.js, formato in server/backup-format.js.
 app.use(require('./server/routes/backup'));
+// Le fonti dei backup degli apparati (Semaphore, cartella, moduli…): le osservazioni stanno in un file a lato dei progetti.
+app.use(require('./server/routes/device-backup'));
 // «Trova» (server/routes/geocode.js): dall'indirizzo di una sede a un punto
 // PROPOSTO. L'unica uscita verso Internet dell'organizzazione, e solo a un clic.
 app.use(require('./server/routes/geocode'));
@@ -247,7 +249,10 @@ moduleRegistry.loadModules(app, {
   projectsDir: PROJECTS_DIR,             // dove vivono i dati progetto: i moduli ci mettono i propri sidecar
   registerNav: moduleRegistry.registerNav,
   onProjectDelete: moduleRegistry.registerProjectDeleteHook,
+  // Un modulo aggiunge una fonte di backup degli apparati (contratto in server/device-backup-providers.js). Il nucleo non sa quali.
+  registerProvider: (kind, impl) => { if (kind !== 'device-backup') throw new Error('registerProvider: tipo sconosciuto'); return require('./server/device-backup-providers').register(impl); },
 }, path.join(ROOT, 'modules'));
+moduleRegistry.registerProjectDeleteHook((id) => require('./server/device-backup-store').dropProject(id));   // le osservazioni di un progetto eliminato
 
 // ---- 404 catch-all ----------------------------------------------------------
 

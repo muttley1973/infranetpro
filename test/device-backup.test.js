@@ -58,10 +58,94 @@ test('la pagina: solo apparati di rete (e chi ha un backup dichiarato), i piu\' 
   };
   const s = B.backupSheet(state, NOW);
   assert.deepEqual(s.rows.map((r) => r.id), ['ap', 'sw2', 'sw', 'fw', 'nas'], 'nessun backup · mai fatto · in ritardo · aggiornati');
-  assert.deepEqual(s.counts, { none: 1, never: 1, late: 1, fresh: 2 });
+  assert.deepEqual(s.counts, { none: 1, failed: 0, never: 1, late: 1, fresh: 2 });
   assert.equal(s.total, 5);
   assert.equal(s.rows.find((r) => r.id === 'fw').where, 'Armadio · U9');
   assert.equal(s.rows.find((r) => r.id === 'fw').tested, true);
   assert.equal(s.untested, 3, 'chi ha un backup ma nessuna prova di ripristino (l\'access point senza backup non conta)');
   assert.equal(B.backupSheet({}, NOW).total, 0);
+});
+
+// ── Fase A: dichiarato + misurato ───────────────────────────────────────────
+const ok = (source, d, extra) => Object.assign({ source, status: 'success', at: daysAgo(d) }, extra || {});
+const ko = (source, d) => ({ source, status: 'failed', at: daysAgo(d) });
+
+test('un\'osservazione si regge solo con fonte valida, stato noto e (per un esito) un\'ora', () => {
+  assert.deepEqual(B.normalizeObservation({ source: 'semaphore', status: 'success', at: daysAgo(1), size: 1234 }), { source: 'semaphore', status: 'success', ok: true, at: NOW - 86400000, size: 1234 });
+  assert.equal(B.normalizeObservation({ source: 'Semaphore', status: 'success', at: daysAgo(1) }), null, 'fonte: minuscole e trattini');
+  assert.equal(B.normalizeObservation({ source: 'x y', status: 'success', at: daysAgo(1) }), null);
+  assert.equal(B.normalizeObservation({ source: 'folder', status: 'riuscito', at: daysAgo(1) }), null, 'stato sconosciuto: scartato, mai «riuscito»');
+  assert.equal(B.normalizeObservation({ source: 'folder', status: 'success' }), null, 'un esito senza ora non dice niente');
+  assert.equal(B.normalizeObservation({ source: 'folder', status: 'failed', at: 'ieri' }), null);
+  assert.notEqual(B.normalizeObservation({ source: 'folder', status: 'running' }), null, 'in corso: l\'ora non serve');
+  assert.equal(B.normalizeObservation({ source: 'folder', status: 'success', at: daysAgo(1), size: -5 }).size, null);
+  assert.equal(B.normalizeObservation({ source: 'folder', status: 'success', at: daysAgo(1), size: 2e12 }).size, null);
+  for (const bad of [null, 'x', 5, [], undefined]) assert.equal(B.normalizeObservation(bad), null);
+});
+
+test('misurato più recente del dichiarato vince, col nome della fonte; se è più vecchio resta il dichiarato', () => {
+  const dich = { backup: { method: 'manual', at: daysAgo(20) } };
+  const a = B.backupState(dich, NOW, { semaphore: { status: 'success', at: daysAgo(2) } });
+  assert.deepEqual([a.state, a.days, a.source, a.measured], ['fresh', 2, 'semaphore', true]);
+  const b = B.backupState(dich, NOW, { folder: { status: 'success', at: daysAgo(40) } });
+  assert.deepEqual([b.state, b.days, b.source, b.measured], ['fresh', 20, 'declared', false]);
+  const c = B.backupState({ backup: { method: 'ansible' } }, NOW, [ok('semaphore', 3), ok('folder', 1)]);
+  assert.deepEqual([c.days, c.source], [1, 'folder'], 'fra più fonti, la più recente');
+});
+
+test('senza dichiarazione, un\'osservazione basta a far esistere il backup', () => {
+  assert.equal(B.backupState({ type: 'switch' }, NOW).state, 'none');
+  const s = B.backupState({ type: 'switch' }, NOW, { semaphore: { status: 'success', at: daysAgo(3) } });
+  assert.deepEqual([s.state, s.days, s.source], ['fresh', 3, 'semaphore']);
+  assert.equal(B.backupState({ type: 'switch' }, NOW, { semaphore: { status: 'running' } }).state, 'never', 'solo «in corso»: configurato ma mai riuscito');
+});
+
+test('«Non riuscito»: solo se l\'ultimo tentativo è DOPO l\'ultimo buono', () => {
+  const dich = { backup: { method: 'ansible', at: daysAgo(10) } };
+  const f = B.backupState(dich, NOW, { semaphore: { status: 'failed', at: daysAgo(1) } });
+  assert.deepEqual([f.state, f.days, f.failedAt], ['failed', 10, NOW - 86400000], 'conserva da quanti giorni è l\'ultimo buono');
+  assert.equal(B.backupState(dich, NOW, { semaphore: { status: 'failed', at: daysAgo(15) } }).state, 'fresh', 'un fallimento più vecchio del buono non conta');
+  assert.equal(B.backupState({ backup: { method: 'ansible' } }, NOW, { semaphore: { status: 'failed', at: daysAgo(1) } }).state, 'failed', 'mai riuscito e già fallito');
+  const rec = B.backupState(dich, NOW, [ko('semaphore', 5), ok('semaphore', 1)]);
+  assert.equal(rec.state, 'fresh', 'dopo un fallimento, un buono più recente lo cancella');
+});
+
+test('in corso è un segno, non uno stato: lo stato resta quello di prima', () => {
+  const dich = { backup: { method: 'ansible', at: daysAgo(42) } };
+  const s = B.backupState(dich, NOW, { semaphore: { status: 'running' } });
+  assert.deepEqual([s.state, s.running], ['late', true]);
+  assert.equal(B.backupState(dich, NOW).running, false);
+});
+
+test('osservazioni rovinate non rompono niente', () => {
+  const dich = { backup: { method: 'manual', at: daysAgo(5) } };
+  for (const bad of [null, undefined, 'x', 7, [], {}, { semaphore: null }, { semaphore: 5 }, [null, 'x'], { '': { status: 'success', at: daysAgo(1) } }]) {
+    assert.equal(B.backupState(dich, NOW, bad).days, 5);
+  }
+});
+
+test('nome nello strumento: backup.host, poi hostname, poi nome; mai caratteri che passerebbero in --limit', () => {
+  assert.equal(B.hostKey({ name: 'SW-CORE', backup: { host: 'aruba-lab' } }), 'aruba-lab');
+  assert.equal(B.hostKey({ name: 'SW-CORE', hostname: 'sw-core.lan' }), 'sw-core.lan');
+  assert.equal(B.hostKey({ name: 'SW-CORE' }), 'SW-CORE');
+  assert.equal(B.hostKey({ name: 'Switch core', hostname: 'sw core' }), '', 'spazi: non valido');
+  for (const bad of ['a b', 'a;b', 'a,b', '$(x)', 'a\nb', '../x', 'a'.repeat(61), '', null]) assert.equal(B.normalizeHost(bad), '', String(bad));
+  assert.equal(B.hostKey({ name: 'x y', backup: { host: 'bad host' } }), '', 'se nessuno e\' valido, niente: non si inventa');
+  assert.equal(B.hostKey(null), '');
+});
+
+test('la pagina: «Non riuscito» in cima dopo «Nessun backup», e il misurato conta', () => {
+  const state = { nodes: [
+    { id: 'a', type: 'switch', name: 'A', backup: { method: 'ansible', at: daysAgo(3) } },
+    { id: 'b', type: 'switch', name: 'B', backup: { method: 'ansible' } },
+    { id: 'c', type: 'switch', name: 'C' },
+    { id: 'd', type: 'switch', name: 'D', backup: { method: 'ansible', at: daysAgo(60) } },
+  ] };
+  const s = B.backupSheet(state, NOW, {
+    a: { semaphore: { status: 'failed', at: daysAgo(1) } },
+    b: { semaphore: { status: 'success', at: daysAgo(2) } },
+    d: { folder: { status: 'success', at: daysAgo(4) } },
+  });
+  assert.deepEqual(s.rows.map((r) => [r.id, r.state, r.source]), [['c', 'none', null], ['a', 'failed', 'declared'], ['b', 'fresh', 'semaphore'], ['d', 'fresh', 'folder']]);
+  assert.deepEqual(s.counts, { none: 1, failed: 1, never: 0, late: 0, fresh: 2 });
 });

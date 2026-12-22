@@ -70,3 +70,5 @@ _manual_build*.html
 # Cache delle tessere della mappa: rigenerabile, non entra nell immagine.
 data/tile-cache
 data/backups/
+data/device-backup-runs.json*
+data/settings-backup-runs.json*

@@ -186,3 +186,5 @@ data/catalogs/
 
 # Backup dell'installazione e copie messe da parte prima di un ripristino (dati dell'installazione)
 data/backups/
+data/device-backup-runs.json*
+data/settings-backup-runs.json*

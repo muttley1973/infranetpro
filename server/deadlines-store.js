@@ -10,6 +10,7 @@ const crypto = require('crypto');
 const { atomicWriteFile, readJsonWithBak, listProjects, loadProject } = require('./projects-store');
 const D = require('../lib/deadlines');
 const B = require('../lib/device-backup');
+const OBS = require('./device-backup-store');
 
 const FILE = process.env.INFRANET_DEADLINES_FILE || (process.env.INFRANET_SETTINGS_FILE
   ? process.env.INFRANET_SETTINGS_FILE.replace(/\.json$/i, '') + '-deadlines.json'
@@ -59,18 +60,23 @@ function fromDevices() {
   return out.sort((a, b) => a.expires.localeCompare(b.expires) || a.name.localeCompare(b.name));
 }
 
-/** I backup di configurazione scaduti (l'ultimo e' piu' vecchio di «ogni quanto»): SOLA LETTURA, come le garanzie. `expires` e' il giorno in cui sono scaduti: se qualcuno rifa il backup cambia, e un nuovo ritardo avvisa di nuovo. */
-function backupsLate(now) {
-  const out = [];
+/**
+ * I backup di configurazione in ritardo (l'ultimo e' piu' vecchio di «ogni quanto») e quelli NON RIUSCITI (l'ultimo tentativo misurato e' fallito dopo l'ultimo buono): SOLA LETTURA, come le garanzie.
+ * `expires` identifica il caso: il giorno in cui sono scaduti, o l'ora del fallimento. Se qualcuno rifa il backup cambia, e un nuovo caso avvisa di nuovo.
+ */
+function backupAlerts(now) {
+  const out = { late: [], failed: [] };
   let projects;
   try { projects = listProjects() || []; } catch (_) { return out; }
   for (const p of projects) {
     let pr;
     try { pr = loadProject(p.id); } catch (_) { continue; }
     const nodes = pr && pr.state && Array.isArray(pr.state.nodes) ? pr.state.nodes : [];
+    const obs = OBS.readProject(p.id, now);
     for (const n of nodes) {
-      const s = B.backupState(n, now);
-      if (s.state === 'late') out.push({ id: `node:${p.id}:${n.id}:backup`, expires: new Date(s.dueAt).toISOString().slice(0, 10) });
+      const s = B.backupState(n, now, obs[String(n && n.id)]);
+      if (s.dueAt !== null && now > s.dueAt) out.late.push({ id: `node:${p.id}:${n.id}:backup`, expires: new Date(s.dueAt).toISOString().slice(0, 10) });
+      if (s.failedAt !== null) out.failed.push({ id: `node:${p.id}:${n.id}:backupfail`, expires: new Date(s.failedAt).toISOString() });
     }
   }
   return out;
@@ -113,7 +119,7 @@ function takeDue(now) {
   let expired = 0, soon = 0;
   const before = _seen(), seen = {};
   const dev = { eol: 0, eolSoon: 0, warranty: 0, warrantySoon: 0 };
-  let backupLate = 0;
+  let backupLate = 0, backupFailed = 0;
   let changed = false;
   for (const x of fromDevices()) {
     const th = D.reachedThreshold(x.expires, now);
@@ -125,10 +131,13 @@ function takeDue(now) {
     const k = x.type === 'eol' ? 'eol' : 'warranty';
     dev[th === 0 ? k : k + 'Soon']++;
   }
-  for (const x of backupsLate(now)) {            // un avviso per ritardo: finche' la data di scadenza e' la stessa non si ripete
-    const old = before[x.id] && before[x.id].expires === x.expires ? before[x.id] : null;
-    seen[x.id] = old || { expires: x.expires, th: 0 };
-    if (!old) { changed = true; backupLate++; }
+  const bk = backupAlerts(now);
+  for (const [list, kind] of [[bk.late, 'late'], [bk.failed, 'failed']]) {   // un avviso per caso: finche' l'identificativo (scadenza o ora del fallimento) e' lo stesso non si ripete
+    for (const x of list) {
+      const old = before[x.id] && before[x.id].expires === x.expires ? before[x.id] : null;
+      seen[x.id] = old || { expires: x.expires, th: 0 };
+      if (!old) { changed = true; if (kind === 'late') backupLate++; else backupFailed++; }
+    }
   }
   for (const x of items) {
     const th = D.reachedThreshold(x.expires, now, x.notice);
@@ -137,7 +146,7 @@ function takeDue(now) {
     if (th === 0) expired++; else soon++;
   }
   if (expired || soon || changed) _write(items, seen);
-  return Object.assign({ expired, soon }, dev, backupLate ? { backupLate } : {});
+  return Object.assign({ expired, soon }, dev, backupLate ? { backupLate } : {}, backupFailed ? { backupFailed } : {});
 }
 
 /** Il certificato PUBBLICO (PEM o DER) → nome e scadenza. Una chiave privata si rifiuta: qui non deve arrivare. */

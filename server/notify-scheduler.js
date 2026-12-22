@@ -7,6 +7,7 @@
 const queue = require('./notify-queue');
 const deadlines = require('./deadlines-store');
 const rules = require('../lib/notify-rules');
+const deviceBackupSync = require('./device-backup-sync');
 
 /** Le scadenze che hanno raggiunto una soglia diventano UN evento in coda. */
 function checkDeadlines(now) {
@@ -22,6 +23,7 @@ let _timer = null;
 
 async function _run() {
   try { checkDeadlines(Date.now()); } catch (e) { console.warn('  [scadenze] controllo non riuscito:', e && e.code ? e.code : 'errore'); }
+  try { await deviceBackupSync.syncIfDue(Date.now()); } catch (e) { console.warn('  [backup apparati] lettura non riuscita:', e && e.code ? e.code : 'errore'); }
   try { await queue.tick(); } catch (e) { console.warn('  [notifiche] giro non riuscito:', e && e.code ? e.code : 'errore'); }
 }
 

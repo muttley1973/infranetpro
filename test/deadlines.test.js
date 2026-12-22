@@ -8,6 +8,7 @@ const path = require('path');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inp-dl-'));
 process.env.INFRANET_DEADLINES_FILE = path.join(dir, 'deadlines.json');
+process.env.INFRANET_BACKUP_RUNS_FILE = path.join(dir, 'backup-runs.json');
 process.env.INFRANET_PROJECTS_DIR = dir + path.sep + 'projects';
 fs.mkdirSync(process.env.INFRANET_PROJECTS_DIR);
 const D = require('../lib/deadlines.js');
@@ -132,4 +133,34 @@ test('l\'avviso misto resta «Scadenze» e dice anche i backup', () => {
   assert.strictEqual(e.title, 'Scadenze: 1 scaduta, 2 backup in ritardo');
   assert.match(e.detail, /Scadenze/);
   assert.strictEqual(rules.deadlineEvent({ expired: 0, soon: 0 }, 'it'), null);
+});
+
+test('backup NON riuscito (misurato da uno strumento): un avviso per fallimento; di nuovo solo se fallisce ancora', () => {
+  const OBS = require('../server/device-backup-store');
+  const day = 86400000;
+  const proj = (nodes) => fs.writeFileSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'), JSON.stringify({ id: 1, name: 'Lab', state: { nodes } }));
+  proj([{ id: 'sw1', type: 'switch', name: 'Core', backup: { method: 'ansible', at: new Date(NOW - 3 * day).toISOString() } }]);
+  assert.strictEqual(store.takeDue(NOW).backupFailed, undefined, 'nessuna osservazione: nessun fallimento');
+  OBS.record([{ projectId: 1, nodeId: 'sw1', source: 'semaphore', status: 'failed', at: new Date(NOW - 60000).toISOString() }], NOW);
+  const due = store.takeDue(NOW);
+  assert.strictEqual(due.backupFailed, 1);
+  assert.strictEqual(due.backupLate, undefined, 'tre giorni fa e\' ancora in regola: non e\' in ritardo');
+  assert.strictEqual(rules.deadlineEvent(due, 'it').title, 'Backup: 1 backup non riuscito');
+  assert.strictEqual(rules.deadlineEvent(due, 'it').severity, 'err');
+  assert.strictEqual(rules.deadlineEvent(due, 'en').title, 'Backups: 1 device backup(s) failed');
+  assert.strictEqual(store.takeDue(NOW + 60000).backupFailed, undefined, 'lo stesso fallimento non avvisa due volte');
+  OBS.record([{ projectId: 1, nodeId: 'sw1', source: 'semaphore', status: 'success', at: new Date(NOW + 120000).toISOString() }], NOW + 120000);
+  assert.strictEqual(store.takeDue(NOW + 180000).backupFailed, undefined, 'dopo un buono non e\' piu\' fallito');
+  OBS.record([{ projectId: 1, nodeId: 'sw1', source: 'semaphore', status: 'failed', at: new Date(NOW + 240000).toISOString() }], NOW + 240000);
+  assert.strictEqual(store.takeDue(NOW + 300000).backupFailed, 1, 'un altro fallimento avvisa di nuovo');
+  fs.rmSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'));
+});
+
+test('un backup misurato RECENTE toglie il ritardo dichiarato', () => {
+  const OBS = require('../server/device-backup-store');
+  const day = 86400000;
+  fs.writeFileSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'), JSON.stringify({ id: 1, name: 'Lab', state: { nodes: [{ id: 'sw9', type: 'switch', name: 'Old', backup: { method: 'ansible', at: new Date(NOW - 90 * day).toISOString() } }] } }));
+  OBS.record([{ projectId: 1, nodeId: 'sw9', source: 'semaphore', status: 'success', at: new Date(NOW - day).toISOString() }], NOW);
+  assert.strictEqual(store.takeDue(NOW).backupLate, undefined, 'lo strumento dice che e\' di ieri: non e\' in ritardo');
+  fs.rmSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'));
 });
