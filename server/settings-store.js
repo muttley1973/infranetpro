@@ -162,12 +162,18 @@ function _normalizeCatalog(raw) {
   const url = _catalogUrl(c.sourceUrl), ref = _catalogRef(c.ref), dir = _catalogDir(c.localDir);
   return { mode: c.mode === 'folder' ? 'folder' : 'url', sourceUrl: url || '', ref: ref || '', localDir: dir || '' };
 }
+// Backup degli apparati: dove un programma salva i file (la fonte «Cartella»). Solo il percorso: nessun segreto. Un valore non valido su disco si butta.
+function _normalizeDeviceBackup(raw) {
+  const r = (raw && typeof raw === 'object') ? raw : {};
+  const f = (r.folder && typeof r.folder === 'object') ? r.folder : {};
+  return { folder: { path: _catalogDir(f.path) || '' } };
+}
 function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
 
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
   const n = raw.notifications || {};
-  return { catalog: _normalizeCatalog(raw.catalog), notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES) };
+  return { catalog: _normalizeCatalog(raw.catalog), notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES), deviceBackup: _normalizeDeviceBackup(raw.deviceBackup) };
 }
 
 function _write(state) {
@@ -194,7 +200,7 @@ function _maskWebhook(w) {
 
 function getSettings() {
   const all = _read(), s = all.notifications;
-  return { catalog: _catalogView(all.catalog), permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
+  return { catalog: _catalogView(all.catalog), deviceBackup: all.deviceBackup, permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
 }
 
 /** Un canale COMPLETO (con i segreti) per chi lo usa lato server; `override` = campi del modulo non ancora salvati (un segreto vuoto = quello salvato). */
@@ -371,6 +377,26 @@ function setSsoProvider(id, patch, actor) {
 
 /** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
 /** La sorgente del catalogo, per chi lo aggiorna (lato server) e per la scheda. */
+/** La cartella dei backup degli apparati ('' = nessuna). */
+function getDeviceBackupFolder() { return _read().deviceBackup.folder.path; }
+
+/**
+ * Salva la cartella dei backup degli apparati. `patch` = { path } ('' la toglie).
+ * Un percorso che non e' assoluto → error 'path'; che non esiste o non e' una cartella → 'pathMissing'. Il registro dice solo QUALE campo, mai il percorso.
+ */
+function setDeviceBackupFolder(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  const state = _read();
+  const cur = state.deviceBackup.folder.path;
+  const dir = p.path === undefined ? cur : _catalogDir(p.path);
+  if (dir === null) return { error: 'path' };
+  if (dir) { let st; try { st = fs.statSync(dir); } catch (_) { st = null; } if (!st || !st.isDirectory()) return { error: 'pathMissing' }; }
+  state.deviceBackup = { folder: { path: dir } };
+  _write(state);
+  if (dir !== cur) logEvent({ by: actor, what: dir ? 'deviceBackup.folder.save' : 'deviceBackup.folder.clear', fields: ['path'] });
+  return { settings: state.deviceBackup, changed: dir !== cur };
+}
+
 function getCatalogSource() { return _catalogView(_read().catalog); }
 
 /**
@@ -512,4 +538,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { getDeviceBackupFolder, setDeviceBackupFolder, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

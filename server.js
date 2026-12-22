@@ -183,6 +183,7 @@ app.use(require('./server/routes/tags'));
 // Il backup e il ripristino dell'installazione (solo amministratore): server/routes/backup.js, formato in server/backup-format.js.
 app.use(require('./server/routes/backup'));
 // Le fonti dei backup degli apparati (Semaphore, cartella, moduli…): le osservazioni stanno in un file a lato dei progetti.
+require('./server/device-backup-setup').init();    // le fonti gratuite (Cartella) e dove sta la loro configurazione
 app.use(require('./server/routes/device-backup'));
 // «Trova» (server/routes/geocode.js): dall'indirizzo di una sede a un punto
 // PROPOSTO. L'unica uscita verso Internet dell'organizzazione, e solo a un clic.

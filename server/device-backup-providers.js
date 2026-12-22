@@ -9,6 +9,7 @@
 //      label: 'Ansible (Semaphore)',           // o { it, en }
 //      tier: 'free' | 'module',
 //      methods: ['ansible'],                   // i valori di node.backup.method che questa fonte serve
+//      allDevices: true,                       // (facoltativo) guarda un POSTO, non uno strumento: riceve ogni apparato di rete e ogni apparato con un backup, qualunque metodo
 //      capabilities: { observe, run, list, restore },   // cio' che sa fare: ognuna dichiarata DEVE avere la sua funzione
 //      observe(ctx, devices) → [{ key, status, at, size? }]      // l'ultimo esito per apparato (status: success | failed | running | unknown)
 //      run(ctx, device)      → { taskId }                         // lancia il backup di UN apparato
@@ -42,6 +43,7 @@ function register(p) {
     if (caps[k] && typeof p[k] !== 'function') throw new Error('provider ' + p.id + ': dichiara ' + k + ' ma non ha la funzione');
     if (!caps[k] && p[k] != null) throw new Error('provider ' + p.id + ': ha ' + k + ' ma non lo dichiara');
   }
+  if (p.allDevices != null && typeof p.allDevices !== 'boolean') throw new Error('provider ' + p.id + ': allDevices e\' un booleano');
   if (p.test != null && typeof p.test !== 'function') throw new Error('provider ' + p.id + ': test non e\' una funzione');
   _providers.set(p.id, Object.freeze(Object.assign({}, p, { capabilities: Object.freeze(Object.assign({}, caps)) })));
   return true;

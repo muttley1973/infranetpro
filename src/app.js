@@ -6,7 +6,7 @@ import { win, projectFormat, expose, t, mergeLeaseSources } from './_bridge.js';
 // funzioni pure → nessuno snapshot congelato possibile. Il bundle la pubblica
 // comunque su window (UMD) per eventuali consumatori classic.
 import { canonicalizeIpv6 } from '../lib/ipv6.js';
-import { normalizeDays } from '../lib/device-backup.js';
+import { normalizeDays, normalizeHost } from '../lib/device-backup.js';
 import { nodeIdOfPort } from '../lib/port-id.js';
 import { tmMarkClass, tmLinkKey } from '../lib/time-machine.js';   // «solo i cambiamenti» nel passato: evidenzia i cavi cambiati, attenua gli altri
 import { numericPortCeiling, orphansIfPortCount } from '../lib/port-inventory.js';   // quali porte ESISTONO: serve a dire cosa resta scollegato abbassando il conteggio
@@ -1967,6 +1967,8 @@ function updateN(k,v){
 // Puntatore a DOVE vive il backup della running-config (NON il config: InfraNet
 // resta un registro). 🔒 Il `ref` è validato da lib/backup-ref.js: un valore con
 // credenziali embedded è RIFIUTATO (mai persistito). `by` = tracciamento d'audit.
+// Un oggetto backup senza nessun campo utile non si tiene.
+function _backupEmpty(b){ return !(b.ref || b.method || b.host || b.at || b.everyDays || b.testedAt); }
 function setNodeBackup(nid, key, val){
     const n = nodeById(nid); if(!n) return;
     pushHistory();
@@ -1981,11 +1983,22 @@ function setNodeBackup(nid, key, val){
         n.backup.ref = v.value;
     } else if(key === 'method'){
         n.backup.method = String(val==null?'':val).trim();
+    } else if(key === 'host'){
+        // «Nome nel posto»: come si chiama l'apparato dove si salva il backup. Solo A-Za-z0-9._- (va nei nomi di file e in --limit): altro = rifiutato.
+        const raw = String(val==null?'':val).trim();
+        const h = normalizeHost(raw);
+        if(raw && !h){
+            if(typeof showAlert === 'function') showAlert(t('bkd.hostBad'));
+            if(_backupEmpty(n.backup)) delete n.backup;
+            renderAll();                       // rifiutato → il campo torna al valore salvato
+            return;
+        }
+        if(h) n.backup.host = h; else delete n.backup.host;
     } else { return; }
     n.backup.by = 'user';
     // Audit SENZA il valore del path (potrebbe essere sensibile): solo l'esito.
-    if(typeof logAudit === 'function') logAudit('backup-ref', { target: n.name||n.id, summary: key==='ref' ? (n.backup.ref ? 'ref set' : 'ref cleared') : ('method: '+(n.backup.method||'—')) });
-    if(!n.backup.ref && !n.backup.method && !n.backup.at && !n.backup.everyDays && !n.backup.testedAt) delete n.backup;   // tutto vuoto → niente oggetto
+    if(typeof logAudit === 'function') logAudit('backup-ref', { target: n.name||n.id, summary: key==='ref' ? (n.backup.ref ? 'ref set' : 'ref cleared') : key==='host' ? (n.backup.host ? 'host set' : 'host cleared') : ('method: '+(n.backup.method||'—')) });
+    if(_backupEmpty(n.backup)) delete n.backup;   // tutto vuoto → niente oggetto
     markDirty(); renderAll();
 }
 // Segna «backup fatto ora» (finché non arriva l'auto-update dall'API premium).
@@ -2005,7 +2018,7 @@ function setNodeBackupEvery(nid, val){
     pushHistory();
     if(!n.backup) n.backup = {};
     if(days) n.backup.everyDays = days; else delete n.backup.everyDays;
-    if(!n.backup.ref && !n.backup.method && !n.backup.at && !n.backup.everyDays && !n.backup.testedAt) delete n.backup;
+    if(_backupEmpty(n.backup)) delete n.backup;
     markDirty(); renderAll();
 }
 function markNodeBackupTested(nid){
@@ -2021,6 +2034,7 @@ registerChangeActions({
     'backup-every':  (el) => setNodeBackupEvery(el.dataset.node, el.value),
     'backup-ref':    (el) => setNodeBackup(el.dataset.node, 'ref', el.value),
     'backup-method': (el) => setNodeBackup(el.dataset.node, 'method', el.value),
+    'backup-host':   (el) => setNodeBackup(el.dataset.node, 'host', el.value),
     // Campo semplice del device selezionato, per delegation invece che con un
     // onchange inline (ASSE B: il ponte non deve crescere). `data-field` dice
     // QUALE campo; updateN decide poi se vive sul nodo o nel suo spec.

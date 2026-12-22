@@ -120,6 +120,42 @@ function pruneProject(projectId, validNodeIds) {
   return n;
 }
 
+/**
+ * Toglie l'osservazione di UNA fonte per alcuni apparati (la fonte non li vede piu': un file sparito non e' un backup recente).
+ * entries = [{ projectId, nodeId, source }]. Ritorna quante ne ha tolte.
+ */
+function forget(entries) {
+  const all = _read();
+  let n = 0;
+  for (const e of (Array.isArray(entries) ? entries : [])) {
+    if (!e || typeof e !== 'object') continue;
+    const pid = String(e.projectId == null ? '' : e.projectId), nid = String(e.nodeId == null ? '' : e.nodeId), src = String(e.source || '');
+    const mp = all[pid], ms = mp && mp[nid];
+    if (!ms || !ms[src]) continue;
+    delete ms[src]; n++;
+    if (!Object.keys(ms).length) delete mp[nid];
+    if (!Object.keys(mp).length) delete all[pid];
+  }
+  if (n) _write(all);
+  return n;
+}
+
+/** Toglie TUTTE le osservazioni di una fonte (la fonte e' stata spenta: quello che disse non vale piu'). */
+function dropSource(source) {
+  const all = _read();
+  let n = 0;
+  for (const pid of Object.keys(all)) {
+    const mp = all[pid];
+    for (const nid of Object.keys(mp)) {
+      if (mp[nid][source]) { delete mp[nid][source]; n++; }
+      if (!Object.keys(mp[nid]).length) delete mp[nid];
+    }
+    if (!Object.keys(mp).length) delete all[pid];
+  }
+  if (n) _write(all);
+  return n;
+}
+
 /** A progetto eliminato. */
 function dropProject(projectId) {
   const all = _read();
@@ -129,4 +165,4 @@ function dropProject(projectId) {
   return true;
 }
 
-module.exports = { FILE, RUNNING_TTL_MS, readProject, record, pruneProject, dropProject };
+module.exports = { FILE, RUNNING_TTL_MS, readProject, record, forget, dropSource, pruneProject, dropProject };

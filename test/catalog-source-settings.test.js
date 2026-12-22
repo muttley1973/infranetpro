@@ -89,3 +89,28 @@ test('l\'aggiornatore riceve cio\' che e\' salvato: indirizzo + ramo, oppure la 
   assert.match(src, /router\.use\('\/api\/settings', auth\.requireAdmin\)|requireAdmin/, 'le rotte delle impostazioni sono dell\'amministratore');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'settings.js'), 'utf8'), /router\.use\('\/api\/settings', auth\.requireAdmin\)/, 'e il salvataggio e\' sotto lo stesso cancello');
 });
+
+// ── Backup degli apparati: la cartella dei file (stesso archivio, stessa scrittura atomica) ──────────────────────────────────────────
+test('la cartella dei backup degli apparati: percorso assoluto che esiste; si salva, resta, e un altro salvataggio non la perde', () => {
+  assert.equal(store.getDeviceBackupFolder(), '');
+  const dir = path.join(TMP, 'backup-rete'); fs.mkdirSync(dir);
+  assert.equal(store.setDeviceBackupFolder({ path: 'relativa/x' }, 'admin').error, 'path');
+  assert.equal(store.setDeviceBackupFolder({ path: path.join(TMP, 'non-esiste') }, 'admin').error, 'pathMissing');
+  assert.equal(store.setDeviceBackupFolder({ path: path.join(TMP, 'file.txt') }, 'admin').error, 'pathMissing', 'un file non e\' una cartella');
+  assert.equal(store.getDeviceBackupFolder(), '', 'un rifiuto non scrive niente');
+  const ok = store.setDeviceBackupFolder({ path: dir }, 'admin');
+  assert.deepEqual([ok.changed, store.getDeviceBackupFolder()], [true, dir]);
+  assert.equal(store.getSettings().deviceBackup.folder.path, dir, 'la scheda la riceve con le impostazioni');
+  store.setCatalogSource({ ref: 'main' }, 'admin');          // un altro salvataggio riscrive tutto il file
+  assert.equal(store.getDeviceBackupFolder(), dir, 'non si perde');
+  assert.equal(store.setDeviceBackupFolder({ path: dir }, 'admin').changed, false, 'lo stesso valore non cambia nulla');
+});
+
+test('la cartella dei backup: il registro dice QUALE campo, mai il percorso; "" la toglie', () => {
+  const dir = path.join(TMP, 'backup-rete');
+  store.setDeviceBackupFolder({ path: '' }, 'admin');
+  assert.equal(store.getDeviceBackupFolder(), '');
+  const log = JSON.stringify(store.getLog());
+  assert.ok(log.includes('deviceBackup.folder.save') && log.includes('deviceBackup.folder.clear'));
+  assert.ok(!log.includes('backup-rete') && !log.includes(dir), 'mai il percorso nel registro');
+});

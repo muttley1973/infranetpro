@@ -9,12 +9,49 @@ import { t, getLang } from './_bridge.js';
 import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
 import { registerClickActions } from './app-delegation.js';
-import { _propsSectionIsOpen } from './app-properties.js';
-import { backupState, testState, backupSheet, DEFAULT_DAYS } from '../lib/device-backup.js';
+import { _propsSectionIsOpen, renderProps } from './app-properties.js';
+import { backupState, testState, backupSheet, hostKey, DEFAULT_DAYS } from '../lib/device-backup.js';
 
 const METHODS = ['ansible', 'rancid', 'oxidized', 'git', 'manual'];
 const _methodName = (m) => (m === 'manual' ? t('backup.methodManual') : (METHODS.includes(m) ? { ansible: 'Ansible', rancid: 'RANCID', oxidized: 'Oxidized', git: 'Git' }[m] : '—'));
 const _fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(getLang()); };
+
+// ── Le osservazioni delle fonti (misurato) ─────────────────────────────
+const OBS_TTL_MS = 60000;
+let _cache = { pid: null, at: 0, obs: {}, providers: {}, flying: false };
+let _tried = { pid: null, at: 0 };           // l'ultimo tentativo (anche fallito): senza server non si riprova a ogni ridisegno
+
+const _obsFor = (id) => (_cache.pid === store.currentProjectId ? _cache.obs[String(id)] : undefined);
+
+/** Rilegge le osservazioni se sono vecchie (o di un altro progetto); se cambiano, ridisegna il pannello — salvo che si stia scrivendo in un campo. */
+export async function refreshObservations(force) {
+    const pid = store.currentProjectId;
+    if (pid == null || _cache.flying) return;
+    if (!force && _tried.pid === pid && Date.now() - _tried.at < OBS_TTL_MS) return;
+    _tried = { pid, at: Date.now() };
+    _cache.flying = true;
+    try {
+        const r = await fetch('/api/device-backup/observations?project=' + encodeURIComponent(pid));
+        const b = await r.json().catch(() => null);
+        if (!r.ok || !b || !b.ok) return;
+        const providers = {};
+        for (const p of (b.providers || [])) providers[p.id] = typeof p.label === 'string' ? p.label : ((p.label && (p.label[getLang()] || p.label.en || p.label.it)) || p.id);
+        const changed = _cache.pid !== pid || JSON.stringify(_cache.obs) !== JSON.stringify(b.observations || {});
+        _cache = { pid, at: Date.now(), obs: b.observations || {}, providers, flying: false };
+        const a = document.activeElement;
+        if (changed && !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) { try { renderProps(); } catch (_) { /* il pannello si ridisegna al prossimo giro */ } }
+    } catch (_) { /* senza server (o senza rete) resta il dichiarato */ }
+    finally { _cache.flying = false; }
+}
+
+/** Da dove viene la data: «dichiarato», «da cartella», o il nome della fonte. */
+function _srcLabel(source) {
+    if (!source) return '';
+    if (source === 'declared') return t('bkd.src.declared');
+    if (source === 'folder') return t('bkd.src.folder');
+    return t('bkd.src.other', { name: _cache.providers[source] || source });
+}
+const _srcIcon = (source) => (source === 'declared' ? 'fa-pen' : source === 'folder' ? 'fa-folder-open' : 'fa-rotate');
 
 /** «oggi» · «ieri» · «12 giorni fa» */
 function _ago(days) { return days === 0 ? t('bkd.today') : days === 1 ? t('bkd.yesterday') : t('bkd.daysAgo', { n: days }); }
@@ -28,36 +65,41 @@ function _chip(s, long) {
 // ── La sezione nella scheda ───────────────────────────────────────────
 export function backupSectionHtml(n) {
     const b = (n.backup && typeof n.backup === 'object') ? n.backup : {};
-    const s = backupState(n);
+    const s = backupState(n, undefined, _obsFor(n.id));
     const ts = testState(n);
+    refreshObservations(false);
     const chip = _chip(s, false);
     const opt = (v, label) => `<option value="${escapeHTML(v)}"${(b.method || '') === v ? ' selected' : ''}>${escapeHTML(label)}</option>`;
     const open = _propsSectionIsOpen('backup');
     const id = escapeHTML(n.id);
-    const last = s.days === null ? t('backup.never') : `${_fmt(b.at)} · ${_ago(s.days)}`;
+    const last = s.days === null ? t('backup.never') : `${_fmt(new Date(s.at).toISOString())} · ${_ago(s.days)}`;
+    const lastBadge = s.measured ? ` <span class="bkd-chip ok" style="margin-left:6px"><i class="fas ${escapeHTML(_srcIcon(s.source))}"></i> ${escapeHTML(_srcLabel(s.source))}</span>` : '';
+    const hostPh = hostKey(Object.assign({}, n, { backup: Object.assign({}, b, { host: '' }) }));
     const tested = ts.tested ? `${_fmt(b.testedAt)} · ${_ago(ts.days)}` : t('bkd.never');
     const every = b.everyDays ? escapeHTML(b.everyDays) : '';
     return `<details class="props-collapsible props-secondary" ${open ? 'open' : ''} data-toggle="props-section" data-section="backup"><summary class="props-collapsible-head"><span><i class="fas fa-database"></i> ${escapeHTML(t('sec.backup'))}</span>`
         + `<span class="props-collapsible-preview"><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.ref'))}</label><input value="${escapeHTML(b.ref || '')}" placeholder="${escapeHTML(t('backup.refPlaceholder'))}" data-tip="${escapeHTML(t('backup.refTip'))}" data-change="backup-ref" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.method'))}</label><select data-change="backup-method" data-node="${id}" data-no-manual="1">${opt('', t('o.sepNone'))}${METHODS.map((m) => opt(m, _methodName(m))).join('')}</select></div>`
+        + `<div class="prop-group"><label>${escapeHTML(t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.every'))}</label><div class="bkd-line"><input type="number" min="1" max="365" step="1" class="bkd-days" value="${every}" placeholder="${escapeHTML(DEFAULT_DAYS)}" data-tip="${escapeHTML(t('bkd.everyTip'))}" data-change="backup-every" data-node="${id}"> <span>${escapeHTML(t('bkd.everyUnit'))}</span></div></div>`
-        + `<div class="prop-group"><label>${escapeHTML(t('backup.last'))}</label><div class="bkd-line"><span class="bkd-val">${escapeHTML(last)}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}"><i class="fas fa-check"></i> ${escapeHTML(t('backup.markNow'))}</button></div></div>`
+        + `<div class="prop-group"><label>${escapeHTML(t('backup.last'))}</label><div class="bkd-line"><span class="bkd-val">${escapeHTML(last)}${lastBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}"><i class="fas fa-check"></i> ${escapeHTML(t('backup.markNow'))}</button></div></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.tested'))}</label><div class="bkd-line"><span class="bkd-val${ts.tested ? '' : ' muted'}">${escapeHTML(tested)}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-test-now" data-node="${id}" data-tip="${escapeHTML(t('bkd.testNowTip'))}"><i class="fas fa-rotate-left"></i> ${escapeHTML(t('bkd.testNow'))}</button></div></div>`
         + `</div></details>`;
 }
 
 // ── La pagina del progetto ────────────────────────────────────────────
-function _sheetHtml(sheet) {
+function _sheetHtml(sheet) {   // `sheet` viene da backupSheet(state, now, osservazioni)
     if (!sheet.total) return `<div class="drift-allok" style="background:none;border-color:var(--hairline);color:var(--text-muted)">${escapeHTML(t('bkd.empty'))}</div>`;
     const c = sheet.counts;
     const sum = ['none', 'failed', 'never', 'late', 'fresh'].filter((k) => c[k]).map((k) => `<span class="bkd-chip ${k === 'late' ? 'late' : k === 'fresh' ? 'ok' : k === 'never' ? 'none' : 'bad'}">${escapeHTML(c[k])} · ${escapeHTML(t('bkd.state.' + k))}</span>`).join(' ');
     const rows = sheet.rows.map((r) => {
         const chip = _chip(r, false);
         const last = r.days === null ? '—' : _ago(r.days);
+        const lastSrc = r.days === null || !r.source ? '' : `<div class="bkd-where"><i class="fas ${escapeHTML(_srcIcon(r.source))}"></i> ${escapeHTML(_srcLabel(r.source))}</div>`;
         const test = r.state === 'none' ? '—' : (r.tested ? _ago(r.testDays) : t('bkd.never'));
         return `<tr><td><b>${escapeHTML(r.name)}</b>${r.where ? `<div class="bkd-where">${escapeHTML(r.where)}</div>` : ''}</td><td>${escapeHTML(_methodName(r.method))}</td>`
-            + `<td><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></td><td>${escapeHTML(last)}</td><td${r.state !== 'none' && !r.tested ? ' class="bkd-warn"' : ''}>${escapeHTML(test)}</td></tr>`;
+            + `<td><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></td><td>${escapeHTML(last)}${lastSrc}</td><td${r.state !== 'none' && !r.tested ? ' class="bkd-warn"' : ''}>${escapeHTML(test)}</td></tr>`;
     }).join('');
     const th = ['device', 'method', 'state', 'last', 'test'].map((k) => `<th>${escapeHTML(t('bkd.col.' + k))}</th>`).join('');
     return `<div class="bkd-sum">${sum}</div><table class="bkd-table"><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table>`
@@ -85,7 +127,9 @@ function _close() { const ov = document.getElementById('bkd-overlay'); if (ov) o
 export function openBackupSheet() {
     const ov = _overlay();
     ov.style.display = 'flex';
-    document.getElementById('bkd-body').innerHTML = _sheetHtml(backupSheet(store.state));
+    const draw = () => { const body = document.getElementById('bkd-body'); if (body && ov.style.display !== 'none') body.innerHTML = _sheetHtml(backupSheet(store.state, undefined, _cache.pid === store.currentProjectId ? _cache.obs : undefined)); };
+    draw();
+    refreshObservations(true).then(draw);
 }
 
 registerClickActions({

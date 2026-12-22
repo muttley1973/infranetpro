@@ -236,6 +236,28 @@ router.post('/api/settings/sso/providers/:id/test', express.json({ limit: '60kb'
   }
 });
 
+// ── Backup degli apparati: la cartella dove un programma salva i file (fonte «Cartella», server/device-backup-folder.js) ──
+// Si legge solo nome, data e dimensione dei file: mai il contenuto. Un «Prova» legge la cartella scritta nel modulo SENZA salvarla.
+router.put('/api/settings/device-backup/folder', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setDeviceBackupFolder(req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  if (out.changed) {
+    try { require('../device-backup-store').dropSource('folder'); } catch (_) { /* si rifanno alla prossima lettura */ }   // quel che disse la cartella di prima non vale per la nuova
+    try { require('../device-backup-sync').markStale(); } catch (_) { /* il prossimo giro parte comunque */ }
+  }
+  res.json({ ok: true, settings: out.settings });
+});
+
+router.post('/api/settings/device-backup/folder/test', express.json({ limit: '20kb' }), (req, res) => {
+  const body = (req.body && typeof req.body === 'object') ? req.body : {};
+  const dir = typeof body.path === 'string' && body.path.trim() ? body.path : store.getDeviceBackupFolder();
+  if (!dir) return res.json({ ok: false, code: 'path' });
+  const folder = require('../device-backup-folder');
+  const sync = require('../device-backup-sync');
+  const { devices } = sync.collect(folder.provider.methods, true);
+  res.json(folder.probe(dir, devices, Date.now()));
+});
+
 router.put('/api/settings/permissions', express.json({ limit: '20kb' }), (req, res) => {
   const out = store.setPermissions(req.body, _who(req));
   if (out.error) return res.status(400).json({ ok: false, error: out.error });

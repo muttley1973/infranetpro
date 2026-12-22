@@ -19,8 +19,12 @@ let _busy = false;
 let _last = 0;
 let _lastResult = null;
 
-/** Gli apparati di tutti i progetti, con i dati che servono a una fonte; e per ogni progetto gli id presenti (per potare). */
-function collect(methods) {
+/**
+ * Gli apparati di tutti i progetti, con i dati che servono a una fonte; e per ogni progetto gli id presenti (per potare).
+ * Di norma sono quelli il cui metodo e' uno dei `methods`; con `allDevices` (una fonte che guarda un posto, come una cartella) anche ogni apparato
+ * di rete e ogni apparato che ha un backup dichiarato, qualunque sia il metodo: la fonte li riconosce dal nome.
+ */
+function collect(methods, allDevices) {
   const devices = [], present = {};
   let projects;
   try { projects = listProjects() || []; } catch (_) { return { devices, present }; }
@@ -31,7 +35,9 @@ function collect(methods) {
     if (!nodes) continue;
     present[p.id] = nodes.map((n) => String(n && n.id));
     for (const n of nodes) {
-      if (!n || !n.backup || methods.indexOf(String(n.backup.method || '')) < 0) continue;
+      if (!n) continue;
+      const watched = allDevices ? (B.backupApplies(n.type) || (n.backup && typeof n.backup === 'object')) : (n.backup && methods.indexOf(String(n.backup.method || '')) >= 0);
+      if (!watched) continue;
       const key = B.hostKey(n);
       if (!key || devices.length >= MAX_DEVICES) continue;
       devices.push({ key, projectId: p.id, nodeId: String(n.id), name: String(n.name || n.id) });
@@ -52,19 +58,21 @@ async function syncProvider(p, now) {
   if (!p.capabilities.observe) return { id: p.id, skipped: 'no-observe' };
   const config = providers.configOf(p.id);
   if (!config) return { id: p.id, skipped: 'no-config' };
-  const { devices, present } = collect(p.methods);
+  const { devices, present } = collect(p.methods, p.allDevices === true);
   if (!devices.length) return { id: p.id, devices: 0, recorded: 0 };
   let found;
   try { found = await _withTimeout(Promise.resolve(p.observe({ config, now: t }, devices.map((d) => Object.assign({}, d)))), TIMEOUT_MS); }
   catch (e) { return { id: p.id, devices: devices.length, recorded: 0, error: String((e && e.code) || 'error').slice(0, 40) }; }
   const byKey = new Map();
   for (const r of (Array.isArray(found) ? found : [])) if (r && typeof r === 'object' && typeof r.key === 'string') byKey.set(r.key, r);
-  const entries = [];
+  const entries = [], gone = [];
   for (const d of devices) {
     const r = byKey.get(d.key);
     if (r) entries.push({ projectId: d.projectId, nodeId: d.nodeId, source: p.id, status: r.status, at: r.at, size: r.size });
+    else if (p.allDevices === true) gone.push({ projectId: d.projectId, nodeId: d.nodeId, source: p.id });   // una fonte che guarda un posto: se non lo vede piu', non lo dice piu'
   }
   const recorded = store.record(entries, t);
+  if (gone.length) store.forget(gone);
   for (const pid of Object.keys(present)) store.pruneProject(pid, present[pid]);
   return { id: p.id, devices: devices.length, recorded };
 }
@@ -94,6 +102,8 @@ async function syncIfDue(now) {
 }
 
 const lastResult = () => _lastResult;
+/** Una configurazione e' cambiata: la prossima volta che l'orologio batte, si legge senza aspettare l'intervallo. */
+function markStale() { _last = 0; }
 function _reset() { _busy = false; _last = 0; _lastResult = null; }
 
-module.exports = { collect, syncProvider, syncAll, syncIfDue, lastResult, _reset, EVERY_MS };
+module.exports = { collect, syncProvider, syncAll, syncIfDue, lastResult, markStale, _reset, EVERY_MS };

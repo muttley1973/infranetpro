@@ -136,3 +136,61 @@ test('l\'orologio: niente da fare senza fonti configurate; poi una volta ogni di
   assert.notEqual(await sync.syncIfDue(NOW + 11 * 60000), null);
   assert.equal(n, 2);
 });
+
+// ── Una fonte che guarda un POSTO (una cartella): riceve ogni apparato di rete, qualunque metodo, e dimentica quel che non vede piu' ──
+test('allDevices: arrivano gli apparati di rete e quelli con un backup, anche senza metodo', () => {
+  proj(1, [
+    { id: 'a', name: 'SW-A', type: 'switch' },
+    { id: 'b', name: 'SRV-B', type: 'server' },
+    { id: 'c', name: 'SRV-C', type: 'server', backup: { ref: 'x' } },
+    { id: 'd', name: 'Switch D', type: 'switch' },
+    { id: 'e', name: 'SW-E', type: 'router', backup: { method: 'git', host: 'rt-lab' } },
+  ]);
+  assert.deepEqual(sync.collect(['ansible'], true).devices.map((d) => [d.nodeId, d.key]), [['a', 'SW-A'], ['c', 'SRV-C'], ['e', 'rt-lab']]);
+  assert.deepEqual(sync.collect(['ansible'], false).devices, [], 'senza allDevices vale il metodo');
+});
+
+test('allDevices: chi non si vede piu\' nel posto perde l\'osservazione di quella fonte, non delle altre', async () => {
+  proj(1, [{ id: 'a', name: 'SW-A', type: 'switch' }, { id: 'b', name: 'SW-B', type: 'switch' }]);
+  let seen = ['SW-A', 'SW-B'];
+  P.register(fake({ id: 'folder', allDevices: true, observe: async () => seen.map((key) => ({ key, status: 'success', at: NOW - 86400000 })) }));
+  P.setConfigReader(() => ({ path: '/x' }));
+  store.record([{ projectId: 1, nodeId: 'a', source: 'semaphore', status: 'success', at: NOW - 5 * 86400000 }], NOW);
+  await sync.syncAll(NOW);
+  assert.deepEqual(Object.keys(store.readProject(1, NOW)).sort(), ['a', 'b']);
+  seen = ['SW-B'];
+  await sync.syncAll(NOW);
+  const o = store.readProject(1, NOW);
+  assert.deepEqual(Object.keys(o.a), ['semaphore'], 'l\'osservazione di un\'altra fonte resta');
+  assert.deepEqual(Object.keys(o.b), ['folder']);
+});
+
+test('markStale: dopo un cambio di configurazione si legge subito, senza aspettare l\'intervallo', async () => {
+  proj(1, [{ id: 'a', name: 'SW-A', type: 'switch' }]);
+  let calls = 0;
+  P.register(fake({ id: 'folder', allDevices: true, observe: async () => { calls++; return []; } }));
+  P.setConfigReader(() => ({ path: '/x' }));
+  await sync.syncIfDue(NOW); await sync.syncIfDue(NOW + 60000);
+  assert.equal(calls, 1, 'dentro l\'intervallo non si rilegge');
+  sync.markStale();
+  await sync.syncIfDue(NOW + 120000);
+  assert.equal(calls, 2);
+});
+
+test('l\'archivio: dropSource toglie una fonte da tutti, forget da alcuni', () => {
+  store.record([
+    { projectId: 1, nodeId: 'a', source: 'folder', status: 'success', at: NOW }, { projectId: 1, nodeId: 'a', source: 'semaphore', status: 'success', at: NOW },
+    { projectId: 2, nodeId: 'z', source: 'folder', status: 'success', at: NOW },
+  ], NOW);
+  assert.equal(store.forget([{ projectId: 1, nodeId: 'a', source: 'folder' }, { projectId: 9, nodeId: 'q', source: 'folder' }]), 1);
+  assert.deepEqual(Object.keys(store.readProject(1, NOW).a), ['semaphore']);
+  assert.equal(store.dropSource('folder'), 1);
+  assert.deepEqual(store.readProject(2, NOW), {});
+  assert.deepEqual(Object.keys(store.readProject(1, NOW).a), ['semaphore'], 'le altre fonti restano');
+});
+
+test('il registro: allDevices dev\'essere un booleano', () => {
+  const obs = async () => [];
+  assert.throws(() => P.register(fake({ allDevices: 'si', observe: obs })), /allDevices/);
+  assert.equal(P.register(fake({ allDevices: true, observe: obs })), true);
+});
