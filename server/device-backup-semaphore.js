@@ -111,7 +111,14 @@ function taskTime(t) {
   }
   return null;
 }
-const _limits = (t) => String(t && t.limit == null ? '' : t.limit).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+// Chi e' stato nominato nel lavoro: `params.limit` (lista, Semaphore 2.18: misurato sul 2.18.29) e, per le versioni piu' vecchie, `limit` (testo con le virgole).
+const _limits = (t) => {
+  const out = new Set();
+  const p = t && t.params && typeof t.params === 'object' ? t.params.limit : null;
+  for (const x of (Array.isArray(p) ? p : [])) { const k = String(x == null ? '' : x).trim().toLowerCase(); if (k) out.add(k); }
+  for (const x of String(t && t.limit == null ? '' : t.limit).split(',')) { const k = x.trim().toLowerCase(); if (k) out.add(k); }
+  return [...out];
+};
 
 /** Per la lettura: i lavori del modello → per ogni apparato il PIU' RECENTE (id piu' alto). Un lavoro senza `limit` (tutto l'inventario) non si attribuisce a nessuno. */
 function newestByDevice(tasks, templateId) {
@@ -140,13 +147,31 @@ async function observe(ctx, devices) {
 }
 const _list0 = (v) => (Array.isArray(v) ? v : []);
 
-/** Lancia il modello di backup su UN apparato. Passa solo `limit` = il nome nel posto. → { taskId } */
+/**
+ * Il lavoro lanciato ha DAVVERO i parametri chiesti? (limit = solo quell'apparato; dry_run = solo controllo.) Misurato sul 2.18.29: il limite sta in `params.limit` e
+ * `dry_run` in `params.dry_run`; un `dry_run` scritto al livello alto viene scartato. Se la risposta non conferma, il lavoro si FERMA subito: un «a secco» che
+ * scrive o un lavoro su tutto l'inventario sarebbero molto peggio di un errore.
+ */
+async function _launch(cfg, body, key, dryRun) {
+  const r = (await request(cfg, 'POST', '/api/project/' + cfg.projectId + '/tasks', body)).body;
+  const t = r && typeof r === 'object' ? r : {};
+  const lim = _limits(t);
+  const limitOk = lim.length > 0 && lim.every((x) => x === String(key).toLowerCase());
+  const dryOk = !dryRun || (t.params && t.params.dry_run === true) || t.dry_run === true;
+  if (!limitOk || !dryOk) {
+    const id = Number(t.id);
+    if (Number.isInteger(id) && id > 0) { try { await request(cfg, 'POST', '/api/project/' + cfg.projectId + '/tasks/' + id + '/stop', {}); } catch (_) { /* si e' fatto il possibile */ } }
+    throw _err(limitOk ? 'dry-run-not-applied' : 'limit-not-applied');
+  }
+  return { taskId: Number.isFinite(Number(t.id)) ? Number(t.id) : null };
+}
+
+/** Lancia il modello di backup su UN apparato. Passa solo il nome nel posto come limite (in `params.limit` e, per le versioni vecchie, `limit`). → { taskId } */
 async function run(ctx, device) {
   const cfg = ctx.config;
   if (!device || !KEY_RE.test(String(device.key))) throw _err('bad-device');
-  const r = await request(cfg, 'POST', '/api/project/' + cfg.projectId + '/tasks', { template_id: cfg.templateId, limit: String(device.key), message: 'InfraNet Pro' });
-  const id = r.body && typeof r.body === 'object' ? Number(r.body.id) : NaN;
-  return { taskId: Number.isFinite(id) ? id : null };
+  const key = String(device.key);
+  return _launch(cfg, { template_id: cfg.templateId, environment: '{}', limit: key, params: { limit: [key] }, message: 'InfraNet Pro' }, key, false);
 }
 
 /**
@@ -159,11 +184,11 @@ async function restore(ctx, device, version, opts) {
   if (!device || !KEY_RE.test(String(device.key))) throw _err('bad-device');
   const name = version && typeof version.name === 'string' ? version.name : '';
   if (!/^[A-Za-z0-9._-]{1,120}$/.test(name)) throw _err('bad-version');
-  const r = await request(cfg, 'POST', '/api/project/' + cfg.projectId + '/tasks', {
-    template_id: cfg.restoreTemplateId, limit: String(device.key), environment: JSON.stringify({ backup_file: name }), dry_run: !!(opts && opts.dryRun), message: 'InfraNet Pro',
-  });
-  const id = r.body && typeof r.body === 'object' ? Number(r.body.id) : NaN;
-  return { taskId: Number.isFinite(id) ? id : null };
+  const key = String(device.key), dry = !!(opts && opts.dryRun);
+  const params = { limit: [key] }; if (dry) params.dry_run = true;
+  const body = { template_id: cfg.restoreTemplateId, environment: JSON.stringify({ backup_file: name }), limit: key, params, message: 'InfraNet Pro' };
+  if (dry) body.dry_run = true;
+  return _launch(cfg, body, key, dry);
 }
 
 /** Come sta andando UN lavoro (lanciato da noi): solo lo stato e il momento, mai l'output. */

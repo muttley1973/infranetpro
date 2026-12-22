@@ -1,6 +1,8 @@
 'use strict';
 // Un Semaphore FINTO per i test: risponde sul 127.0.0.1 come l'API (le forme sono quelle di api-docs.yml, versione 2.16) e ricorda cosa gli e' stato chiesto.
-// Gli stati e i campi di tempo dei lavori sono quelli che ci si aspetta; i valori VERI del Semaphore dell'utente si misurano a parte (tools/semaphore-check.js, fase D).
+// Come il Semaphore 2.18.29 MISURATO (fase D): il limite sta in `params.limit` (lista) e `dry_run` in `params.dry_run`; il `limit` testuale diventa params.limit, un `dry_run` al
+// livello alto si butta; i lavori hanno created/start/end ISO; gli stati visti sono waiting, running, success, error. Modi: `legacy: true` = come le versioni vecchie (conta solo `limit`
+// e `dry_run` al livello alto, `params` si ignora); `dropDry: true` = un server che scarta ogni dry_run (la fonte deve accorgersene e fermare il lavoro).
 //   const s = await startFakeSemaphore({ token: 'segreto' }); … s.url … s.requests … s.tasks.push({...}) … await s.close();
 const http = require('http');
 
@@ -16,6 +18,8 @@ async function startFakeSemaphore(opts = {}) {
     redirectTo: opts.redirectTo || null,
     nextId: 100,
     launched: [],
+    legacy: !!opts.legacy,
+    dropDry: !!opts.dropDry,
   };
   const server = http.createServer((req, res) => {
     const chunks = [];
@@ -37,12 +41,18 @@ async function startFakeSemaphore(opts = {}) {
         if (m) return state.templates[m[1]] ? send(200, state.templates[m[1]]) : send(404, { error: 'not found' });
         m = /^\/api\/project\/(\d+)\/tasks\/last$/.exec(p);
         if (m && req.method === 'GET') return send(200, state.tasks.slice().sort((a, b) => b.id - a.id).slice(0, 200));
+        m = /^\/api\/project\/(\d+)\/tasks\/(\d+)\/stop$/.exec(p);
+        if (m && req.method === 'POST') { const t = state.tasks.find((x) => x.id === Number(m[2])); if (!t) return send(404, { error: 'not found' }); t.status = 'stopped'; res.writeHead(204); return res.end(); }
         m = /^\/api\/project\/(\d+)\/tasks\/(\d+)$/.exec(p);
         if (m && req.method === 'GET') { const t = state.tasks.find((x) => x.id === Number(m[2])); return t ? send(200, t) : send(404, { error: 'not found' }); }
         m = /^\/api\/project\/(\d+)\/tasks$/.exec(p);
         if (m && req.method === 'POST') {
           let j; try { j = JSON.parse(body); } catch (_) { return send(400, { error: 'json' }); }
-          const task = { id: state.nextId++, template_id: j.template_id, status: 'waiting', limit: j.limit, created: new Date().toISOString(), dry_run: !!j.dry_run, environment: j.environment };
+          const lim = state.legacy ? (j.limit ? [j.limit] : []) : ((j.params && Array.isArray(j.params.limit)) ? j.params.limit : (j.limit ? [j.limit] : []));
+          const dry = !state.dropDry && (state.legacy ? j.dry_run === true : !!(j.params && j.params.dry_run === true));
+          const task = { id: state.nextId++, template_id: j.template_id, status: 'waiting', limit: state.legacy ? (j.limit || '') : '', created: new Date().toISOString(), environment: j.environment };
+          if (!state.legacy && (lim.length || dry)) { task.params = {}; if (lim.length) task.params.limit = lim; if (dry) task.params.dry_run = true; }
+          if (state.legacy && dry) task.dry_run = true;
           if (state.onLaunch) state.onLaunch(task, j);
           state.tasks.push(task); state.launched.push(j);
           return send(201, task);

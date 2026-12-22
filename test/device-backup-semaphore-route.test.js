@@ -115,7 +115,8 @@ test('«Esegui backup ora»: il nome lo ricava il server, lo strumento riceve so
   const ev = JSON.stringify(log);
   assert.match(ev, /deviceBackup\.run/); assert.match(ev, /ACC SW 1/); assert.ok(!ev.includes(TOKEN));
   // il lavoro finisce: chi guarda se ne accorge
-  fake.tasks.find((t) => t.limit === 'acc-sw-1').status = 'success'; fake.tasks.find((t) => t.limit === 'acc-sw-1').end = new Date().toISOString();
+  const mine = fake.tasks.find((t) => ((t.params || {}).limit || [])[0] === 'acc-sw-1');
+  mine.status = 'success'; mine.end = new Date().toISOString();
   await new Promise((res) => setTimeout(res, 400));
   assert.equal(dstore.readProject(1).a.semaphore.status, 'success');
 });

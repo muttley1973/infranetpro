@@ -139,7 +139,9 @@ test('④⑤ il giro intero: prova a secco → backup di sicurezza → ripristin
   assert.deepEqual([job.state, job.phase, job.safety, job.step, job.code], ['success', 'done', 'success', 'success', null]);
   assert.deepEqual(fake.launched.map((x) => [x.template_id, !!x.dry_run, x.limit]), [[6, true, 'aruba-lab'], [4, false, 'aruba-lab'], [6, false, 'aruba-lab']], 'a secco, poi la sicurezza, poi il ripristino');
   assert.deepEqual(JSON.parse(fake.launched[2].environment), { backup_file: FILE }, 'allo strumento va solo il nome del file');
-  assert.equal(Object.keys(fake.launched[2]).sort().join(), 'dry_run,environment,limit,message,template_id');
+  assert.equal(Object.keys(fake.launched[2]).sort().join(), 'environment,limit,message,params,template_id', 'un ripristino vero non porta dry_run');
+  assert.deepEqual(fake.launched[2].params, { limit: ['aruba-lab'] });
+  assert.deepEqual(fake.launched[0].params, { limit: ['aruba-lab'], dry_run: true }, 'a secco: params.dry_run (un dry_run al livello alto Semaphore 2.18 lo scarta)');
   const t = dstore.readTests(1);
   assert.equal(t.a.file, FILE); assert.ok(Math.abs(Date.parse(t.a.at) - Date.now()) < 5000);
   assert.deepEqual(dstore.readProject(1), {}, 'una prova di ripristino non e\' un backup');

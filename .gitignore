@@ -188,3 +188,6 @@ data/catalogs/
 data/backups/
 data/device-backup-runs.json*
 data/settings-backup-runs.json*
+
+# Il rapporto di tools/semaphore-check.js (misure di un Semaphore vero): resta sul PC di chi lo lancia
+semaphore-check-report*.json

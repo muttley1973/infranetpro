@@ -108,7 +108,7 @@ test('il lancio passa solo il nome nel posto; un nome non valido non chiama ness
   try {
     const r = await S.run({ config: cfg, now: NOW }, { key: 'aruba-lab' });
     assert.equal(r.taskId, 100);
-    assert.deepEqual(f.launched, [{ template_id: 4, limit: 'aruba-lab', message: 'InfraNet Pro' }]);
+    assert.deepEqual(f.launched, [{ template_id: 4, environment: '{}', limit: 'aruba-lab', params: { limit: ['aruba-lab'] }, message: 'InfraNet Pro' }]);
     for (const bad of ['a b', 'x;y', '$(id)', '', '--extra-vars=x', 'a,b', 'x'.repeat(61)]) {
       const n = f.requests.length;
       await assert.rejects(() => S.run({ config: cfg, now: NOW }, { key: bad }), (e) => e.code === 'bad-device', JSON.stringify(bad));
@@ -156,5 +156,51 @@ test('dopo un lancio: si guarda finche\' l\'esito e\' definitivo, poi ci si ferm
     await new Promise((r) => setTimeout(r, 150));
     assert.equal(f.requests.length, n, 'definitivo: non si guarda piu\'');
     assert.equal(sync.watchCount(), 0);
+  } finally { await f.close(); }
+});
+
+// ── Misurato sul Semaphore 2.18.29 (fase D) ──
+test('2.18: il limite sta in params.limit (lista), il testuale e\' vuoto: la lettura lo legge', async () => {
+  const f = await startFakeSemaphore({ token: SEGRETO, tasks: [
+    { id: 20, template_id: 4, status: 'success', limit: '', params: { limit: ['sw-a'] }, end: iso(NOW - 3600000) },
+    { id: 21, template_id: 4, status: 'error', limit: '', params: { limit: ['SW-B', 'sw-c'] }, end: iso(NOW - 7200000) },
+    { id: 22, template_id: 4, status: 'success', limit: '', end: iso(NOW) },                      // tutto l'inventario: a nessuno
+  ] });
+  try {
+    const out = await S.observe({ config: { url: f.url, token: SEGRETO, projectId: 1, templateId: 4 }, now: NOW }, ['sw-a', 'sw-b', 'sw-c', 'sw-d'].map((key) => ({ key })));
+    assert.deepEqual(out.map((o) => [o.key, o.status]), [['sw-a', 'success'], ['sw-b', 'failed'], ['sw-c', 'failed']]);
+  } finally { await f.close(); }
+});
+
+test('il lancio verifica il limite: 2.18 (params) e versioni vecchie (limit testuale) vanno bene', async () => {
+  const cfg = (f) => ({ url: f.url, token: SEGRETO, projectId: 1, templateId: 4 });
+  const f = await startFakeSemaphore({ token: SEGRETO });
+  const old = await startFakeSemaphore({ token: SEGRETO, legacy: true });
+  try {
+    const ok = await S.run({ config: cfg(f), now: NOW }, { key: 'sw-a' });
+    assert.deepEqual(f.tasks.find((t) => t.id === ok.taskId).params, { limit: ['sw-a'] });
+    const ok2 = await S.run({ config: cfg(old), now: NOW }, { key: 'sw-b' });
+    assert.equal(old.tasks.find((t) => t.id === ok2.taskId).limit, 'sw-b');
+  } finally { await f.close(); await old.close(); }
+});
+
+test('un server che NON applica il limite: il lavoro si ferma e il lancio dice «limit-not-applied»', async () => {
+  const f = await startFakeSemaphore({ token: SEGRETO });
+  const cfg = { url: f.url, token: SEGRETO, projectId: 1, templateId: 4 };
+  f.onLaunch = (task) => { delete task.params; task.limit = ''; };                               // il server butta il limite
+  try {
+    await assert.rejects(() => S.run({ config: cfg, now: NOW }, { key: 'sw-a' }), (e) => e.code === 'limit-not-applied');
+    assert.equal(f.tasks[0].status, 'stopped', 'fermato: non deve girare su tutto l\'inventario');
+  } finally { await f.close(); }
+});
+
+test('un server che scarta dry_run: la prova a secco NON parte (si fermerebbe un ripristino vero)', async () => {
+  const f = await startFakeSemaphore({ token: SEGRETO, dropDry: true });
+  const cfg = { url: f.url, token: SEGRETO, projectId: 1, templateId: 4, restoreTemplateId: 6 };
+  try {
+    await assert.rejects(() => S.restore({ config: cfg, now: NOW }, { key: 'sw-a' }, { name: 'sw-a_2026-12-20.cfg' }, { dryRun: true }), (e) => e.code === 'dry-run-not-applied');
+    assert.equal(f.tasks[0].status, 'stopped');
+    const real = await S.restore({ config: cfg, now: NOW }, { key: 'sw-a' }, { name: 'sw-a_2026-12-20.cfg' }, { dryRun: false });
+    assert.ok(real.taskId, 'senza dry_run chiesto, il ripristino vero non ha bisogno di conferma');
   } finally { await f.close(); }
 });

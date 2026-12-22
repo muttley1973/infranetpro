@@ -80,7 +80,7 @@ test('semaphore: accesso, scelte, token che non torna, «Esegui backup ora» fin
     assert.deepEqual(fake.launched.map((x) => [x.template_id, x.limit]), [[4, 'ACC-SW-1']]);
 
     // il lavoro finisce: la pagina se ne accorge da sola
-    const t = fake.tasks.find((x) => x.limit === 'ACC-SW-1'); t.status = 'success'; t.end = new Date().toISOString();
+    const t = fake.tasks.find((x) => ((x.params || {}).limit || [])[0] === 'ACC-SW-1'); t.status = 'success'; t.end = new Date().toISOString();
     await page.waitForFunction(() => /da Semaphore/.test(document.querySelector('details[data-section="backup"]').textContent), null, { timeout: 20000 });
     assert.match(await page.textContent('details[data-section="backup"] summary .bkd-chip'), /Aggiornato/);
     assert.equal(await page.evaluate(() => (nodeById('a').backup || {}).at), undefined, 'il misurato non si scrive nel progetto');
