@@ -162,11 +162,31 @@ function _normalizeCatalog(raw) {
   const url = _catalogUrl(c.sourceUrl), ref = _catalogRef(c.ref), dir = _catalogDir(c.localDir);
   return { mode: c.mode === 'folder' ? 'folder' : 'url', sourceUrl: url || '', ref: ref || '', localDir: dir || '' };
 }
-// Backup degli apparati: dove un programma salva i file (la fonte «Cartella»). Solo il percorso: nessun segreto. Un valore non valido su disco si butta.
+// Backup degli apparati: dove un programma salva i file (fonte «Cartella») e l'accesso a Semaphore (fonte «Ansible»).
+// Il TOKEN di Semaphore e' un SEGRETO: sta solo qui (file 0600 con .bak), non torna mai al browser (alla pagina esce solo `tokenSet`), non entra nel registro.
+// Un valore non valido su disco si butta.
+function _semUrl(v) {
+  const x = typeof v === 'string' ? v.trim() : '';
+  if (!x) return '';
+  if (x.length > 300 || /[\s\0]/.test(x)) return null;
+  let u; try { u = new URL(x); } catch (_) { return null; }
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || !u.hostname || u.username || u.password || u.search || u.hash) return null;
+  return u.origin + u.pathname.replace(/\/+$/, '');
+}
+const _semId = (v) => { if (v === undefined || v === null || v === '' || v === 0 || v === '0') return 0; const n = Number(v); return Number.isInteger(n) && n > 0 && n <= 1e9 ? n : null; };
+const _semToken = (v) => (typeof v === 'string' && v.length <= 500 && !/\s/.test(v) && !Array.from(v).some((c) => c.charCodeAt(0) < 32) ? v : null);
 function _normalizeDeviceBackup(raw) {
   const r = (raw && typeof raw === 'object') ? raw : {};
   const f = (r.folder && typeof r.folder === 'object') ? r.folder : {};
-  return { folder: { path: _catalogDir(f.path) || '' } };
+  const m = (r.semaphore && typeof r.semaphore === 'object') ? r.semaphore : {};
+  return {
+    folder: { path: _catalogDir(f.path) || '' },
+    semaphore: { url: _semUrl(m.url) || '', token: _semToken(m.token) || '', projectId: _semId(m.projectId) || 0, templateId: _semId(m.templateId) || 0 },
+  };
+}
+/** La forma per il browser: mai il token. */
+function _maskDeviceBackup(d) {
+  return { folder: { path: d.folder.path }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, tokenSet: !!d.semaphore.token } };
 }
 function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
 
@@ -200,7 +220,7 @@ function _maskWebhook(w) {
 
 function getSettings() {
   const all = _read(), s = all.notifications;
-  return { catalog: _catalogView(all.catalog), deviceBackup: all.deviceBackup, permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
+  return { catalog: _catalogView(all.catalog), deviceBackup: _maskDeviceBackup(all.deviceBackup), permissions: _permsView(all.permissions), notifications: { mail: _maskMail(s.mail), telegram: _maskTelegram(s.telegram), webhook: _maskWebhook(s.webhook), rules: s.rules }, sso: _maskSso(all.sso) };
 }
 
 /** Un canale COMPLETO (con i segreti) per chi lo usa lato server; `override` = campi del modulo non ancora salvati (un segreto vuoto = quello salvato). */
@@ -377,6 +397,61 @@ function setSsoProvider(id, patch, actor) {
 
 /** Le regole delle notifiche (quando, quanti, orari silenziosi): non sono segreti. */
 /** La sorgente del catalogo, per chi lo aggiorna (lato server) e per la scheda. */
+/** L'accesso a Semaphore COMPLETO (con il token), per chi lo usa lato server; null se non e' tutto impostato. Mai nelle risposte. */
+function getDeviceBackupSemaphore() {
+  const m = _read().deviceBackup.semaphore;
+  return m.url && m.token && m.projectId && m.templateId ? Object.assign({}, m) : null;
+}
+
+/**
+ * L'accesso per la «Prova»: i campi del modulo non ancora salvati sopra quelli salvati. `override` = { url?, token?, projectId? }.
+ * Il token salvato NON viaggia verso un indirizzo diverso da quello a cui era stato dato: se l'indirizzo cambia serve scrivere anche il token (error 'tokenNeeded').
+ * → { cfg } oppure { error: 'url' | 'token' | 'projectId' | 'tokenNeeded' | 'incomplete' }
+ */
+function getDeviceBackupSemaphoreForTest(override) {
+  const cur = _read().deviceBackup.semaphore;
+  const o = (override && typeof override === 'object') ? override : {};
+  const url = o.url === undefined || o.url === '' ? cur.url : _semUrl(o.url);
+  if (url === null) return { error: 'url' };
+  const typed = typeof o.token === 'string' && o.token !== '';
+  const tok = typed ? _semToken(o.token) : '';
+  if (typed && tok === null) return { error: 'token' };
+  const sameHost = url === cur.url;
+  if (!typed && !sameHost && url) return { error: 'tokenNeeded' };
+  const token = typed ? tok : (sameHost ? cur.token : '');
+  const pid = o.projectId === undefined || o.projectId === '' ? cur.projectId : _semId(o.projectId);
+  if (pid === null) return { error: 'projectId' };
+  if (!url || !token) return { error: 'incomplete' };
+  return { cfg: { url, token, projectId: pid || 0, templateId: cur.templateId } };
+}
+
+/**
+ * Salva l'accesso a Semaphore. `patch` = { url?, token?, projectId?, templateId? }; un campo non mandato non cambia; `token` '' lo toglie.
+ * Se l'indirizzo cambia e il token non viene mandato, il token salvato si butta (non va a un altro server). Cambiare progetto azzera il modello, se non e' mandato.
+ * Error: 'url' · 'token' · 'projectId' · 'templateId'. Il registro dice QUALI campi, mai il token.
+ */
+function setDeviceBackupSemaphore(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  const state = _read();
+  const cur = state.deviceBackup.semaphore;
+  const url = p.url === undefined ? cur.url : _semUrl(p.url);
+  if (url === null) return { error: 'url' };
+  const tokenSent = p.token !== undefined;
+  const token = tokenSent ? (p.token === '' ? '' : _semToken(p.token)) : cur.token;
+  if (token === null) return { error: 'token' };
+  const projectId = p.projectId === undefined ? cur.projectId : _semId(p.projectId);
+  if (projectId === null) return { error: 'projectId' };
+  let templateId = p.templateId === undefined ? (projectId !== cur.projectId ? 0 : cur.templateId) : _semId(p.templateId);
+  if (templateId === null) return { error: 'templateId' };
+  const next = { url, token: (!tokenSent && url !== cur.url) ? '' : token, projectId, templateId };
+  const fields = ['url', 'projectId', 'templateId'].filter((k) => next[k] !== cur[k]);
+  const secrets = next.token !== cur.token ? ['token'] : [];
+  state.deviceBackup.semaphore = next;
+  _write(state);
+  if (fields.length || secrets.length) logEvent({ by: actor, what: 'deviceBackup.semaphore.save', fields, secrets });
+  return { settings: _maskDeviceBackup(state.deviceBackup).semaphore, changed: !!(fields.length || secrets.length), fields };
+}
+
 /** La cartella dei backup degli apparati ('' = nessuna). */
 function getDeviceBackupFolder() { return _read().deviceBackup.folder.path; }
 
@@ -391,10 +466,10 @@ function setDeviceBackupFolder(patch, actor) {
   const dir = p.path === undefined ? cur : _catalogDir(p.path);
   if (dir === null) return { error: 'path' };
   if (dir) { let st; try { st = fs.statSync(dir); } catch (_) { st = null; } if (!st || !st.isDirectory()) return { error: 'pathMissing' }; }
-  state.deviceBackup = { folder: { path: dir } };
+  state.deviceBackup.folder = { path: dir };
   _write(state);
   if (dir !== cur) logEvent({ by: actor, what: dir ? 'deviceBackup.folder.save' : 'deviceBackup.folder.clear', fields: ['path'] });
-  return { settings: state.deviceBackup, changed: dir !== cur };
+  return { settings: { folder: { path: dir } }, changed: dir !== cur };
 }
 
 function getCatalogSource() { return _catalogView(_read().catalog); }
@@ -468,6 +543,7 @@ function logEvent(entry) {
   if (Number.isInteger(e.status)) rec.status = e.status;   // il codice HTTP del webhook: non e' un segreto, e senza la frase resta col buco
   if (Number.isInteger(e.n) && e.n >= 0) rec.n = e.n;
   if (typeof e.channel === 'string') rec.channel = _str(e.channel, 20);
+  if (typeof e.target === 'string') rec.target = _str(e.target, 80);   // di che cosa si parla (un apparato): un nome, mai un valore segreto
   if (Array.isArray(e.channels)) rec.channels = e.channels.filter((c) => typeof c === 'string').map((c) => _str(c, 20)).slice(0, 5);
   const list = _log();
   list.push(rec);
@@ -538,4 +614,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getDeviceBackupFolder, setDeviceBackupFolder, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { getDeviceBackupFolder, setDeviceBackupFolder, getDeviceBackupSemaphore, getDeviceBackupSemaphoreForTest, setDeviceBackupSemaphore, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

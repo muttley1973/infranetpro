@@ -31,7 +31,7 @@ test('Permessi: tabella, colonna admin fissa, salva, il cancello segue, ripristi
     assert.ok(Math.abs((await larg()) - 720) <= 2, 'tornando agli Utenti si restringe');
     await p.locator('#um-tab-perm').click();
     await p.locator('.set-perm-row:not(.set-perm-head)').first().waitFor();
-    const RIGHE = 17;   // le 4 del giro automatico + le 13 di base del progetto (lib/permissions.js)
+    const RIGHE = 18;   // le 4 del giro automatico + le 13 di base del progetto + «Backup degli apparati: eseguire ora» (lib/permissions.js)
     assert.equal(await p.locator('.set-perm-row:not(.set-perm-head)').count(), RIGHE);
     const admins = p.locator('.set-perm-sw[data-role="admin"]');
     assert.equal(await admins.count(), RIGHE);

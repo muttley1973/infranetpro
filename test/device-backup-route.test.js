@@ -40,7 +40,7 @@ test('le osservazioni di un progetto, con le fonti registrate (mai funzioni né 
     const r = await call(port, 'GET', '/api/device-backup/observations?project=1');
     assert.equal(r.status, 200);
     assert.equal(r.body.observations.sw.semaphore.status, 'success');
-    assert.deepEqual(r.body.providers, [{ id: 'semaphore', label: 'S', tier: 'free', methods: ['ansible'], capabilities: { observe: true } }]);
+    assert.deepEqual(r.body.providers, [{ id: 'semaphore', label: 'S', tier: 'free', methods: ['ansible'], capabilities: { observe: true }, configured: false }]);
     assert.equal((await call(port, 'GET', '/api/device-backup/observations?project=2')).body.observations && Object.keys((await call(port, 'GET', '/api/device-backup/observations?project=2')).body.observations).length, 0);
     for (const bad of ['', '?project=', '?project=abc', '?project=-1', '?project=../x', '?project=0']) assert.equal((await call(port, 'GET', '/api/device-backup/observations' + bad)).status, 400, bad);
   } finally { s.close(); }

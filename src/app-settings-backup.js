@@ -1,7 +1,7 @@
 // ============================================================
 // IMPOSTAZIONI › BACKUP — scaricare una copia di cio' che l'installazione conserva, e ripristinarla (solo amministratore).
 //
-// Tre schede-carta (la terza, «Backup degli apparati», e' in app-settings-device-backup.js):
+// Quattro schede-carta (la terza, «Backup degli apparati», e' in app-settings-device-backup.js; la quarta, «Ansible (Semaphore)», in app-settings-semaphore.js):
 //  · SCARICA: tre scelte pronte (Completo · Solo LAN = i progetti · Solo WAN = l'organizzazione), le caselle per parte, i progetti da
 //    prendere, la password del file oppure «senza credenziali».
 //  · RIPRISTINA: si sceglie il file, lo si LEGGE (anteprima: cosa c'e', cosa sostituirebbe, nulla viene scritto), si spuntano le parti e i progetti,
@@ -12,6 +12,7 @@ import { t } from './_bridge.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
 import { showConfirm } from './app-core.js';
 import { deviceBackupCard } from './app-settings-device-backup.js';
+import { semaphoreCard } from './app-settings-semaphore.js';
 
 const API = '/api/backup';
 const PARTS = ['projects', 'organization', 'settings', 'access', 'library'];
@@ -213,7 +214,7 @@ function _previewBlock() {
 function _render() {
     const host = $('set-backup-body');
     if (!host || !_info) return;
-    host.replaceChildren(_downloadCard(), _restoreCard(), deviceBackupCard());
+    host.replaceChildren(_downloadCard(), _restoreCard(), deviceBackupCard(), semaphoreCard());
 }
 
 // ── Azioni ───────────────────────────────────────────────────────────────────

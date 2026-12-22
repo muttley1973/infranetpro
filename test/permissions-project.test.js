@@ -45,7 +45,7 @@ const baseState = () => ({
   nodes: [{ id: 'n1', type: 'switch', name: 'SW-1', ip: '10.0.0.2', integration: { driver: 'snmp-v2c', host: '10.0.0.2', community: SECRET } }],
 });
 
-const NEW = ['project.create', 'project.copy', 'project.delete', 'project.save', 'project.inventory', 'history.view', 'history.write', 'history.delete', 'network.poll', 'network.tools', 'network.netbox', 'export.pdf', 'organization.edit'];
+const NEW = ['project.create', 'project.copy', 'project.delete', 'project.save', 'project.inventory', 'history.view', 'history.write', 'history.delete', 'network.poll', 'network.tools', 'network.netbox', 'export.pdf', 'organization.edit', 'devicebackup.run'];
 
 test('① il registro ha le voci di base, chiuse di default (il tecnico ha solo l\'inventario), e il visualizzatore le ha bloccate', () => {
   for (const cap of NEW) {

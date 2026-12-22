@@ -1,0 +1,163 @@
+'use strict';
+// ============================================================
+//  server/device-backup-semaphore.js — la fonte «Ansible (Semaphore)»: lancia il modello di backup su UN apparato e legge l'esito dei lavori.
+//
+//  Semaphore (https://semaphoreui.com) esegue i playbook Ansible: il modello che salva la configurazione lo scrive e lo possiede l'utente, con le
+//  sue credenziali. InfraNet comanda (quale apparato) e controlla (come e' andata); non vede la configurazione e non ha le password degli apparati.
+//
+//  Sicurezza (tutta decisa prima del codice):
+//   • si leggono solo gli STATI dei lavori: l'OUTPUT di un lavoro non si legge mai (potrebbe portare segreti, anche con no_log);
+//   • chiamate: solo http/https, nessun reindirizzamento, 10 secondi, risposta al massimo 1 MB; il token sta solo nell'intestazione Authorization e
+//     non finisce mai in un messaggio d'errore o nel registro (un errore e' un CODICE: unauthorized, timeout, refused…);
+//   • al lavoro passa solo `limit` = il nome dell'apparato nel posto (lib/device-backup.js hostKey: A-Za-z0-9._-): niente altro.
+//  Le API di Semaphore documentate (2.16) non elencano gli stati dei lavori: uno sconosciuto vale «in corso» finche' non cambia, mai «riuscito».
+// ============================================================
+const http = require('http');
+const https = require('https');
+
+const TIMEOUT_MS = Math.max(1000, parseInt(process.env.INFRANET_SEMAPHORE_TIMEOUT_MS, 10) || 10000);
+const MAX_BYTES = 1048576;
+const MAX_LIST = 200;
+const KEY_RE = /^[A-Za-z0-9._-]{1,60}$/;
+
+const _err = (code) => Object.assign(new Error(code), { code, infra: true });
+
+function _netCode(e) {
+  const c = String((e && e.code) || '');
+  if (c === 'ECONNREFUSED') return 'refused';
+  if (c === 'ENOTFOUND' || c === 'EAI_AGAIN') return 'dns';
+  if (c === 'ETIMEDOUT' || c === 'ESOCKETTIMEDOUT') return 'timeout';
+  if (/^(CERT_|DEPTH_ZERO|UNABLE_TO_VERIFY|SELF_SIGNED|ERR_TLS|ERR_SSL)/.test(c)) return 'tls';
+  return 'network';
+}
+
+/** Una chiamata. → { status, body } (body = JSON se lo e', altrimenti testo); rifiuta con un errore che porta solo un CODICE. */
+function request(cfg, method, apiPath, body) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(String(cfg.url).replace(/\/+$/, '') + apiPath); } catch (_) { return reject(_err('bad-config')); }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return reject(_err('bad-config'));
+    const lib = u.protocol === 'https:' ? https : http;
+    const payload = body === undefined ? null : Buffer.from(JSON.stringify(body));
+    const headers = { Accept: 'application/json', Authorization: 'Bearer ' + cfg.token };
+    if (payload) { headers['Content-Type'] = 'application/json'; headers['Content-Length'] = String(payload.length); }
+    let done = false;
+    const fail = (e) => { if (!done) { done = true; reject(e && e.infra ? e : _err(_netCode(e))); } };
+    const req = lib.request(u, { method, headers, timeout: TIMEOUT_MS }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400) { res.resume(); return fail(_err('redirect')); }   // un reindirizzamento porterebbe il token altrove
+      const chunks = []; let size = 0;
+      res.on('data', (c) => { size += c.length; if (size > MAX_BYTES) { req.destroy(_err('too-large')); return; } chunks.push(c); });
+      res.on('error', fail);
+      res.on('end', () => {
+        if (done) return;
+        const text = Buffer.concat(chunks).toString('utf8');
+        const st = res.statusCode;
+        if (st === 401) return fail(_err('unauthorized'));
+        if (st === 403) return fail(_err('forbidden'));
+        if (st === 404) return fail(_err('not-found'));
+        if (st >= 400) return fail(_err('http-' + st));
+        let parsed = null;
+        if (text) { try { parsed = JSON.parse(text); } catch (_) { parsed = text; } }
+        done = true; resolve({ status: st, body: parsed });
+      });
+    });
+    req.on('timeout', () => req.destroy(_err('timeout')));
+    req.on('error', fail);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+const _list = (v) => (Array.isArray(v) ? v.slice(0, MAX_LIST) : []);
+const _name = (v) => Array.from(String(v == null ? '' : v), (c) => (c.charCodeAt(0) < 32 ? ' ' : c)).join('').trim().slice(0, 80);   // niente caratteri di controllo in un nome mostrato
+
+/**
+ * «Prova»: il server risponde, il token vale, quali progetti e quali modelli ci sono. Mai segreti, mai contenuti.
+ * @param {{url:string,token:string}} cfg
+ * @param {number} [projectId] se c'e', anche i modelli di quel progetto
+ * @returns {Promise<{ok:true, version:string, projects:{id:number,name:string}[], templates:{id:number,name:string}[]}>}
+ */
+async function probe(cfg, projectId) {
+  await request(cfg, 'GET', '/api/ping');
+  await request(cfg, 'GET', '/api/user');                      // 401 qui = il token non vale
+  let version = '';
+  try { const i = await request(cfg, 'GET', '/api/info'); if (i.body && typeof i.body === 'object' && typeof i.body.version === 'string') version = _name(i.body.version).slice(0, 30); } catch (_) { /* facoltativo */ }
+  const projects = _list((await request(cfg, 'GET', '/api/projects')).body).filter((p) => p && Number.isInteger(p.id)).map((p) => ({ id: p.id, name: _name(p.name) }));
+  let templates = [];
+  if (Number.isInteger(projectId) && projectId > 0) {
+    const t = await request(cfg, 'GET', '/api/project/' + projectId + '/templates?sort=name&order=asc');
+    templates = _list(t.body).filter((x) => x && Number.isInteger(x.id) && (!x.app || x.app === 'ansible')).map((x) => ({ id: x.id, name: _name(x.name) }));
+  }
+  return { ok: true, version, projects, templates };
+}
+
+// ── gli stati dei lavori ──────────────────────────────────────────────
+const OK = new Set(['success']);
+const BAD = new Set(['error', 'fail', 'failed', 'failure']);
+const STOPPED = new Set(['stopped', 'canceled', 'cancelled', 'rejected']);
+/** Lo stato di Semaphore → quello del nostro contratto. Uno sconosciuto vale «in corso»: mai «riuscito». */
+function mapStatus(s) {
+  const v = String(s == null ? '' : s).toLowerCase();
+  if (OK.has(v)) return 'success';
+  if (BAD.has(v)) return 'failed';
+  if (STOPPED.has(v)) return 'unknown';           // fermato a mano: non e' un fallimento del backup, ne' un backup
+  return 'running';
+}
+/** Il momento di un lavoro: la fine, altrimenti l'inizio, altrimenti la creazione. null se non ce n'e' uno leggibile. */
+function taskTime(t) {
+  for (const k of ['end', 'start', 'created']) {
+    const ms = t && t[k] ? Date.parse(t[k]) : NaN;
+    if (Number.isFinite(ms) && ms > 0) return ms;
+  }
+  return null;
+}
+const _limits = (t) => String(t && t.limit == null ? '' : t.limit).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+
+/** Per la lettura: i lavori del modello → per ogni apparato il PIU' RECENTE (id piu' alto). Un lavoro senza `limit` (tutto l'inventario) non si attribuisce a nessuno. */
+function newestByDevice(tasks, templateId) {
+  const best = new Map();
+  for (const t of tasks) {
+    if (!t || Number(t.template_id) !== Number(templateId) || !Number.isFinite(Number(t.id))) continue;
+    for (const k of _limits(t)) { const cur = best.get(k); if (!cur || Number(t.id) > Number(cur.id)) best.set(k, t); }
+  }
+  return best;
+}
+
+async function observe(ctx, devices) {
+  const cfg = ctx.config;
+  const tasks = _list0((await request(cfg, 'GET', '/api/project/' + cfg.projectId + '/tasks/last')).body);
+  const best = newestByDevice(tasks, cfg.templateId);
+  const out = [];
+  for (const d of devices) {
+    const t = best.get(String(d.key).toLowerCase());
+    if (!t) continue;
+    const status = mapStatus(t.status);
+    const at = taskTime(t);
+    if ((status === 'success' || status === 'failed') && at === null) { out.push({ key: d.key, status: 'unknown' }); continue; }   // un esito senza ora non dice niente
+    out.push({ key: d.key, status, at: at === null ? undefined : at });
+  }
+  return out;
+}
+const _list0 = (v) => (Array.isArray(v) ? v : []);
+
+/** Lancia il modello di backup su UN apparato. Passa solo `limit` = il nome nel posto. → { taskId } */
+async function run(ctx, device) {
+  const cfg = ctx.config;
+  if (!device || !KEY_RE.test(String(device.key))) throw _err('bad-device');
+  const r = await request(cfg, 'POST', '/api/project/' + cfg.projectId + '/tasks', { template_id: cfg.templateId, limit: String(device.key), message: 'InfraNet Pro' });
+  const id = r.body && typeof r.body === 'object' ? Number(r.body.id) : NaN;
+  return { taskId: Number.isFinite(id) ? id : null };
+}
+
+const provider = Object.freeze({
+  id: 'semaphore',
+  label: 'Ansible (Semaphore)',
+  tier: 'free',
+  methods: ['ansible'],
+  capabilities: { observe: true, run: true },
+  observe,
+  run,
+  test: (ctx) => probe(ctx.config, ctx.config.projectId),
+});
+
+module.exports = { provider, request, probe, observe, run, mapStatus, taskTime, newestByDevice, KEY_RE };

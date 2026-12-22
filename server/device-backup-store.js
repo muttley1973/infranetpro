@@ -58,8 +58,18 @@ function _store(o, raw) {
   if (o.at !== null) r.at = new Date(o.at).toISOString();
   if (o.size !== null) r.size = o.size;
   r.seen = new Date(Number.isFinite(seen) ? seen : Date.now()).toISOString();
+  // «in corso» / «sconosciuto» tengono l'ultimo esito vero (riuscito o non riuscito) della stessa fonte: non si perde il backup di ieri mentre ne parte uno.
+  if ((o.status === 'running' || o.status === 'unknown') && raw && raw.last && typeof raw.last === 'object') {
+    const l = B.normalizeObservation(Object.assign({}, raw.last, { source: o.source }));
+    if (l && (l.status === 'success' || l.status === 'failed')) {
+      r.last = { status: l.status, at: new Date(l.at).toISOString() };
+      if (l.size !== null) r.last.size = l.size;
+    }
+  }
   return r;
 }
+/** L'esito vero (riuscito o no) di una voce gia' scritta, da portare dietro a un «in corso». */
+const _lastOf = (e) => (!e ? undefined : (e.status === 'success' || e.status === 'failed') ? { status: e.status, at: e.at, size: e.size } : e.last);
 
 function _write(all) {
   const dir = path.dirname(FILE);
@@ -101,7 +111,7 @@ function record(entries, now) {
     const ms = mp[nid] || (mp[nid] = Object.create(null));
     if (!ms[o.source] && Object.keys(ms).length >= MAX_SOURCES) continue;
     if (!mp[nid] && Object.keys(mp).length >= MAX_NODES) continue;
-    ms[o.source] = _store(o, { seen: t });
+    ms[o.source] = _store(o, { seen: t, last: _lastOf(ms[o.source]) });
     kept++;
   }
   if (kept) _write(all);

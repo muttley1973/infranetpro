@@ -101,9 +101,52 @@ async function syncIfDue(now) {
   return syncAll(t);
 }
 
+/**
+ * Un solo apparato, una sola fonte (dopo aver lanciato un backup: si vuole sapere subito se e' in corso, riuscito o no).
+ * → { status, at?, size? } dell'osservazione scritta, oppure null se la fonte non vede l'apparato (o non risponde).
+ */
+async function observeOne(p, device, now) {
+  const t = Number.isFinite(now) ? now : Date.now();
+  const config = providers.configOf(p.id);
+  if (!config || !p.capabilities.observe) return null;
+  let found;
+  try { found = await _withTimeout(Promise.resolve(p.observe({ config, now: t }, [Object.assign({}, device)])), TIMEOUT_MS); } catch (_) { return null; }
+  const r = (Array.isArray(found) ? found : []).find((x) => x && x.key === device.key);
+  if (!r) return null;
+  store.record([{ projectId: device.projectId, nodeId: device.nodeId, source: p.id, status: r.status, at: r.at, size: r.size }], t);
+  return { status: r.status, at: r.at, size: r.size };
+}
+
+const WATCH_EVERY_MS = Math.max(50, parseInt(process.env.INFRANET_BACKUP_WATCH_MS, 10) || 5000);
+const WATCH_MAX_MS = 5 * 60000;
+const MAX_WATCHERS = 10;
+const _watching = new Set();
+
+/**
+ * Dopo aver lanciato un backup: guarda l'apparato ogni pochi secondi finche' l'esito non e' definitivo (o per al massimo cinque minuti).
+ * Uno per apparato e fonte; non piu' di dieci insieme. → false se non parte.
+ */
+function watch(p, device, opts) {
+  const key = p.id + ':' + device.projectId + ':' + device.nodeId;
+  if (_watching.has(key) || _watching.size >= MAX_WATCHERS) return false;
+  _watching.add(key);
+  const every = opts && opts.every ? opts.every : WATCH_EVERY_MS;
+  const until = Date.now() + ((opts && opts.max) || WATCH_MAX_MS);
+  const tick = async () => {
+    const r = await observeOne(p, device, Date.now()).catch(() => null);
+    if ((r && r.status !== 'running') || Date.now() >= until) { _watching.delete(key); return; }
+    const h = setTimeout(tick, every); if (h.unref) h.unref();
+  };
+  const h = setTimeout(tick, every); if (h.unref) h.unref();
+  return true;
+}
+
 const lastResult = () => _lastResult;
 /** Una configurazione e' cambiata: la prossima volta che l'orologio batte, si legge senza aspettare l'intervallo. */
 function markStale() { _last = 0; }
-function _reset() { _busy = false; _last = 0; _lastResult = null; }
+function _reset() { _busy = false; _last = 0; _lastResult = null; _watching.clear(); }
 
-module.exports = { collect, syncProvider, syncAll, syncIfDue, lastResult, markStale, _reset, EVERY_MS };
+const watchCount = () => _watching.size;
+const MAX_WATCH = MAX_WATCHERS;
+
+module.exports = { watchCount, MAX_WATCH, collect, syncProvider, syncAll, syncIfDue, observeOne, watch, lastResult, markStale, _reset, EVERY_MS };

@@ -8,6 +8,8 @@
 import { t, getLang } from './_bridge.js';
 import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
+import { showAlert } from './app-core.js';
+import { canDo } from './app-viewer-lock.js';
 import { registerClickActions } from './app-delegation.js';
 import { _propsSectionIsOpen, renderProps } from './app-properties.js';
 import { backupState, testState, backupSheet, hostKey, DEFAULT_DAYS } from '../lib/device-backup.js';
@@ -18,7 +20,7 @@ const _fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLoca
 
 // ── Le osservazioni delle fonti (misurato) ─────────────────────────────
 const OBS_TTL_MS = 60000;
-let _cache = { pid: null, at: 0, obs: {}, providers: {}, flying: false };
+let _cache = { pid: null, at: 0, obs: {}, providers: {}, prov: [], flying: false };
 let _tried = { pid: null, at: 0 };           // l'ultimo tentativo (anche fallito): senza server non si riprova a ogni ridisegno
 
 const _obsFor = (id) => (_cache.pid === store.currentProjectId ? _cache.obs[String(id)] : undefined);
@@ -37,7 +39,7 @@ export async function refreshObservations(force) {
         const providers = {};
         for (const p of (b.providers || [])) providers[p.id] = typeof p.label === 'string' ? p.label : ((p.label && (p.label[getLang()] || p.label.en || p.label.it)) || p.id);
         const changed = _cache.pid !== pid || JSON.stringify(_cache.obs) !== JSON.stringify(b.observations || {});
-        _cache = { pid, at: Date.now(), obs: b.observations || {}, providers, flying: false };
+        _cache = { pid, at: Date.now(), obs: b.observations || {}, providers, prov: Array.isArray(b.providers) ? b.providers : [], flying: false };
         const a = document.activeElement;
         if (changed && !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) { try { renderProps(); } catch (_) { /* il pannello si ridisegna al prossimo giro */ } }
     } catch (_) { /* senza server (o senza rete) resta il dichiarato */ }
@@ -49,9 +51,27 @@ function _srcLabel(source) {
     if (!source) return '';
     if (source === 'declared') return t('bkd.src.declared');
     if (source === 'folder') return t('bkd.src.folder');
+    if (source === 'semaphore') return t('bkd.src.semaphore');
     return t('bkd.src.other', { name: _cache.providers[source] || source });
 }
 const _srcIcon = (source) => (source === 'declared' ? 'fa-pen' : source === 'folder' ? 'fa-folder-open' : 'fa-rotate');
+
+/** Un lavoro in corso o fallito, o la fonte della data: il segno accanto a «Ultimo backup». */
+function _badge(s) {
+    if (s.running) return ` <span class="bkd-chip run" style="margin-left:6px"><i class="fas fa-spinner fa-spin"></i> ${escapeHTML(t('bkd.running'))}</span>`;
+    if (s.failedAt) return ` <span class="bkd-chip bad" style="margin-left:6px">${escapeHTML(t('bkd.failedAt', { when: _when(s.failedAt) }))}</span>`;
+    if (s.measured) return ` <span class="bkd-chip ok" style="margin-left:6px"><i class="fas ${escapeHTML(_srcIcon(s.source))}"></i> ${escapeHTML(_srcLabel(s.source))}</span>`;
+    return '';
+}
+/** «12:06» se e' di oggi, altrimenti la data. */
+function _when(ms) { const d = new Date(ms); return isNaN(d) ? '' : (d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(getLang(), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(getLang())); }
+
+/** «Esegui backup ora»: c'e' una fonte che sa lanciarlo per questo apparato, e chi guarda ha la voce? */
+function _runSource(n, b) {
+    const m = String(b.method || '');
+    const p = _cache.prov.find((x) => x && x.configured && x.capabilities && x.capabilities.run && Array.isArray(x.methods) && x.methods.includes(m));
+    return p && hostKey(n) && canDo('devicebackup.run') ? p.id : '';
+}
 
 /** «oggi» · «ieri» · «12 giorni fa» */
 function _ago(days) { return days === 0 ? t('bkd.today') : days === 1 ? t('bkd.yesterday') : t('bkd.daysAgo', { n: days }); }
@@ -73,7 +93,8 @@ export function backupSectionHtml(n) {
     const open = _propsSectionIsOpen('backup');
     const id = escapeHTML(n.id);
     const last = s.days === null ? t('backup.never') : `${_fmt(new Date(s.at).toISOString())} · ${_ago(s.days)}`;
-    const lastBadge = s.measured ? ` <span class="bkd-chip ok" style="margin-left:6px"><i class="fas ${escapeHTML(_srcIcon(s.source))}"></i> ${escapeHTML(_srcLabel(s.source))}</span>` : '';
+    const lastBadge = _badge(s);
+    const runSrc = _runSource(n, b);
     const hostPh = hostKey(Object.assign({}, n, { backup: Object.assign({}, b, { host: '' }) }));
     const tested = ts.tested ? `${_fmt(b.testedAt)} · ${_ago(ts.days)}` : t('bkd.never');
     const every = b.everyDays ? escapeHTML(b.everyDays) : '';
@@ -81,9 +102,10 @@ export function backupSectionHtml(n) {
         + `<span class="props-collapsible-preview"><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.ref'))}</label><input value="${escapeHTML(b.ref || '')}" placeholder="${escapeHTML(t('backup.refPlaceholder'))}" data-tip="${escapeHTML(t('backup.refTip'))}" data-change="backup-ref" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.method'))}</label><select data-change="backup-method" data-node="${id}" data-no-manual="1">${opt('', t('o.sepNone'))}${METHODS.map((m) => opt(m, _methodName(m))).join('')}</select></div>`
-        + `<div class="prop-group"><label>${escapeHTML(t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}"></div>`
+        + `<div class="prop-group"><label>${escapeHTML(b.method === 'ansible' ? t('bkd.host.ansible') : t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.every'))}</label><div class="bkd-line"><input type="number" min="1" max="365" step="1" class="bkd-days" value="${every}" placeholder="${escapeHTML(DEFAULT_DAYS)}" data-tip="${escapeHTML(t('bkd.everyTip'))}" data-change="backup-every" data-node="${id}"> <span>${escapeHTML(t('bkd.everyUnit'))}</span></div></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.last'))}</label><div class="bkd-line"><span class="bkd-val">${escapeHTML(last)}${lastBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}"><i class="fas fa-check"></i> ${escapeHTML(t('backup.markNow'))}</button></div></div>`
+        + (runSrc ? `<div class="prop-group"><button type="button" class="toolbar-btn bkd-btn bkd-run" data-act="backup-run" data-node="${id}" data-source="${escapeHTML(runSrc)}" data-tip="${escapeHTML(t('bkd.runTip'))}"${s.running ? ' disabled' : ''}><i class="fas fa-play"></i> ${escapeHTML(t('bkd.run'))}</button></div>` : '')
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.tested'))}</label><div class="bkd-line"><span class="bkd-val${ts.tested ? '' : ' muted'}">${escapeHTML(tested)}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-test-now" data-node="${id}" data-tip="${escapeHTML(t('bkd.testNowTip'))}"><i class="fas fa-rotate-left"></i> ${escapeHTML(t('bkd.testNow'))}</button></div></div>`
         + `</div></details>`;
 }
@@ -96,7 +118,7 @@ function _sheetHtml(sheet) {   // `sheet` viene da backupSheet(state, now, osser
     const rows = sheet.rows.map((r) => {
         const chip = _chip(r, false);
         const last = r.days === null ? '—' : _ago(r.days);
-        const lastSrc = r.days === null || !r.source ? '' : `<div class="bkd-where"><i class="fas ${escapeHTML(_srcIcon(r.source))}"></i> ${escapeHTML(_srcLabel(r.source))}</div>`;
+        const lastSrc = r.running ? `<div class="bkd-where"><i class="fas fa-spinner fa-spin"></i> ${escapeHTML(t('bkd.running'))}</div>` : r.days === null || !r.source ? '' : `<div class="bkd-where"><i class="fas ${escapeHTML(_srcIcon(r.source))}"></i> ${escapeHTML(_srcLabel(r.source))}</div>`;
         const test = r.state === 'none' ? '—' : (r.tested ? _ago(r.testDays) : t('bkd.never'));
         return `<tr><td><b>${escapeHTML(r.name)}</b>${r.where ? `<div class="bkd-where">${escapeHTML(r.where)}</div>` : ''}</td><td>${escapeHTML(_methodName(r.method))}</td>`
             + `<td><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></td><td>${escapeHTML(last)}${lastSrc}</td><td${r.state !== 'none' && !r.tested ? ' class="bkd-warn"' : ''}>${escapeHTML(test)}</td></tr>`;
@@ -132,7 +154,38 @@ export function openBackupSheet() {
     refreshObservations(true).then(draw);
 }
 
+// ── «Esegui backup ora» ─────────────────────────────────────────────────
+let _pollTimer = null;
+/** Dopo il lancio: si rilegge ogni 5 secondi finche' non e' piu' «in corso» (al massimo cinque minuti). */
+function _poll(nodeId, n) {
+    clearTimeout(_pollTimer);
+    if (n > 60) return;
+    _pollTimer = setTimeout(async () => {
+        await refreshObservations(true);
+        const o = _obsFor(nodeId) || {};
+        if (Object.values(o).some((x) => x && x.status === 'running')) _poll(nodeId, n + 1);
+    }, 5000);
+}
+async function _run(nodeId, source) {
+    const pid = store.currentProjectId;
+    if (pid == null || !nodeId || !source) return;
+    let r, b = null;
+    try {
+        r = await fetch('/api/projects/' + encodeURIComponent(pid) + '/device-backup/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ node: nodeId, source }) });
+        b = await r.json().catch(() => null);
+    } catch (_) { r = null; }
+    if (!r || !r.ok || !b || !b.ok) {
+        const k = b && b.code ? 'bkd.run.err.' + b.code : '';
+        const txt = k ? t(k) : '';
+        showAlert((txt && txt !== k) ? txt : t('bkd.run.err.generic', { status: r ? r.status : '?' }));
+        return;
+    }
+    await refreshObservations(true);
+    _poll(nodeId, 0);
+}
+
 registerClickActions({
+    'backup-run': (el) => { _run(el.dataset.node, el.dataset.source); },
     'backup-sheet-open': () => openBackupSheet(),
     'backup-sheet-close': () => _close(),
     'backup-sheet-print': () => { document.body.classList.add('bkd-printing'); window.print(); },

@@ -258,6 +258,34 @@ router.post('/api/settings/device-backup/folder/test', express.json({ limit: '20
   res.json(folder.probe(dir, devices, Date.now()));
 });
 
+// ── Backup degli apparati: l'accesso a Semaphore (fonte «Ansible», server/device-backup-semaphore.js) ──────────────────
+// Il token e' un SEGRETO: entra, non esce mai (alla pagina solo `tokenSet`), non va nel registro; '' lo toglie; non mandato = invariato.
+router.put('/api/settings/device-backup/semaphore', express.json({ limit: '20kb' }), (req, res) => {
+  const out = store.setDeviceBackupSemaphore(req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  if (out.fields.length) {
+    try { require('../device-backup-store').dropSource('semaphore'); } catch (_) { /* si rifanno alla prossima lettura */ }   // un altro server, progetto o modello: quel che si sapeva non vale
+  }
+  if (out.changed) { try { require('../device-backup-sync').markStale(); } catch (_) { /* il prossimo giro parte comunque */ } }
+  res.json({ ok: true, settings: out.settings });
+});
+
+// «Prova»: usa i campi del modulo (il token salvato solo se l'indirizzo e' lo stesso) e NON salva. Risponde con progetti e modelli per le due scelte.
+const _testingSem = { on: false };
+router.post('/api/settings/device-backup/semaphore/test', express.json({ limit: '20kb' }), async (req, res) => {
+  const t = store.getDeviceBackupSemaphoreForTest(req.body);
+  if (t.error) return res.json({ ok: false, code: t.error });
+  if (_testingSem.on) return res.status(429).json({ ok: false, code: 'busy' });
+  _testingSem.on = true;
+  try {
+    const pid = Number(req.body && req.body.projectId);
+    const r = await require('../device-backup-semaphore').probe(t.cfg, Number.isInteger(pid) && pid > 0 ? pid : t.cfg.projectId);
+    res.json(r);
+  } catch (e) {
+    res.json({ ok: false, code: String((e && e.infra && e.code) || 'network').slice(0, 40) });   // il codice, mai il testo: potrebbe portare un indirizzo
+  } finally { _testingSem.on = false; }
+});
+
 router.put('/api/settings/permissions', express.json({ limit: '20kb' }), (req, res) => {
   const out = store.setPermissions(req.body, _who(req));
   if (out.error) return res.status(400).json({ ok: false, error: out.error });
