@@ -55,9 +55,9 @@ test('salvare l\'accesso: il token entra, non esce, sta solo nel file del server
   for (const u of ['http://u:p@host:3000', 'http://host:3000?x=1', 'host:3000', '']) if (u) assert.equal((await j('PUT', '/api/settings/device-backup/semaphore', { url: u })).status, 400, u);
   const ok = await j('PUT', '/api/settings/device-backup/semaphore', { url: fake.url + '/', token: TOKEN, projectId: 1, templateId: 4 });
   assert.equal(ok.status, 200);
-  assert.deepEqual(ok.body.settings, { url: fake.url, projectId: 1, templateId: 4, restoreTemplateId: 0, tokenSet: true });
+  assert.deepEqual(ok.body.settings, { url: fake.url, projectId: 1, templateId: 4, restoreTemplateId: 0, byOs: {}, tokenSet: true });
   const g = await j('GET', '/api/settings');
-  assert.deepEqual(g.body.settings.deviceBackup.semaphore, { url: fake.url, projectId: 1, templateId: 4, restoreTemplateId: 0, tokenSet: true });
+  assert.deepEqual(g.body.settings.deviceBackup.semaphore, { url: fake.url, projectId: 1, templateId: 4, restoreTemplateId: 0, byOs: {}, tokenSet: true });
   assert.ok(!(await all()).includes(TOKEN), 'mai nelle risposte ne\' nel registro');
   assert.equal(JSON.parse(fs.readFileSync(process.env.INFRANET_SETTINGS_FILE, 'utf8')).deviceBackup.semaphore.token, TOKEN, 'sta nel file del server');
   const log = JSON.stringify((await j('GET', '/api/settings/log')).body);
@@ -137,4 +137,60 @@ test('cambiare indirizzo butta il token e quel che la fonte diceva', async () =>
   const r = await j('PUT', '/api/settings/device-backup/semaphore', { url: 'http://127.0.0.1:9' });
   assert.equal(r.body.settings.tokenSet, false, 'il token non segue l\'indirizzo');
   assert.deepEqual(dstore.readProject(1), {}, 'quel che diceva l\'altro Semaphore non vale');
+});
+
+test('«Esegui backup ora» usa il modello della tabella per sistema operativo; la scheda sa quali modelli ci sono; senza modello non parte', async () => {
+  const pf = path.join(process.env.INFRANET_PROJECTS_DIR, '1.json');
+  const pr = JSON.parse(fs.readFileSync(pf, 'utf8'));
+  pr.state.nodes.push({ id: 'e', name: 'cisco-e', type: 'switch', osType: 'ios-xe', backup: { method: 'ansible' } }, { id: 'g', name: 'speciale', type: 'switch', osType: 'ios-xe', backup: { method: 'ansible', templateId: 11 } }, { id: 'h', name: 'predefinito-h', type: 'switch', backup: { method: 'ansible' } }, { id: 'i', name: 'cisco-i', type: 'switch', osType: 'ios-xe', backup: { method: 'ansible' } }, { id: 'j', name: 'speciale-j', type: 'switch', osType: 'ios-xe', backup: { method: 'ansible', templateId: 11 } });
+  fs.writeFileSync(pf, JSON.stringify(pr));
+  fake.templates[1].push({ id: 10, name: 'Backup Cisco', app: 'ansible' }, { id: 11, name: 'Backup speciale', app: 'ansible' });
+  require('../server/device-backup-semaphore')._resetCache();
+  await j('PUT', '/api/settings/device-backup/semaphore', { url: fake.url, token: TOKEN, projectId: 1, templateId: 4, byOs: { 'ios-xe': { templateId: 10 } } });
+  fake.launched.length = 0;
+  const run = (node) => j('POST', '/api/projects/1/device-backup/run', { node, source: 'semaphore' });
+  assert.equal((await run('e')).status, 200);
+  assert.equal((await run('g')).status, 200);
+  assert.equal((await run('h')).status, 200);
+  assert.deepEqual(fake.launched.map((x) => [x.limit, x.template_id]), [['cisco-e', 10], ['speciale', 11], ['predefinito-h', 4]], 'tabella, scelta dell\'apparato, predefinito');
+  const o = (await j('GET', '/api/device-backup/observations?project=1')).body.templateCfg;
+  assert.deepEqual([o.provider, o.defaults, o.byOs], ['semaphore', { backup: 4, restore: 0 }, { 'ios-xe': { templateId: 10, restoreTemplateId: 0 } }]);
+  assert.deepEqual(o.list.map((x) => x.id), [4, 10, 11], 'solo modelli Ansible del progetto');
+  assert.ok(!JSON.stringify(o).includes(TOKEN));
+  // niente predefinito e niente riga: l'apparato senza modello non parte
+  await j('PUT', '/api/settings/device-backup/semaphore', { templateId: 0, byOs: { 'ios-xe': { templateId: 10 } } });
+  fake.launched.length = 0;
+  const none = await run('h');
+  assert.deepEqual([none.status, none.body.code], [409, 'no-template']);
+  assert.equal(fake.launched.length, 0);
+  assert.equal((await run('i')).status, 200, 'chi ha la riga in tabella parte lo stesso');
+  // un modello scelto nell'apparato che in Semaphore non c'e' piu': si dice, non si sostituisce
+  fake.templates[1] = fake.templates[1].filter((x) => x.id !== 11);
+  require('../server/device-backup-semaphore')._resetCache();
+  const gone = await run('j');
+  assert.deepEqual([gone.status, gone.body.code], [409, 'template-gone']);
+});
+
+test('la tabella per sistema operativo: si salva, rifiuta il non valido, e cambiando progetto si svuota', async () => {
+  await j('PUT', '/api/settings/device-backup/semaphore', { url: fake.url, token: TOKEN, projectId: 1, templateId: 4, byOs: {} });
+  for (const bad of [{ 'Bad Code': { templateId: 1 } }, { 'ios-xe': { templateId: 'x' } }, { 'ios-xe': 5 }, [], 'testo', { __proto__x: 1 }]) {
+    const r = await j('PUT', '/api/settings/device-backup/semaphore', { byOs: bad });
+    assert.deepEqual([r.status, r.body.error], [400, 'byOs'], JSON.stringify(bad));
+  }
+  const ok = await j('PUT', '/api/settings/device-backup/semaphore', { byOs: { 'ios-xe': { templateId: 10, restoreTemplateId: 12 }, aruba: { templateId: 0, restoreTemplateId: 0 } } });
+  assert.deepEqual(ok.body.settings.byOs, { 'ios-xe': { templateId: 10, restoreTemplateId: 12 } }, 'una riga senza modelli non si tiene');
+  assert.deepEqual((await j('GET', '/api/settings')).body.settings.deviceBackup.semaphore.byOs, { 'ios-xe': { templateId: 10, restoreTemplateId: 12 } });
+  assert.match(JSON.stringify((await j('GET', '/api/settings/log')).body), /byOs/, 'il registro dice QUALE campo');
+  const moved = await j('PUT', '/api/settings/device-backup/semaphore', { projectId: 2 });
+  assert.deepEqual([moved.body.settings.byOs, moved.body.settings.templateId], [{}, 0], 'un altro progetto ha altri modelli: la tabella e i predefiniti si svuotano');
+});
+
+test('i sistemi operativi in uso: solo conteggi, per proporre le righe che mancano', async () => {
+  const r = await j('GET', '/api/settings/device-backup/os-in-use');
+  assert.equal(r.status, 200);
+  assert.equal(typeof r.body.unset, 'number');
+  assert.ok(r.body.byOs['ios-xe'] >= 1, 'i Cisco col metodo Ansible');
+  assert.ok(!JSON.stringify(r.body).includes('cisco-e'), 'nessun nome di apparato');
+  role = 'viewer';
+  try { const v = await j('GET', '/api/settings/device-backup/os-in-use'); assert.ok(v.status === 401 || v.status === 403); } finally { role = 'admin'; }
 });

@@ -161,3 +161,22 @@ test('la pagina: «Non riuscito» in cima dopo «Nessun backup», e il misurato 
   assert.deepEqual(s.rows.map((r) => [r.id, r.state, r.source]), [['c', 'none', null], ['a', 'failed', 'declared'], ['b', 'fresh', 'semaphore'], ['d', 'fresh', 'folder']]);
   assert.deepEqual(s.counts, { none: 1, failed: 1, never: 0, late: 0, fresh: 2 });
 });
+
+test('quale modello vale: l\'apparato batte la tabella per sistema operativo; la riga «non indicato» vale solo per chi non ha il sistema operativo; nessuno = 0 (non si indovina)', () => {
+  const cfg = { templateId: 1, restoreTemplateId: 2, byOs: { 'ios-xe': { templateId: 10, restoreTemplateId: 11 }, fortios: { templateId: 20 }, junos: { restoreTemplateId: 31 } } };
+  const t = (node, kind, os) => B.templateFor(node, cfg, kind, os);
+  assert.deepEqual(t({}, 'backup', ''), { id: 1, source: 'default' }, 'senza sistema operativo vale il predefinito');
+  assert.deepEqual(t({}, 'backup', 'altro-os'), { id: 0, source: null }, 'sistema operativo indicato ma non in tabella: NESSUN modello (quello di un\'altra marca potrebbe finire «riuscito» senza fare niente)');
+  assert.deepEqual(t({}, 'backup', 'ios-xe'), { id: 10, source: 'os' });
+  assert.deepEqual(t({}, 'restore', 'ios-xe'), { id: 11, source: 'os' });
+  assert.deepEqual(t({}, 'restore', 'fortios'), { id: 0, source: null }, 'la riga ha solo il backup: il ripristino di quel sistema operativo non c\'e\'');
+  assert.deepEqual(t({}, 'restore', ''), { id: 2, source: 'default' }, 'senza sistema operativo vale la riga «non indicato»');
+  assert.deepEqual(t({ backup: { templateId: 99 } }, 'backup', 'ios-xe'), { id: 99, source: 'device' }, 'la scelta nell\'apparato vince');
+  assert.deepEqual(t({ backup: { templateId: 99 } }, 'restore', 'ios-xe'), { id: 11, source: 'os' }, 'backup e ripristino sono scelte separate');
+  assert.deepEqual(t({ backup: { restoreTemplateId: 98 } }, 'restore', ''), { id: 98, source: 'device' });
+  assert.deepEqual(t({ backup: { templateId: 99 } }, 'backup', 'altro-os'), { id: 99, source: 'device' }, 'la scelta fatta nell\'apparato vale anche se il suo sistema operativo non e\' in tabella');
+  assert.deepEqual(B.templateFor({}, {}, 'backup', 'ios-xe'), { id: 0, source: null }, 'niente configurato: nessun modello');
+  assert.deepEqual(B.templateFor({ backup: { templateId: '7' } }, null, 'backup', ''), { id: 7, source: 'device' });
+  for (const bad of [0, -1, 1.5, 'x', null, 1e12]) assert.equal(B.templateFor({ backup: { templateId: bad } }, {}, 'backup', '').id, 0, String(bad));
+  for (const k of ['constructor', '__proto__', 'toString']) assert.equal(B.templateFor({}, { byOs: {} }, 'backup', k).id, 0, k + ': una chiave ereditata non e\' una riga');
+});

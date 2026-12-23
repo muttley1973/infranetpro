@@ -12,7 +12,8 @@ import { showAlert } from './app-core.js';
 import { canDo, isAdminAccount } from './app-viewer-lock.js';
 import { registerClickActions } from './app-delegation.js';
 import { _propsSectionIsOpen, renderProps } from './app-properties.js';
-import { backupState, testState, backupSheet, hostKey, DEFAULT_DAYS } from '../lib/device-backup.js';
+import { backupState, testState, backupSheet, hostKey, templateFor, DEFAULT_DAYS } from '../lib/device-backup.js';
+import { nodeOsCode, osChoices } from '../lib/os-icon.js';
 
 const METHODS = ['ansible', 'rancid', 'oxidized', 'git', 'manual'];
 const _methodName = (m) => (m === 'manual' ? t('backup.methodManual') : (METHODS.includes(m) ? { ansible: 'Ansible', rancid: 'RANCID', oxidized: 'Oxidized', git: 'Git' }[m] : '—'));
@@ -20,7 +21,7 @@ const _fmt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLoca
 
 // ── Le osservazioni delle fonti (misurato) ─────────────────────────────
 const OBS_TTL_MS = 60000;
-let _cache = { pid: null, at: 0, obs: {}, providers: {}, prov: [], tests: {}, restore: [], flying: false };
+let _cache = { pid: null, at: 0, obs: {}, providers: {}, prov: [], tests: {}, restore: [], tcfg: null, flying: false };
 let _tried = { pid: null, at: 0 };           // l'ultimo tentativo (anche fallito): senza server non si riprova a ogni ridisegno
 
 const _obsFor = (id) => (_cache.pid === store.currentProjectId ? _cache.obs[String(id)] : undefined);
@@ -39,8 +40,8 @@ export async function refreshObservations(force) {
         if (!r.ok || !b || !b.ok) return;
         const providers = {};
         for (const p of (b.providers || [])) providers[p.id] = typeof p.label === 'string' ? p.label : ((p.label && (p.label[getLang()] || p.label.en || p.label.it)) || p.id);
-        const changed = _cache.pid !== pid || JSON.stringify(_cache.obs) !== JSON.stringify(b.observations || {}) || JSON.stringify(_cache.tests) !== JSON.stringify(b.tests || {});
-        _cache = { pid, at: Date.now(), obs: b.observations || {}, providers, prov: Array.isArray(b.providers) ? b.providers : [], tests: b.tests || {}, restore: Array.isArray(b.restoreMethods) ? b.restoreMethods : [], flying: false };
+        const changed = _cache.pid !== pid || JSON.stringify(_cache.obs) !== JSON.stringify(b.observations || {}) || JSON.stringify(_cache.tests) !== JSON.stringify(b.tests || {}) || JSON.stringify(_cache.tcfg) !== JSON.stringify(b.templateCfg || null);
+        _cache = { pid, at: Date.now(), obs: b.observations || {}, providers, prov: Array.isArray(b.providers) ? b.providers : [], tests: b.tests || {}, restore: Array.isArray(b.restoreMethods) ? b.restoreMethods : [], tcfg: b.templateCfg || null, flying: false };
         const a = document.activeElement;
         if (changed && !(a && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName))) { try { renderProps(); } catch (_) { /* il pannello si ridisegna al prossimo giro */ } }
     } catch (_) { /* senza server (o senza rete) resta il dichiarato */ }
@@ -67,12 +68,49 @@ function _badge(s) {
 /** «12:06» se e' di oggi, altrimenti la data. */
 function _when(ms) { const d = new Date(ms); return isNaN(d) ? '' : (d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString(getLang(), { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString(getLang())); }
 
+/** I modelli di un apparato: quale vale (la sua scelta · la tabella per sistema operativo · il predefinito) e come si chiama. */
+const _tpl = (n, kind) => { const c = _cache.tcfg; if (!c) return { id: 0, source: null, name: '' }; const r = templateFor(n, { templateId: c.defaults.backup, restoreTemplateId: c.defaults.restore, byOs: c.byOs }, kind, nodeOsCode(n)); const hit = (c.list || []).find((x) => x.id === r.id); return { id: r.id, source: r.source, name: hit ? hit.name : (r.id ? '#' + r.id : '') }; };
+const _tplSrc = { device: 'bkd.tpl.src.device', os: 'bkd.tpl.src.os', default: 'bkd.tpl.src.default' };
+
+const _osName = (n) => { const c = osChoices(n.type, '').find((x) => x[0] === nodeOsCode(n)); return c && c[1] ? c[1] : nodeOsCode(n); };
+
+/** Una riga «Backup: Backup Cisco · dalla tabella» — o, se non vale nessun modello, il PERCHE'. */
+function _tplLine(n, kind) {
+    const e = _tpl(n, kind);
+    if (e.id) return `${e.name} · ${t(_tplSrc[e.source])}`;
+    return nodeOsCode(n) ? t('bkd.tpl.noRow', { os: _osName(n) }) : t('bkd.tpl.noDefault');
+}
+
+/** Il menu di UN modello dell'apparato: vuoto = quello che vale; il resto = un'eccezione, solo fra i modelli Ansible del progetto. */
+function _tplSelectHtml(n, b, kind, id) {
+    const key = kind === 'restore' ? 'restoreTemplateId' : 'templateId';
+    const own = Number(b[key]) || 0;
+    const list = (_cache.tcfg && _cache.tcfg.list) || [];
+    const eff = _tpl(Object.assign({}, n, { backup: Object.assign({}, b, { [key]: 0 }) }), kind);   // quello che varrebbe SENZA la scelta fatta qui
+    const first = eff.id ? `${eff.name} · ${t(_tplSrc[eff.source])}` : t('bkd.tpl.none');
+    const opts = list.map((x) => `<option value="${escapeHTML(x.id)}"${own === x.id ? ' selected' : ''}>${escapeHTML(x.name)}</option>`).join('');
+    const gone = own && !list.some((x) => x.id === own) ? `<option value="${escapeHTML(own)}" selected>#${escapeHTML(own)} · ${escapeHTML(t('bkd.tpl.gone'))}</option>` : '';
+    return `<label class="bkd-where">${escapeHTML(t(kind === 'restore' ? 'bkd.tpl.restore' : 'bkd.tpl.backup'))}</label><select data-change="backup-template" data-kind="${escapeHTML(kind)}" data-node="${id}" data-no-manual="1"><option value=""${own ? '' : ' selected'}>${escapeHTML(first)}</option>${opts}${gone}</select>`;
+}
+
+/** Il blocco «Modelli»: due righe da leggere e, dietro «Cambia…», i due menu dell'eccezione (aperti se c'e' gia' un'eccezione). */
+function _tplBlockHtml(n, b, id) {
+    const cls = (k) => (_tpl(n, k).id ? 'bkd-val' : 'bkd-val bkd-tpl-none');
+    const exception = Number(b.templateId) > 0 || Number(b.restoreTemplateId) > 0;
+    return `<div class="prop-group"><label>${escapeHTML(t('bkd.tpl.title'))}</label>`
+        + `<div class="${escapeHTML(cls('backup'))}"><b>${escapeHTML(t('bkd.tpl.backup'))}:</b> ${escapeHTML(_tplLine(n, 'backup'))}</div>`
+        + `<div class="${escapeHTML(cls('restore'))}"><b>${escapeHTML(t('bkd.tpl.restore'))}:</b> ${escapeHTML(_tplLine(n, 'restore'))}</div>`
+        + `<details class="bkd-tpl-more"${exception ? ' open' : ''} data-tip="${escapeHTML(t('bkd.tpl.tip'))}"><summary class="bkd-where" style="cursor:pointer">${escapeHTML(t('bkd.tpl.change'))}</summary>${_tplSelectHtml(n, b, 'backup', id)}${_tplSelectHtml(n, b, 'restore', id)}</details></div>`;
+}
+
 /** «Esegui backup ora»: c'e' una fonte che sa lanciarlo per questo apparato, e chi guarda ha la voce? */
 function _runSource(n, b) {
     const m = String(b.method || '');
     const p = _cache.prov.find((x) => x && x.configured && x.capabilities && x.capabilities.run && Array.isArray(x.methods) && x.methods.includes(m));
     return p && hostKey(n) && canDo('devicebackup.run') ? p.id : '';
 }
+/** C'e' un modello di backup che vale per questo apparato? Senza, «Esegui backup ora» resta spento e dice perche'. */
+const _hasTpl = (n, kind) => _tpl(n, kind).id > 0;
 
 /** «oggi» · «ieri» · «12 giorni fa» */
 function _ago(days) { return days === 0 ? t('bkd.today') : days === 1 ? t('bkd.yesterday') : t('bkd.daysAgo', { n: days }); }
@@ -99,16 +137,18 @@ export function backupSectionHtml(n) {
     const hostPh = hostKey(Object.assign({}, n, { backup: Object.assign({}, b, { host: '' }) }));
     const tested = ts.tested ? `${_fmt(new Date(ts.at).toISOString())} · ${_ago(ts.days)}` : t('bkd.never');
     const testedBadge = ts.measured ? ` <span class="bkd-chip ok" style="margin-left:6px"><i class="fas fa-check-double"></i> ${escapeHTML(t('bkd.testMeasured'))}</span>` : '';
-    const canRestore = isAdminAccount() && _cache.restore.includes(String(b.method || '')) && !!hostKey(n);
+    const canRestore = isAdminAccount() && _cache.restore.includes(String(b.method || '')) && !!hostKey(n) && _hasTpl(n, 'restore') && _hasTpl(n, 'backup');
+    const showTpl = !!(_cache.tcfg && _cache.tcfg.methods.includes(String(b.method || '')) && isAdminAccount());
     const every = b.everyDays ? escapeHTML(b.everyDays) : '';
     return `<details class="props-collapsible props-secondary" ${open ? 'open' : ''} data-toggle="props-section" data-section="backup"><summary class="props-collapsible-head"><span><i class="fas fa-database"></i> ${escapeHTML(t('sec.backup'))}</span>`
         + `<span class="props-collapsible-preview"><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.ref'))}</label><input value="${escapeHTML(b.ref || '')}" placeholder="${escapeHTML(t('backup.refPlaceholder'))}" data-tip="${escapeHTML(t('backup.refTip'))}" data-change="backup-ref" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.method'))}</label><select data-change="backup-method" data-node="${id}" data-no-manual="1">${opt('', t('o.sepNone'))}${METHODS.map((m) => opt(m, _methodName(m))).join('')}</select></div>`
         + `<div class="prop-group"><label>${escapeHTML(b.method === 'ansible' ? t('bkd.host.ansible') : t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}"></div>`
+        + (showTpl ? _tplBlockHtml(n, b, id) : '')
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.every'))}</label><div class="bkd-line"><input type="number" min="1" max="365" step="1" class="bkd-days" value="${every}" placeholder="${escapeHTML(DEFAULT_DAYS)}" data-tip="${escapeHTML(t('bkd.everyTip'))}" data-change="backup-every" data-node="${id}"> <span>${escapeHTML(t('bkd.everyUnit'))}</span></div></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.last'))}</label><div class="bkd-line"><span class="bkd-val">${escapeHTML(last)}${lastBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}"><i class="fas fa-check"></i> ${escapeHTML(t('backup.markNow'))}</button></div></div>`
-        + (runSrc ? `<div class="prop-group"><button type="button" class="toolbar-btn bkd-btn bkd-run" data-act="backup-run" data-node="${id}" data-source="${escapeHTML(runSrc)}" data-tip="${escapeHTML(t('bkd.runTip'))}"${s.running ? ' disabled' : ''}><i class="fas fa-play"></i> ${escapeHTML(t('bkd.run'))}</button></div>` : '')
+        + (runSrc ? `<div class="prop-group"><button type="button" class="toolbar-btn bkd-btn bkd-run" data-act="backup-run" data-node="${id}" data-source="${escapeHTML(runSrc)}" data-tip="${escapeHTML(_hasTpl(n, 'backup') ? t('bkd.runTip') : t('bkd.tpl.noneTip'))}"${s.running || !_hasTpl(n, 'backup') ? ' disabled' : ''}><i class="fas fa-play"></i> ${escapeHTML(t('bkd.run'))}</button></div>` : '')
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.tested'))}</label><div class="bkd-line"><span class="bkd-val${ts.tested ? '' : ' muted'}">${escapeHTML(tested)}${testedBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-test-now" data-node="${id}" data-tip="${escapeHTML(t('bkd.testNowTip'))}"><i class="fas fa-rotate-left"></i> ${escapeHTML(t('bkd.testNow'))}</button>${canRestore ? `<button type="button" class="toolbar-btn bkd-btn" data-act="backup-restore-open" data-node="${id}" data-tip="${escapeHTML(t('bkr.openTip'))}"><i class="fas fa-clock-rotate-left"></i> ${escapeHTML(t('bkr.open'))}</button>` : ''}</div></div>`
         + `</div></details>`;
 }

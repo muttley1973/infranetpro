@@ -9,6 +9,7 @@
 const providers = require('./device-backup-providers');
 const store = require('./device-backup-store');
 const B = require('../lib/device-backup');
+const { nodeOsCode } = require('../lib/os-icon');
 const { listProjects, loadProject } = require('./projects-store');
 
 const MAX_DEVICES = 5000;
@@ -40,7 +41,7 @@ function collect(methods, allDevices) {
       if (!watched) continue;
       const key = B.hostKey(n);
       if (!key || devices.length >= MAX_DEVICES) continue;
-      devices.push({ key, projectId: p.id, nodeId: String(n.id), name: String(n.name || n.id) });
+      devices.push({ key, projectId: p.id, nodeId: String(n.id), name: String(n.name || n.id), os: nodeOsCode(n) || '', own: { templateId: n.backup && n.backup.templateId, restoreTemplateId: n.backup && n.backup.restoreTemplateId } });
     }
   }
   return { devices, present };

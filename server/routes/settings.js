@@ -286,6 +286,15 @@ router.post('/api/settings/device-backup/semaphore/test', express.json({ limit: 
   } finally { _testingSem.on = false; }
 });
 
+// I sistemi operativi degli apparati col metodo Ansible, in tutti i progetti: quanti ce ne sono per ciascuno e quanti non ne hanno uno indicato.
+// Serve alla tabella dei modelli per proporre le righe che mancano. Solo conteggi: nessun nome di apparato.
+router.get('/api/settings/device-backup/os-in-use', (req, res) => {
+  const { devices } = require('../device-backup-sync').collect(['ansible'], false);
+  const byOs = {}; let unset = 0;
+  for (const d of devices) { if (d.os) byOs[d.os] = (byOs[d.os] || 0) + 1; else unset++; }
+  res.json({ ok: true, unset, byOs });
+});
+
 router.put('/api/settings/permissions', express.json({ limit: '20kb' }), (req, res) => {
   const out = store.setPermissions(req.body, _who(req));
   if (out.error) return res.status(400).json({ ok: false, error: out.error });

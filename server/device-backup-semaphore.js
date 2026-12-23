@@ -14,6 +14,7 @@
 // ============================================================
 const http = require('http');
 const https = require('https');
+const B = require('../lib/device-backup');
 
 const TIMEOUT_MS = Math.max(1000, parseInt(process.env.INFRANET_SEMAPHORE_TIMEOUT_MS, 10) || 10000);
 const MAX_BYTES = 1048576;
@@ -130,13 +131,37 @@ function newestByDevice(tasks, templateId) {
   return best;
 }
 
+// ── i modelli del progetto (il menu dell'apparato e il controllo «esiste ancora») ───────────────────────────────────
+const _tplCache = new Map();
+const TPL_TTL_MS = Math.max(0, parseInt(process.env.INFRANET_SEMAPHORE_TEMPLATES_TTL_MS, 10) || 60000);
+/** I modelli Ansible del progetto: [{ id, name }], in cache un minuto. Rifiuta con un codice se Semaphore non risponde. */
+async function templates(cfg, fresh) {
+  const k = cfg.url + '|' + cfg.projectId;
+  const c = _tplCache.get(k);
+  if (!fresh && c && Date.now() - c.at < TPL_TTL_MS) return c.list;
+  const r = await request(cfg, 'GET', '/api/project/' + cfg.projectId + '/templates?sort=name&order=asc');
+  const list = _list(r.body).filter((x) => x && Number.isInteger(x.id) && (!x.app || x.app === 'ansible')).map((x) => ({ id: x.id, name: _name(x.name) }));
+  _tplCache.set(k, { at: Date.now(), list });
+  return list;
+}
+/** Il modello che vale per questo apparato (la sua scelta, poi la riga per sistema operativo, poi il predefinito): 0 se nessuno. */
+const _tid = (cfg, device, kind) => B.templateFor({ backup: device && device.own }, cfg, kind, device && device.os).id;
+/** Il modello c'e' ancora in Semaphore? Se no → 'template-gone' (un modello tolto non si sostituisce di nascosto con un altro). */
+async function _checkTemplate(cfg, id) {
+  const list = await templates(cfg);
+  if (!list.some((x) => x.id === id)) throw _err('template-gone');
+}
+
 async function observe(ctx, devices) {
   const cfg = ctx.config;
   const tasks = _list0((await request(cfg, 'GET', '/api/project/' + cfg.projectId + '/tasks/last')).body);
-  const best = newestByDevice(tasks, cfg.templateId);
+  const perTemplate = new Map();                                   // i lavori piu' recenti per apparato, per ogni modello in uso
+  const bestFor = (tid) => { if (!perTemplate.has(tid)) perTemplate.set(tid, newestByDevice(tasks, tid)); return perTemplate.get(tid); };
   const out = [];
   for (const d of devices) {
-    const t = best.get(String(d.key).toLowerCase());
+    const tid = _tid(cfg, d, 'backup');
+    if (!tid) continue;                                            // nessun modello per questo apparato: non si sa cosa guardare
+    const t = bestFor(tid).get(String(d.key).toLowerCase());
     if (!t) continue;
     const status = mapStatus(t.status);
     const at = taskTime(t);
@@ -171,7 +196,10 @@ async function run(ctx, device) {
   const cfg = ctx.config;
   if (!device || !KEY_RE.test(String(device.key))) throw _err('bad-device');
   const key = String(device.key);
-  return _launch(cfg, { template_id: cfg.templateId, environment: '{}', limit: key, params: { limit: [key] }, message: 'InfraNet Pro' }, key, false);
+  const tid = _tid(cfg, device, 'backup');
+  if (!tid) throw _err('no-template');
+  await _checkTemplate(cfg, tid);
+  return _launch(cfg, { template_id: tid, environment: '{}', limit: key, params: { limit: [key] }, message: 'InfraNet Pro' }, key, false);
 }
 
 /**
@@ -180,13 +208,15 @@ async function run(ctx, device) {
  */
 async function restore(ctx, device, version, opts) {
   const cfg = ctx.config;
-  if (!cfg.restoreTemplateId) throw _err('no-restore-template');
   if (!device || !KEY_RE.test(String(device.key))) throw _err('bad-device');
+  const rid = _tid(cfg, device, 'restore');
+  if (!rid) throw _err('no-restore-template');
+  await _checkTemplate(cfg, rid);
   const name = version && typeof version.name === 'string' ? version.name : '';
   if (!/^[A-Za-z0-9._-]{1,120}$/.test(name)) throw _err('bad-version');
   const key = String(device.key), dry = !!(opts && opts.dryRun);
   const params = { limit: [key] }; if (dry) params.dry_run = true;
-  const body = { template_id: cfg.restoreTemplateId, environment: JSON.stringify({ backup_file: name }), limit: key, params, message: 'InfraNet Pro' };
+  const body = { template_id: rid, environment: JSON.stringify({ backup_file: name }), limit: key, params, message: 'InfraNet Pro' };
   if (dry) body.dry_run = true;
   return _launch(cfg, body, key, dry);
 }
@@ -211,7 +241,10 @@ const provider = Object.freeze({
   run,
   restore,
   status,
+  templates,
   test: (ctx) => probe(ctx.config, ctx.config.projectId),
 });
 
-module.exports = { provider, request, probe, observe, run, restore, status, mapStatus, taskTime, newestByDevice, KEY_RE };
+function _resetCache() { _tplCache.clear(); }
+
+module.exports = { provider, request, probe, observe, run, restore, status, templates, _resetCache, mapStatus, taskTime, newestByDevice, KEY_RE };

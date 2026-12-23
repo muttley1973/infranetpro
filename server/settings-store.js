@@ -174,6 +174,23 @@ function _semUrl(v) {
   return u.origin + u.pathname.replace(/\/+$/, '');
 }
 const _semId = (v) => { if (v === undefined || v === null || v === '' || v === 0 || v === '0') return 0; const n = Number(v); return Number.isInteger(n) && n > 0 && n <= 1e9 ? n : null; };
+const _osCode = (v) => (typeof v === 'string' && /^[a-z0-9][a-z0-9-]{0,40}$/.test(v) ? v : null);
+/** La tabella «sistema operativo → modelli»: { codice: { templateId, restoreTemplateId } } (al massimo 40 righe, una riga senza modelli non si tiene). null = non valida. */
+function _semByOs(v) {
+  if (v === undefined || v === null) return {};
+  if (typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  const keys = Object.keys(v);
+  if (keys.length > 40) return null;
+  for (const k of keys) {
+    const code = _osCode(k), row = v[k];
+    if (!code || !row || typeof row !== 'object') return null;
+    const t = _semId(row.templateId), r = _semId(row.restoreTemplateId);
+    if (t === null || r === null) return null;
+    if (t || r) out[code] = { templateId: t || 0, restoreTemplateId: r || 0 };
+  }
+  return out;
+}
 const _semToken = (v) => (typeof v === 'string' && v.length <= 500 && !/\s/.test(v) && !Array.from(v).some((c) => c.charCodeAt(0) < 32) ? v : null);
 function _normalizeDeviceBackup(raw) {
   const r = (raw && typeof raw === 'object') ? raw : {};
@@ -181,12 +198,12 @@ function _normalizeDeviceBackup(raw) {
   const m = (r.semaphore && typeof r.semaphore === 'object') ? r.semaphore : {};
   return {
     folder: { path: _catalogDir(f.path) || '' },
-    semaphore: { url: _semUrl(m.url) || '', token: _semToken(m.token) || '', projectId: _semId(m.projectId) || 0, templateId: _semId(m.templateId) || 0, restoreTemplateId: _semId(m.restoreTemplateId) || 0 },
+    semaphore: { url: _semUrl(m.url) || '', token: _semToken(m.token) || '', projectId: _semId(m.projectId) || 0, templateId: _semId(m.templateId) || 0, restoreTemplateId: _semId(m.restoreTemplateId) || 0, byOs: _semByOs(m.byOs) || {} },
   };
 }
 /** La forma per il browser: mai il token. */
 function _maskDeviceBackup(d) {
-  return { folder: { path: d.folder.path }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, restoreTemplateId: d.semaphore.restoreTemplateId, tokenSet: !!d.semaphore.token } };
+  return { folder: { path: d.folder.path }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, restoreTemplateId: d.semaphore.restoreTemplateId, byOs: d.semaphore.byOs, tokenSet: !!d.semaphore.token } };
 }
 function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
 
@@ -400,7 +417,8 @@ function setSsoProvider(id, patch, actor) {
 /** L'accesso a Semaphore COMPLETO (con il token), per chi lo usa lato server; null se non e' tutto impostato. Mai nelle risposte. */
 function getDeviceBackupSemaphore() {
   const m = _read().deviceBackup.semaphore;
-  return m.url && m.token && m.projectId && m.templateId ? Object.assign({}, m) : null;
+  const anyBackup = m.templateId || Object.keys(m.byOs).some((k) => m.byOs[k].templateId);
+  return m.url && m.token && m.projectId && anyBackup ? Object.assign({}, m) : null;
 }
 
 /**
@@ -428,7 +446,8 @@ function getDeviceBackupSemaphoreForTest(override) {
 /**
  * Salva l'accesso a Semaphore. `patch` = { url?, token?, projectId?, templateId? }; un campo non mandato non cambia; `token` '' lo toglie.
  * Se l'indirizzo cambia e il token non viene mandato, il token salvato si butta (non va a un altro server). Cambiare progetto azzera il modello, se non e' mandato.
- * Error: 'url' · 'token' · 'projectId' · 'templateId' · 'restoreTemplateId' (il modello di RIPRISTINO e' facoltativo: 0 = spento). Il registro dice QUALI campi, mai il token.
+ * Error: 'url' · 'token' · 'projectId' · 'templateId' · 'restoreTemplateId' (il modello di RIPRISTINO e' facoltativo: 0 = spento) · 'byOs' (la tabella sistema operativo → modelli: al massimo 40 righe, codici `a-z0-9-`).
+ * `templateId` e `restoreTemplateId` sono i PREDEFINITI; `byOs` le righe per sistema operativo; la scelta nell'apparato (node.backup) batte entrambi (lib/device-backup.js templateFor). Il registro dice QUALI campi, mai il token.
  */
 function setDeviceBackupSemaphore(patch, actor) {
   const p = (patch && typeof patch === 'object') ? patch : {};
@@ -445,8 +464,11 @@ function setDeviceBackupSemaphore(patch, actor) {
   if (templateId === null) return { error: 'templateId' };
   const restoreTemplateId = p.restoreTemplateId === undefined ? (projectId !== cur.projectId ? 0 : cur.restoreTemplateId) : _semId(p.restoreTemplateId);
   if (restoreTemplateId === null) return { error: 'restoreTemplateId' };
-  const next = { url, token: (!tokenSent && url !== cur.url) ? '' : token, projectId, templateId, restoreTemplateId };
+  const byOs = p.byOs === undefined ? (projectId !== cur.projectId ? {} : cur.byOs) : _semByOs(p.byOs);
+  if (byOs === null) return { error: 'byOs' };
+  const next = { url, token: (!tokenSent && url !== cur.url) ? '' : token, projectId, templateId, restoreTemplateId, byOs };
   const fields = ['url', 'projectId', 'templateId', 'restoreTemplateId'].filter((k) => next[k] !== cur[k]);
+  if (JSON.stringify(next.byOs) !== JSON.stringify(cur.byOs)) fields.push('byOs');
   const secrets = next.token !== cur.token ? ['token'] : [];
   state.deviceBackup.semaphore = next;
   _write(state);

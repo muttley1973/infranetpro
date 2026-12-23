@@ -1968,7 +1968,7 @@ function updateN(k,v){
 // resta un registro). 🔒 Il `ref` è validato da lib/backup-ref.js: un valore con
 // credenziali embedded è RIFIUTATO (mai persistito). `by` = tracciamento d'audit.
 // Un oggetto backup senza nessun campo utile non si tiene.
-function _backupEmpty(b){ return !(b.ref || b.method || b.host || b.at || b.everyDays || b.testedAt); }
+function _backupEmpty(b){ return !(b.ref || b.method || b.host || b.at || b.everyDays || b.testedAt || b.templateId || b.restoreTemplateId); }
 function setNodeBackup(nid, key, val){
     const n = nodeById(nid); if(!n) return;
     pushHistory();
@@ -1983,6 +1983,10 @@ function setNodeBackup(nid, key, val){
         n.backup.ref = v.value;
     } else if(key === 'method'){
         n.backup.method = String(val==null?'':val).trim();
+    } else if(key === 'templateId' || key === 'restoreTemplateId'){
+        // El modello di Semaphore scelto in QUESTO apparato (un'eccezione alla tabella e al predefinito): un numero intero positivo, oppure vuoto = quello che vale.
+        const id = Number(val);
+        if(Number.isInteger(id) && id > 0 && id <= 1e9) n.backup[key] = id; else delete n.backup[key];
     } else if(key === 'host'){
         // «Nome nel posto»: come si chiama l'apparato dove si salva il backup. Solo A-Za-z0-9._- (va nei nomi di file e in --limit): altro = rifiutato.
         const raw = String(val==null?'':val).trim();
@@ -1997,7 +2001,7 @@ function setNodeBackup(nid, key, val){
     } else { return; }
     n.backup.by = 'user';
     // Audit SENZA il valore del path (potrebbe essere sensibile): solo l'esito.
-    if(typeof logAudit === 'function') logAudit('backup-ref', { target: n.name||n.id, summary: key==='ref' ? (n.backup.ref ? 'ref set' : 'ref cleared') : key==='host' ? (n.backup.host ? 'host set' : 'host cleared') : ('method: '+(n.backup.method||'—')) });
+    if(typeof logAudit === 'function') logAudit('backup-ref', { target: n.name||n.id, summary: key==='ref' ? (n.backup.ref ? 'ref set' : 'ref cleared') : (key==='templateId' || key==='restoreTemplateId') ? (key + (n.backup[key] ? ' set' : ' cleared')) : key==='host' ? (n.backup.host ? 'host set' : 'host cleared') : ('method: '+(n.backup.method||'—')) });
     if(_backupEmpty(n.backup)) delete n.backup;   // tutto vuoto → niente oggetto
     markDirty(); renderAll();
 }
@@ -2035,6 +2039,7 @@ registerChangeActions({
     'backup-ref':    (el) => setNodeBackup(el.dataset.node, 'ref', el.value),
     'backup-method': (el) => setNodeBackup(el.dataset.node, 'method', el.value),
     'backup-host':   (el) => setNodeBackup(el.dataset.node, 'host', el.value),
+    'backup-template': (el) => setNodeBackup(el.dataset.node, el.dataset.kind === 'restore' ? 'restoreTemplateId' : 'templateId', el.value),
     // Campo semplice del device selezionato, per delegation invece che con un
     // onchange inline (ASSE B: il ponte non deve crescere). `data-field` dice
     // QUALE campo; updateN decide poi se vive sul nodo o nel suo spec.

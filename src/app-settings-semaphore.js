@@ -11,6 +11,7 @@
 import { t } from './_bridge.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
 import { refreshObservations } from './app-device-backup.js';
+import { osChoices } from '../lib/os-icon.js';
 
 const $ = (id) => document.getElementById(id);
 const _el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -21,6 +22,8 @@ let _projects = [], _templates = [];
 let _replacing = false;          // «Sostituisci»: il campo del token e' aperto
 let _busy = '';                  // 'save' | 'test'
 let _msg = ['', ''];
+let _inUse = null;               // i sistemi operativi in uso (col metodo Ansible): { unset, byOs } — per proporre le righe che mancano
+let _rows = null;                // le righe della tabella «sistema operativo → modelli» mentre si scrivono: [{ os, templateId, restoreTemplateId }]
 let _typed = { url: null, project: null, template: null, restore: null, token: '' };   // quel che c'e' nei campi finche' la pagina e' ridisegnata; il token si svuota appena salvato
 
 function _btn(cls, icon, label, act, disabled) {
@@ -46,7 +49,13 @@ function _select(id, items, current, change, noneLabel) {
     return sel;
 }
 
+function _readRows() {
+    const box = $('bkdsem-rows');
+    if (!box) return;
+    _rows = [...box.querySelectorAll('.bkdsem-row')].map((r) => ({ os: r.querySelector('[data-f="os"]').value, templateId: _num(r.querySelector('[data-f="b"]').value), restoreTemplateId: _num(r.querySelector('[data-f="r"]').value) }));
+}
 function _read() {
+    _readRows();
     const u = $('bkdsem-url'), p = $('bkdsem-project'), m = $('bkdsem-template'), k = $('bkdsem-token'), q = $('bkdsem-restore');
     if (q) _typed.restore = q.value;
     if (k) _typed.token = k.value;
@@ -55,6 +64,10 @@ function _read() {
     if (m) _typed.template = m.value;
 }
 const _num = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
+const _osOptions = () => osChoices('switch', '').filter((c) => c[0] && c[2] === 'net');   // i sistemi operativi di rete della lista dell'apparato
+const _devs = (n) => (n === 1 ? t('bkdsem.device1') : t('bkdsem.devices', { n }));   // «un apparato» · «3 apparati»
+const _osName = (code) => { const c = osChoices('switch', '').find((x) => x[0] === code); return c && c[1] ? c[1] : code; };
+const _rowsFromSaved = () => Object.keys((_s && _s.byOs) || {}).map((os) => ({ os, templateId: _s.byOs[os].templateId || 0, restoreTemplateId: _s.byOs[os].restoreTemplateId || 0 }));
 
 function _draw() {
     if (!_card) return;
@@ -63,7 +76,7 @@ function _draw() {
     const projectId = _typed.project !== null ? _num(_typed.project) : (_s ? _s.projectId : 0);
     const templateId = _typed.template !== null ? _num(_typed.template) : (_s ? _s.templateId : 0);
     const restoreId = _typed.restore !== null ? _num(_typed.restore) : (_s ? _s.restoreTemplateId || 0 : 0);
-    const complete = !!(_s && _s.url && _s.tokenSet && _s.projectId && _s.templateId);
+    const complete = !!(_s && _s.url && _s.tokenSet && _s.projectId && (_s.templateId || Object.keys(_s.byOs || {}).some((k) => _s.byOs[k].templateId)));
 
     const head = _el('div', 'set-card-head');
     const title = _el('span', 'set-card-title');
@@ -89,11 +102,49 @@ function _draw() {
 
     const pair = _el('div', 'um-row'); pair.style.cssText = 'gap:12px;flex-wrap:wrap;align-items:flex-start';
     const fProj = _field(t('bkdsem.project'), 'bkdsem-project'); fProj.appendChild(_select('bkdsem-project', _projects.length || !projectId ? _projects : [{ id: projectId, name: '#' + projectId }], projectId, 'devbk-sem-project'));
-    const fTpl = _field(t('bkdsem.template'), 'bkdsem-template'); fTpl.appendChild(_select('bkdsem-template', _templates.length || !templateId ? _templates : [{ id: templateId, name: '#' + templateId }], templateId, 'devbk-sem-template'));
-    pair.append(fProj, fTpl);
-    const fRes = _field(t('bkdsem.restoreTemplate'), 'bkdsem-restore'); fRes.style.flex = 'none';
-    fRes.appendChild(_select('bkdsem-restore', _templates.length || !restoreId ? _templates : [{ id: restoreId, name: '#' + restoreId }], restoreId, 'devbk-sem-restore', t('bkdsem.restoreNone')));
-    fRes.appendChild(_el('small', 'set-hint', t('bkdsem.restoreHint')));
+    pair.append(fProj);
+
+    // la tabella: un sistema operativo, il suo modello di backup e (facoltativo) quello di ripristino
+    if (_rows === null) _rows = _rowsFromSaved();
+    const fTab = _el('div', 'um-row'); fTab.style.cssText = 'flex-direction:column;align-items:stretch;gap:6px;margin-top:10px';
+    fTab.appendChild(_el('label', '', t('bkdsem.table')));
+    fTab.appendChild(_el('small', 'set-hint', t('bkdsem.tableHint')));
+    const grid = _el('div'); grid.id = 'bkdsem-rows'; grid.style.cssText = 'display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:6px 8px;align-items:center';
+    for (const h of ['os', 'tb', 'tr', '']) { const c = _el('small', 'set-hint', h ? t('bkdsem.col.' + h) : ''); grid.appendChild(c); }
+    // la riga fissa: gli apparati che NON hanno il sistema operativo indicato (vale anche per chi ha una sola marca e non vuole compilare altro)
+    {
+        const wrap0 = _el('div', 'bkdsem-fixed'); wrap0.style.display = 'contents';
+        const lab0 = _el('span', '', t('bkdsem.rowNoOs') + (_inUse && _inUse.unset ? ' · ' + _devs(_inUse.unset) : '')); lab0.style.fontWeight = '600';
+        const sb0 = _select('bkdsem-template', _templates.length || !templateId ? _templates : [{ id: templateId, name: '#' + templateId }], templateId, 'devbk-sem-template', t('bkdsem.rowNone'));
+        const sr0 = _select('bkdsem-restore', _templates.length || !restoreId ? _templates : [{ id: restoreId, name: '#' + restoreId }], restoreId, 'devbk-sem-restore', t('bkdsem.rowNone'));
+        wrap0.append(lab0, sb0, sr0, _el('span')); grid.appendChild(wrap0);
+    }
+    _rows.forEach((row, i) => {
+        const wrap = _el('div', 'bkdsem-row'); wrap.style.display = 'contents';
+        const so = document.createElement('select'); so.dataset.f = 'os'; so.dataset.change = 'devbk-sem-row';
+        const o0 = document.createElement('option'); o0.value = ''; o0.textContent = t('bkdsem.osPick'); so.appendChild(o0);
+        for (const [code, name] of _osOptions()) { const o = document.createElement('option'); o.value = code; o.textContent = name; if (code === row.os) o.selected = true; so.appendChild(o); }
+        if (row.os && !_osOptions().some((c) => c[0] === row.os)) { const o = document.createElement('option'); o.value = row.os; o.textContent = row.os; o.selected = true; so.appendChild(o); }
+        const tpls = (cur) => (_templates.length || !cur ? _templates : [{ id: cur, name: '#' + cur }]);
+        const sb = _select('bkdsem-rb-' + i, tpls(row.templateId), row.templateId, 'devbk-sem-row', t('bkdsem.rowNone')); sb.dataset.f = 'b';
+        const sr = _select('bkdsem-rr-' + i, tpls(row.restoreTemplateId), row.restoreTemplateId, 'devbk-sem-row', t('bkdsem.rowNone')); sr.dataset.f = 'r';
+        const del = _btn('um-btn', 'fa-trash', '', 'devbk-sem-delrow', !!_busy); del.dataset.row = String(i); del.setAttribute('aria-label', t('bkdsem.rowDel'));
+        wrap.append(so, sb, sr, del); grid.appendChild(wrap);
+    });
+    fTab.appendChild(grid);
+    // i sistemi operativi che si usano davvero e non hanno ancora la riga
+    const have = new Set((_rows || []).map((r) => r.os));
+    const missing = Object.keys((_inUse && _inUse.byOs) || {}).filter((os) => !have.has(os));
+    if (missing.length) {
+        const box = _el('div'); box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
+        box.appendChild(_el('small', 'set-hint', t('bkdsem.inUse')));
+        for (const os of missing) {
+            const b = _btn('um-btn', 'fa-plus', _osName(os) + ' · ' + _devs(_inUse.byOs[os]), 'devbk-sem-use', !!_busy); b.dataset.os = os; box.appendChild(b);
+        }
+        fTab.appendChild(box);
+    }
+    const add = _btn('um-btn', 'fa-plus', t('bkdsem.rowAdd'), 'devbk-sem-addrow', !!_busy); add.style.alignSelf = 'flex-start';
+    fTab.appendChild(add);
 
     const buttons = _el('div', 'um-row'); buttons.style.cssText = 'gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px';
     buttons.append(
@@ -101,7 +152,7 @@ function _draw() {
         _btn('um-btn primary', _busy === 'save' ? 'fa-spinner fa-spin' : 'fa-floppy-disk', t('bkdset.save'), 'devbk-sem-save', !!_busy),
     );
     const msg = _el('div', 'um-msg' + (_msg[1] ? ' ' + _msg[1] : ''), _msg[0]); msg.setAttribute('role', 'status');
-    _card.replaceChildren(head, _el('p', 'set-intro', t('bkdsem.intro')), fUrl, fTok, pair, fRes, buttons, msg, _el('small', 'set-hint', t('bkdsem.hint')));
+    _card.replaceChildren(head, _el('p', 'set-intro', t('bkdsem.intro')), fUrl, fTok, pair, fTab, buttons, msg, _el('small', 'set-hint', t('bkdsem.restoreHint')), _el('small', 'set-hint', t('bkdsem.hint')));
     if (keepFocus) { const f = $(keepFocus); if (f && f.focus) f.focus(); }
 }
 
@@ -118,11 +169,16 @@ export function semaphoreCard() {
     return _card;
 }
 
+async function _loadInUse() {
+    try { const r = await _json('GET', '/api/settings/device-backup/os-in-use'); if (r.ok) _inUse = { unset: r.body.unset || 0, byOs: r.body.byOs || {} }; } catch (_) { /* senza suggerimenti */ }
+}
+
 async function _load() {
+    await _loadInUse();
     try {
         const r = await _json('GET', '/api/settings');
         const m = r.ok && r.body.settings && r.body.settings.deviceBackup && r.body.settings.deviceBackup.semaphore;
-        if (m) { _s = m; if (m.url && m.tokenSet) await _test(true); }
+        if (m) { _s = m; _rows = null; if (m.url && m.tokenSet) await _test(true); }
     } catch (_) { /* la scheda resta com'e' */ }
     _draw();
 }
@@ -154,12 +210,18 @@ async function _test(silent) {
 async function _save() {
     _read();
     const body = { url: ($('bkdsem-url') || {}).value !== undefined ? $('bkdsem-url').value.trim() : undefined, projectId: _num(_typed.project !== null ? _typed.project : (_s ? _s.projectId : 0)), templateId: _num(_typed.template !== null ? _typed.template : (_s ? _s.templateId : 0)), restoreTemplateId: _num(_typed.restore !== null ? _typed.restore : (_s ? _s.restoreTemplateId || 0 : 0)) };
+    const seen = new Set(); body.byOs = {};
+    for (const r of (_rows || [])) {
+        if (!r.os || (!r.templateId && !r.restoreTemplateId)) continue;
+        if (seen.has(r.os)) { _msg = [t('bkdsem.err.dupOs'), 'err']; return _draw(); }
+        seen.add(r.os); body.byOs[r.os] = { templateId: r.templateId, restoreTemplateId: r.restoreTemplateId };
+    }
     if (_typed.token) body.token = _typed.token;
     _busy = 'save'; _msg = ['', '']; _draw();
     try {
         const r = await _json('PUT', '/api/settings/device-backup/semaphore', body);
         if (!r.ok) _msg = [_errText(r.body && r.body.error, r.status), 'err'];
-        else { _s = r.body.settings; _replacing = false; _typed = { url: null, project: null, template: null, restore: null, token: '' }; _msg = [t('bkdsem.saved'), 'ok']; refreshObservations(true); }
+        else { _s = r.body.settings; _replacing = false; _rows = null; _typed = { url: null, project: null, template: null, restore: null, token: '' }; _msg = [t('bkdsem.saved'), 'ok']; refreshObservations(true); _loadInUse().then(_draw); }
     } catch (_) { _msg = [_errText('', 0), 'err']; }
     _busy = ''; _draw();
 }
@@ -179,10 +241,14 @@ registerClickActions({
     'devbk-sem-save': () => { _save(); },
     'devbk-sem-replace': () => { _read(); _replacing = true; _draw(); const f = $('bkdsem-token'); if (f) f.focus(); },
     'devbk-sem-clear': () => { _read(); _clearToken(); },
+    'devbk-sem-use': (el) => { _read(); _rows = (_rows || []).concat([{ os: el.dataset.os, templateId: 0, restoreTemplateId: 0 }]); _draw(); },
+    'devbk-sem-addrow': () => { _read(); _rows = (_rows || []).concat([{ os: '', templateId: 0, restoreTemplateId: 0 }]); _draw(); },
+    'devbk-sem-delrow': (el) => { _read(); _rows = (_rows || []).filter((_, i) => String(i) !== el.dataset.row); _draw(); },
 });
 registerChangeActions({
     // un altro progetto: i modelli sono quelli di quel progetto, e il modello scelto non vale piu'
-    'devbk-sem-project': () => { _read(); _typed.template = ''; _typed.restore = ''; _test(true); },
+    'devbk-sem-project': () => { _read(); _typed.template = ''; _typed.restore = ''; _rows = (_rows || []).map((r) => ({ os: r.os, templateId: 0, restoreTemplateId: 0 })); _test(true); },
+    'devbk-sem-row': () => { _read(); },
     'devbk-sem-restore': () => { _read(); },
     'devbk-sem-template': () => { _read(); },
 });

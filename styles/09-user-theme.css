@@ -1227,6 +1227,7 @@ h4.set-sub:first-child { margin-top:0; }
 .bkd-chip.late { background: rgba(210,153,34,.16); color: #e3b341; }
 .bkd-chip.bad { background: rgba(248,81,73,.14); color: var(--fault-color); }
 .bkd-chip.none { background: var(--panel-border); color: var(--text-muted); }
+.bkd-tpl-none { color: var(--fault-color); }
 .bkd-chip.run { background: rgba(56,139,253,.15); color: #58a6ff; }
 .bkd-line { display: flex; align-items: center; gap: 8px; }
 .bkd-val { font-size: var(--fs-sm); } .bkd-val.muted { color: var(--text-muted); }

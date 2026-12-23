@@ -221,3 +221,25 @@ test('la pagina sa se il ripristino e\' pronto e vede le prove misurate; il regi
   assert.ok(!log.includes(TOKEN));
   assert.equal((await j('GET', '/api/device-backup/observations?project=1')).body.tests.a.file, FILE);
 });
+
+test('il ripristino sceglie il modello per sistema operativo; senza modello di ripristino per quell\'apparato il tasto non c\'e\'', async () => {
+  fs.writeFileSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'), JSON.stringify({ id: 1, name: 'P', state: { nodes: NODES.concat([{ id: 'f', name: 'cisco-1', type: 'switch', osType: 'ios-xe', backup: { method: 'ansible' } }]) } }));
+  fake.templates[1].push({ id: 7, name: 'Ripristino Cisco', app: 'ansible' });
+  require('../server/device-backup-semaphore')._resetCache();
+  settings.setDeviceBackupSemaphore({ byOs: { 'ios-xe': { templateId: 4, restoreTemplateId: 7 } } }, 'test');
+  put('cisco-1_2026-12-20.cfg', 2);
+  try {
+    const FILE_C = 'cisco-1_2026-12-20.cfg';
+    const dry = await j('POST', R('dry'), { node: 'f', file: FILE_C });
+    assert.equal(dry.status, 200, JSON.stringify(dry.body));
+    await finish(dry.body.job.id);
+    assert.deepEqual(fake.launched.map((x) => [x.template_id, !!x.dry_run]), [[7, true]], 'il Cisco usa il suo modello di ripristino (7), non il predefinito (6)');
+    // senza nessun modello di ripristino (ne' dell'apparato, ne' della tabella, ne' il predefinito) il ripristino non c'e'
+    settings.setDeviceBackupSemaphore({ restoreTemplateId: 0, byOs: {} }, 'test');
+    assert.equal((await j('GET', R('versions?node=f'))).body.code, 'no-restore');
+    assert.equal((await j('GET', R('versions?node=a'))).body.code, 'no-restore');
+  } finally {
+    settings.setDeviceBackupSemaphore({ restoreTemplateId: 6 }, 'test');
+    fs.writeFileSync(path.join(process.env.INFRANET_PROJECTS_DIR, '1.json'), JSON.stringify({ id: 1, name: 'P', state: { nodes: NODES } }));
+  }
+});

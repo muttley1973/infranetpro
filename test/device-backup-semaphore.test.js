@@ -195,12 +195,63 @@ test('un server che NON applica il limite: il lavoro si ferma e il lancio dice �
 });
 
 test('un server che scarta dry_run: la prova a secco NON parte (si fermerebbe un ripristino vero)', async () => {
-  const f = await startFakeSemaphore({ token: SEGRETO, dropDry: true });
+  const f = await startFakeSemaphore({ token: SEGRETO, dropDry: true, templates: { 1: [{ id: 4, name: 'B', app: 'ansible' }, { id: 6, name: 'R', app: 'ansible' }] } });
   const cfg = { url: f.url, token: SEGRETO, projectId: 1, templateId: 4, restoreTemplateId: 6 };
   try {
     await assert.rejects(() => S.restore({ config: cfg, now: NOW }, { key: 'sw-a' }, { name: 'sw-a_2026-12-20.cfg' }, { dryRun: true }), (e) => e.code === 'dry-run-not-applied');
     assert.equal(f.tasks[0].status, 'stopped');
     const real = await S.restore({ config: cfg, now: NOW }, { key: 'sw-a' }, { name: 'sw-a_2026-12-20.cfg' }, { dryRun: false });
     assert.ok(real.taskId, 'senza dry_run chiesto, il ripristino vero non ha bisogno di conferma');
+  } finally { await f.close(); }
+});
+
+// ── Il modello vale per apparato: la sua scelta, poi la riga per sistema operativo, poi il predefinito ──
+const TPLS = { 1: [{ id: 4, name: 'Backup Aruba', app: 'ansible' }, { id: 10, name: 'Backup Cisco', app: 'ansible' }, { id: 11, name: 'Backup speciale', app: 'ansible' }, { id: 6, name: 'Ripristino Aruba', app: 'ansible' }, { id: 12, name: 'Ripristino Cisco', app: 'ansible' }, { id: 5, name: 'Terraform', app: 'terraform' }] };
+const CFG = (f) => ({ url: f.url, token: SEGRETO, projectId: 1, templateId: 4, restoreTemplateId: 6, byOs: { 'ios-xe': { templateId: 10, restoreTemplateId: 12 } } });
+
+test('il lancio usa il modello giusto: apparato > sistema operativo > predefinito; senza nessuno non parte', async () => {
+  const f = await startFakeSemaphore({ token: SEGRETO, templates: TPLS });
+  S._resetCache();
+  try {
+    const cfg = CFG(f);
+    await S.run({ config: cfg, now: NOW }, { key: 'aruba-lab', os: '', own: {} });
+    await S.run({ config: cfg, now: NOW }, { key: 'core-cisco', os: 'ios-xe', own: {} });
+    await S.run({ config: cfg, now: NOW }, { key: 'strano', os: 'ios-xe', own: { templateId: 11 } });
+    await S.run({ config: cfg, now: NOW }, { key: 'senza-os', os: '', own: {} });
+    assert.deepEqual(f.launched.map((x) => [x.limit, x.template_id]), [['aruba-lab', 4], ['core-cisco', 10], ['strano', 11], ['senza-os', 4]]);
+    const n = f.launched.length;
+    await assert.rejects(() => S.run({ config: { ...cfg, templateId: 0, byOs: {} }, now: NOW }, { key: 'x', os: '', own: {} }), (e) => e.code === 'no-template');
+    await assert.rejects(() => S.run({ config: cfg, now: NOW }, { key: 'x', os: 'fortios', own: {} }), (e) => e.code === 'no-template', 'sistema operativo indicato ma senza riga: il modello di un\'altra marca non parte');
+    await assert.rejects(() => S.run({ config: cfg, now: NOW }, { key: 'x', os: '', own: { templateId: 999 } }), (e) => e.code === 'template-gone', 'un modello che non c\'e\' piu\' non si sostituisce di nascosto');
+    await assert.rejects(() => S.run({ config: cfg, now: NOW }, { key: 'x', os: '', own: { templateId: 5 } }), (e) => e.code === 'template-gone', 'Terraform non e\' un modello Ansible');
+    assert.equal(f.launched.length, n, 'nessun lavoro partito per questi tre');
+  } finally { await f.close(); }
+});
+
+test('il ripristino usa il modello di ripristino giusto (e senza modello non parte)', async () => {
+  const f = await startFakeSemaphore({ token: SEGRETO, templates: TPLS });
+  S._resetCache();
+  try {
+    const cfg = CFG(f);
+    await S.restore({ config: cfg, now: NOW }, { key: 'core-cisco', os: 'ios-xe', own: {} }, { name: 'core-cisco_2026-12-20.cfg' }, { dryRun: true });
+    await S.restore({ config: cfg, now: NOW }, { key: 'aruba-lab', os: '', own: {} }, { name: 'aruba-lab_2026-12-20.cfg' }, { dryRun: false });
+    assert.deepEqual(f.launched.map((x) => x.template_id), [12, 6]);
+    await assert.rejects(() => S.restore({ config: { ...cfg, restoreTemplateId: 0, byOs: {} }, now: NOW }, { key: 'x', os: '', own: {} }, { name: 'x_2026-12-20.cfg' }, {}), (e) => e.code === 'no-restore-template');
+  } finally { await f.close(); }
+});
+
+test('la lettura guarda i lavori del modello di CIASCUN apparato', async () => {
+  const f = await startFakeSemaphore({ token: SEGRETO, templates: TPLS, tasks: [
+    { id: 30, template_id: 4, status: 'success', limit: '', params: { limit: ['aruba-lab'] }, end: iso(NOW - 86400000) },
+    { id: 31, template_id: 10, status: 'success', limit: '', params: { limit: ['core-cisco'] }, end: iso(NOW - 2 * 86400000) },
+    { id: 32, template_id: 4, status: 'error', limit: '', params: { limit: ['core-cisco'] }, end: iso(NOW) },       // modello sbagliato per il Cisco: non conta
+    { id: 33, template_id: 10, status: 'error', limit: '', params: { limit: ['aruba-lab'] }, end: iso(NOW) },       // idem per l'Aruba
+  ] });
+  S._resetCache();
+  try {
+    const out = await S.observe({ config: CFG(f), now: NOW }, [{ key: 'aruba-lab', os: '', own: {} }, { key: 'core-cisco', os: 'ios-xe', own: {} }, { key: 'nessun-modello', os: 'fortios', own: {} }]);
+    assert.deepEqual(out.map((o) => [o.key, o.status]), [['aruba-lab', 'success'], ['core-cisco', 'success']]);
+    const none = await S.observe({ config: { ...CFG(f), templateId: 0, byOs: {} }, now: NOW }, [{ key: 'aruba-lab', os: '', own: {} }]);
+    assert.deepEqual(none, [], 'senza modello non si sa cosa guardare');
   } finally { await f.close(); }
 });

@@ -20,6 +20,7 @@ const providers = require('./device-backup-providers');
 const store = require('./device-backup-store');
 const settings = require('./settings-store');
 const B = require('../lib/device-backup');
+const { nodeOsCode } = require('../lib/os-icon');
 const { loadProject } = require('./projects-store');
 
 const _num = (name, def, min) => Math.max(min, parseInt(process.env[name], 10) || def);
@@ -45,11 +46,13 @@ function resolve(projectId, nodeId) {
   const method = String((node.backup && node.backup.method) || '');
   const key = B.hostKey(node);
   if (!key) return { ok: false, code: 'no-name' };
-  const restorer = providers.all().find((p) => p.capabilities.restore && p.capabilities.run && typeof p.status === 'function' && p.methods.indexOf(method) >= 0 && (providers.configOf(p.id) || {}).restoreTemplateId);
+  const os = nodeOsCode(node) || '';
+  const restorer = providers.all().find((p) => p.capabilities.restore && p.capabilities.run && typeof p.status === 'function' && p.methods.indexOf(method) >= 0 && providers.configOf(p.id) && B.templateFor(node, providers.configOf(p.id), 'restore', os).id);
   if (!restorer) return { ok: false, code: 'no-restore' };
+  if (!B.templateFor(node, providers.configOf(restorer.id), 'backup', os).id) return { ok: false, code: 'no-template' };      // il backup di sicurezza ha bisogno del suo modello
   const lister = providers.all().find((p) => p.capabilities.list && p.methods.indexOf(method) >= 0 && providers.configOf(p.id));
   if (!lister) return { ok: false, code: 'no-list' };
-  return { ok: true, node, device: { key, projectId, nodeId: String(node.id), name: String(node.name || node.id) }, restorer, lister, rcfg: providers.configOf(restorer.id), lcfg: providers.configOf(lister.id) };
+  return { ok: true, node, device: { key, projectId, nodeId: String(node.id), name: String(node.name || node.id), os, own: { templateId: node.backup && node.backup.templateId, restoreTemplateId: node.backup && node.backup.restoreTemplateId } }, restorer, lister, rcfg: providers.configOf(restorer.id), lcfg: providers.configOf(lister.id) };
 }
 
 const _key = (pid, nid) => String(pid) + ':' + String(nid);

@@ -16,6 +16,7 @@ const { safeProjectId, loadProject } = require('../projects-store');
 const settings = require('../settings-store');
 const B = require('../../lib/device-backup');
 const restore = require('../device-backup-restore');
+const { nodeOsCode } = require('../../lib/os-icon');
 
 const router = express.Router();
 
@@ -28,16 +29,28 @@ function _restoreMethods() {
   for (const p of all) {
     if (!(p.capabilities.restore && p.capabilities.run && typeof p.status === 'function')) continue;
     const c = providers.configOf(p.id);
-    if (c && c.restoreTemplateId) for (const m of p.methods) if (listers.has(m)) out.add(m);
+    if (c && (c.restoreTemplateId || Object.keys(c.byOs || {}).some((k) => c.byOs[k].restoreTemplateId))) for (const m of p.methods) if (listers.has(m)) out.add(m);
   }
   return [...out];
 }
 
-router.get('/api/device-backup/observations', (req, res) => {
+/** I modelli in uso e quelli che lo strumento offre (nessun segreto): per il menu della scheda dell'apparato e per sapere quale modello vale. */
+async function _templateCfg() {
+  for (const p of providers.all()) {
+    if (typeof p.templates !== 'function') continue;
+    const c = providers.configOf(p.id);
+    if (!c) continue;
+    const list = await Promise.resolve().then(() => p.templates(c)).catch(() => []);
+    return { provider: p.id, methods: p.methods.slice(), defaults: { backup: c.templateId || 0, restore: c.restoreTemplateId || 0 }, byOs: c.byOs || {}, list };
+  }
+  return null;
+}
+
+router.get('/api/device-backup/observations', async (req, res) => {
   const id = safeProjectId(req.query.project);
   if (id === null) return res.status(400).json({ ok: false, code: 'bad-project', error: 'project non valido' });
   const last = sync.lastResult();
-  res.json({ ok: true, observations: store.readProject(id), tests: store.readTests(id), restoreMethods: _restoreMethods(), providers: providers.describe().map((p) => Object.assign(p, { configured: !!providers.configOf(p.id) })), lastSync: last ? last.at : null });
+  res.json({ ok: true, observations: store.readProject(id), tests: store.readTests(id), restoreMethods: _restoreMethods(), templateCfg: await _templateCfg(), providers: providers.describe().map((p) => Object.assign(p, { configured: !!providers.configOf(p.id) })), lastSync: last ? last.at : null });
 });
 
 router.post('/api/device-backup/sync', auth.requireAdmin, async (req, res) => {
@@ -64,15 +77,17 @@ router.post('/api/projects/:id/device-backup/run', auth.requireCap('devicebackup
   if (!node.backup || p.methods.indexOf(String(node.backup.method || '')) < 0) return res.status(400).json({ ok: false, code: 'bad-method' });
   const key = B.hostKey(node);
   if (!key) return res.status(400).json({ ok: false, code: 'no-name' });
+  const os = nodeOsCode(node) || '';
+  if (!B.templateFor(node, config, 'backup', os).id) return res.status(409).json({ ok: false, code: 'no-template' });   // ne' del dispositivo, ne' della tabella, ne' il predefinito: non si indovina
   const now = Date.now();
   for (const [k, t] of _lastRun) if (now - t > RUN_GAP_MS) _lastRun.delete(k);
   const gk = source + ':' + pid + ':' + nodeId;
   if (_lastRun.has(gk)) return res.status(429).json({ ok: false, code: 'too-soon' });
   if (sync.watchCount() >= sync.MAX_WATCH) return res.status(429).json({ ok: false, code: 'busy' });
-  const device = { key, projectId: pid, nodeId: String(node.id), name: String(node.name || node.id) };
+  const device = { key, projectId: pid, nodeId: String(node.id), name: String(node.name || node.id), os, own: { templateId: node.backup.templateId, restoreTemplateId: node.backup.restoreTemplateId } };
   let out;
   try { out = await p.run({ config, now }, Object.assign({}, device)); }
-  catch (e) { return res.status(502).json({ ok: false, code: String((e && e.code) || 'error').slice(0, 40) }); }
+  catch (e) { const code = String((e && e.code) || 'error').slice(0, 40); return res.status(code === 'template-gone' || code === 'no-template' ? 409 : 502).json({ ok: false, code }); }
   _lastRun.set(gk, now);
   store.record([{ projectId: pid, nodeId: device.nodeId, source, status: 'running' }], now);   // «in corso» subito: lo strumento lo confermera' o lo smentira'
   sync.watch(p, device);
@@ -83,7 +98,7 @@ router.post('/api/projects/:id/device-backup/run', auth.requireCap('devicebackup
 
 // ── Il ripristino (solo amministratore) ───────────────────────────────────────────────────────────────────────────────
 const _who = (req) => String((req.session && req.session.user && (req.session.user.username || req.session.user.id)) || '?');
-const _HTTP = { 'no-node': 404, 'no-name': 400, 'no-restore': 409, 'no-list': 409, 'no-version': 400, 'confirm-mismatch': 400, 'dry-required': 409, 'too-soon': 429, busy: 429, 'busy-global': 429 };
+const _HTTP = { 'no-template': 409, 'template-gone': 409, 'no-node': 404, 'no-name': 400, 'no-restore': 409, 'no-list': 409, 'no-version': 400, 'confirm-mismatch': 400, 'dry-required': 409, 'too-soon': 429, busy: 429, 'busy-global': 429 };
 const _fail = (res, code) => res.status(_HTTP[code] || 502).json({ ok: false, code: String(code || 'error').slice(0, 40) });
 const _pid = (req, res) => { const pid = safeProjectId(req.params.id); if (pid === null) { res.status(400).json({ ok: false, code: 'bad-project' }); return null; } return pid; };
 const _str = (v) => (typeof v === 'string' ? v : '');
