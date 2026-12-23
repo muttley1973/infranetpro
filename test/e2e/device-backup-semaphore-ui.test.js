@@ -129,6 +129,16 @@ test('semaphore: accesso, scelte, token che non torna, «Esegui backup ora» fin
     await page.waitForSelector('.bkd-tpl-more[open] select[data-kind="backup"]');           // con un'eccezione il blocco resta aperto
     await page.selectOption('select[data-kind="backup"]', '');
     assert.equal(await page.evaluate(() => nodeById('a').backup.templateId), undefined, 'vuoto = torna a quello che vale');
+    // il nome dell'apparato ha uno spazio: lo strumento non lo troverebbe, e la scheda lo dice SUBITO (non al lancio); un nome nello strumento lo risolve
+    await page.evaluate(() => { const n = nodeById('a'); n.name = 'Switch Zyxel'; n.hostname = ''; n.backup = Object.assign({}, n.backup, { host: '' }); selId = 'a'; renderProps(); });
+    const tile9 = page.locator('#props-panel .ptile[data-area="manage"]'); if (await tile9.first().isVisible()) await tile9.first().click();
+    await open();
+    await page.waitForSelector('.bkd-name-warn');
+    assert.match(await page.textContent('.bkd-name-warn'), /«Switch Zyxel» ha spazi o caratteri che lo strumento non accetta/);
+    await page.fill('input[data-change="backup-host"]', 'switch-zyxel'); await page.press('input[data-change="backup-host"]', 'Tab');
+    await page.waitForFunction(() => !document.querySelector('.bkd-name-warn'));
+    await page.fill('input[data-change="backup-host"]', ''); await page.press('input[data-change="backup-host"]', 'Tab');
+    await page.evaluate(() => { nodeById('a').name = 'aruba-lab'; renderProps(); });
     // un sistema operativo indicato ma senza riga: nessun modello, e «Esegui backup ora» spento
     await page.evaluate(() => { nodeById('c').osType = 'fortios'; selId = 'c'; renderProps(); });
     const tile4 = page.locator('#props-panel .ptile[data-area="manage"]'); if (await tile4.count()) await tile4.click();

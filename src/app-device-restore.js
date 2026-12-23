@@ -11,7 +11,7 @@
 import { t, getLang } from './_bridge.js';
 import { store } from './store.js';
 import { registerClickActions, registerChangeActions } from './app-delegation.js';
-import { refreshObservations } from './app-device-backup.js';
+import { refreshObservations, restoreTestOf } from './app-device-backup.js';
 
 const $ = (id) => document.getElementById(id);
 const _el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -70,6 +70,9 @@ function _draw() {
     const body = _el('div', 'drift-body');
     const warn = _el('div', 'drift-summary'); warn.style.color = '#e3b341'; warn.append(_icon('fa-triangle-exclamation'), document.createTextNode(' ' + t('bkr.warn')));
     body.appendChild(warn);
+    // mai provato su QUESTO apparato: lo si dice, senza impedire niente (la prova la fa chi lo sa, con «È una prova»)
+    const tst = restoreTestOf(_s.nodeId);
+    if (tst && !tst.tested) { const nt = _el('div', 'drift-summary bkr-never'); nt.setAttribute('role', 'status'); nt.append(_icon('fa-circle-info'), document.createTextNode(' ' + t('bkr.neverTested'))); body.appendChild(nt); }
 
     // 1 · versione
     const h1 = _el('h4', '', t('bkr.s1') + ' '); h1.style.cssText = 'margin:10px 0 6px;font-size:var(--fs-sm)'; const n1 = _el('span', 'bkd-where', t('bkr.s1note')); n1.style.fontWeight = '400'; h1.appendChild(n1);

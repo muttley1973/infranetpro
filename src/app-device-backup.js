@@ -25,6 +25,11 @@ let _cache = { pid: null, at: 0, obs: {}, providers: {}, prov: [], tests: {}, re
 let _tried = { pid: null, at: 0 };           // l'ultimo tentativo (anche fallito): senza server non si riprova a ogni ridisegno
 
 const _obsFor = (id) => (_cache.pid === store.currentProjectId ? _cache.obs[String(id)] : undefined);
+/** La prova di ripristino di un apparato (dichiarata o misurata), per la finestra «Ripristina…»: null se l'apparato non c'e'. */
+export function restoreTestOf(nodeId) {
+    const n = (store.state.nodes || []).find((x) => String(x.id) === String(nodeId));
+    return n ? testState(n, undefined, _testFor(n.id)) : null;
+}
 const _testFor = (id) => (_cache.pid === store.currentProjectId ? _cache.tests[String(id)] : undefined);
 
 /** Rilegge le osservazioni se sono vecchie (o di un altro progetto); se cambiano, ridisegna il pannello — salvo che si stia scrivendo in un campo. */
@@ -121,6 +126,14 @@ function _chip(s, long) {
     return { cls: s.state === 'fresh' ? 'ok' : s.state === 'never' ? 'none' : 'bad', text: t('bkd.state.' + s.state) };   // «Non riuscito» e «Nessun backup»: rosso
 }
 
+// Con un metodo che cerca l'apparato PER NOME (Semaphore, cartella…), un nome con spazi o altri caratteri non ammessi non si trova: si dice subito,
+// non quando si prova a lanciare. Vale per il nome nello strumento, poi per l'hostname, poi per il nome dell'apparato (v. hostKey).
+function _hostWarn(n, b) {
+    if (!b.method || b.method === 'manual' || hostKey(n)) return '';
+    const shown = String(b.host || n.hostname || n.name || '').trim();
+    return `<div class="bkd-name-warn" role="status"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ${escapeHTML(shown ? t('bkd.hostInvalid', { name: shown }) : t('bkd.hostMissing'))}</div>`;
+}
+
 // ── La sezione nella scheda ───────────────────────────────────────────
 export function backupSectionHtml(n) {
     const b = (n.backup && typeof n.backup === 'object') ? n.backup : {};
@@ -144,7 +157,7 @@ export function backupSectionHtml(n) {
         + `<span class="props-collapsible-preview"><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.ref'))}</label><input value="${escapeHTML(b.ref || '')}" placeholder="${escapeHTML(t('backup.refPlaceholder'))}" data-tip="${escapeHTML(t('backup.refTip'))}" data-change="backup-ref" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.method'))}</label><select data-change="backup-method" data-node="${id}" data-no-manual="1">${opt('', t('o.sepNone'))}${METHODS.map((m) => opt(m, _methodName(m))).join('')}</select></div>`
-        + `<div class="prop-group"><label>${escapeHTML(b.method === 'ansible' ? t('bkd.host.ansible') : t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}"></div>`
+        + `<div class="prop-group"><label>${escapeHTML(b.method === 'ansible' ? t('bkd.host.ansible') : t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}">${_hostWarn(n, b)}</div>`
         + (showTpl ? _tplBlockHtml(n, b, id) : '')
         + `<div class="prop-group"><label>${escapeHTML(t('bkd.every'))}</label><div class="bkd-line"><input type="number" min="1" max="365" step="1" class="bkd-days" value="${every}" placeholder="${escapeHTML(DEFAULT_DAYS)}" data-tip="${escapeHTML(t('bkd.everyTip'))}" data-change="backup-every" data-node="${id}"> <span>${escapeHTML(t('bkd.everyUnit'))}</span></div></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.last'))}</label><div class="bkd-line"><span class="bkd-val">${escapeHTML(last)}${lastBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}"><i class="fas fa-check"></i> ${escapeHTML(t('backup.markNow'))}</button></div></div>`

@@ -83,6 +83,8 @@ test('ripristino: tre passi, i freni, il backup di sicurezza e la prova misurata
     await page.click('[data-act="backup-restore-open"]');
     await page.waitForSelector('#bkr-overlay input[name="bkr-file"]');
     assert.deepEqual(await page.$$eval('#bkr-overlay input[name="bkr-file"]', (r) => r.map((x) => [x.value, x.checked])), [['aruba-lab_2026-12-21_0300.cfg', true], ['aruba-lab_2026-12-14_0300.cfg', false]]);
+    // mai provato su questo apparato: la finestra lo dice (e non impedisce niente)
+    assert.match(await page.textContent('#bkr-overlay .bkr-never'), /nessuna prova di ripristino/);
     const go = page.locator('[data-act="bkr-go"]');
     assert.equal(await go.isDisabled(), true, 'all\'inizio spento');
     assert.deepEqual(await page.$$eval('#bkr-confirm option', (o) => o.map((x) => x.textContent)), ['— scegli l\'apparato —', 'aruba-lab · Armadio · U9', 'core-sw-1 · Armadio · U7'], 'tutti gli apparati, nessuno scelto');
@@ -111,6 +113,11 @@ test('ripristino: tre passi, i freni, il backup di sicurezza e la prova misurata
     await page.click('#bkr-overlay [data-act="bkr-close"]');
     await page.waitForFunction(() => /misurata/.test(document.querySelector('details[data-section="backup"]').textContent), null, { timeout: 15000 });
     assert.equal(await page.evaluate((id) => (nodeById(id).backup || {}).testedAt, idA), undefined, 'il misurato non si scrive nel progetto');
+    // dopo una prova riuscita l'avviso non c'e' piu'; un altro apparato mai provato ce l'ha ancora
+    await page.click('[data-act="backup-restore-open"]');
+    await page.waitForSelector('#bkr-overlay input[name="bkr-file"]');
+    assert.equal(await page.locator('#bkr-overlay .bkr-never').count(), 0, 'aruba-lab ha la sua prova misurata: niente avviso');
+    await page.click('#bkr-overlay [data-act="bkr-close"]');
     assert.deepEqual(errs, []);
   } finally { await browser.close(); await srv.close(); await fake.close(); try { fs.rmSync(folder, { recursive: true, force: true }); } catch (_) { /* temp */ } for (const k of ['INFRANET_BACKUP_RESTORE_POLL_MS', 'INFRANET_BACKUP_RESTORE_FILE_MS']) delete process.env[k]; }
 });

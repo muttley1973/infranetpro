@@ -1288,3 +1288,6 @@ h4.set-sub:first-child { margin-top:0; }
 .bk-preview { margin-top:12px; padding-top:10px; border-top:1px solid var(--panel-border); }
 .bk-preview-meta { font-size:var(--fs-sm); color:var(--text-muted); margin:0 0 8px; }
 .bk-warn { font-size:var(--fs-sm); margin:6px 0; padding:6px 10px; border-radius:5px; background:var(--danger-soft); border:1px solid rgba(248,81,73,.3); }
+
+/* Backup: il nome dell'apparato non e' ammesso dallo strumento (src/app-device-backup.js, _hostWarn) */
+.bkd-name-warn { margin-top:4px; font-size:var(--fs-xs); line-height:1.4; color:var(--warning-color, #e3b341); }
