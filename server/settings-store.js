@@ -198,12 +198,13 @@ function _normalizeDeviceBackup(raw) {
   const m = (r.semaphore && typeof r.semaphore === 'object') ? r.semaphore : {};
   return {
     folder: { path: _catalogDir(f.path) || '' },
+    restore: { enabled: !!(r.restore && typeof r.restore === 'object' && r.restore.enabled === true) },   // spento di serie: il ripristino lo accende l'amministratore
     semaphore: { url: _semUrl(m.url) || '', token: _semToken(m.token) || '', projectId: _semId(m.projectId) || 0, templateId: _semId(m.templateId) || 0, restoreTemplateId: _semId(m.restoreTemplateId) || 0, byOs: _semByOs(m.byOs) || {} },
   };
 }
 /** La forma per il browser: mai il token. */
 function _maskDeviceBackup(d) {
-  return { folder: { path: d.folder.path }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, restoreTemplateId: d.semaphore.restoreTemplateId, byOs: d.semaphore.byOs, tokenSet: !!d.semaphore.token } };
+  return { folder: { path: d.folder.path }, restore: { enabled: !!d.restore.enabled }, semaphore: { url: d.semaphore.url, projectId: d.semaphore.projectId, templateId: d.semaphore.templateId, restoreTemplateId: d.semaphore.restoreTemplateId, byOs: d.semaphore.byOs, tokenSet: !!d.semaphore.token } };
 }
 function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
 
@@ -476,6 +477,21 @@ function setDeviceBackupSemaphore(patch, actor) {
   return { settings: _maskDeviceBackup(state.deviceBackup).semaphore, changed: !!(fields.length || secrets.length), fields };
 }
 
+/** Il ripristino dei backup e' acceso? SPENTO DI SERIE: lo accende l'amministratore, e senza questo nessuna rotta di ripristino parte. */
+function getDeviceBackupRestoreEnabled() { return _read().deviceBackup.restore.enabled === true; }
+
+/** Accende o spegne il ripristino. `patch` = { enabled: true|false } (solo un booleano vero: ogni altro valore e' error 'enabled'). */
+function setDeviceBackupRestore(patch, actor) {
+  const p = (patch && typeof patch === 'object') ? patch : {};
+  if (typeof p.enabled !== 'boolean') return { error: 'enabled' };
+  const state = _read();
+  const cur = state.deviceBackup.restore.enabled === true;
+  state.deviceBackup.restore = { enabled: p.enabled };
+  _write(state);
+  if (p.enabled !== cur) logEvent({ by: actor, what: p.enabled ? 'deviceBackup.restore.on' : 'deviceBackup.restore.off', fields: ['enabled'] });
+  return { settings: { restore: { enabled: p.enabled } }, changed: p.enabled !== cur };
+}
+
 /** La cartella dei backup degli apparati ('' = nessuna). */
 function getDeviceBackupFolder() { return _read().deviceBackup.folder.path; }
 
@@ -638,4 +654,4 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getDeviceBackupFolder, setDeviceBackupFolder, getDeviceBackupSemaphore, getDeviceBackupSemaphoreForTest, setDeviceBackupSemaphore, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+module.exports = { getDeviceBackupRestoreEnabled, setDeviceBackupRestore, getDeviceBackupFolder, setDeviceBackupFolder, getDeviceBackupSemaphore, getDeviceBackupSemaphoreForTest, setDeviceBackupSemaphore, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

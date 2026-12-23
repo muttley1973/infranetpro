@@ -248,6 +248,13 @@ router.put('/api/settings/device-backup/folder', express.json({ limit: '20kb' })
   res.json({ ok: true, settings: out.settings });
 });
 
+// ── Backup degli apparati: l'interruttore del ripristino (SPENTO di serie, solo amministratore) ──
+router.put('/api/settings/device-backup/restore', express.json({ limit: '2kb' }), (req, res) => {
+  const out = store.setDeviceBackupRestore(req.body, _who(req));
+  if (out.error) return res.status(400).json({ ok: false, error: out.error });
+  res.json({ ok: true, settings: out.settings });
+});
+
 router.post('/api/settings/device-backup/folder/test', express.json({ limit: '20kb' }), (req, res) => {
   const body = (req.body && typeof req.body === 'object') ? req.body : {};
   const dir = typeof body.path === 'string' && body.path.trim() ? body.path : store.getDeviceBackupFolder();

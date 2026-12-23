@@ -41,6 +41,7 @@ const _err = (code) => Object.assign(new Error(code), { code, infra: true });
 
 /** Ricava dal progetto TUTTO cio' che serve (mai dal browser): l'apparato, il nome nello strumento, chi ripristina e chi elenca. */
 function resolve(projectId, nodeId) {
+  if (!settings.getDeviceBackupRestoreEnabled()) return { ok: false, code: 'restore-off' };   // spento di serie: lo accende l'amministratore nelle Impostazioni
   const node = (() => { try { const pr = loadProject(projectId); return ((pr && pr.state && pr.state.nodes) || []).find((n) => n && String(n.id) === String(nodeId)) || null; } catch (_) { return null; } })();
   if (!node) return { ok: false, code: 'no-node' };
   const method = String((node.backup && node.backup.method) || '');

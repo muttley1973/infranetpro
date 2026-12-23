@@ -57,6 +57,16 @@ test('ripristino: tre passi, i freni, il backup di sicurezza e la prova misurata
     await open(); await page.waitForTimeout(800);
     assert.equal(await page.locator('[data-act="backup-restore-open"]').count(), 0, 'senza modello di ripristino non c\'e\' «Ripristina…»');
     assert.equal(await put2('/api/settings/device-backup/semaphore', { restoreTemplateId: 6 }), 200);
+    // col modello ma con l'interruttore SPENTO (di serie) il tasto non c'e' ancora: lo accende l'amministratore
+    await page.reload();
+    await page.waitForFunction(() => window.currentProjectId > 0 && typeof nodeById === 'function' && state.nodes.length === 2);
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => { selType = 'node'; selId = state.nodes[0].id; _propsExplicit = true; renderProps(); });
+    await page.locator('#props-panel .ptile[data-area="manage"]').click();
+    if (!(await page.locator('details[data-section="backup"]').evaluate((d) => d.open))) await page.click('details[data-section="backup"] summary');
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator('[data-act="backup-restore-open"]').count(), 0, 'col modello ma con il ripristino spento (di serie) non c\'e\' «Ripristina…»');
+    assert.equal(await put2('/api/settings/device-backup/restore', { enabled: true }), 200);
     await page.reload();                                     // la pagina rilegge le osservazioni e i metodi pronti
     await page.waitForFunction(() => window.currentProjectId > 0 && typeof nodeById === 'function' && state.nodes.length === 2);
     await page.waitForLoadState('networkidle');

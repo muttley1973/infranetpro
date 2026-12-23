@@ -22,6 +22,7 @@ const router = express.Router();
 
 /** I metodi per cui il ripristino e' pronto: c'e' chi ripristina (con il suo modello) E chi elenca le versioni. */
 function _restoreMethods() {
+  if (!settings.getDeviceBackupRestoreEnabled()) return [];   // spento: nessun apparato mostra «Ripristina…»
   const all = providers.all();
   const listers = new Set();
   for (const p of all) if (p.capabilities.list && providers.configOf(p.id)) for (const m of p.methods) listers.add(m);
@@ -98,7 +99,7 @@ router.post('/api/projects/:id/device-backup/run', auth.requireCap('devicebackup
 
 // ── Il ripristino (solo amministratore) ───────────────────────────────────────────────────────────────────────────────
 const _who = (req) => String((req.session && req.session.user && (req.session.user.username || req.session.user.id)) || '?');
-const _HTTP = { 'no-template': 409, 'template-gone': 409, 'no-node': 404, 'no-name': 400, 'no-restore': 409, 'no-list': 409, 'no-version': 400, 'confirm-mismatch': 400, 'dry-required': 409, 'too-soon': 429, busy: 429, 'busy-global': 429 };
+const _HTTP = { 'no-template': 409, 'template-gone': 409, 'no-node': 404, 'no-name': 400, 'no-restore': 409, 'restore-off': 409, 'no-list': 409, 'no-version': 400, 'confirm-mismatch': 400, 'dry-required': 409, 'too-soon': 429, busy: 429, 'busy-global': 429 };
 const _fail = (res, code) => res.status(_HTTP[code] || 502).json({ ok: false, code: String(code || 'error').slice(0, 40) });
 const _pid = (req, res) => { const pid = safeProjectId(req.params.id); if (pid === null) { res.status(400).json({ ok: false, code: 'bad-project' }); return null; } return pid; };
 const _str = (v) => (typeof v === 'string' ? v : '');

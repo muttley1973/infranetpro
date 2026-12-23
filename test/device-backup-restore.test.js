@@ -58,6 +58,7 @@ before(async () => {
   providers._reset(); setup._reset(); setup.init();
   settings.setDeviceBackupSemaphore({ url: fake.url, token: TOKEN, projectId: 1, templateId: 4, restoreTemplateId: 6 }, 'test');
   settings.setDeviceBackupFolder({ path: FOLDER }, 'test');
+  settings.setDeviceBackupRestore({ enabled: true }, 'test');   // spento di serie: i test del ripristino lo accendono (v. «SPENTO DI SERIE» sotto)
   const app = express();
   app.use((req, _res, next) => { req.session = { user: { id: 1, username: 'amministra', role } }; next(); });
   app.use(require('../server/routes/device-backup'));
@@ -204,6 +205,33 @@ test('⑦ solo l\'amministratore: chi non lo e\' non elenca, non prova, non ripr
     assert.ok([401, 403].includes((await j('POST', R('start'), { node: 'a', file: FILE, confirm: 'a' })).status), 'nemmeno il tecnico');
   } finally { role = 'admin'; }
   assert.equal(fake.launched.length, 0);
+});
+
+test('SPENTO DI SERIE: senza l\'interruttore nessuna rotta di ripristino parte e nessun apparato mostra «Ripristina…»; acceso torna tutto', async () => {
+  assert.equal(settings.getDeviceBackupRestoreEnabled(), true, 'nel setup dei test è acceso');
+  settings.setDeviceBackupRestore({ enabled: false }, 'test');
+  try {
+    const launchedBefore = fake.launched.length;
+    for (const [m, u, b] of [['GET', R('versions?node=a')], ['POST', R('dry'), { node: 'a', file: FILE }], ['POST', R('start'), { node: 'a', file: FILE, confirm: 'a' }]]) {
+      const r = await j(m, u, b);
+      assert.equal(r.status, 409, m + ' ' + u);
+      assert.equal(r.body.code, 'restore-off', m + ' ' + u);
+    }
+    assert.equal(fake.launched.length, launchedBefore, 'spento: Semaphore non riceve niente');
+    assert.deepEqual((await j('GET', '/api/device-backup/observations?project=1')).body.restoreMethods, [], 'nessun apparato mostra «Ripristina…»');
+  } finally { settings.setDeviceBackupRestore({ enabled: true }, 'test'); }
+  assert.deepEqual((await j('GET', '/api/device-backup/observations?project=1')).body.restoreMethods, ['ansible'], 'acceso: torna');
+  assert.equal((await j('GET', R('versions?node=a'))).status, 200);
+});
+
+test('l\'interruttore: solo un vero/falso, e il registro dice chi l\'ha girato senza altro', () => {
+  assert.deepEqual(settings.setDeviceBackupRestore({ enabled: 'si' }, 'test'), { error: 'enabled' });
+  assert.deepEqual(settings.setDeviceBackupRestore({}, 'test'), { error: 'enabled' });
+  assert.deepEqual(settings.setDeviceBackupRestore({ enabled: false }, 'test'), { settings: { restore: { enabled: false } }, changed: true });
+  assert.deepEqual(settings.setDeviceBackupRestore({ enabled: false }, 'test'), { settings: { restore: { enabled: false } }, changed: false }, 'lo stesso valore non è un cambio');
+  settings.setDeviceBackupRestore({ enabled: true }, 'test');
+  const ev = settings.getLog().filter((e) => /^deviceBackup\.restore\.(on|off)$/.test(e.what));
+  assert.ok(ev.length >= 2 && ev.every((e) => e.by === 'test' && JSON.stringify(e.fields) === '["enabled"]'), 'chi e che cosa, mai altro');
 });
 
 test('la pagina sa se il ripristino e\' pronto e vede le prove misurate; il registro dice chi e che cosa', async () => {

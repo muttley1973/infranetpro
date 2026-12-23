@@ -19,6 +19,7 @@ const _el = (tag, cls, text) => { const e = document.createElement(tag); if (cls
 let _card = null;
 let _s = null;                   // lo stato salvato: { url, projectId, templateId, tokenSet } (null = non ancora letto)
 let _projects = [], _templates = [];
+let _restoreOn = false;          // il ripristino e' acceso? (spento di serie; si cambia subito, non con «Salva»)
 let _replacing = false;          // «Sostituisci»: il campo del token e' aperto
 let _busy = '';                  // 'save' | 'test'
 let _msg = ['', ''];
@@ -36,6 +37,7 @@ function _errText(code, status) {
     const txt = k ? t(k) : '';
     return (txt && txt !== k) ? txt : t('bkdsem.err.generic', { status: status || '?' });
 }
+function _blockHint(text) { const e = _el('small', 'set-hint', text); e.style.display = 'block'; e.style.marginTop = '6px'; return e; }
 function _field(labelText, forId) {
     const row = _el('div', 'um-row'); row.style.cssText = 'flex-direction:column;align-items:stretch;gap:4px;flex:1;min-width:200px';
     const lab = _el('label', '', labelText); if (forId) lab.htmlFor = forId;
@@ -146,13 +148,20 @@ function _draw() {
     const add = _btn('um-btn', 'fa-plus', t('bkdsem.rowAdd'), 'devbk-sem-addrow', !!_busy); add.style.alignSelf = 'flex-start';
     fTab.appendChild(add);
 
+    const fRes = _el('div'); fRes.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:12px';
+    const lblRes = _el('label'); lblRes.style.cssText = 'display:flex;align-items:center;justify-content:flex-start;gap:8px;font-weight:600;cursor:pointer';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'bkdsem-restore-on'; cb.checked = !!_restoreOn; cb.dataset.change = 'devbk-restore-toggle'; cb.disabled = !!_busy;
+    lblRes.append(cb, document.createTextNode(t('bkdsem.restoreOn')));
+    const hintRes = _el('small', 'set-hint', t(_restoreOn ? 'bkdsem.restoreOnYes' : 'bkdsem.restoreOnNo')); hintRes.style.display = 'block';
+    fRes.append(lblRes, hintRes);
+
     const buttons = _el('div', 'um-row'); buttons.style.cssText = 'gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px';
     buttons.append(
         _btn('um-btn', _busy === 'test' ? 'fa-spinner fa-spin' : 'fa-plug', t('bkdset.test'), 'devbk-sem-test', !!_busy),
         _btn('um-btn primary', _busy === 'save' ? 'fa-spinner fa-spin' : 'fa-floppy-disk', t('bkdset.save'), 'devbk-sem-save', !!_busy),
     );
     const msg = _el('div', 'um-msg' + (_msg[1] ? ' ' + _msg[1] : ''), _msg[0]); msg.setAttribute('role', 'status');
-    _card.replaceChildren(head, _el('p', 'set-intro', t('bkdsem.intro')), fUrl, fTok, pair, fTab, buttons, msg, _el('small', 'set-hint', t('bkdsem.restoreHint')), _el('small', 'set-hint', t('bkdsem.hint')));
+    _card.replaceChildren(head, _el('p', 'set-intro', t('bkdsem.intro')), fUrl, fTok, pair, fTab, fRes, buttons, msg, _blockHint(t('bkdsem.restoreHint')), _blockHint(t('bkdsem.hint')));
     if (keepFocus) { const f = $(keepFocus); if (f && f.focus) f.focus(); }
 }
 
@@ -178,6 +187,7 @@ async function _load() {
     try {
         const r = await _json('GET', '/api/settings');
         const m = r.ok && r.body.settings && r.body.settings.deviceBackup && r.body.settings.deviceBackup.semaphore;
+        _restoreOn = !!(r.ok && r.body.settings && r.body.settings.deviceBackup && r.body.settings.deviceBackup.restore && r.body.settings.deviceBackup.restore.enabled);
         if (m) { _s = m; _rows = null; if (m.url && m.tokenSet) await _test(true); }
     } catch (_) { /* la scheda resta com'e' */ }
     _draw();
@@ -245,7 +255,17 @@ registerClickActions({
     'devbk-sem-addrow': () => { _read(); _rows = (_rows || []).concat([{ os: '', templateId: 0, restoreTemplateId: 0 }]); _draw(); },
     'devbk-sem-delrow': (el) => { _read(); _rows = (_rows || []).filter((_, i) => String(i) !== el.dataset.row); _draw(); },
 });
+async function _toggleRestore(on) {
+    _busy = 'save'; _msg = ['', '']; _draw();
+    try {
+        const r = await _json('PUT', '/api/settings/device-backup/restore', { enabled: !!on });
+        if (!r.ok) _msg = [_errText(r.body && r.body.error, r.status), 'err'];
+        else { _restoreOn = !!(r.body.settings && r.body.settings.restore && r.body.settings.restore.enabled); _msg = [t(_restoreOn ? 'bkdsem.restoreOnDone' : 'bkdsem.restoreOffDone'), 'ok']; }
+    } catch (_) { _msg = [_errText('', 0), 'err']; }
+    _busy = ''; _draw();
+}
 registerChangeActions({
+    'devbk-restore-toggle': (el) => { _toggleRestore(!!el.checked); },
     // un altro progetto: i modelli sono quelli di quel progetto, e il modello scelto non vale piu'
     'devbk-sem-project': () => { _read(); _typed.template = ''; _typed.restore = ''; _rows = (_rows || []).map((r) => ({ os: r.os, templateId: 0, restoreTemplateId: 0 })); _test(true); },
     'devbk-sem-row': () => { _read(); },

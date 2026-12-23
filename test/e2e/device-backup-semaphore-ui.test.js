@@ -65,6 +65,19 @@ test('semaphore: accesso, scelte, token che non torna, «Esegui backup ora» fin
     assert.match(await page.textContent('#bkdsem-card'), /già impostato/);
     assert.equal(await page.locator('#bkdsem-token').count(), 0, 'il token non e\' piu\' nel campo');
     assert.ok(!(await page.content()).includes(TOKEN), 'il token non e\' da nessuna parte nella pagina');
+    // il ripristino: SPENTO di serie; la casella lo accende subito (senza «Salva»), lo dice, e dopo una ricarica resta com'è
+    assert.equal(await page.isChecked('#bkdsem-restore-on'), false, 'di serie il ripristino è spento');
+    assert.match(await page.textContent('#bkdsem-card'), /Spento: nessun apparato mostra «Ripristina…»/);
+    await page.check('#bkdsem-restore-on');
+    await page.waitForFunction(() => /Ripristino acceso/.test(document.getElementById('bkdsem-card').textContent));
+    assert.match(await page.textContent('#bkdsem-card'), /Acceso: gli apparati con un modello di ripristino/);
+    await page.click('[data-act="settings-close"]');   // chiusa e riaperta: la scheda rilegge dal server (niente ricarica: i nodi di prova di questo test non sono salvati)
+    await page.click('[data-act="settings-open"]').catch(async () => { await page.click('[data-act="user-menu-toggle"]'); await page.click('[data-act="settings-open"]'); });
+    await page.click('[data-act="settings-tab"][data-tab="backup"]');
+    await page.waitForSelector('#bkdsem-restore-on');
+    assert.equal(await page.isChecked('#bkdsem-restore-on'), true, 'riaperta la scheda resta acceso (viene dal server)');
+    await page.uncheck('#bkdsem-restore-on');
+    await page.waitForFunction(() => /Ripristino spento/.test(document.getElementById('bkdsem-card').textContent));
     await page.click('[data-act="settings-close"]');
 
     // ── la scheda dell'apparato: il tasto c'e' solo per chi ha il metodo Ansible ──
