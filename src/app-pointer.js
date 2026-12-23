@@ -33,6 +33,7 @@ import { _resolveRackOverlap } from './app-topology-crawl.js';   // ritiro ponte
 import { rearPointerDown, rearPointerMove, rearPointerUp, cancelPowerLink } from './app-rear-pointer.js';   // il retro del rack: sposta un ingresso (sinistro), tira un cavo fino al PDU (destro)
 import { rearLibraryDrop } from './app-rear-library.js';   // la scheda «Moduli» della libreria: una tessera rilasciata sul rack
 import { isReadOnly } from './app-viewer-lock.js';   // si puo' scrivere? Non con un account visualizzatore, e non mentre la pagina mostra il PASSATO (Time Machine): i gesti che modificano il progetto non partono
+import { nextDefaultName } from '../lib/default-names.js';   // il nome che nasce con l'apparato: CODICE-NN (SW-01), non «Switch 1»
 import { snapFloor } from '../lib/floor-snap.js';   // aggancio alla griglia: regola unica condivisa con piazza-rack/segmento/sotto-barra
 import { portAnchorEl, floorNodeEl, rackDeviceEl, isDrawable, FLOOR_NODE_SEL } from './app-util.js';   // ancore visuali: data-pid/data-id sono dual-use, il primo del documento è spesso un controllo del pannello
 
@@ -275,14 +276,8 @@ function onDragStart(e){
     e.dataTransfer.effectAllowed='copy';
 }
 
-function _nextName(base){
-    const prefix = base + ' ';
-    const max = store.state.nodes.reduce((m, x) => {
-        const n = String(x.name || '');
-        return n.startsWith(prefix) && /^\d+$/.test(n.slice(prefix.length)) ? Math.max(m, Number(n.slice(prefix.length))) : m;
-    }, 0);
-    return prefix + (max + 1);
-}
+// Il nome di un apparato appena trascinato: la regola sta in lib/default-names.js (CODICE-NN, il numero piu' alto + 1).
+function _nextName(type, base){ return nextDefaultName(type, store.state.nodes.map((x) => x.name), base); }
 
 function handleDrop(e,zone){
     if(isReadOnly()) return;   // rete sotto il blocco della libreria: niente rilascio che aggiunga un apparato
@@ -292,7 +287,7 @@ function handleDrop(e,zone){
     if(!t||!TYPES[t]) return;
     store._paletteDragType='';
     const d=TYPES[t];
-    const n={id:_nextNodeId(t),type:t,typeManual:true,name:_nextName(d.name),ports:d.ports};
+    const n={id:_nextNodeId(t),type:t,typeManual:true,name:_nextName(t,d.name),ports:d.ports};
     const spec=_ensureNodeSpec(n);
 
     // Una tessera della planimetria lasciata SUL RIPIANO nel rack: nasce in planimetria e ci sta sopra.

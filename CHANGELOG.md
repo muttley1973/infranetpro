@@ -28,6 +28,7 @@
 
 ### Changed
 
+- **New devices get a name in the form CODE-NN.** A device dragged from the library is now called `SW-01`, `RTR-01`, `FW-01`, `PDU-02`, `PC-01`, `STANZA-01` (wall outlets and access points already were `WA-01`, `AP-01`) instead of "Switch 1" or "Stanza 1": capitals, no spaces, two digits, the naming rule the Guide recommends. The number is the highest one already used for that code plus one, so deleting `SW-01` never brings the same name back, and an old name like "Switch 99" is ignored. Names already in a project do not change. A type without a code keeps the old "Name N". (`lib/default-names.js`)
 - **Port descriptions are grouped by device.** Each device is a collapsible block whose title says how many ports have a description, how many name a jack and how many do not, and how many of those jacks are not found in the project. Devices with something to check come first.
 
 ## [2.20.0] — 2026-12-20
