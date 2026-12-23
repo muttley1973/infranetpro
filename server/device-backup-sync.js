@@ -61,6 +61,7 @@ async function syncProvider(p, now) {
   if (!config) return { id: p.id, skipped: 'no-config' };
   const { devices, present } = collect(p.methods, p.allDevices === true);
   if (!devices.length) return { id: p.id, devices: 0, recorded: 0 };
+  const turn = store.sourceTurn(p.id);   // il turno della fonte PRIMA di chiedere: se la fonte viene spenta mentre si aspetta, la risposta e' dell'altro strumento
   let found;
   try { found = await _withTimeout(Promise.resolve(p.observe({ config, now: t }, devices.map((d) => Object.assign({}, d)))), TIMEOUT_MS); }
   catch (e) { return { id: p.id, devices: devices.length, recorded: 0, error: String((e && e.code) || 'error').slice(0, 40) }; }
@@ -69,9 +70,10 @@ async function syncProvider(p, now) {
   const entries = [], gone = [];
   for (const d of devices) {
     const r = byKey.get(d.key);
-    if (r) entries.push({ projectId: d.projectId, nodeId: d.nodeId, source: p.id, status: r.status, at: r.at, size: r.size });
+    if (r) entries.push({ projectId: d.projectId, nodeId: d.nodeId, source: p.id, status: r.status, at: r.at, size: r.size, turn });
     else if (p.allDevices === true) gone.push({ projectId: d.projectId, nodeId: d.nodeId, source: p.id });   // una fonte che guarda un posto: se non lo vede piu', non lo dice piu'
   }
+  if (store.sourceTurn(p.id) !== turn) return { id: p.id, devices: devices.length, recorded: 0, skipped: 'source-changed' };
   const recorded = store.record(entries, t);
   if (gone.length) store.forget(gone);
   for (const pid of Object.keys(present)) store.pruneProject(pid, present[pid]);
@@ -110,11 +112,12 @@ async function observeOne(p, device, now) {
   const t = Number.isFinite(now) ? now : Date.now();
   const config = providers.configOf(p.id);
   if (!config || !p.capabilities.observe) return null;
+  const turn = store.sourceTurn(p.id);
   let found;
   try { found = await _withTimeout(Promise.resolve(p.observe({ config, now: t }, [Object.assign({}, device)])), TIMEOUT_MS); } catch (_) { return null; }
   const r = (Array.isArray(found) ? found : []).find((x) => x && x.key === device.key);
   if (!r) return null;
-  store.record([{ projectId: device.projectId, nodeId: device.nodeId, source: p.id, status: r.status, at: r.at, size: r.size }], t);
+  if (store.record([{ projectId: device.projectId, nodeId: device.nodeId, source: p.id, status: r.status, at: r.at, size: r.size, turn }], t) === 0) return null;   // fonte spenta mentre si leggeva: niente
   return { status: r.status, at: r.at, size: r.size };
 }
 

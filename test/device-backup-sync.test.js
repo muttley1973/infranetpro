@@ -189,6 +189,29 @@ test('l\'archivio: dropSource toglie una fonte da tutti, forget da alcuni', () =
   assert.deepEqual(Object.keys(store.readProject(1, NOW).a), ['semaphore'], 'le altre fonti restano');
 });
 
+test('una lettura già partita non scrive DOPO che la fonte è stata spenta: quel che dice è dell\'altro strumento', async () => {
+  proj(1, [{ id: 'a', name: 'SW-A', backup: { method: 'ansible' } }]);
+  let rilascia;
+  const aspetta = new Promise((r) => { rilascia = r; });
+  P.register(fake({ observe: async (_ctx, devs) => { await aspetta; return devs.map((d) => ({ key: d.key, status: 'success', at: NOW })); } }));
+  P.setConfigReader(() => ({ url: 'http://vecchio' }));
+  const lettura = sync.syncAll(NOW);                 // la lettura parte con il Semaphore VECCHIO…
+  await new Promise((r) => setTimeout(r, 20));
+  store.dropSource('semaphore');                      // …l'indirizzo cambia e la fonte si butta…
+  rilascia();                                         // …e solo ora il Semaphore vecchio risponde
+  await lettura;
+  assert.deepEqual(store.readProject(1, NOW), {}, 'la risposta di prima non rientra');
+});
+
+test('una lettura fatta DOPO lo spegnimento scrive normalmente (il contatore non blocca le fonti per sempre)', async () => {
+  proj(1, [{ id: 'a', name: 'SW-A', backup: { method: 'ansible' } }]);
+  P.register(fake({ observe: async (_ctx, devs) => devs.map((d) => ({ key: d.key, status: 'success', at: NOW })) }));
+  P.setConfigReader(() => ({ url: 'http://nuovo' }));
+  store.dropSource('semaphore');
+  await sync.syncAll(NOW);
+  assert.deepEqual(Object.keys(store.readProject(1, NOW).a), ['semaphore']);
+});
+
 test('il registro: allDevices dev\'essere un booleano', () => {
   const obs = async () => [];
   assert.throws(() => P.register(fake({ allDevices: 'si', observe: obs })), /allDevices/);

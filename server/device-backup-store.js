@@ -141,9 +141,15 @@ function readProject(projectId, now) {
   return out;
 }
 
+// Il «turno» di una fonte: sale ogni volta che la fonte viene spenta (dropSource). Chi comincia a leggere prende il turno PRIMA di chiedere, e lo
+// riporta con le osservazioni: se nel frattempo e' salito, quello che l'altro strumento ha risposto dopo non entra (v. record).
+const _turn = Object.create(null);
+const sourceTurn = (source) => _turn[String(source)] || 0;
+
 /**
  * Scrive una o piu' osservazioni in un colpo solo. entries = [{ projectId, nodeId, source, status, at?, size? }].
- * Ritorna quante ne ha tenute: una non valida si scarta, le altre entrano.
+ * Ritorna quante ne ha tenute: una non valida si scarta, le altre entrano. Una con `turn` (il turno della fonte preso prima di leggere) che non
+ * e' piu' quello di adesso e' vecchia: la fonte e' stata spenta mentre si leggeva, e non si scrive.
  */
 function record(entries, now) {
   const t = Number.isFinite(now) ? now : Date.now();
@@ -151,6 +157,7 @@ function record(entries, now) {
   let kept = 0;
   for (const e of (Array.isArray(entries) ? entries : [])) {
     if (!e || typeof e !== 'object') continue;
+    if (e.turn !== undefined && e.turn !== sourceTurn(e.source)) continue;
     const pid = String(e.projectId == null ? '' : e.projectId), nid = typeof e.nodeId === 'string' ? e.nodeId : String(e.nodeId == null ? '' : e.nodeId);
     if (!_okKey(pid) || !_okKey(nid)) continue;
     const o = B.normalizeObservation(e);
@@ -202,6 +209,7 @@ function forget(entries) {
 
 /** Toglie TUTTE le osservazioni di una fonte (la fonte e' stata spenta: quello che disse non vale piu'). */
 function dropSource(source) {
+  _turn[String(source)] = sourceTurn(source) + 1;   // anche se non c'era niente da togliere: una lettura in corso non vale piu'
   const all = _read();
   let n = 0;
   for (const pid of Object.keys(all)) {
@@ -226,4 +234,4 @@ function dropProject(projectId) {
   return true;
 }
 
-module.exports = { FILE, RUNNING_TTL_MS, readProject, readTests, recordTest, record, forget, dropSource, pruneProject, dropProject };
+module.exports = { FILE, RUNNING_TTL_MS, readProject, readTests, recordTest, record, forget, dropSource, sourceTurn, pruneProject, dropProject };
