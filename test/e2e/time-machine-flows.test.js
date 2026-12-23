@@ -879,7 +879,7 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     assert.strictEqual(v.titolo, 'Orientati'); assert.match(v.sub, /\S+ · \d+ device/, 'sottotitolo: il progetto e quanti device: ' + v.sub);
     assert.strictEqual(v.numeri, '123456', 'sei passi numerati');
     assert.deepStrictEqual(v.punti, ['Parti dalla planimetria', 'Collega con i cavi', 'Scopri e Verifica', 'Leggi la rete', 'Salva e torna indietro', 'Guarda com’era: la Time Machine']);
-    assert.deepStrictEqual(v.chips, ['Generale', 'Rack', 'Dispositivo', 'Porta', 'Cavo', 'Assistente', 'Time Machine']);
+    assert.deepStrictEqual(v.chips, ['Primi passi', 'Generale', 'Rack', 'Dispositivo', 'Porta', 'Cavo', 'Assistente', 'Time Machine']);
     assert.strictEqual(v.acceso, 'general'); assert.strictEqual(v.premuto, 'general', 'aria-pressed dice quale e acceso');
     // la riga degli argomenti sta dentro il pannello (va a capo, non esce) e i pulsanti in fondo si raggiungono
     const dentro = () => page.evaluate(() => { const p = document.getElementById('guide-panel-wrap'), r = p.getBoundingClientRect(); return { orizzontale: p.scrollWidth > p.clientWidth + 1, fuori: Array.from(p.querySelectorAll('.guide-chip')).filter((b) => { const q = b.getBoundingClientRect(); return q.right > r.right + 0.5 || q.left < r.left - 0.5; }).length }; });
@@ -955,7 +955,7 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     await page.click('#tab-rack');
     v = await apriGuida('rack');
     assert.strictEqual(v.titolo, 'The rack');
-    assert.deepStrictEqual(v.chips, ['General', 'Rack', 'Device', 'Port', 'Cable', 'Assistant', 'Time Machine']);
+    assert.deepStrictEqual(v.chips, ['Quick start', 'General', 'Rack', 'Device', 'Port', 'Cable', 'Assistant', 'Time Machine']);
     await page.waitForSelector('[data-act="guide-chapter"]', { timeout: 6000 });
     assert.deepStrictEqual((await vista()).bottoni, ['Open the chapter “' + INDICE.chapters.rack.en.title + '”', 'Open the full guide', 'Close the guide']);
     const [pop2] = await Promise.all([c.ctx.waitForEvent('page', { timeout: 5000 }), page.click('[data-act="guide-chapter"]')]);

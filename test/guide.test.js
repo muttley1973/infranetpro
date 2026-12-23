@@ -53,8 +53,8 @@ test('i suggerimenti sul bordo destro non si tagliano: la finestra Storia apre a
 });
 
 // ── gli argomenti ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test('sette argomenti, nell ordine; ognuno ha capitoli del manuale, un timbro per capitolo, icona e punti; il modulo li conosce solo per nome (niente prototype)', () => {
-  assert.deepStrictEqual(GUIDE_TOPICS.map((x) => x.id), ['general', 'rack', 'device', 'port', 'cable', 'ai', 'time']);
+test('otto argomenti, nell ordine (i «Primi passi» per primi); ognuno ha capitoli del manuale, un timbro per capitolo, icona e punti; il modulo li conosce solo per nome (niente prototype)', () => {
+  assert.deepStrictEqual(GUIDE_TOPICS.map((x) => x.id), ['start', 'general', 'rack', 'device', 'port', 'cable', 'ai', 'time']);
   for (const tp of GUIDE_TOPICS) {
     assert.ok(Array.isArray(tp.chapters) && tp.chapters.length > 0 && tp.chapters.every((c) => /^[a-z0-9-]+$/.test(c)), tp.id + ': capitoli');
     assert.deepStrictEqual(Object.keys(tp.reviewed).sort(), tp.chapters.slice().sort(), tp.id + ': un timbro per ogni capitolo, e nessuno in piu');
@@ -131,6 +131,15 @@ test('i comandi che la guida nomina esistono davvero con quel nome (una guida ch
     assert.ok(dove('it').includes('«' + a + '»'), 'it ' + id + ': «' + a + '» (' + chiave + ')');
     assert.ok(dove('en').includes('“' + b + '”'), 'en ' + id + ': “' + b + '” (' + chiave + ')');
   };
+  // Primi passi: i comandi che il percorso dalla sede vuota alla mappa nomina, uno per uno (la guida non deve nominare un tasto che non c e)
+  nomina('start', 'org.btnLabel', 1); nomina('start', 'common.save', 1);
+  nomina('start', 'floor.title', 2); nomina('start', 'ptile.map', 2); nomina('start', 'ptile.mapImage', 2); nomina('start', 'floor.importMap', 2); nomina('start', 'libstrip.rooms', 2);
+  nomina('start', 'discover.label', 3); nomina('start', 'disc.scan', 3); nomina('start', 'common.addSelected', 3);
+  nomina('start', 'libstrip.active', 4); nomina('start', 'libstrip.net', 4); nomina('start', 'libstrip.endpoint', 4); nomina('start', 'ptile.net', 4); nomina('start', 'ptile.ports', 4); nomina('start', 'sec.portLayout', 4); nomina('start', 'devtype.apply', 4);
+  nomina('start', 'floor.netsSection', 5); nomina('start', 'verify.label', 5);
+  nomina('start', 'cable.autoCable', 6); nomina('start', 'common.edit', 6); nomina('start', 'impexp.labels', 6);
+  assert.ok(/e\.key==='s'/.test(leggi('src/app.js')) && corpo('it', 'start', 2).includes('Ctrl+S') && corpo('en', 'start', 2).includes('Ctrl+S'), 'Salva con Ctrl+S esiste');
+  assert.ok(/id="map-upload"/.test(leggi('netmapper.html')), 'il caricamento della mappa esiste');
   // Generale: Scopri / Verifica (le etichette dei due pulsanti della testata), Topologia, Time Machine
   assert.strictEqual(String(it['discover.label']).trim(), 'Scopri'); assert.strictEqual(String(it['verify.label']).trim(), 'Verifica');
   assert.strictEqual(String(en['discover.label']).trim(), 'Discover'); assert.strictEqual(String(en['verify.label']).trim(), 'Verify');
