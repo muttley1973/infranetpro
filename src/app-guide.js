@@ -22,6 +22,7 @@ import { TYPES } from './app-types.js';
 import { switchRightTab } from './app-props-tabs.js';
 import { registerClickActions } from './app-delegation.js';
 import { GUIDE_TOPICS, guideTopic, guideKey, guideTopicFor } from '../lib/guide-topics.js';
+import { targetName, targetState, showTarget, clearHalo, setGuideNode } from './app-guide-show.js';   // «Mostrami»: accende il comando di cui parla il punto
 
 let _prev = null;        // l'ultima scheda del pannello destro in cui si era (null: nessuna scelta ancora → guida generale); «Chiudi la guida» ci torna
 let _topic = 'general';  // l'argomento in vista
@@ -54,6 +55,19 @@ function _chapter(tp) {
 const _manualUrl = (page) => '/manual/' + _lang() + (page ? '#page=' + page : '');
 const _chapterBtnHtml = (ch) => '<button type="button" class="toolbar-btn primary" data-act="guide-chapter" data-chapter="' + escapeHTML(ch.id) + '"><i class="fas fa-book-open" aria-hidden="true"></i> ' + escapeHTML(t('guide.openChapter', { title: ch.title })) + '</button>';
 
+// La riga di tasti «Mostrami» sotto un punto (solo gli argomenti che dichiarano `show`): un tasto per comando; spento, col perche', se serve un apparato e non c'e'.
+function _showRow(tp, i) {
+  const ids = tp.show && tp.show[i];
+  if (!ids || !ids.length) return '';
+  let btns = '', why = '';
+  for (const sid of ids) {
+    const st = targetState(sid), nm = targetName(sid);
+    btns += '<button type="button" class="guide-show" data-act="guide-show" data-show="' + sid + '"' + (st.ok ? '' : ' disabled aria-disabled="true"') + '><i class="fas fa-eye" aria-hidden="true"></i> ' + escapeHTML(t('guide.show', { name: nm })) + '</button>';
+    if (!st.ok) why += '<span class="guide-show-why">' + escapeHTML(t('guide.show.why', { name: nm, why: st.why })) + '</span>';
+  }
+  return '<div class="guide-show-row">' + btns + why + '<span class="guide-show-why guide-show-msg" role="status" aria-live="polite"></span></div>';
+}
+
 function _html() {
   const tp = guideTopic(_topic) || guideTopic('general'), id = tp.id;
   const name = _projectName(), n = _devices();
@@ -62,7 +76,7 @@ function _html() {
     '<i class="fas ' + x.icon + '" aria-hidden="true"></i> ' + escapeHTML(t('guide.' + x.id + '.chip')) + '</button>').join('');
   let steps = '';
   for (let i = 1; i <= tp.points; i++) {
-    steps += '<li class="guide-step"><span class="guide-n" aria-hidden="true">' + i + '</span><div><h3>' + escapeHTML(t(guideKey(id, i, 't'))) + '</h3><p>' + escapeHTML(t(guideKey(id, i, 'b'))) + '</p></div></li>';
+    steps += '<li class="guide-step"><span class="guide-n" aria-hidden="true">' + i + '</span><div><h3>' + escapeHTML(t(guideKey(id, i, 't'))) + '</h3><p>' + escapeHTML(t(guideKey(id, i, 'b'))) + '</p>' + _showRow(tp, i) + '</div></li>';
   }
   const ch = _chapter(tp);
   return '<div class="guide" data-topic="' + id + '">' +
@@ -81,6 +95,7 @@ function _html() {
 function _draw(focusTopic) {
   const box = document.getElementById('guide-panel-wrap');
   if (!box) return;
+  clearHalo();
   box.innerHTML = _html();
   if (focusTopic) {
     box.scrollTop = 0;
@@ -120,6 +135,7 @@ function _back() {
 document.addEventListener('inp:right-tab', (ev) => {
   const tab = ev.detail && ev.detail.tab;
   if (tab === 'guide') {
+    setGuideNode(store.selId && store.selType === 'node' ? store.selId : null);   // l'apparato scelto prima di aprire la Guida (v. app-guide-show.js)
     _topic = guideTopicFor({ tab: _prev, selType: store.selId ? store.selType : null });
     _loadIndex();
     _draw();
@@ -134,4 +150,9 @@ registerClickActions({
   },
   'guide-topic':   (el) => { const id = el && el.dataset && el.dataset.topic; if (guideTopic(id)) { _topic = id; _draw(id); } },
   'guide-close':   () => _back(),
+  'guide-show':    async (el) => {
+    const r = await showTarget(el && el.dataset && el.dataset.show);
+    const msg = el && el.closest && el.closest('.guide-show-row') && el.closest('.guide-show-row').querySelector('.guide-show-msg');
+    if (msg) msg.textContent = r.ok ? '' : r.why;
+  },
 });

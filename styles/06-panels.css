@@ -748,6 +748,20 @@
 .guide-step p { margin:0; font-size:var(--fs-sm); line-height:1.5; color:var(--text-muted); }
 .guide-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:22px; }
 
+/* «Mostrami»: il tasto sotto un punto della Guida e l'alone che accende il comando (src/app-guide-show.js). Non esegue niente. */
+.guide-show-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.guide-show { display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border:1px solid var(--accent); border-radius:14px; background:transparent; color:var(--accent); font:inherit; font-size:var(--fs-sm); cursor:pointer; }
+.guide-show:hover, .guide-show:focus-visible { background:var(--accent-soft); }
+.guide-show[disabled] { opacity:.5; cursor:not-allowed; border-style:dashed; background:transparent; }
+.guide-show-why { flex-basis:100%; font-size:var(--fs-xs); color:var(--text-muted); }
+.guide-show-why:empty { display:none; }
+.show-halo { outline:3px solid var(--accent); outline-offset:3px; border-radius:9px; animation:show-halo-pulse 1.4s ease-out infinite; }
+@keyframes show-halo-pulse { 0% { box-shadow:0 0 0 0 color-mix(in srgb, var(--accent) 75%, transparent); } 80%, 100% { box-shadow:0 0 0 20px transparent; } }
+.show-tip { position:fixed; z-index:2147483001; padding:5px 10px; border-radius:8px; background:var(--accent); color:#04121a; font-size:var(--fs-sm); font-weight:700; box-shadow:0 4px 14px rgba(0,0,0,.45); pointer-events:none; max-width:calc(100vw - 16px); }
+.show-tip::before { content:""; position:absolute; top:-5px; left:var(--arrow-x, 14px); border:5px solid transparent; border-top:0; border-bottom-color:var(--accent); }
+.show-tip.above::before { top:auto; bottom:-5px; border-bottom:0; border-top:5px solid var(--accent); border-bottom-color:transparent; }
+@media (prefers-reduced-motion:reduce) { .show-halo { animation:none; box-shadow:0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent); } }
+
 /* Badge cliccabili del riquadro «Identità rilevata» */
 .id-badge{padding:2px 8px;border-radius:999px;border:1px solid;font:inherit;cursor:pointer}
 .id-badge:hover{filter:brightness(1.3)}

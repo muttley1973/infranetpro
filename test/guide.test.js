@@ -177,6 +177,42 @@ test('i comandi che la guida nomina esistono davvero con quel nome (una guida ch
   assert.ok(corpo('en', 'time', 4).includes(en['storia.tabChanges']) && corpo('en', 'time', 4).includes(en['storia.tabTimeline']) && corpo('en', 'time', 4).includes(en['storia.tabSnapshots']), 'en time: le tre liste che il cestino azzera');
 });
 
+test('«Mostrami»: ogni tasto punta a un comando dichiarato, con un nome che il punto della Guida nomina davvero, in italiano e in inglese', () => {
+  const src = leggi('src/app-guide-show.js');
+  const targets = {};
+  for (const m of src.matchAll(/^ {2}(\w+):\s+\{ nameKey: '([a-zA-Z.]+)'/gm)) targets[m[1]] = m[2];
+  assert.ok(Object.keys(targets).length >= 8, 'i comandi sono dichiarati in src/app-guide-show.js');
+  let tasti = 0;
+  for (const tp of GUIDE_TOPICS) {
+    if (!tp.show) continue;
+    for (const [n, ids] of Object.entries(tp.show)) {
+      assert.ok(Number(n) >= 1 && Number(n) <= tp.points, tp.id + ': il punto ' + n + ' esiste');
+      for (const id of ids) {
+        tasti++;
+        assert.ok(targets[id], tp.id + ' punto ' + n + ': comando «' + id + '» non dichiarato');
+        const k = targets[id];
+        assert.ok(_i18nDict.it[k] && _i18nDict.en[k], 'nome mancante in una lingua: ' + k);
+        assert.ok(String(_i18nDict.it[k]).trim().length > 0);
+        // il tasto accende un comando di cui il punto PARLA, con quel nome fra virgolette (« » / “ ”)
+        const itB = _i18nDict.it[guideKey(tp.id, Number(n), 'b')], enB = _i18nDict.en[guideKey(tp.id, Number(n), 'b')];
+        assert.ok(itB.includes('«' + String(_i18nDict.it[k]).trim() + '»'), 'it ' + tp.id + ' punto ' + n + ': il testo non nomina «' + String(_i18nDict.it[k]).trim() + '»');
+        assert.ok(enB.includes('“' + String(_i18nDict.en[k]).trim() + '”'), 'en ' + tp.id + ' punto ' + n + ': il testo non nomina “' + String(_i18nDict.en[k]).trim() + '”');
+      }
+    }
+  }
+  assert.ok(tasti >= 8, 'i «Primi passi» hanno i loro tasti (' + tasti + ')');
+  for (const lang of ['it', 'en']) {
+    const d = _i18nDict[lang];
+    for (const k of ['guide.show', 'guide.show.here', 'guide.show.why', 'guide.show.needNode', 'guide.show.hidden']) assert.ok(d[k], lang + ' ' + k);
+    assert.match(d['guide.show'], /\{name\}/); assert.match(d['guide.show.here'], /\{name\}/); assert.match(d['guide.show.why'], /\{name\}.*\{why\}/);
+  }
+  // i punti d aggancio nella pagina esistono (se un id sparisce, il tasto non troverebbe piu' niente)
+  const html = leggi('netmapper.html');
+  for (const sel of ['id="btn-org"', 'id="btn-discover"', 'id="btn-drift"', 'id="btn-impexp"', 'id="impexp-dropdown"', 'id="lib-strip"', 'data-val="ambienti"', 'data-val="rack_active"', 'data-i18n="impexp.labels"']) assert.ok(html.includes(sel), 'netmapper.html: ' + sel);
+  // non esegue niente: il modulo non scrive nel progetto (niente pushHistory, markDirty, salvataggi)
+  assert.ok(!/pushHistory|markDirty|takeSnapshot|saveProject|state\.nodes\.push/.test(src.replace(/\/\/.*$/gm, '')), 'solo lettura sul progetto');
+});
+
 test('i pulsanti: «Apri il capitolo» apre il manuale alla PAGINA del capitolo, «Apri la guida completa» dall inizio, «Chiudi la guida» torna alla scheda di prima', () => {
   const g = leggi('src/app-guide.js');
   assert.ok(g.includes("const _manualUrl = (page) => '/manual/' + _lang() + (page ? '#page=' + page : '');"), 'l indirizzo: /manual/<lingua>, e #page=N solo se la pagina c e');
