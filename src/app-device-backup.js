@@ -10,7 +10,7 @@ import { store } from './store.js';
 import { escapeHTML } from './app-util.js';
 import { showAlert } from './app-core.js';
 import { canDo, isAdminAccount } from './app-viewer-lock.js';
-import { registerClickActions } from './app-delegation.js';
+import { registerClickActions, registerToggleActions } from './app-delegation.js';
 import { _propsSectionIsOpen, renderProps } from './app-properties.js';
 import { backupState, testState, backupSheet, hostKey, templateFor, DEFAULT_DAYS } from '../lib/device-backup.js';
 import { nodeOsCode, osChoices } from '../lib/os-icon.js';
@@ -135,6 +135,39 @@ function _hostWarn(n, b) {
 }
 
 // ── La sezione nella scheda ───────────────────────────────────────────
+// Le impostazioni (dove vive, metodo, nome, ogni quanto, modelli) si fanno una volta: stanno chiuse sotto una riga di riepilogo.
+// Restano aperte finche' l'apparato non e' configurato, e dopo che l'utente le ha aperte (per apparato, fino al ricaricamento).
+const _setOpen = new Set();
+
+/** Il giorno in cui un backup fresco diventa «in ritardo» (o in cui doveva essere rifatto). */
+const _dayOf = (ms) => (Number.isFinite(ms) ? _fmt(new Date(ms).toISOString()) : '');
+
+/** La carta «Backup»: lo stato per primo, poi l'unico pulsante che fa partire qualcosa, poi la dichiarazione a mano. */
+function _stateCardHtml(n, b, s, id, runSrc) {
+    const chip = _chip(s, true);
+    const l1 = s.days === null ? t(s.state === 'none' ? 'bkd.card.noneHint' : 'bkd.card.neverHint') : `${_ago(s.days)} · ${_dayOf(s.at)}`;
+    const l2 = s.state === 'fresh' && s.dueAt ? t('bkd.card.lateOn', { date: _dayOf(s.dueAt) }) : s.state === 'late' && s.dueAt ? t('bkd.card.wasDue', { date: _dayOf(s.dueAt) }) : '';
+    const noTpl = !_hasTpl(n, 'backup');
+    const run = runSrc ? `<button type="button" class="bkd-primary bkd-run" data-act="backup-run" data-node="${id}" data-source="${escapeHTML(runSrc)}" data-tip="${escapeHTML(noTpl ? t('bkd.tpl.noneTip') : t('bkd.runTip'))}"${s.running || noTpl ? ' disabled' : ''}><i class="fas fa-play" aria-hidden="true"></i> ${escapeHTML(t('bkd.runShort'))}</button>` : '';
+    return `<div class="bkd-card bkd-card-state">`
+        + `<div class="bkd-card-title ${escapeHTML(s.state === 'none' ? 'none' : chip.cls)}"><span class="bkd-dot" aria-hidden="true"></span>${escapeHTML(chip.text)}</div>`
+        + `<div class="bkd-card-line">${escapeHTML(l1)}${_badge(s)}</div>`
+        + (l2 ? `<div class="bkd-sub">${escapeHTML(l2)}</div>` : '')
+        + run
+        + `<button type="button" class="bkd-link" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}">${escapeHTML(t('bkd.card.markNow'))}</button></div>`;
+}
+
+/** La carta «Ripristino»: un backup mai provato e' una speranza, e si vede. */
+function _restoreCardHtml(ts, canRestore, id) {
+    const badge = ts.measured ? ` <span class="bkd-chip ok"><i class="fas fa-check-double" aria-hidden="true"></i> ${escapeHTML(t('bkd.testMeasured'))}</span>` : '';
+    const title = ts.tested
+        ? `<div class="bkd-card-title ok"><i class="fas fa-circle-check" aria-hidden="true"></i>${escapeHTML(t('bkd.card.testedTitle', { when: _ago(ts.days) }))}${badge}</div><div class="bkd-sub">${escapeHTML(_dayOf(ts.at))}</div>`
+        : `<div class="bkd-card-title late"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>${escapeHTML(t('bkd.card.neverTitle'))}</div><div class="bkd-sub">${escapeHTML(t('bkd.card.neverTested'))}</div>`;
+    return `<div class="bkd-card bkd-card-test">${title}`
+        + (canRestore ? `<button type="button" class="bkd-secondary" data-act="backup-restore-open" data-node="${id}" data-tip="${escapeHTML(t('bkr.openTip'))}"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> ${escapeHTML(t('bkr.open'))}</button>` : '')
+        + `<button type="button" class="bkd-link" data-act="backup-test-now" data-node="${id}" data-tip="${escapeHTML(t('bkd.testNowTip'))}">${escapeHTML(t('bkd.card.markTested'))}</button></div>`;
+}
+
 export function backupSectionHtml(n) {
     const b = (n.backup && typeof n.backup === 'object') ? n.backup : {};
     const s = backupState(n, undefined, _obsFor(n.id));
@@ -144,25 +177,27 @@ export function backupSectionHtml(n) {
     const opt = (v, label) => `<option value="${escapeHTML(v)}"${(b.method || '') === v ? ' selected' : ''}>${escapeHTML(label)}</option>`;
     const open = _propsSectionIsOpen('backup');
     const id = escapeHTML(n.id);
-    const last = s.days === null ? t('backup.never') : `${_fmt(new Date(s.at).toISOString())} · ${_ago(s.days)}`;
-    const lastBadge = _badge(s);
     const runSrc = _runSource(n, b);
     const hostPh = hostKey(Object.assign({}, n, { backup: Object.assign({}, b, { host: '' }) }));
-    const tested = ts.tested ? `${_fmt(new Date(ts.at).toISOString())} · ${_ago(ts.days)}` : t('bkd.never');
-    const testedBadge = ts.measured ? ` <span class="bkd-chip ok" style="margin-left:6px"><i class="fas fa-check-double"></i> ${escapeHTML(t('bkd.testMeasured'))}</span>` : '';
     const canRestore = isAdminAccount() && _cache.restore.includes(String(b.method || '')) && !!hostKey(n) && _hasTpl(n, 'restore') && _hasTpl(n, 'backup');
     const showTpl = !!(_cache.tcfg && _cache.tcfg.methods.includes(String(b.method || '')) && isAdminAccount());
     const every = b.everyDays ? escapeHTML(b.everyDays) : '';
-    return `<details class="props-collapsible props-secondary" ${open ? 'open' : ''} data-toggle="props-section" data-section="backup"><summary class="props-collapsible-head"><span><i class="fas fa-database"></i> ${escapeHTML(t('sec.backup'))}</span>`
-        + `<span class="props-collapsible-preview"><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body">`
+    const warn = _hostWarn(n, b);
+    if (!b.method || warn) _setOpen.add(String(n.id));       // da configurare, o con un nome da correggere: le impostazioni si vedono
+    const setOpen = _setOpen.has(String(n.id));
+    const recap = b.method ? [_methodName(b.method), b.method === 'manual' ? '' : (b.host || hostPh), t('bkd.set.days', { n: b.everyDays || DEFAULT_DAYS })].filter(Boolean).join(' · ') : t('bkd.set.todo');
+    const settings = `<details class="bkd-set"${setOpen ? ' open' : ''} data-toggle="backup-set" data-node="${id}"><summary class="bkd-set-head"><span class="bkd-set-title">${escapeHTML(t('bkd.set.title'))}</span><span class="bkd-set-recap">${escapeHTML(recap)}</span><i class="fas fa-chevron-down props-collapsible-chevron" aria-hidden="true"></i></summary><div class="bkd-set-body">`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.ref'))}</label><input value="${escapeHTML(b.ref || '')}" placeholder="${escapeHTML(t('backup.refPlaceholder'))}" data-tip="${escapeHTML(t('backup.refTip'))}" data-change="backup-ref" data-node="${id}"></div>`
         + `<div class="prop-group"><label>${escapeHTML(t('backup.method'))}</label><select data-change="backup-method" data-node="${id}" data-no-manual="1">${opt('', t('o.sepNone'))}${METHODS.map((m) => opt(m, _methodName(m))).join('')}</select></div>`
-        + `<div class="prop-group"><label>${escapeHTML(b.method === 'ansible' ? t('bkd.host.ansible') : t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" placeholder="${escapeHTML(hostPh)}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}">${_hostWarn(n, b)}</div>`
+        + `<div class="prop-group"><label>${escapeHTML(b.method === 'ansible' ? t('bkd.host.ansible') : t('bkd.host'))}</label><input value="${escapeHTML(b.host || '')}" maxlength="60" data-tip="${escapeHTML(t('bkd.hostTip'))}" data-change="backup-host" data-node="${id}">${!b.host && hostPh ? `<div class="bkd-sub bkd-host-default">${escapeHTML(t('bkd.hostDefault', { name: hostPh }))}</div>` : ''}${warn}</div>`
         + (showTpl ? _tplBlockHtml(n, b, id) : '')
-        + `<div class="prop-group"><label>${escapeHTML(t('bkd.every'))}</label><div class="bkd-line"><input type="number" min="1" max="365" step="1" class="bkd-days" value="${every}" placeholder="${escapeHTML(DEFAULT_DAYS)}" data-tip="${escapeHTML(t('bkd.everyTip'))}" data-change="backup-every" data-node="${id}"> <span>${escapeHTML(t('bkd.everyUnit'))}</span></div></div>`
-        + `<div class="prop-group"><label>${escapeHTML(t('backup.last'))}</label><div class="bkd-line"><span class="bkd-val">${escapeHTML(last)}${lastBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}"><i class="fas fa-check"></i> ${escapeHTML(t('backup.markNow'))}</button></div></div>`
-        + (runSrc ? `<div class="prop-group"><button type="button" class="toolbar-btn bkd-btn bkd-run" data-act="backup-run" data-node="${id}" data-source="${escapeHTML(runSrc)}" data-tip="${escapeHTML(_hasTpl(n, 'backup') ? t('bkd.runTip') : t('bkd.tpl.noneTip'))}"${s.running || !_hasTpl(n, 'backup') ? ' disabled' : ''}><i class="fas fa-play"></i> ${escapeHTML(t('bkd.run'))}</button></div>` : '')
-        + `<div class="prop-group"><label>${escapeHTML(t('bkd.tested'))}</label><div class="bkd-line"><span class="bkd-val${ts.tested ? '' : ' muted'}">${escapeHTML(tested)}${testedBadge}</span><button type="button" class="toolbar-btn bkd-btn" data-act="backup-test-now" data-node="${id}" data-tip="${escapeHTML(t('bkd.testNowTip'))}"><i class="fas fa-rotate-left"></i> ${escapeHTML(t('bkd.testNow'))}</button>${canRestore ? `<button type="button" class="toolbar-btn bkd-btn" data-act="backup-restore-open" data-node="${id}" data-tip="${escapeHTML(t('bkr.openTip'))}"><i class="fas fa-clock-rotate-left"></i> ${escapeHTML(t('bkr.open'))}</button>` : ''}</div></div>`
+        + `<div class="prop-group bkd-every"><label>${escapeHTML(t('bkd.everyBefore'))}</label><input type="number" min="1" max="365" step="1" class="bkd-days" value="${every}" placeholder="${escapeHTML(DEFAULT_DAYS)}" data-tip="${escapeHTML(t('bkd.everyTip'))}" data-change="backup-every" data-node="${id}"> <span>${escapeHTML(t('bkd.everyUnit'))}</span></div>`
+        + `</div></details>`;
+    return `<details class="props-collapsible props-secondary" ${open ? 'open' : ''} data-toggle="props-section" data-section="backup"><summary class="props-collapsible-head"><span><i class="fas fa-database"></i> ${escapeHTML(t('sec.backup'))}</span>`
+        + `<span class="props-collapsible-preview"><span class="bkd-chip ${escapeHTML(chip.cls)}">${escapeHTML(chip.text)}</span></span><i class="fas fa-chevron-down props-collapsible-chevron"></i></summary><div class="props-collapsible-body bkd-body">`
+        + _stateCardHtml(n, b, s, id, runSrc)
+        + (s.state === 'none' ? '' : _restoreCardHtml(ts, canRestore, id))      // senza backup non c'e' niente da provare a rimettere
+        + settings
         + `</div></details>`;
 }
 
@@ -241,6 +276,9 @@ async function _run(nodeId, source) {
     _poll(nodeId, 0);
 }
 
+registerToggleActions({
+    'backup-set': (el) => { if (el.open) _setOpen.add(String(el.dataset.node)); else _setOpen.delete(String(el.dataset.node)); },
+});
 registerClickActions({
     'backup-run': (el) => { _run(el.dataset.node, el.dataset.source); },
     'backup-sheet-open': () => openBackupSheet(),

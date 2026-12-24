@@ -91,7 +91,7 @@ test('semaphore: accesso, scelte, token che non torna, «Esegui backup ora» fin
     const tile = page.locator('#props-panel .ptile[data-area="manage"]'); if (await tile.count()) await tile.click();
     await open();
     await page.waitForSelector('[data-act="backup-run"]');
-    assert.match(await page.textContent('details[data-section="backup"] label[for], details[data-section="backup"] .prop-group:nth-child(3) label'), /Nome in Semaphore/);
+    assert.match(await page.textContent('details[data-section="backup"] details.bkd-set'), /Nome in Semaphore/);
 
     await page.click('[data-act="backup-run"]');
     await page.waitForFunction(() => /in esecuzione/.test(document.querySelector('details[data-section="backup"]').textContent), null, { timeout: 8000 });
@@ -114,7 +114,7 @@ test('semaphore: accesso, scelte, token che non torna, «Esegui backup ora» fin
     await page.evaluate(() => { selType = 'node'; selId = 'c'; _propsExplicit = true; renderProps(); });
     const tile2 = page.locator('#props-panel .ptile[data-area="manage"]'); if (await tile2.count()) await tile2.click();
     await open();
-    await page.waitForSelector('.bkd-tpl-more');
+    await page.waitForSelector('.bkd-tpl-more', { state: 'attached' });
     assert.match(await page.textContent('details[data-section="backup"]'), /Modello di backup: Backup Cisco · dalla tabella/, 'il Cisco prende il suo modello dalla tabella');
     await page.click('[data-act="backup-run"]');
     await page.waitForFunction(() => /in esecuzione/.test(document.querySelector('details[data-section="backup"]').textContent), null, { timeout: 8000 });
@@ -123,6 +123,7 @@ test('semaphore: accesso, scelte, token che non torna, «Esegui backup ora» fin
     const tile3 = page.locator('#props-panel .ptile[data-area="manage"]'); if (await tile3.count()) await tile3.click();
     await open();
     assert.match(await page.textContent('details[data-section="backup"]'), /Modello di backup: Backup AOS-CX · predefinito/, 'senza sistema operativo vale la riga «non indicato»');
+    if (!(await page.locator('details.bkd-set').evaluate((d) => d.open))) await page.click('details.bkd-set summary');   // le impostazioni stanno chiuse sotto il riepilogo
     await page.click('.bkd-tpl-more summary');                       // «Cambia…» apre i due menu dell'eccezione
     await page.selectOption('select[data-kind="backup"]', '10');
     assert.equal(await page.evaluate(() => nodeById('a').backup.templateId), 10, 'l\'eccezione si scrive nell\'apparato');

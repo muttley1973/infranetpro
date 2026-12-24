@@ -80,7 +80,8 @@ test('backup degli apparati: cartella dei file → «da cartella» sull\'apparat
     await page.waitForFunction(() => /da cartella/.test((document.querySelector('details[data-section="backup"]') || {}).textContent || ''));
     assert.match(await page.textContent('details[data-section="backup"] summary .bkd-chip'), /Aggiornato/);
     assert.equal(await page.evaluate(() => nodeById('sw').backup), undefined, 'il misurato non si scrive nel progetto');
-    assert.equal(await page.getAttribute('details[data-section="backup"] input[data-change="backup-host"]', 'placeholder'), 'SW-CORE');
+    assert.equal(await page.locator('details.bkd-set').evaluate((d) => d.open), true, 'senza un metodo dichiarato le impostazioni sono aperte');
+    assert.match(await page.textContent('.bkd-host-default'), /SW-CORE/, 'col nome vuoto la scheda dice quale si usa');
 
     // «Nome nel posto»: un nome valido si salva, uno con spazi no
     await page.fill('input[data-change="backup-host"]', 'sw core');
