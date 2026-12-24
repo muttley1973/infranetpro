@@ -67,7 +67,7 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     assert.strictEqual(server.ok, true);
     const righe = await page.evaluate(() => Array.from(document.querySelectorAll('#disc-nets-list .disc-net')).map((l) => ({
       cidr: l.querySelector('input').dataset.cidr, off: l.classList.contains('off'), disabled: l.querySelector('input').disabled,
-      meta: l.querySelector('.disc-net-meta').textContent, tip: l.getAttribute('data-tip') || '', checked: l.querySelector('input').checked,
+      meta: l.querySelector('.disc-net-meta').textContent, hosts: l.querySelector('.disc-net-hosts').textContent, tip: l.getAttribute('data-tip') || '', checked: l.querySelector('input').checked,
     })));
     for (const n of server.networks) {
       const r = righe.find((x) => x.cidr === n.cidr);
@@ -78,7 +78,7 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     const uffici = righe.find((x) => x.cidr === '10.20.30.0/24');
     assert.ok(uffici && !uffici.disabled, 'la subnet dichiarata e\' proposta e si spunta');
     assert.match(uffici.meta, /VLAN 20 — Uffici/, 'dice a quale VLAN appartiene');
-    assert.match(uffici.meta, /254 host/);
+    assert.strictEqual(uffici.hosts, '254', 'il numero di indirizzi sta nella sua colonna');
     const larga = righe.find((x) => x.cidr === '10.40.0.0/16');
     assert.ok(larga && larga.disabled && larga.off, 'una /16 si vede ma non si spunta');
     assert.match(larga.tip, /Prefisso \/22 - \/30/, 'e il suggerimento dice perche\' (il motivo del tetto)');
@@ -103,6 +103,37 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     assert.strictEqual(await page.isChecked(casella), true, 'scritta a mano mentre era spenta: la casella si accende');
     await page.fill('#disc-subnet', '');
     assert.strictEqual(await page.isChecked(casella), false, 'testo svuotato: la casella si spegne');
+
+    // la X di chiusura e' un quadrato vero con il glifo al centro (vale per ogni finestra con quel bottone)
+    const xg = await page.evaluate(() => { const b = document.querySelector('#disc-overlay .tool-modal-header .toolbar-btn'); const r = b.getBoundingClientRect(), i = b.querySelector('i').getBoundingClientRect(); return { w: r.width, h: r.height, dx: (i.left + i.right) / 2 - (r.left + r.right) / 2, dy: (i.top + i.bottom) / 2 - (r.top + r.bottom) / 2 }; });
+    assert.ok(Math.abs(xg.w - xg.h) < 0.5, 'il bottone di chiusura e\' quadrato: ' + xg.w + 'x' + xg.h);
+    assert.ok(Math.abs(xg.dx) < 0.5 && Math.abs(xg.dy) < 0.5, 'la X sta al centro del quadrato: ' + xg.dx + ',' + xg.dy);
+
+    // 3b) tre blocchi numerati, e accanto a «Scansiona» una riga che dice cosa partira' (lo stesso piano della scansione)
+    assert.deepStrictEqual(await page.$$eval('#disc-setup .disc-sh', (h) => h.map((x) => [...x.children].map((c) => c.textContent.trim()).join(' '))), ['1 Reti', '2 Configurazione SNMP e velocità di scansione', '3 Opzioni di scansione']);
+    assert.strictEqual((await page.textContent('#disc-foot-sum')).trim(), 'Nessuna rete scelta', 'campo vuoto: il riepilogo lo dice');
+    await page.fill('#disc-subnet', '10.20.30.0/24, 192.168.77.0/24');
+    await page.waitForFunction(() => /2 reti · 508 indirizzi · SNMP · ritmo bilanciato/.test(document.getElementById('disc-foot-sum').textContent), null, { timeout: 5000 });
+    // i campi «per rete» dicono cosa useranno: «public» (valore di fabbrica, non un segreto) si mostra; qualunque altra community resta «come sopra»
+    await page.waitForSelector('#disc-comm-list .disc-comm-in');
+    assert.strictEqual(await page.getAttribute('#disc-comm-list .disc-comm-in', 'placeholder'), 'public', 'col valore di fabbrica il suggerimento lo dice');
+    await page.fill('#disc-community', 'segretissima'); await page.dispatchEvent('#disc-community', 'input');
+    assert.strictEqual(await page.getAttribute('#disc-comm-list .disc-comm-in', 'placeholder'), 'come sopra', 'una community vera non finisce in chiaro in un suggerimento');
+    await page.fill('#disc-community', 'public'); await page.dispatchEvent('#disc-community', 'input');
+    // l'occhio sulle community per rete: compare solo se c'e' scritto qualcosa, e lo scritto si legge
+    assert.strictEqual(await page.locator('#disc-comm-list .pw-eye').first().isVisible(), false, 'campo vuoto: niente occhio');
+    await page.fill('#disc-comm-list .disc-comm-in', 'privata-xyz'); await page.dispatchEvent('#disc-comm-list .disc-comm-in', 'input');
+    await page.click('#disc-comm-list .pw-eye');
+    assert.strictEqual(await page.inputValue('#disc-comm-list .disc-comm-in'), 'privata-xyz');
+    assert.strictEqual(await page.getAttribute('#disc-comm-list .disc-comm-in', 'type'), 'text', "l'occhio mostra la community scritta");
+    await page.click('#disc-comm-list .pw-eye');
+    assert.strictEqual(await page.getAttribute('#disc-comm-list .disc-comm-in', 'type'), 'password', 'e la rinasconde');
+    await page.fill('#disc-comm-list .disc-comm-in', ''); await page.dispatchEvent('#disc-comm-list .disc-comm-in', 'input');
+    await page.selectOption('#disc-scan-mode', 'stealth'); await page.check('#disc-ping-only');
+    assert.strictEqual((await page.textContent('#disc-foot-sum')).trim(), '2 reti · 508 indirizzi · solo ping · ritmo prudente', 'il riepilogo segue velocita\' e «Solo ping»');
+    await page.uncheck('#disc-ping-only'); await page.selectOption('#disc-scan-mode', 'safe');
+    assert.deepStrictEqual(await page.$$eval('#disc-setup .disc-opt-col', (c) => c.map((x) => [...x.querySelectorAll('input')].map((i) => i.id))), [['disc-deep-scan', 'disc-mdns'], ['disc-ignore-ping', 'disc-expand-topology']], 'le colonne hanno un senso: senza SNMP a sinistra, con SNMP a destra');
+    await page.fill('#disc-subnet', '');
 
     // 4) una lista con una voce sbagliata NON parte, dice quale, e nessun pacchetto e' stato chiesto
     const posts = [];
@@ -154,7 +185,7 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
       for (const el of [b, p]) obs.observe(el, { childList: true, subtree: true, characterData: true });
       await runDiscovery();
       obs.disconnect();
-      return { visti, nAvvisi: p.querySelectorAll('div.tm-err').length, finale: p.textContent.replace(/\s+/g, ' '), righe: Array.from(document.querySelectorAll('#disc-tbody tr')).map((tr) => tr.textContent.replace(/\s+/g, ' ')) };
+      return { visti, nAvvisi: p.querySelectorAll('div.tm-err').length, finale: p.textContent.replace(/\s+/g, ' '), righe: Array.from(document.querySelectorAll('#disc-tbody tr.disc-r')).map((tr) => tr.textContent.replace(/\s+/g, ' ')) };
     }, { testo, espandi });
 
     let r = await scan('10.20.30.0/24, 192.168.77.0/24, 10.20.30.10-20', false);
@@ -210,7 +241,7 @@ test('E2E «Scopri» con piu\' reti: reti conosciute da spuntare, una dopo l\'al
     });
     const SEGRETA = 'segreta-uffici';
     const righeComm = () => page.evaluate(() => Array.from(document.querySelectorAll('#disc-comm-list .disc-comm-row')).map((x) => ({
-      rete: x.querySelector('.disc-comm-range').textContent, nota: (x.querySelector('.disc-comm-note') || {}).textContent || '', bottone: !!x.querySelector('button'),
+      rete: x.querySelector('.disc-comm-range').textContent, nota: (x.querySelector('.disc-comm-note') || {}).textContent || '', bottone: !!x.querySelector('button.disc-comm-use'),
     })));
     // «Nuova ricerca» c'e' solo se la scansione ha mostrato i risultati: senza righe il dialogo e' ancora sul modulo
     const nuovaRicerca = async () => { if (await page.isVisible('#disc-new-search')) await page.click('#disc-new-search'); };

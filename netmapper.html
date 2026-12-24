@@ -1138,76 +1138,84 @@
     </div>
     <div class="tool-modal-body">
       <div id="disc-setup">
-      <div class="tm-hint" data-i18n="disc.hint">Indica una o più reti: ogni indirizzo viene interrogato via SNMP e quelli che rispondono vengono importati. Le reti si scansionano una dopo l'altra.</div>
-      <div class="tm-row">
-        <div class="tm-field grow">
+      <!-- 1 · Reti: dove si cerca. Il campo (una LISTA: «192.168.1.0/24, 10.0.5.0/24, 10.0.9.1-50») e le caselle «Reti conosciute» sono la stessa cosa:
+           le caselle aggiungono e tolgono voci dal testo (lib/scan-ranges.js, la stessa lettura del server). -->
+      <div class="disc-sec">
+        <h4 class="disc-sh"><span class="disc-sn" aria-hidden="true">1</span><span data-i18n="disc.secNets">Reti</span></h4>
+        <div class="tm-field">
           <label for="disc-subnet" data-i18n="disc.fieldRange">Intervalli di rete</label>
-          <!-- Una LISTA: «192.168.1.0/24, 10.0.5.0/24, 10.0.9.1-50». Le caselle «Reti conosciute» qui sotto aggiungono e tolgono voci da questo testo
-               (lib/scan-ranges.js, la stessa lettura del server). Cresce da una a quattro righe. -->
           <textarea id="disc-subnet" rows="1" spellcheck="false" autocomplete="off" data-input="disc-subnet-edit" data-i18n-ph="disc.rangePh" placeholder="192.168.1.0/24, 10.0.5.1-254" style="width:100%"></textarea>
+          <div class="disc-help" data-i18n="disc.rangeHelp">Scrivili qui, oppure spunta le reti qui sotto: finiscono in questo campo.</div>
         </div>
-        <div class="tm-field" style="width:140px;min-width:140px">
-          <label data-i18n="disc.fieldCommunity">Community SNMP</label>
-          <input id="disc-community" type="password" autocomplete="new-password" value="public" data-input="disc-community-edit">
+        <!-- Reti conosciute: quelle a cui il server e' collegato (netmask vera) e le subnet dichiarate nel progetto (prefissi/VLAN).
+             Nessuna e' spuntata da sola (manual-first: nessuna scansione si sceglie al posto tuo). Si riempie in JS (_discRenderNets);
+             nascosto finche' non c'e' niente da proporre. -->
+        <div id="disc-nets" class="disc-nets" hidden>
+          <div class="disc-nets-head"><span data-i18n="disc.netsTitle">Reti conosciute</span> <span class="disc-nets-hint" data-i18n="disc.netsHint">— spunta per aggiungerle all'elenco</span></div>
+          <div id="disc-nets-list" class="disc-nets-list"></div>
         </div>
-        <div class="tm-field timeout">
-          <label data-i18n="disc.fieldTimeout">Attesa (s)</label>
-          <input id="disc-timeout" type="number" value="2" min="1" max="10">
+        <!-- Associazione VLAN ↔ subnet (declare-first, bidirezionale): la subnet dello scan e' LO STESSO dato del pannello VLAN → si digita
+             una volta sola. Scegli una VLAN gia' dichiarata e il suo subnet riempie l'intervallo; oppure indica una VLAN e alla scansione
+             la subnet viene dichiarata nel pannello. Opzionale. -->
+        <div class="tm-row disc-vlan-row">
+          <div class="tm-field disc-vlan-field">
+            <label for="disc-vlan" data-i18n="disc.fieldVlan">Associa a VLAN (facoltativo)</label>
+            <select id="disc-vlan" data-change="disc-vlan">
+              <option value="" data-i18n="disc.vlanNone">— nessuna —</option>
+              <option value="__new__" data-i18n="disc.vlanNewOpt">Nuova VLAN…</option>
+            </select>
+          </div>
+          <div class="tm-field" id="disc-vlan-new-wrap" style="width:120px;min-width:120px;display:none">
+            <label data-i18n="disc.vlanNewLabel">Numero VLAN</label>
+            <input id="disc-vlan-new" type="number" min="1" max="4094" placeholder="es. 30" data-change="disc-vlan" autocomplete="off">
+          </div>
+          <div id="disc-vlan-hint" class="disc-vlan-hint" aria-live="polite"></div>
         </div>
       </div>
-      <!-- Reti conosciute: quelle a cui il server e' collegato (netmask vera) e le subnet dichiarate nel progetto (prefissi/VLAN).
-           Una casella aggiunge o toglie la voce dal campo qui sopra; nessuna e' spuntata da sola (manual-first: nessuna scansione si
-           sceglie al posto tuo). Si riempie in JS (_discRenderNets); nascosto finche' non c'e' niente da proporre. -->
-      <div id="disc-nets" class="disc-nets" hidden>
-        <div class="disc-nets-head"><span data-i18n="disc.netsTitle">Reti conosciute</span> <span class="disc-nets-hint" data-i18n="disc.netsHint">— spunta per aggiungerle all'elenco</span></div>
-        <div id="disc-nets-list" class="disc-nets-list"></div>
-      </div>
-      <!-- Community per rete: compare con piu' reti (o quando gli apparati gia' documentati in una rete ne usano una da proporre).
-           Una per rete, mascherata, SOLO in memoria (si svuota alla chiusura del dialogo, mai nel progetto); vuota = quella del campo
-           «Community SNMP». Il suggerimento viene da un dato che il progetto ha gia' e si usa solo con un clic (lib/scan-community-hints.js). -->
-      <div id="disc-comm" class="disc-comm" hidden>
-        <div class="disc-nets-head"><span data-i18n="disc.commTitle">Community per rete</span> <span class="disc-nets-hint" data-i18n="disc.commHint">— vuota = quella del campo «Community SNMP»; non si salva</span></div>
-        <div id="disc-comm-list" class="disc-comm-list"></div>
-      </div>
-      <!-- Associazione VLAN ↔ subnet (declare-first, bidirezionale): la subnet dello
-           scan è LO STESSO dato del pannello VLAN → si digita una volta sola. Scegli
-           una VLAN già dichiarata e il suo subnet riempie l'intervallo; oppure indica
-           una VLAN e alla scansione la subnet viene dichiarata nel pannello. Opzionale. -->
-      <div class="tm-row disc-vlan-row">
-        <div class="tm-field" style="width:260px;min-width:260px">
-          <label data-i18n="disc.fieldVlan">Associa a VLAN (facoltativo)</label>
-          <select id="disc-vlan" data-change="disc-vlan">
-            <option value="" data-i18n="disc.vlanNone">— nessuna —</option>
-            <option value="__new__" data-i18n="disc.vlanNewOpt">Nuova VLAN…</option>
-          </select>
+      <!-- 2 · Configurazione SNMP e velocità di scansione: come si parla agli apparati (accesso, attesa, ritmo, e se si usa SNMP o solo il ping). -->
+      <div class="disc-sec">
+        <h4 class="disc-sh"><span class="disc-sn" aria-hidden="true">2</span><span data-i18n="disc.secSnmp">Configurazione SNMP e velocità di scansione</span></h4>
+        <div class="tm-row disc-inline-row">
+          <div class="tm-field disc-f-comm">
+            <label for="disc-community" data-i18n="disc.fieldCommunity">Community SNMP</label>
+            <input id="disc-community" type="password" autocomplete="new-password" value="public" data-input="disc-community-edit">
+          </div>
+          <div class="tm-field timeout">
+            <label for="disc-timeout" data-i18n="disc.fieldTimeout">Attesa (s)</label>
+            <input id="disc-timeout" type="number" value="2" min="1" max="10">
+          </div>
+          <span class="disc-bar" aria-hidden="true">|</span>
+          <div class="disc-speed-row">
+            <label class="disc-speed" data-i18n-tip="disc.speedTip" data-tip="Bilanciata: consigliata, ritmo gentile. Veloce: in parallelo, più rapida. Prudente: serializzata con pause casuali per non farsi notare da un IDS — più lenta.">
+              <span data-i18n="disc.speed">Velocità</span>
+              <select id="disc-scan-mode" data-change="disc-speed">
+                <option value="normal" data-i18n="disc.speedFast">Veloce</option>
+                <option value="safe" selected data-i18n="disc.speedBalanced">Bilanciata (consigliata)</option>
+                <option value="stealth" data-i18n="disc.speedCareful">Prudente (reti monitorate)</option>
+              </select>
+            </label>
+            <span class="disc-bar" aria-hidden="true">|</span>
+            <label class="disc-pingonly" data-i18n-tip="disc.pingOnlyTip" data-tip="Vede chi risponde e basta, senza la fase SNMP, che è la più rumorosa per un IDS. Spegne «Includi chi non risponde al ping» e «Segui i collegamenti tra gli switch».">
+              <input id="disc-ping-only" type="checkbox" data-change="disc-speed">
+              <span data-i18n="disc.speedPingOnly">Solo ping (senza SNMP)</span>
+            </label>
+          </div>
         </div>
-        <div class="tm-field" id="disc-vlan-new-wrap" style="width:120px;min-width:120px;display:none">
-          <label data-i18n="disc.vlanNewLabel">Numero VLAN</label>
-          <input id="disc-vlan-new" type="number" min="1" max="4094" placeholder="es. 30" data-change="disc-vlan" autocomplete="off">
+        <!-- Community per rete: compare con piu' reti (o quando gli apparati gia' documentati in una rete ne usano una da proporre).
+             Una per rete, mascherata, SOLO in memoria (si svuota alla chiusura del dialogo, mai nel progetto); vuota = quella del campo
+             «Community SNMP». Il suggerimento viene da un dato che il progetto ha gia' e si usa solo con un clic (lib/scan-community-hints.js). -->
+        <div id="disc-comm" class="disc-comm" hidden>
+          <div class="disc-nets-head"><span data-i18n="disc.commTitle">Community per rete</span> <span class="disc-nets-hint" data-i18n="disc.commHint">— vuota = quella del campo «Community SNMP»; non si salva</span></div>
+          <div id="disc-comm-list" class="disc-comm-list"></div>
         </div>
-        <div id="disc-vlan-hint" class="disc-vlan-hint" aria-live="polite"></div>
       </div>
-      <!-- Linea full-frame: separa "cosa/dove scansionare" (sopra) da "come scansionare" (sotto). -->
-      <div class="disc-sep"></div>
-      <div class="disc-opt-row">
-        <div class="disc-speed-row">
-        <label class="disc-speed" data-i18n-tip="disc.speedTip" data-tip="Bilanciata: consigliata, ritmo gentile. Veloce: in parallelo, più rapida. Prudente: serializzata con pause casuali per non farsi notare da un IDS — più lenta.">
-          <span data-i18n="disc.speed">Velocità</span>
-          <select id="disc-scan-mode" data-change="disc-speed">
-            <option value="normal" data-i18n="disc.speedFast">Veloce</option>
-            <option value="safe" selected data-i18n="disc.speedBalanced">Bilanciata (consigliata)</option>
-            <option value="stealth" data-i18n="disc.speedCareful">Prudente (reti monitorate)</option>
-          </select>
-        </label>
-        <span class="disc-bar" aria-hidden="true">|</span>
-        <label class="disc-pingonly" data-i18n-tip="disc.pingOnlyTip" data-tip="Vede chi risponde e basta, senza la fase SNMP, che è la più rumorosa per un IDS. Spegne «Includi chi non risponde al ping» e «Segui i collegamenti tra gli switch».">
-          <input id="disc-ping-only" type="checkbox" data-change="disc-speed">
-          <span data-i18n="disc.speedPingOnly">Solo ping (senza SNMP)</span>
-        </label>
-        </div>
-        <fieldset class="disc-scan-group">
-          <legend><i class="fas fa-sliders-h" aria-hidden="true"></i> <span data-i18n="disc.moreGroup">Cerca più a fondo</span> <span class="disc-group-hint" data-i18n="disc.moreGroupHint">— trova di più, impiega più tempo</span></legend>
-          <div class="disc-opt-grid">
+      <!-- 3 · Opzioni di scansione: le quattro spunte, in due colonne che hanno un senso — quelle che non usano SNMP a sinistra, quelle che
+           ne vivono a destra (e che «Solo ping» spegne). -->
+      <div class="disc-sec">
+        <h4 class="disc-sh"><span class="disc-sn" aria-hidden="true">3</span><span data-i18n="disc.secOpts">Opzioni di scansione</span></h4>
+        <div class="disc-opt-cols">
+          <div class="disc-opt-col">
+            <div class="disc-opt-sub" data-i18n="disc.grpNoSnmp">Senza SNMP</div>
             <label class="disc-opt-item disc-opt-deep">
               <input id="disc-deep-scan" type="checkbox" data-change="disc-deep-scan">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.deepScan">Riconosci meglio i dispositivi</span><span class="disc-opt-desc" data-i18n="disc.deepScanDesc">prova le porte più comuni per capire cos'è ogni apparato</span></span>
@@ -1216,6 +1224,9 @@
               <input id="disc-mdns" type="checkbox">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.mdns">Trova anche i dispositivi silenziosi</span><span class="disc-opt-desc" data-i18n="disc.mdnsDesc">telefoni, TV, stampanti ed elettrodomestici smart (solo stessa sottorete)</span></span>
             </label>
+          </div>
+          <div class="disc-opt-col">
+            <div class="disc-opt-sub" data-i18n="disc.grpSnmp">Con SNMP</div>
             <label class="disc-opt-item disc-opt-ignoreping">
               <input id="disc-ignore-ping" type="checkbox" data-change="disc-snmp-opt">
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.ignorePing">Includi chi non risponde al ping</span><span class="disc-opt-desc" data-i18n="disc.ignorePingDesc">utile dietro firewall che bloccano il ping ma lasciano passare SNMP</span></span>
@@ -1225,33 +1236,31 @@
               <span class="disc-opt-text"><span class="disc-opt-title" data-i18n="disc.expand">Segui i collegamenti tra gli switch</span><span class="disc-opt-desc" data-i18n="disc.expandDesc">estende la ricerca oltre l'intervallo indicato, apparato per apparato</span></span>
             </label>
           </div>
-        </fieldset>
+        </div>
       </div>
       </div><!-- /#disc-setup -->
       <div id="disc-progress" class="tm-progress"></div>
       <div id="disc-results" style="display:none">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-          <span id="disc-summary" style="font-size:var(--fs-sm);font-weight:600"></span>
-          <label style="font-size:var(--fs-xs);color:var(--text-muted);cursor:pointer">
-            <input type="checkbox" id="disc-selall" data-change="disc-selall" style="margin-right:4px;accent-color:var(--accent)"><span data-i18n="common.selectAllPl">Seleziona tutti</span>
-          </label>
-        </div>
+        <div class="disc-selbar"><span id="disc-summary" class="disc-selcount" aria-live="polite"></span></div>
         <div id="disc-results-table-wrap">
           <table class="disc-table disc-scan-table">
-            <thead><tr><th></th><th data-i18n="common.status">Stato</th><th data-i18n="common.name">Nome</th><th>IP</th><th>Vendor</th><th>MAC</th><th data-i18n="common.type">Tipo</th></tr></thead>
+            <thead><tr><th><input type="checkbox" id="disc-selall" data-change="disc-selall" aria-label="Seleziona tutti" data-tip="Seleziona tutti"></th><th data-i18n="disc.colConf">Certezza</th><th data-i18n="common.name">Nome</th><th>IP</th><th>Vendor</th><th>MAC</th><th data-i18n="disc.colTypeDest" data-tip="Il tipo decide dove va l'apparato: i tipi da rack nel rack, gli altri in planimetria. Cambialo qui prima di aggiungere.">Tipo · dove va</th></tr></thead>
             <tbody id="disc-tbody"></tbody>
           </table>
         </div>
         <div style="margin-top:10px;font-size:var(--fs-xs);color:var(--text-muted)">
           <span data-i18n="disc.rackTarget">Rack di destinazione:</span> <strong id="disc-rack-name">—</strong>
           <span style="margin-left:8px;opacity:.6" data-i18n="disc.rackTargetNote">(dispositivi rack aggiuntivi al rack corrente)</span>
+          <span class="disc-legend"><i class="fas fa-server" style="color:#58a6ff" aria-hidden="true"></i> <span data-i18n="disc.legendRack">rack</span> · <i class="fas fa-map-location-dot" style="color:#3fb950" aria-hidden="true"></i> <span data-i18n="disc.legendFloor">planimetria</span></span>
         </div>
       </div>
     </div>
+    <div id="disc-pop" class="disc-pop" role="group" aria-label="Perché questa certezza" hidden></div>
     <div class="tool-modal-footer">
+      <span id="disc-foot-sum" class="disc-foot-sum" aria-live="polite"></span>
       <button class="toolbar-btn" id="disc-new-search" data-act="disc-new-search" style="margin-right:auto;display:none"><i class="fas fa-arrow-left"></i> <span data-i18n="disc.newSearch">Nuova ricerca</span></button>
       <button class="toolbar-btn" data-act="disc-close" data-i18n="common.cancel">Annulla</button>
-      <button class="toolbar-btn" id="disc-scan-btn" data-act="disc-run"><i class="fas fa-search"></i> <span data-i18n="disc.scan">Scansiona</span></button>
+      <button class="toolbar-btn primary" id="disc-scan-btn" data-act="disc-run"><i class="fas fa-search"></i> <span data-i18n="disc.scan">Scansiona</span></button>
       <button class="toolbar-btn" id="disc-merge-btn" data-act="disc-merge" style="display:none"><i class="fas fa-object-group"></i> <span data-i18n="disc.merge">Sono lo stesso apparato</span></button>
       <button class="toolbar-btn primary" id="disc-import-btn" data-act="disc-import" disabled><i class="fas fa-file-import"></i> <span data-i18n="common.addSelected">Aggiungi selezionati</span></button>
     </div>

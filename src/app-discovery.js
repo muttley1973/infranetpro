@@ -18,6 +18,7 @@ import { _findFreeU } from './app-topology-crawl.js';   // ritiro ponte: funzion
 import { registerChangeActions, registerClickActions, registerInputActions } from './app-delegation.js';   // ASSE B: checkbox "seleziona tutti" Scopri via data-change; bottone "Nuova ricerca" via data-act; il campo delle reti via data-input
 import { splitScanTargets, hasScanTarget, toggleScanTarget } from '../lib/scan-ranges.js';   // la lista di intervalli: la STESSA lettura che il server usa per il piano
 import { communityHints, communityFor, groupRangesByCommunity } from '../lib/scan-community-hints.js';   // la community per rete e quella suggerita dagli apparati gia' documentati
+import { enhancePwFields } from './app-pw-reveal.js';   // l'occhio «mostra» anche sulle community per rete
 import { enableColumnResize } from './app-col-resize.js';   // colonne della tabella Scopri trascinabili + scorrimento orizzontale
 import { macKey } from '../lib/mac-class.js';   // la chiave di un MAC: una definizione sola, la stessa del server
 import { isJunkHostName } from '../lib/host-name.js';   // «dc-01» e' un nome, un UUID/MAC no: la regola sta in un posto solo, testata
@@ -296,7 +297,7 @@ function openDiscovery(prefillCidr){
 function _discEnableColResize(){
     enableColumnResize(document.querySelector('#disc-results-table-wrap .disc-scan-table'), {
         varPrefix: 'disc-col',
-        defaults: { 1:34, 2:80, 4:112, 5:122, 6:140, 7:196 },
+        defaults: { 1:34, 2:92, 4:124, 5:132, 6:154, 7:206 },
         elastic: 3,
         elasticFloor: 200,   // sotto i 200px la colonna Nome coi badge non si legge
         skip: [1],
@@ -311,6 +312,7 @@ function closeDiscovery(){
     if(window._discCrawlAbort){ window._discCrawlAbort.abort(); window._discCrawlAbort=null; }
     store._discRunning = false;
     store._discImporting = false;
+    _discPopHide();
     _discClearCommunityState();   // la community per rete non sopravvive alla chiusura
 }
 
@@ -319,11 +321,14 @@ function closeDiscovery(){
 // RISULTATI = solo la tabella (modale largo, bottoni "Nuova ricerca" + "Aggiungi").
 // Il form sparisce quando arrivano i risultati; "Nuova ricerca" ci riporta.
 function _discShowSetupPhase(){
+    _discGrpOff.clear(); _discPopHide();
     const ov = document.getElementById('disc-overlay');
     const setup = document.getElementById('disc-setup');   if(setup) setup.style.display='';
     document.getElementById('disc-results').style.display='none';
     ov.classList.remove('disc-has-results');   // modale compatta
     document.getElementById('disc-scan-btn').style.display='';
+    const fs0=document.getElementById('disc-foot-sum'); if(fs0) fs0.style.display='';
+    _discRenderFootSummary();
     const nb=document.getElementById('disc-new-search'); if(nb) nb.style.display='none';
     const ib=document.getElementById('disc-import-btn'); if(ib) ib.style.display='none';
     const mb=document.getElementById('disc-merge-btn'); if(mb) mb.style.display='none';
@@ -334,6 +339,7 @@ function _discShowResultsPhase(){
     document.getElementById('disc-results').style.display='';
     ov.classList.add('disc-has-results');       // modale larga per la tabella
     document.getElementById('disc-scan-btn').style.display='none';
+    const fs0=document.getElementById('disc-foot-sum'); if(fs0) fs0.style.display='none';
     const nb=document.getElementById('disc-new-search'); if(nb) nb.style.display='';
     const ib=document.getElementById('disc-import-btn'); if(ib) ib.style.display='';
 }
@@ -407,7 +413,8 @@ function _discFailedRangesHtml(failed){
 // «Reti conosciute»: una casella per rete. Righe = { cidr, scannable, reason, meta }; una rete non scansionabile si vede ma non si spunta,
 // e il suggerimento dice perche'.
 function _discNetsHtml(rows){
-    return rows.map(r => `<label class="disc-net${r.scannable ? '' : ' off'}"${r.scannable ? '' : ` data-tip="${escapeHTML(r.reason || '')}"`}><input type="checkbox" data-change="disc-net" data-cidr="${escapeHTML(r.cidr)}"${r.scannable ? '' : ' disabled'}><span class="disc-net-cidr">${escapeHTML(r.cidr)}</span><span class="disc-net-meta">${escapeHTML(r.meta)}</span></label>`).join('');
+    const head = `<div class="disc-net-h"><span></span><span>${escapeHTML(_dt('disc.colNet','Rete'))}</span><span>${escapeHTML(_dt('disc.colFrom','Da dove'))}</span><span class="disc-net-hosts">${escapeHTML(_dt('disc.colAddr','Indirizzi'))}</span></div>`;
+    return head + rows.map(r => `<label class="disc-net${r.scannable ? '' : ' off'}"${r.scannable ? '' : ` data-tip="${escapeHTML(r.reason || '')}"`}><input type="checkbox" data-change="disc-net" data-cidr="${escapeHTML(r.cidr)}"${r.scannable ? '' : ' disabled'}><span class="disc-net-cidr">${escapeHTML(r.cidr)}</span><span class="disc-net-meta">${escapeHTML(r.meta)}</span><span class="disc-net-hosts">${escapeHTML(r.hosts != null ? String(r.hosts) : '—')}</span></label>`).join('');
 }
 
 // Le righe: le reti a cui il server e' collegato (netmask vera) + le subnet DICHIARATE nel progetto (prefissi, quindi anche le VLAN che ne
@@ -452,9 +459,14 @@ async function _discNetRows(){
     for(const [c, label] of declared) add(c, label, fromMachine.has(c) ? null : (info.get(c) || null));   // se la rete e' anche della macchina, vale cio' che ne ha detto il server
     return [...byCidr.values()].map(e => ({
         cidr: e.cidr, scannable: e.scannable, reason: e.reason,
-        meta: [e.parts.join(' · '), e.scannable ? (e.hosts != null ? _dt('disc.netHosts','{n} host',{ n: e.hosts }) : '') : _dt('disc.netTooBig','troppo grande per una scansione')].filter(Boolean).join(' · '),
+        meta: [e.parts.join(' · '), e.scannable ? '' : _dt('disc.netTooBig','troppo grande per una scansione')].filter(Boolean).join(' · '),
+        hosts: e.scannable ? e.hosts : null,
     }));
 }
+
+// Le righe del risultato si aprono e i gruppi si chiudono: lo stato sta qui (per CHIAVE di apparato), non nel DOM, cosi' un nuovo disegno non lo perde.
+const _discGrpOff = new Set();    // gruppi chiusi
+let _discRecCounts = { same: 0, new: 0, update: 0, check: 0 };   // quanti risultati sono gia' nel progetto, nuovi, da aggiornare, da verificare
 
 let _discNetsSeq = 0;   // una risposta piu' vecchia dell'ultima richiesta (dialogo riaperto) non si disegna
 async function _discRenderNets(){
@@ -509,15 +521,34 @@ function _discSchedulePlan(){
     clearTimeout(_discPlanTimer);
     _discPlanTimer = setTimeout(_discRefreshPlanView, 300);
 }
+// Il riepilogo accanto a «Scansiona»: cosa partira' se si preme adesso. Lo stesso piano della scansione (quante reti, quanti indirizzi), il modo
+// (SNMP o solo ping) e il ritmo scelti nel dialogo. Si ridisegna a ogni cambio del testo, della velocita' e della spunta «Solo ping».
+function _discRenderFootSummary(){
+    const el = document.getElementById('disc-foot-sum'); if(!el) return;
+    const plan = _discPlanView;
+    if(!plan || !plan.ranges.length){ el.textContent = _dt('disc.sumNone','Nessuna rete scelta'); return; }
+    if(plan.invalid && plan.invalid.length){ el.textContent = _dt('disc.sumCheck','Controlla le reti scritte'); return; }
+    const n = plan.ranges.length, total = plan.total != null ? plan.total : plan.ranges.reduce((s, r) => s + (r.hosts || 0), 0);
+    const pace = { normal:'disc.paceFast', stealth:'disc.paceStealth' }[document.getElementById('disc-scan-mode')?.value] || 'disc.paceSafe';
+    const paceTxt = _dt(pace, { 'disc.paceFast':'veloce', 'disc.paceStealth':'prudente', 'disc.paceSafe':'bilanciato' }[pace]);
+    const pingOnly = !!document.getElementById('disc-ping-only')?.checked;
+    el.textContent = [
+        n === 1 ? _dt('disc.sumNet1','1 rete') : _dt('disc.sumNetN','{n} reti',{ n }),
+        total === 1 ? _dt('disc.sumAddr1','1 indirizzo') : _dt('disc.sumAddrN','{n} indirizzi',{ n: total }),
+        pingOnly ? _dt('disc.sumPing','solo ping') : 'SNMP',
+        _dt('disc.sumPace','ritmo {pace}',{ pace: paceTxt }),
+    ].join(' · ');
+}
 async function _discRefreshPlanView(){
     const f = document.getElementById('disc-subnet'); if(!f) return;
     const seq = ++_discPlanSeqV;
-    if(!splitScanTargets(f.value).length){ _discPlanView = null; _discRenderCommunityRows(); return; }
+    if(!splitScanTargets(f.value).length){ _discPlanView = null; _discRenderCommunityRows(); _discRenderFootSummary(); return; }
     let plan;
     try{ plan = await _discFetchPlan(f.value); }catch(_){ plan = null; }
     if(seq !== _discPlanSeqV) return;
     _discPlanView = (plan && plan.ok && Array.isArray(plan.ranges)) ? plan : null;
     _discRenderCommunityRows();
+    _discRenderFootSummary();
 }
 
 // Una riga per rete del piano. `canUse` = gli apparati documentati ne usano UNA sola e non e' gia' quella del campo (o quella scritta).
@@ -533,6 +564,17 @@ function _discCommunityRowsData(){
     });
 }
 
+// Il suggerimento dei campi «per rete»: dice COSA useranno. «public» non e' un segreto (e' il valore di fabbrica di SNMP): si mostra; qualunque altra
+// community del campo comune resta dietro «come sopra», perche' quel campo e' mascherato e il suggerimento no.
+function _discCommPh(){
+    const v = String((document.getElementById('disc-community') || {}).value || '').trim();
+    return v === 'public' ? 'public' : _dt('disc.commSame','come sopra');
+}
+function _discSyncCommPh(){
+    const ph = _discCommPh();
+    document.querySelectorAll('#disc-comm-list .disc-comm-in').forEach(i => { i.placeholder = ph; });
+}
+
 function _discCommunityRowsHtml(rows){
     return rows.map(r => {
         const note = r.distinct > 1
@@ -540,7 +582,7 @@ function _discCommunityRowsHtml(rows){
             : (r.canUse
                 ? `<span class="disc-comm-note">${escapeHTML(_dt('disc.commDocumented','Documentati qui: {n}',{ n: r.count }))}</span><button type="button" class="um-btn disc-comm-use" data-act="disc-comm-use" data-range="${escapeHTML(r.text)}">${escapeHTML(_dt('disc.commUse','Usa la loro community'))}</button>`
                 : '');
-        return `<div class="disc-comm-row"><span class="disc-comm-range">${escapeHTML(r.text)}</span><input type="password" class="disc-comm-in" autocomplete="new-password" data-no-pw-eye data-input="disc-comm" data-range="${escapeHTML(r.text)}" placeholder="${escapeHTML(_dt('disc.commSame','come sopra'))}" aria-label="${escapeHTML(_dt('disc.commAria','Community per {range}',{ range: r.text }))}">${note}</div>`;
+        return `<div class="disc-comm-row"><span class="disc-comm-range">${escapeHTML(r.text)}</span><input type="password" class="disc-comm-in" autocomplete="new-password" data-input="disc-comm" data-range="${escapeHTML(r.text)}" placeholder="${escapeHTML(_discCommPh())}" aria-label="${escapeHTML(_dt('disc.commAria','Community per {range}',{ range: r.text }))}">${note}</div>`;
     }).join('');
 }
 
@@ -556,6 +598,7 @@ function _discRenderCommunityRows(){
     _discCommSig = sig;
     if(!show){ box.hidden = true; list.innerHTML = ''; return; }
     list.innerHTML = _discCommunityRowsHtml(rows);
+    enhancePwFields(list);   // occhio per vedere la community scritta (utile quando non e' «public»)
     list.querySelectorAll('input[data-range]').forEach(i => { i.value = _discRangeCommunity[i.dataset.range] || ''; });
     box.hidden = false;
 }
@@ -937,10 +980,31 @@ function _discAskMerge(){
     showConfirm(msg, () => { _discMergeRows(rows, primary); _discRenderTable(); });
 }
 
+// Le caselle: ognuna dice la verita' delle sue righe. «Tutti» e quelle dei gruppi sono DERIVATE (spuntate se lo sono tutte le righe, a meta' se solo alcune);
+// il contatore sopra la tabella e il bottone «Aggiungi N selezionati» contano le stesse righe.
+function _discSyncChecks(){
+    const all = [...document.querySelectorAll('.disc-chk')];
+    const on = all.filter(c => c.checked).length;
+    const selAll = document.getElementById('disc-selall');
+    if(selAll){ selAll.checked = all.length > 0 && on === all.length; selAll.indeterminate = on > 0 && on < all.length; }
+    try{
+        document.querySelectorAll('.disc-grp-chk').forEach(g => {
+            const mine = all.filter(c => { const tr = c.closest ? c.closest('tr') : null; return tr && tr.dataset && tr.dataset.grp === g.dataset.grp; });
+            const n = mine.filter(c => c.checked).length;
+            g.checked = mine.length > 0 && n === mine.length;
+            g.indeterminate = n > 0 && n < mine.length;
+        });
+    }catch(_){ /* senza gruppi (o senza closest) restano le altre */ }
+    const sum = document.getElementById('disc-summary');
+    if(sum) sum.textContent = _dt('disc.selCount','{n} selezionati su {m}',{ n: on, m: all.length });
+}
+
 function _discUpdateImportBtn(){
     const ibtn = document.getElementById('disc-import-btn');
     if(!ibtn) return;
     const selected = document.querySelectorAll('.disc-chk:checked').length;
+    _discSyncChecks();
+    if(!store._discImporting) ibtn.innerHTML = '<i class="fas fa-file-import"></i> ' + escapeHTML(selected > 0 ? _dt('disc.addN','Aggiungi {n} selezionati',{ n: selected }) : _dt('pnl.disc.addSelected','Aggiungi selezionati'));
     ibtn.disabled = selected===0 || store._discRunning || store._discImporting;
     const mbtn = document.getElementById('disc-merge-btn');
     if(mbtn) mbtn.style.display = (selected >= 2 && !store._discRunning && !store._discImporting) ? '' : 'none';
@@ -951,9 +1015,6 @@ function _discOnRowToggle(chk){
     const row = store._discResults[idx];
     const key = _discKey(row);
     if(key) store._discSelMap[key] = !!chk.checked;
-    const all = document.querySelectorAll('.disc-chk');
-    const selAll = document.getElementById('disc-selall');
-    if(selAll) selAll.checked = all.length>0 && [...all].every(c=>c.checked);
     _discUpdateImportBtn();
 }
 
@@ -1105,12 +1166,21 @@ function _discConfidenceInfo(d){
  *  come un guasto. Non lo e'. Ora il badge e' neutro e il grado sta nel punto.
  *  ⚠️ Punto e non pastiglia: questa e' una LISTA, e la ripetizione fitta vuole il
  *  segno piu' leggero — la stessa scelta del pannello proprieta'. */
-function _discConfBadge(d, conf){
+function _discConfBadge(d, conf, noTip){
     if (typeof certaintyForDiscovery !== 'function')
-        return ` <span class="disc-badge disc-conf" data-tip="${escapeHTML(conf.label + ' · ' + conf.title)}">${conf.score}%</span>`;
+        return ` <span class="disc-badge disc-conf"${noTip ? '' : ` data-tip="${escapeHTML(conf.label + ' · ' + conf.title)}"`}>${conf.score}%</span>`;
     const c = certaintyForDiscovery(_discAuthoritative(d));
     const tip = t('cty.' + c.grade) + ' — ' + t('cty.tip.' + c.grade) + ' · ' + conf.title;
-    return ` <span class="disc-badge disc-conf" data-tip="${escapeHTML(tip)}"><span class="cty-mark cty-${escapeHTML(c.grade)}"></span>${conf.score}%</span>`;
+    return ` <span class="disc-badge disc-conf"${noTip ? '' : ` data-tip="${escapeHTML(tip)}"`}><span class="cty-mark cty-${escapeHTML(c.grade)}"></span>${conf.score}%</span>`;
+}
+
+// Le evidenze che hanno fatto quella certezza, come PILLOLE con la loro icona: stanno nella scheda che si apre dalla certezza, non in riga.
+const _DISC_EV_ICON = { mac:'fa-ethernet', vendor:'fa-industry', 'http-title':'fa-globe', 'https-title':'fa-lock', reachability:'fa-signal', dhcp:'fa-id-card',
+    hostname:'fa-tag', neighbor:'fa-diagram-project', netbios:'fa-desktop', 'smb-shares':'fa-folder-open', os:'fa-computer', snmp:'fa-network-wired',
+    'tcp-services':'fa-plug', 'virtual-nic':'fa-clone' };
+function _discEvidencePills(d){
+    const ev = Array.isArray(d?.evidences) ? d.evidences : Array.isArray(d?.discovery?.evidences) ? d.discovery.evidences : [];
+    return ev.slice(0, 10).map(e => `<span class="disc-pill"><i class="fas ${escapeHTML(_DISC_EV_ICON[e.type] || 'fa-circle-info')}" aria-hidden="true"></i> ${escapeHTML(e.note || e.type || '')}</span>`).join('');
 }
 
 function _discSummaryHtml(results, extra={}){
@@ -1147,21 +1217,24 @@ function _discSummaryHtml(results, extra={}){
         ['deep', 'TCP deep', deep], ['nbt', 'NetBIOS', nbt], ['smb', 'SMB', smb], ['lldp', 'LLDP', lldp], ['cdp', 'CDP', cdp], ['xdp', 'xDP', xdp],
         ['hi', _dt('disc.chip.confHigh','Conf. alta'), hi], ['mid', _dt('disc.chip.confMid','Conf. media'), mid],
     ];
+    // Il confronto con il progetto (gia' presenti · nuovi · da aggiornare · da verificare): dice cosa succede aggiungendo.
+    chips.push(['same', _dt('disc.chip.same','Già nel progetto'), _discRecCounts.same], ['new', _dt('disc.chip.new','Nuovi'), _discRecCounts.new],
+        ['update', _dt('disc.chip.update','Da aggiornare'), _discRecCounts.update], ['check', _dt('disc.chip.check','Da verificare'), _discRecCounts.check]);
     if(extra.imported != null) chips.push(['imported', _dt('disc.chip.imported','Importati'), extra.imported]);
     if(extra.updated != null) chips.push(['updated', _dt('disc.chip.updated','Aggiornati'), extra.updated]);
     if(extra.autoLinked != null) chips.push(['autolink', _dt('disc.chip.autoLink','Link auto'), extra.autoLinked]);
-    return `<div class="disc-summary-grid">${chips
-        // ⚠️ `snmp` sta con `total` e `on` fra i chip SEMPRE visibili, e non e' un
-        // dettaglio: gli altri chip a zero si nascondono perche' un'assenza non e'
-        // notizia (nessun NetBIOS, nessun LLDP), ma «0 SNMP» E' la notizia — e',
-        // spesso, l'unica ragione per cui una scansione sembra non aver dato niente.
-        // Nascosto, rendeva l'assenza INVISIBILE: si leggeva «40 dispositivi trovati»
-        // e nessun segno del fatto che nessuno dei 40 aveva parlato.
-        .filter(([key,_label,value])=>Number(value) > 0 || key === 'total' || key === 'on' || key === 'snmp')
-        .map(([_key,label,value])=>`<span><b>${escapeHTML(value)}</b>${escapeHTML(label)}</span>`)
-        .join('')}</div>`;
+    // In vista: stato, SNMP, gli avvisi (v3 da configurare, muti a questa chiave), il confronto col progetto e i risultati dell'import. Il resto — da dove
+    // viene ogni dato — e' un riquadro chiuso: serve a chi vuole capire, non a chi deve decidere.
+    const DETAILS = ['mac','web','deep','nbt','smb','lldp','cdp','xdp','hi','mid'];
+    // ⚠️ `snmp` sta con `total` e `on` fra i chip SEMPRE visibili, e non e' un dettaglio: gli altri chip a zero si nascondono perche' un'assenza
+    // non e' notizia (nessun NetBIOS, nessun LLDP), ma «0 SNMP» E' la notizia — e', spesso, l'unica ragione per cui una scansione sembra non
+    // aver dato niente. Nascosto, rendeva l'assenza INVISIBILE: si leggeva «40 dispositivi trovati» e nessun segno che nessuno aveva parlato.
+    const keep = ([key,_label,value]) => Number(value) > 0 || key === 'total' || key === 'on' || key === 'snmp';
+    const pill = ([_key,label,value]) => `<span><b>${escapeHTML(value)}</b>${escapeHTML(label)}</span>`;
+    const more = chips.filter(c => DETAILS.includes(c[0]) && Number(c[2]) > 0);
+    const howFound = more.length ? `<details class="disc-how"><summary>${escapeHTML(_dt('disc.howFound','Come li ho trovati'))}</summary><div class="disc-summary-grid">${more.map(pill).join('')}</div></details>` : '';
+    return `<div class="disc-summary-grid">${chips.filter(c => !DETAILS.includes(c[0])).filter(keep).map(pill).join('')}</div>${howFound}`;
 }
-
 // Quando NESSUNO ha risposto a SNMP ma degli host sono vivi, la tabella dice il vero
 // e non si capisce niente: «40 dispositivi trovati», e tutto il resto della scansione
 // (tipi, porte, topologia) manca senza che nulla lo spieghi.
@@ -1332,7 +1405,7 @@ function _discRenderTable(){
     // secondi di UI bloccata su progetti grandi — regressione del fix sess.25).
     if(typeof _discInvalidateExistingIndexes === 'function') _discInvalidateExistingIndexes();
     const tbody = document.getElementById('disc-tbody');
-    tbody.innerHTML = store._discResults.map((d,i)=>{
+    const _rows = store._discResults.map((d,i)=>{
         const key = _discKey(d);
         const guessed = d.deviceClass || win._guessType(d.descr, d.objectId, d.vendor, d.httpTitle||d.httpsTitle, d.hostname);
         const t = store._discTypeMap[key] || guessed;
@@ -1353,7 +1426,7 @@ function _discRenderTable(){
             : '';
         // Dual-config: risponde a v2c (con dati) MA supporta anche v3 → lo segnalo
         // (e implicitamente che v2c è esposto). Niente 🔑: via v2c funziona.
-        const _v3also = ((d.snmpVersions||[]).includes('snmp-v3') && d.snmpDriver!=='snmp-v3' && !d.needsCredentials)
+        const _v3alsoHtml = () => ((d.snmpVersions||[]).includes('snmp-v3') && d.snmpDriver!=='snmp-v3' && !d.needsCredentials)
             ? ` <span class="disc-badge v3-also" data-tip="${escapeHTML(_dt('disc.tip.alsoV3','Supporta anche SNMPv3; interrogato via la versione con i dati. Attenzione: v2c è attivo/esposto — valuta di disattivarlo e passare a v3.'))}"><i class="fas fa-key"></i> ${escapeHTML(_dt('disc.alsoV3','+v3'))}</span>`
             : '';
         // 🔇 «muto a questa chiave»: un FATTO, mai un verdetto. Con SNMPv2c una
@@ -1370,40 +1443,56 @@ function _discRenderTable(){
                 ? _dt('disc.tip.silentNeighbor','Annunciato da {from} via {proto}, ma non ha risposto SNMP con la community usata. Riprova con l\'altra community prima di concludere che non è gestito.', { from: d.viaFrom || '?', proto: (d.viaProtocol || 'LLDP/CDP') })
                 : _dt('disc.tip.silentDeclared','Il progetto lo documenta come apparato SNMP e l\'host è vivo, ma non ha risposto con la community usata. Riprova con la credenziale giusta.'))}"><i class="fas fa-volume-xmark"></i> ${escapeHTML(_dt('disc.silent','SNMP'))}</span>`
             : '';
-        // Badge compatti (il NOME non deve mai troncarsi → cedono i tag):
-        //  · confidenza = SOLO il numero; il livello (alto/medio/basso) è già nel COLORE
-        //    del badge (conf-high/mid/low), la parola "Alta/Media/Bassa" resta nel tooltip.
-        //  · reconcile (Nuovo/Aggiorna/Verifica/Già presente) = ICONA sola, parola nel tooltip.
-        const badges = ` <span class="disc-badge src-${src.cls}" data-tip="${escapeHTML(src.title)}">${escapeHTML(src.label)}</span>`
-            + _v3cred + _v3also + _silent
-            + _discConfBadge(d, conf)
-            + ` <span class="disc-badge rec-${rec.cls}" data-tip="${escapeHTML(rec.label + ' · ' + rec.title)}"><i class="fas ${_discRecIcon(rec.cls)}"></i></span>`
-            + _discFoldBadge(d, i)
-            + _discModelBadge(d);
+        // Una riga porta le icone che servono a decidere (chiave v3 da configurare, muto a questa chiave, NIC fuse, il confronto col progetto,
+        // un host non «On»). Il resto — fonte, +v3, modello, il perche' della certezza — sta nel DETTAGLIO, che si apre con la freccia.
         const reach = _discReachabilityInfo(d);
+        const _recBadge = (full) => ` <span class="disc-badge rec-${rec.cls}" data-tip="${escapeHTML(rec.label + ' · ' + rec.title)}"><i class="fas ${_discRecIcon(rec.cls)}"></i>${full ? ' ' + escapeHTML(rec.label) : ''}</span>`;
+        const badges = _v3cred + _silent + _discFoldBadge(d, i)
+            + _recBadge(false)   // il confronto col progetto (nuovo · aggiorna · verifica · gia' presente) sta SEMPRE in riga, come icona
+            + (reach.cls !== 'on' ? ` <span class="disc-st ${reach.cls}" data-tip="${escapeHTML(reach.title)}">${escapeHTML(reach.label)}</span>` : '');
         const rowLabel = _discRowLabel(d, t);   // NOME senza l'IP: quello ha la sua colonna
         // Pre-selezione = vivo E confidenza sopra la soglia fantasmi (i solo-ping a
         // ~10% NON si spuntano di default). L'utente puo' sempre spuntarli a mano.
         const _lowConf = !!d.alive && (conf.score || 0) < DISC_PRESELECT_MIN_CONF;
         const canImport = !!d.alive && (conf.score || 0) >= DISC_PRESELECT_MIN_CONF;
         const checked = Object.prototype.hasOwnProperty.call(store._discSelMap,key) ? !!store._discSelMap[key] : canImport;
-        const _rowCls = [d.alive ? '' : 'disc-off', _lowConf ? 'disc-lowconf' : ''].filter(Boolean).join(' ');
-        return `<tr class="${_rowCls}" data-key="${escapeHTML(key)}">
+        const _rowCls = ['disc-r', d.alive ? '' : 'disc-off', _lowConf ? 'disc-lowconf' : ''].filter(Boolean).join(' ');
+        // Due gruppi: «Sicuri» (certezza alta) e «Da controllare» (tutto il resto). Ogni riga e' UNA riga: il perche' della certezza si apre dalla
+        // certezza stessa (passando il mouse o toccando), in una scheda di pillole.
+        const grp = conf.cls === 'high' ? 'ok' : 'check';
+        const hide = _discGrpOff.has(grp) ? ' hidden' : '';
+        const nameTip = rowLabel.derived ? ` title="${escapeHTML(_dt('disc.derivedName','Nome composto da tipo e marca misurati: questo apparato non dichiara né un modello né un hostname.'))}"` : '';
+        const popHtml = () => `<div class="disc-pop-h">${escapeHTML(conf.label)} · ${escapeHTML(String(conf.score))}%</div>
+          <div class="disc-pop-k">${escapeHTML(_dt('disc.popSource','Da dove viene'))}</div><div class="disc-pop-p"><span class="disc-badge src-${escapeHTML(src.cls)}" data-tip="${escapeHTML(src.title)}">${escapeHTML(src.label)}</span>${_v3alsoHtml()}${_discModelBadge(d)}</div>
+          <div class="disc-pop-k">${escapeHTML(_dt('disc.popSeen','Cosa ha visto'))}</div><div class="disc-pop-p">${_discEvidencePills(d) || `<span class="disc-pill">${escapeHTML(conf.title || conf.label)}</span>`}</div>
+          <div class="disc-pop-k">${escapeHTML(_dt('disc.popProject','Nel progetto'))}</div><div class="disc-pop-p">${_recBadge(true)}${rowLabel.derived ? `<span class="disc-pill">${escapeHTML(_dt('disc.detDerived','nome composto da tipo e marca'))}</span>` : ''}</div>`;
+        const main = `<tr class="${_rowCls}" data-key="${escapeHTML(key)}" data-grp="${grp}"${hide}>
           <td><input type="checkbox" class="disc-chk" data-idx="${i}" data-change="disc-row" ${checked?'checked':''}></td>
-          <td><span class="disc-st ${reach.cls}" data-tip="${escapeHTML(reach.title)}">${escapeHTML(reach.label)}</span></td>
-          <td class="disc-host"><span class="disc-name${rowLabel.derived ? ' nl-derived' : ''}"${rowLabel.derived ? ` title="${escapeHTML(_dt('disc.derivedName','Nome composto da tipo e marca misurati: questo apparato non dichiara né un modello né un hostname.'))}"` : ''}>${escapeHTML(rowLabel.primary)}</span><span class="disc-badges">${badges}</span></td>
+          <td class="disc-confcell"><button type="button" class="disc-cf" data-act="disc-pop" aria-haspopup="true" aria-expanded="false" aria-label="${escapeHTML(_dt('disc.popOpen','Perché questa certezza'))}">${_discConfBadge(d, conf, true)}</button><span class="disc-pop-src" hidden>${popHtml()}</span></td>
+          <td class="disc-host"><div class="disc-hostin"><span class="disc-name${rowLabel.derived ? ' nl-derived' : ''}"${nameTip}>${escapeHTML(rowLabel.primary)}</span><span class="disc-badges">${badges}</span></div></td>
           <td class="disc-ip">${escapeHTML(d.ip)}</td>
           <td class="disc-vendor" title="${escapeHTML(_discVendorLabel(d))}">${escapeHTML(_discVendorLabel(d))}</td>
           <td class="disc-mac">${escapeHTML(d.mac||'—')}</td>
           <td><select class="disc-type" data-idx="${i}" data-change="disc-type">${opts}</select> <span class="disc-dest" data-idx="${i}">${_discDestIcon(t)}</span></td>
         </tr>`;
+        return { grp, main, rec: rec.cls };
+    });
+    _discRecCounts = { same: 0, new: 0, update: 0, check: 0 };
+    for(const r of _rows) if(r.rec in _discRecCounts) _discRecCounts[r.rec]++;
+    const _grpDefs = [
+        { id: 'ok',    title: _dt('disc.grpSure','Sicuri'),          hint: _dt('disc.grpSureHint','certezza alta: pronti da aggiungere') },
+        { id: 'check', title: _dt('disc.grpCheck','Da controllare'), hint: _dt('disc.grpCheckHint','certezza media o bassa: guarda prima di aggiungere') },
+    ];
+    tbody.innerHTML = _grpDefs.map(g => {
+        const rows = _rows.filter(r => r.grp === g.id);
+        if(!rows.length) return '';
+        const off = _discGrpOff.has(g.id);
+        const head = `<tr class="disc-grp-row"><td colspan="7"><div class="disc-grp disc-grp-${escapeHTML(g.id)}"><input type="checkbox" class="disc-grp-chk" data-change="disc-grp" data-grp="${escapeHTML(g.id)}" aria-label="${escapeHTML(g.title)}"><button type="button" class="disc-grp-xp" data-act="disc-grp-xp" data-grp="${escapeHTML(g.id)}" aria-expanded="${escapeHTML(String(!off))}"><i class="fas fa-chevron-down" aria-hidden="true"></i><b>${escapeHTML(g.title)}</b></button><span class="disc-grp-n">${rows.length}</span><span class="disc-grp-hint">${escapeHTML(g.hint)}</span></div></td></tr>`;
+        return head + rows.map(r => r.main).join('');
     }).join('');
-    const on = store._discResults.filter(d=>_discReachabilityInfo(d).cls === 'on').length;
-    const observed = store._discResults.filter(d=>_discReachabilityInfo(d).cls === 'seen').length;
-    const off = store._discResults.length - on - observed;
-    document.getElementById('disc-summary').textContent=_dt('disc.summaryLine','{on} online · {observed} osservati · {off} inattivi',{on,observed,off});
-    const all = document.querySelectorAll('.disc-chk');
-    document.getElementById('disc-selall').checked = all.length>0 && [...all].every(c=>c.checked);
+    _discSyncChecks();
+    _discPopHide();
+    _discBindPop();
     _discShowResultsPhase();   // fase RISULTATI: form via, resta la tabella (modale largo)
     _discUpdateImportBtn();
 }
@@ -1645,6 +1734,56 @@ function _discApplyArpMacs(macs){
         if(mac){ d.mac = mac; d.macFrom = 'arp'; n++; }
     }
     return n;
+}
+
+// La scheda di pillole della certezza: una sola, condivisa, `fixed` (le celle della tabella tagliano quello che esce). Si apre passando il mouse
+// o toccando (clic = resta aperta), si chiude con Esc, un clic fuori, o scorrendo la tabella. Chiudere un gruppo nasconde le sue righe (restano
+// nel DOM: spuntate o no, contano per l'import).
+let _discPopBtn = null, _discPopPinned = false, _discPopBound = false;
+function _discPopHide(){
+    const pop = document.getElementById('disc-pop'); if(pop) pop.hidden = true;
+    if(_discPopBtn) _discPopBtn.setAttribute('aria-expanded', 'false');
+    _discPopBtn = null; _discPopPinned = false;
+}
+function _discPopShow(btn, pin){
+    const pop = document.getElementById('disc-pop');
+    const src = btn && btn.parentElement ? btn.parentElement.querySelector('.disc-pop-src') : null;
+    if(!pop || !src) return;
+    if(_discPopBtn && _discPopBtn !== btn) _discPopBtn.setAttribute('aria-expanded', 'false');
+    pop.innerHTML = src.innerHTML;
+    pop.hidden = false;
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+    const left = Math.min(Math.max(8, r.left), Math.max(8, window.innerWidth - w - 8));
+    const below = r.bottom + 6;
+    pop.style.left = left + 'px';
+    pop.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below) + 'px';
+    _discPopBtn = btn; _discPopPinned = !!pin;
+    btn.setAttribute('aria-expanded', 'true');
+}
+function _discBindPop(){
+    if(_discPopBound) return;
+    const tb = document.getElementById('disc-tbody');
+    if(!tb || typeof tb.addEventListener !== 'function') return;
+    _discPopBound = true;
+    tb.addEventListener('mouseover', (e) => { const b = e.target.closest && e.target.closest('.disc-cf'); if(b && !_discPopPinned) _discPopShow(b, false); });
+    tb.addEventListener('mouseout', (e) => { const b = e.target.closest && e.target.closest('.disc-cf'); if(b && !_discPopPinned && !(e.relatedTarget && b.contains(e.relatedTarget))) _discPopHide(); });
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && _discPopBtn){ e.stopImmediatePropagation(); _discPopHide(); } }, true);
+    document.addEventListener('pointerdown', (e) => { if(_discPopPinned && !(e.target.closest && (e.target.closest('#disc-pop') || e.target.closest('.disc-cf')))) _discPopHide(); }, true);
+    const wrap = document.getElementById('disc-results-table-wrap'); if(wrap) wrap.addEventListener('scroll', _discPopHide, { passive: true });
+}
+function _discGroupToggleOpen(grp){
+    if(_discGrpOff.has(grp)) _discGrpOff.delete(grp); else _discGrpOff.add(grp);
+    const off = _discGrpOff.has(grp);
+    document.querySelectorAll('#disc-tbody tr[data-grp="' + grp + '"]').forEach(tr => { tr.hidden = off; });
+    const b = document.querySelector('.disc-grp-xp[data-grp="' + grp + '"]'); if(b) b.setAttribute('aria-expanded', String(!off));
+}
+function _discGroupToggle(grp, val){
+    document.querySelectorAll('#disc-tbody tr.disc-r[data-grp="' + grp + '"] .disc-chk').forEach(cb => {
+        cb.checked = !!val;
+        const key = _discKey(store._discResults[parseInt(cb.dataset.idx,10)]);
+        if(key) store._discSelMap[key] = !!val;
+    });
+    _discUpdateImportBtn();
 }
 
 function discSelectAll(val){
@@ -2023,15 +2162,18 @@ expose({
 // casella che si spunta per ULTIMA vince: nessuna voce resta grigia e inutilizzabile, e quella che si accende spegne chi la contraddice.
 const _DISC_SNMP_OPTS = ['disc-ignore-ping','disc-expand-topology'];
 function _discPingOnlyChanged(){
-    if(!document.getElementById('disc-ping-only')?.checked) return;
+    if(!document.getElementById('disc-ping-only')?.checked){ _discRenderFootSummary(); return; }
     for(const id of _DISC_SNMP_OPTS){ const el = document.getElementById(id); if(el) el.checked = false; }
+    _discRenderFootSummary();
 }
 function _discSnmpOptChanged(el){
     if(!el?.checked) return;
     const po = document.getElementById('disc-ping-only'); if(po) po.checked = false;   // la voce spuntata per ultima vince
+    _discRenderFootSummary();
 }
 
 registerChangeActions({
+    'disc-grp': (el) => _discGroupToggle(el.dataset.grp, el.checked),
     'disc-speed': () => _discPingOnlyChanged(),
     'disc-snmp-opt':  (el) => _discSnmpOptChanged(el),
     'disc-selall': (el) => discSelectAll(el.checked),
@@ -2051,11 +2193,13 @@ registerInputActions({
     // La community scritta per UNA rete: solo in memoria (si svuota alla chiusura del dialogo).
     'disc-comm': (el) => { const r = el.dataset.range; if(el.value) _discRangeCommunity[r] = el.value; else delete _discRangeCommunity[r]; },
     // La community del campo comune cambia: i suggerimenti uguali a lei non servono piu' (e quelli diversi tornano).
-    'disc-community-edit': () => _discRenderCommunityRows(),
+    'disc-community-edit': () => { _discRenderCommunityRows(); _discSyncCommPh(); },
 });
 // ASSE B: bottone "Nuova ricerca" (fase RISULTATI → torna al SETUP) via data-act,
 // non onclick inline (tetto a cricchetto handler inline).
 registerClickActions({
+    'disc-pop': (el) => { if(_discPopBtn === el && _discPopPinned) _discPopHide(); else _discPopShow(el, true); },
+    'disc-grp-xp': (el) => _discGroupToggleOpen(el.dataset.grp),
     'disc-new-search': () => _discShowSetupPhase(),
     // Coda ASSE B (netmapper.html static): bottone «Scopri» + modale discovery.
     'disc-open':      () => openDiscovery(),

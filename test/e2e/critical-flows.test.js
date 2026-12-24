@@ -1787,7 +1787,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
             { ip: '10.0.0.9', mac: 'EC:71:DB:11:22:33', alive: true, deviceClass: 'webcam', vendor: 'Reolink', sources: [{ id: 'arp', label: 'ARP' }], confidence: { score: 30, level: 'low' } },
           ];
           _discRenderTable();
-          const rows = document.querySelectorAll('#disc-tbody tr').length;
+          const rows = document.querySelectorAll('#disc-tbody tr[data-key]').length;
           const hasTypeSelect = !!document.querySelector('#disc-tbody select.disc-type');
           const hasChk = !!document.querySelector('#disc-tbody input.disc-chk');
           const recCls = [...document.querySelectorAll('#disc-tbody .disc-badge[class*="rec-"]')].map(b => b.className);
@@ -1906,7 +1906,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
             { ip: '10.0.0.8', mac: 'AA:BB:CC:00:00:08', alive: true, deviceClass: 'iot', vendor: 'AzureWave Technology Inc.' },
           ];
           _discRenderTable();
-          const rows = [...document.querySelectorAll('#disc-tbody tr')].map(tr => ({
+          const rows = [...document.querySelectorAll('#disc-tbody tr.disc-r')].map(tr => ({
             nome: tr.querySelector('.disc-name').textContent.trim(),
             ip: tr.querySelector('.disc-ip').textContent.trim(),
             derivato: tr.querySelector('.disc-name').classList.contains('nl-derived'),
@@ -1921,6 +1921,27 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       assert.equal(r.rows[0].derivato, false, 'e non è marcato come composto');
       assert.match(r.rows[1].nome, /AzureWave/, 'senza nome si compone dal misurato (tipo+marca)');
       assert.equal(r.rows[1].derivato, true, 'la riga composta si dichiara tale (più tenue)');
+    });
+
+    await t.test('Scopri: i filetti delle righe sono allineati (ogni cella di una riga finisce alla stessa altezza)', async () => {
+      // 🐞 La cella del Nome era `display:flex`: smetteva di essere una cella, non si allungava con la riga e il suo filetto correva piu' in alto
+      // di quello delle altre colonne. Si misura il bordo basso di TUTTE le celle di ogni riga.
+      const r = await page.evaluate(() => {
+        try {
+          openDiscovery();
+          window._discResults = [
+            { ip: '10.0.0.7', mac: 'AA:BB:CC:00:00:07', alive: true, hostname: 'CORE-SW', deviceClass: 'switch', vendor: 'Cisco', confidence: { score: 90, level: 'high' } },
+            { ip: '10.0.0.8', mac: 'AA:BB:CC:00:00:08', alive: true, deviceClass: 'iot', vendor: 'AzureWave Technology Inc.', confidence: { score: 50, level: 'mid' } },
+          ];
+          _discRenderTable();
+          const righe = [...document.querySelectorAll('#disc-tbody tr.disc-r')].map(tr => [...tr.cells].map(td => Math.round(td.getBoundingClientRect().bottom * 10) / 10));
+          closeDiscovery();
+          return { ok: true, righe };
+        } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
+      });
+      assert.ok(r.ok, 'nessun errore nel render: ' + r.err);
+      assert.equal(r.righe.length, 2);
+      for (const celle of r.righe) assert.equal(new Set(celle).size, 1, 'tutte le celle della riga finiscono alla stessa altezza: ' + JSON.stringify(celle));
     });
 
     await t.test('Scopri: colonne trascinabili — la larghezza si ricorda e la tabella scorre in orizzontale', async () => {
@@ -1981,10 +2002,10 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
       // Lo scorrimento orizzontale NON è una proprietà a sé: nasce dalla larghezza
       // minima della tabella (somma delle colonne + pavimento dell'elastica) contro
       // un contenitore che sa scorrere. Si asserisce il MECCANISMO, non la larghezza
-      // della finestra di prova: 34+80+112+420+300+320 + 200 = 1466.
-      assert.equal(r.minWidth, '1466px', 'la larghezza minima somma le colonne correnti + il pavimento della elastica');
+      // della finestra di prova: 34+92+124+420+300+320 + 200 = 1490.
+      assert.equal(r.minWidth, '1490px', 'la larghezza minima somma le colonne correnti + il pavimento della elastica');
       assert.match(r.overflowX, /auto|scroll/, 'il contenitore della tabella sa scorrere');
-      assert.ok(r.wrapClient >= 1466 || r.scrollsX,
+      assert.ok(r.wrapClient >= 1490 || r.scrollsX,
         `contenitore ${r.wrapClient}px più stretto del minimo ${r.minWidth}: doveva scorrere`);
       assert.equal(r.sticky, 'sticky', 'l\'intestazione resta visibile mentre la lista scorre');
       assert.ok(r.vendorTitle, 'la cella Vendor porta il testo intero nel title: leggibile anche senza allargare');
@@ -3907,13 +3928,13 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           // ⚠️ La riga si identifica dall'IP che MOSTRA, non da un attributo che ho
           // aggiunto io: così la prova misura il comportamento e resta rossa, per il
           // motivo giusto, anche sul codice di prima.
-          const perIp = () => { const o = {}; document.querySelectorAll('#disc-tbody tr').forEach(tr => {
+          const perIp = () => { const o = {}; document.querySelectorAll('#disc-tbody tr.disc-r').forEach(tr => {
             o[(tr.querySelector('.disc-ip')?.textContent || '').trim()] = {
               tipo: tr.querySelector('.disc-type')?.value,
               spuntata: !!tr.querySelector('.disc-chk')?.checked }; }); return o; };
 
           // L'utente decide due cose sulle righe SOTTO quella fusa (eventi veri).
-          const trs = [...document.querySelectorAll('#disc-tbody tr')];
+          const trs = [...document.querySelectorAll('#disc-tbody tr.disc-r')];
           const selC = trs[1].querySelector('.disc-type');
           selC.value = 'webcam'; selC.dispatchEvent(new Event('change', { bubbles: true }));
           const chkD = trs[2].querySelector('.disc-chk');
@@ -3946,9 +3967,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
             { ip: '10.94.1.10', alive: true, snmpReachable: true, deviceClass: 'switch', confidence: { score: 80, level: 'high' } },
           ];
           _discRenderTable();
-          const primaRighe = document.querySelectorAll('#disc-tbody tr').length;
+          const primaRighe = document.querySelectorAll('#disc-tbody tr.disc-r').length;
           openDiscovery();   // riapertura: azzera risultati, mappe... e la tabella
-          const dopoRighe = document.querySelectorAll('#disc-tbody tr').length;
+          const dopoRighe = document.querySelectorAll('#disc-tbody tr.disc-r').length;
           closeDiscovery();
           return { ok: true, primaRighe, dopoRighe };
         } catch (e) { return { ok: false, err: String(e && e.stack || e) }; }
@@ -7664,8 +7685,9 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
             { ip: '192.168.1.99',  mac: 'EC:71:DB:11:22:33', hostname: 'nuovo-pc', alive: true, deviceClass: 'pc', vendor: '', sources: [{ id: 'arp', label: 'ARP' }], confidence: { score: 80, level: 'high' } },
           ];
           _discRenderTable();
-          const recs = [...document.querySelectorAll('#disc-tbody tr')].map(tr => {
-            const b = tr.querySelector('.disc-badge[class*="rec-"]');
+          const recs = [...document.querySelectorAll('#disc-tbody tr.disc-r')].map(tr => {
+            const det = [...document.querySelectorAll('#disc-tbody tr.disc-det-row')].find(d => d.dataset.for === tr.dataset.key);
+            const b = tr.querySelector('.disc-badge[class*="rec-"]') || (det && det.querySelector('.disc-badge[class*="rec-"]'));
             return { cls: b ? b.className : '', tip: b ? (b.getAttribute('data-tip') || '') : '' };
           });
           document.querySelectorAll('#disc-tbody .disc-chk').forEach(c => { c.checked = true; });
@@ -9407,7 +9429,7 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
           { ip: '192.168.1.60', hostname: 'plex', alive: true, deviceClass: 'pc', vendor: '', sources: [{ id: 'arp', label: 'ARP' }], confidence: { score: 80, level: 'high' } },
         ];
         _discRenderTable();
-        const tips = [...document.querySelectorAll('#disc-tbody tr')].map((tr) => { const b = tr.querySelector('.disc-badge[class*="rec-"]'); return { cls: b ? b.className : '', tip: b ? (b.getAttribute('data-tip') || '') : '' }; });
+        const tips = [...document.querySelectorAll('#disc-tbody tr.disc-r')].map((tr) => { const det = [...document.querySelectorAll('#disc-tbody tr.disc-det-row')].find((d) => d.dataset.for === tr.dataset.key); const b = tr.querySelector('.disc-badge[class*="rec-"]') || (det && det.querySelector('.disc-badge[class*="rec-"]')); return { cls: b ? b.className : '', tip: b ? (b.getAttribute('data-tip') || '') : '' }; });
         document.querySelectorAll('#disc-tbody .disc-chk').forEach((c) => { c.checked = true; });
         _history = []; _histIdx = -1; _clearDirty(); _updateHistoryBtns();
         const before = state.nodes.length;

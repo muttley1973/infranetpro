@@ -176,21 +176,17 @@
         #disc-overlay .tm-field.grow { flex:1 1 220px; max-width:360px; }
         #disc-overlay .tm-field.compact { width:110px; }
         #disc-overlay .tm-field.timeout { width:84px; }
-        /* Modale a DUE larghezze: compatta nel setup (basta il form); larga solo
-           quando compare la tabella risultati a 7 colonne (~772px di sole colonne
-           fisse). La classe .disc-has-results la mette il frontend al render tabella. */
-        #disc-overlay .tool-modal { width:min(640px,96vw); max-height:94vh; transition:width .18s ease; }
-        #disc-overlay.disc-has-results .tool-modal { width:min(1080px,96vw); }
+        /* La finestra e' LARGA anche nella ricerca (come per i risultati): le tabelle delle reti e delle community per rete hanno spazio, e la finestra
+           non cambia misura passando da una fase all'altra. */
+        #disc-overlay .tool-modal { width:min(1080px,96vw); max-height:94vh; }
         #disc-overlay .tool-modal-body {
             overflow-y:auto;
             min-height:0;
             display:flex;
             flex-direction:column;
         }
-        /* «Scopri dispositivi in rete» tiene la scala dei caratteri di PRIMA del 17/12 (13/12/11 px, titolo 16): con il punto in piu' la tabella
-           diventava stretta (la pastiglia «Osservato» usciva dalla colonna) e le righe si affollavano. Solo questa finestra: il resto dell'app
-           resta sulla scala nuova. */
-        #disc-overlay { --fs-2xs:0.7rem; --fs-xs:0.75rem; --fs-sm:0.82rem; --fs-md:var(--fs-sm); --fs-lg:var(--fs-sm); --fs-title:1rem; --fs-xl:1.15rem; --fs-2xl:1.4rem; }
+        /* «Scopri dispositivi in rete» usa la scala dell'app (14 testo · 13 note · 12 pastiglie · 17 nomi). Fino al 24/12 teneva quella di prima del 17/12
+           (13/12/11 px): la tabella era piena di segni e non reggeva il punto in piu'. Ora una riga porta solo cio' che serve, e i testi si leggono. */
         #disc-overlay #disc-results {
             display:flex;
             flex-direction:column;
@@ -207,41 +203,70 @@
            VLAN. Hint accanto al campo = VLAN esistente/nuova + eventuale subnet dichiarata. */
         .disc-vlan-row { align-items:flex-end; }
         .disc-vlan-hint { flex:1; min-width:0; font-size:var(--fs-xs); color:var(--text-muted);
-            padding-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+            padding-bottom:0; white-space:normal; }
         /* «Reti conosciute»: le reti della macchina e le subnet dichiarate nel progetto, una casella ciascuna. Scorre da sola oltre ~5 righe
            (un NetBox importato porta anche un centinaio di prefissi). */
-        .disc-nets { margin:-2px 0 10px; }
+        .disc-nets { margin:0; }
         .disc-nets[hidden] { display:none; }
         .disc-nets-head { font-size:var(--fs-sm); color:var(--text-muted); margin-bottom:4px; }
         .disc-nets-hint { opacity:.75; }
-        .disc-nets-list { max-height:132px; overflow-y:auto; border:1px solid var(--hairline); border-radius:var(--radius-md); padding:0 10px; }
-        .disc-net { display:flex; align-items:center; gap:8px; padding:5px 0; font-size:var(--fs-sm); cursor:pointer; }
+        .disc-nets-list { max-height:300px; overflow-y:auto; border:1px solid var(--hairline); border-radius:var(--radius-md); padding:0 10px; }
+        /* Tre colonne: Rete | Da dove | Indirizzi. L'intestazione resta ferma mentre la lista scorre. */
+        .disc-net, .disc-net-h { display:grid; grid-template-columns:16px 140px minmax(0,1fr) 64px; align-items:center; gap:8px; }
+        .disc-net { padding:5px 0; font-size:var(--fs-sm); cursor:pointer; }
+        .disc-net-h { position:sticky; top:0; z-index:1; padding:5px 0; background:var(--panel-bg); border-bottom:1px solid var(--hairline); font-size:var(--fs-2xs); letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); }
+        .disc-net-hosts { text-align:right; color:var(--text-muted); font-size:var(--fs-xs); }
         .disc-net + .disc-net { border-top:1px solid var(--hairline); }
         .disc-net input { accent-color:var(--accent); margin:0; flex-shrink:0; }
-        .disc-net-cidr { font-family:var(--font-mono); color:var(--text-main); flex-shrink:0; }
-        .disc-net-meta { margin-left:auto; min-width:0; text-align:right; color:var(--text-muted); font-size:var(--fs-xs); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .disc-net-cidr { font-family:var(--font-mono); color:var(--text-main); }
+        .disc-net-meta { min-width:0; text-align:left; color:var(--text-muted); font-size:var(--fs-xs); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .disc-net.off { opacity:.5; cursor:not-allowed; }
         /* «Community per rete»: una riga per rete, il campo e' mascherato; il suggerimento (se c'e') sta a destra e si usa con un clic. */
         .disc-comm { margin:-2px 0 10px; }
         .disc-comm[hidden] { display:none; }
-        .disc-comm-list { border:1px solid var(--hairline); border-radius:var(--radius-md); padding:0 10px; max-height:132px; overflow-y:auto; }
+        .disc-comm-list { border:1px solid var(--hairline); border-radius:var(--radius-md); padding:0 10px; max-height:280px; overflow-y:auto; }
         .disc-comm-row { display:flex; align-items:center; gap:10px; padding:5px 0; font-size:var(--fs-sm); }
         .disc-comm-row + .disc-comm-row { border-top:1px solid var(--hairline); }
         .disc-comm-range { flex:0 0 150px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:var(--font-mono); color:var(--text-main); }
         .disc-comm-in { flex:0 1 170px; min-width:0; background:var(--bg-color); border:1px solid var(--hairline); color:var(--text-main); padding:3px 8px; border-radius:var(--radius-md); font-family:inherit; font-size:var(--fs-sm); }
         .disc-comm-in:focus { outline:none; border-color:var(--accent); }
+        .disc-comm-row .pw-field { flex:0 1 170px; min-width:0; }
+        .disc-comm-row .pw-field > .disc-comm-in { flex:1 1 auto; }
+        .disc-comm-row .disc-comm-in:placeholder-shown ~ .pw-eye { display:none; }   /* campo vuoto: niente da mostrare */
         .disc-comm-note { margin-left:auto; color:var(--text-muted); font-size:var(--fs-xs); white-space:nowrap; }
-        .disc-comm-use { font-size:var(--fs-xs); padding:2px 8px; }
+        .disc-comm-row .disc-comm-use { flex:none; white-space:nowrap; font-size:var(--fs-xs); line-height:1.25; padding:2px 10px; }
         /* Linea di separazione FULL-FRAME (edge-to-edge del modale: annulla il padding
            orizzontale 18px del corpo) fra il blocco "cosa/dove scansionare + VLAN" e il
            blocco "come scansionare" (velocità · profondità). */
         #disc-overlay .disc-sep { height:1px; background:var(--panel-border); margin:14px -18px; }
         /* Riga "Velocità": etichetta + select inline, stesso look dei campi del modale. */
+        /* Tre blocchi numerati: 1 Reti, 2 Configurazione SNMP, 3 Opzioni di scansione. */
+        .disc-sec { display:flex; flex-direction:column; gap:10px; margin-top:18px; }
+        .disc-sec:first-child { margin-top:2px; }
+        .disc-sh { display:flex; align-items:center; gap:10px; margin:0; font-size:var(--fs-2xs); font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--text-muted); }
+        .disc-sh::after { content:''; flex:1; height:1px; background:var(--hairline); }
+        .disc-sn { width:20px; height:20px; border-radius:50%; border:1px solid var(--text-muted); display:flex; align-items:center; justify-content:center; font-size:var(--fs-2xs); color:var(--text-main); }
+        .disc-help { font-size:var(--fs-xs); color:var(--text-muted); }
+        /* Community e Attesa: l'etichetta accanto al campo, una riga sola. */
+        .disc-inline-row { flex-wrap:wrap; align-items:center; gap:10px 20px; margin-bottom:0; }
+        #disc-overlay .disc-inline-row { align-items:center; }
+        #disc-overlay .disc-inline-row .tm-field { flex-direction:row; align-items:center; gap:10px; width:auto; }
+        #disc-overlay .disc-inline-row .tm-field label { white-space:nowrap; }
+        .disc-inline-row .disc-f-comm input { width:190px; }
+        .disc-inline-row .tm-field.timeout input { width:64px; }
+        .disc-vlan-row { margin-bottom:0; }
+        .disc-vlan-field { flex-direction:row; align-items:center; gap:10px; }
+        .disc-vlan-field select { width:200px; }
+        .disc-opt-cols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 28px; }
+        .disc-opt-sub { font-size:var(--fs-2xs); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin:0 0 4px 4px; }
+        @media (max-width:640px) { .disc-opt-cols { grid-template-columns:1fr; } }
+        .disc-foot-sum { margin-right:auto; align-self:center; font-size:var(--fs-sm); color:var(--text-muted); }
         .disc-speed { display:flex; align-items:center; gap:10px; font-size:var(--fs-sm); color:var(--text-muted); cursor:pointer; }
         .disc-speed > span { min-width:64px; }
         /* «Velocità | Solo ping»: la spunta sta accanto alla tendina, divisa da una barra; la tendina e' larga quanto la voce piu' lunga. */
         .disc-speed-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
-        .disc-bar { color:var(--text-muted); opacity:.55; }
+        /* Il divisore e' una riga disegnata (non il carattere |, che scende sotto la linea di base): alta come i campi e centrata. */
+        .disc-bar { display:inline-block; flex:none; align-self:center; width:1px; height:30px; background:var(--text-muted); opacity:.55; font-size:0; line-height:0; overflow:hidden; }
         .disc-pingonly { display:flex; align-items:center; gap:6px; font-size:var(--fs-sm); color:var(--text-muted); cursor:pointer; }
         .disc-speed select {
             flex:none; max-width:210px;
@@ -485,7 +510,9 @@
            flex:none (mostra intero). Sono i BADGE a cedere: raccolti in .disc-badges
            (flex:0 1 auto, overflow hidden) che si restringe da DESTRA, clippando prima
            l'ultimo badge (la posizione — il segnale più debole, con tooltip completo). */
-        .disc-host { font-weight:600; display:flex; align-items:center; min-width:0; overflow:hidden; white-space:nowrap; }
+        .disc-host { font-weight:600; min-width:0; overflow:hidden; white-space:nowrap; }
+        /* La cella resta una CELLA (altrimenti il suo filetto non scende con quello delle altre): il flex sta nel contenitore. */
+        .disc-hostin { display:flex; align-items:center; min-width:0; overflow:hidden; white-space:nowrap; }
         .disc-host .disc-name { flex:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
         /* Nome COMPOSTO da noi (tipo+marca misurati) perché l'apparato non dichiara
            né modello né hostname: più tenue, esattamente come sulla planimetria
@@ -510,11 +537,11 @@
            della stessa colonna. La 3a (Nome) NON ha larghezza: è l'elastica, si
            prende lo spazio che avanza e per questo non ha maniglia. */
         .disc-scan-table th:nth-child(1), .disc-scan-table td:nth-child(1) { width:var(--disc-col-1, 34px); }   /* checkbox */
-        .disc-scan-table th:nth-child(2), .disc-scan-table td:nth-child(2) { width:var(--disc-col-2, 80px); }   /* stato */
-        .disc-scan-table th:nth-child(4), .disc-scan-table td:nth-child(4) { width:var(--disc-col-4, 112px); }  /* IP (fs-sm: ci sta anche .100) */
-        .disc-scan-table th:nth-child(5), .disc-scan-table td:nth-child(5) { width:var(--disc-col-5, 122px); }  /* vendor */
-        .disc-scan-table th:nth-child(6), .disc-scan-table td:nth-child(6) { width:var(--disc-col-6, 140px); }  /* MAC */
-        .disc-scan-table th:nth-child(7), .disc-scan-table td:nth-child(7) { width:var(--disc-col-7, 196px); }  /* tipo (select + icona destinazione) */
+        .disc-scan-table th:nth-child(2), .disc-scan-table td:nth-child(2) { width:var(--disc-col-2, 92px); }   /* certezza */
+        .disc-scan-table th:nth-child(4), .disc-scan-table td:nth-child(4) { width:var(--disc-col-4, 124px); }  /* IP (fs-sm: ci sta anche .100) */
+        .disc-scan-table th:nth-child(5), .disc-scan-table td:nth-child(5) { width:var(--disc-col-5, 132px); }  /* vendor */
+        .disc-scan-table th:nth-child(6), .disc-scan-table td:nth-child(6) { width:var(--disc-col-6, 154px); }  /* MAC */
+        .disc-scan-table th:nth-child(7), .disc-scan-table td:nth-child(7) { width:var(--disc-col-7, 206px); }  /* tipo (select + icona destinazione) */
         /* Intestazione ferma mentre la lista scorre: senza, appena si scende le
            maniglie sparivano e non si capiva più quale colonna si stava allargando.
            Sfondo pieno OBBLIGATORIO, altrimenti le righe si vedono in trasparenza. */
@@ -1496,3 +1523,34 @@
 /* La scheda della VLAN sotto quella della rete */
 .vlan-block { margin-top:8px; }
 .vlan-block .net-detail-hd b { color:var(--text-main); }
+
+/* Risultati di Scopri: due gruppi per certezza («Sicuri», «Da controllare»), righe che si aprono, un solo riepilogo.
+   (src/app-discovery.js, _discRenderTable) */
+.disc-table tr[hidden] { display:none; }
+.disc-selbar { margin-bottom:6px; }
+.disc-selcount { font-size:var(--fs-sm); color:var(--text-muted); }
+.disc-grp-row td { padding:0; border-bottom:1px solid var(--panel-border); background:var(--surface-2); }
+.disc-grp { display:flex; align-items:center; gap:10px; padding:8px 7px; }
+.disc-grp-xp { display:inline-flex; align-items:center; gap:8px; border:0; background:none; padding:0; color:var(--text-main); font:inherit; font-size:var(--fs-md); cursor:pointer; }
+.disc-grp-xp i { font-size:var(--fs-2xs); color:var(--text-muted); transition:transform .15s; }
+.disc-grp-xp[aria-expanded="false"] i { transform:rotate(-90deg); }
+.disc-grp-check .disc-grp-xp b { color:var(--idle-color); }
+.disc-grp-n { padding:1px 9px; border-radius:var(--radius-pill); background:var(--surface-hover); color:var(--text-main); font-size:var(--fs-xs); font-weight:700; }
+.disc-grp-hint { color:var(--text-muted); font-size:var(--fs-xs); }
+.disc-confcell { white-space:nowrap; }
+.disc-cf { border:0; background:none; padding:0; font:inherit; color:inherit; cursor:pointer; }
+.disc-cf:hover .disc-badge, .disc-cf[aria-expanded="true"] .disc-badge { border-color:var(--accent); }
+/* La scheda di pillole della certezza: una sola, fissa sullo schermo (le celle della tabella tagliano quello che esce). */
+.disc-pop { position:fixed; z-index:var(--z-tooltip,3000); width:min(400px,90vw); box-sizing:border-box; padding:12px 14px; background:var(--surface-1); border:1px solid var(--panel-border); border-radius:var(--radius-xl,10px); box-shadow:var(--shadow-lg); font-size:var(--fs-sm); }
+.disc-pop[hidden] { display:none; }
+.disc-pop-h { font-weight:700; color:var(--text-main); margin-bottom:8px; }
+.disc-pop-k { font-size:var(--fs-2xs); letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin:2px 0 5px; }
+.disc-pop-p { margin-bottom:6px; }
+.disc-pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; margin:0 6px 6px 0; border-radius:var(--radius-pill); background:var(--bg-color); border:1px solid var(--panel-border); color:var(--text-main); font-size:var(--fs-xs); }
+.disc-pill i { color:var(--text-muted); }
+.disc-how { margin-top:8px; }
+.disc-how > summary { cursor:pointer; width:max-content; color:var(--accent); font-size:var(--fs-xs); text-decoration:underline; text-underline-offset:3px; list-style:none; }
+.disc-how > summary::-webkit-details-marker { display:none; }
+.disc-legend { margin-left:12px; white-space:nowrap; }
+.disc-det i.disc-ev { width:18px; text-align:center; color:var(--text-muted); font-size:var(--fs-sm); cursor:default; }
+.disc-det i.disc-ev:hover { color:var(--text-main); }
