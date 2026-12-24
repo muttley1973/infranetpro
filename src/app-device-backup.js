@@ -157,13 +157,17 @@ function _stateCardHtml(n, b, s, id, runSrc) {
         + `<button type="button" class="bkd-link" data-act="backup-mark-now" data-node="${id}" data-tip="${escapeHTML(t('backup.markNowTip'))}">${escapeHTML(t('bkd.card.markNow'))}</button></div>`;
 }
 
+/** Il titolo della carta «Ripristino»: provato (verde, con la data) o mai provato (ambra, col perche'). */
+function _restoreTitleHtml(ts, badge) {
+    return ts.tested
+        ? `<div class="bkd-card-title ok"><i class="fas fa-circle-check" aria-hidden="true"></i>${escapeHTML(t('bkd.card.testedTitle', { when: _ago(ts.days) }))}${badge}</div><div class="bkd-sub">${escapeHTML(_dayOf(ts.at))}</div>`
+        : `<div class="bkd-card-title late"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>${escapeHTML(t('bkd.card.neverTitle'))}</div><div class="bkd-sub">${escapeHTML(t('bkd.card.neverTested'))}</div>`;
+}
+
 /** La carta «Ripristino»: un backup mai provato e' una speranza, e si vede. */
 function _restoreCardHtml(ts, canRestore, id) {
     const badge = ts.measured ? ` <span class="bkd-chip ok"><i class="fas fa-check-double" aria-hidden="true"></i> ${escapeHTML(t('bkd.testMeasured'))}</span>` : '';
-    const title = ts.tested
-        ? `<div class="bkd-card-title ok"><i class="fas fa-circle-check" aria-hidden="true"></i>${escapeHTML(t('bkd.card.testedTitle', { when: _ago(ts.days) }))}${badge}</div><div class="bkd-sub">${escapeHTML(_dayOf(ts.at))}</div>`
-        : `<div class="bkd-card-title late"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i>${escapeHTML(t('bkd.card.neverTitle'))}</div><div class="bkd-sub">${escapeHTML(t('bkd.card.neverTested'))}</div>`;
-    return `<div class="bkd-card bkd-card-test">${title}`
+    return `<div class="bkd-card bkd-card-test">${_restoreTitleHtml(ts, badge)}`
         + (canRestore ? `<button type="button" class="bkd-secondary" data-act="backup-restore-open" data-node="${id}" data-tip="${escapeHTML(t('bkr.openTip'))}"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i> ${escapeHTML(t('bkr.open'))}</button>` : '')
         + `<button type="button" class="bkd-link" data-act="backup-test-now" data-node="${id}" data-tip="${escapeHTML(t('bkd.testNowTip'))}">${escapeHTML(t('bkd.card.markTested'))}</button></div>`;
 }
