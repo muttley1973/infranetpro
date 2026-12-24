@@ -549,7 +549,17 @@ function _runCatalogUpdater(checkOnly) {
     reportFile = path.join(require('os').tmpdir(), 'infranet-catalog-check-' + process.pid + '-' + Date.now() + '.json');
     args.push('--check', '--report=' + reportFile);
   }
-  const readCounts = () => { if (!reportFile) return null; try { const c = JSON.parse(fs.readFileSync(reportFile, 'utf8')).counts; return c || null; } catch (_) { return null; } finally { try { fs.rmSync(reportFile, { force: true }); } catch (_) { /* best effort */ } } };
+  const readCounts = () => {
+    if (!reportFile) return null;
+    try {
+      const doc = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
+      if (!doc.counts) return null;
+      // oltre ai numeri, i primi nomi di ogni categoria: «cosa cambia» si legge, non si indovina da un +12 -3
+      const sample = {};
+      for (const k of ['added', 'removed', 'metadataChanged', 'templateChanged']) sample[k] = Array.isArray(doc[k]) ? doc[k].slice(0, 5).map(String) : [];
+      return Object.assign({}, doc.counts, { sample });
+    } catch (_) { return null; } finally { try { fs.rmSync(reportFile, { force: true }); } catch (_) { /* best effort */ } }
+  };
   const env = Object.assign({}, process.env);
   if (env.Path && !env.PATH) env.PATH = env.Path;
   delete env.Path;

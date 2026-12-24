@@ -230,6 +230,23 @@ export async function loadCatalog() {
     render();
 }
 
+// «Controlla aggiornamenti» in parole: aggiornato, oppure cosa cambia (quanti e quali modelli), oppure che cambia la revisione ma nessun modello.
+function _checkText(body) {
+    if (!body.available) return t('set.catalog.chkUpToDate');
+    const k = body.counts;
+    if (!k) return t('set.catalog.chkNoDetail') + ' ' + t('set.catalog.chkApply');
+    const rows = [['added', 'set.catalog.chkAdded'], ['removed', 'set.catalog.chkRemoved'], ['metadataChanged', 'set.catalog.chkMeta'], ['templateChanged', 'set.catalog.chkTpl']];
+    const lines = [];
+    for (const [key, label] of rows) {
+        const n = Number(k[key]) || 0; if (!n) continue;
+        const names = (k.sample && k.sample[key]) || [];
+        const more = n > names.length ? ' ' + t('set.catalog.chkMore', { n: n - names.length }) : '';
+        lines.push('• ' + t(label) + ': ' + n + (names.length ? ' (' + names.join(', ') + more + ')' : ''));
+    }
+    if (!lines.length) return t('set.catalog.chkNothing');
+    return [t('set.catalog.chkNew')].concat(lines, [t('set.catalog.chkApply')]).join('\n');
+}
+
 async function _action(action) {
     if (_busy) return;
     _busy = action; render();
@@ -240,13 +257,12 @@ async function _action(action) {
         _status = r.body.status || _status;
         if (action === 'update') { text = t('integrations.catalogUpdated'); cls = 'ok'; window.dispatchEvent(new Event('infranet:catalog-updated')); }
         else {
-            // UN solo tasto: controlla e, se c'e' una revisione nuova, dice anche COSA cambierebbe
-            const k = r.body.counts;
-            text = r.body.available ? t('integrations.catalogAvailable') + (k ? ' ' + t('integrations.catalogDiffSummary', { added: k.added || 0, removed: k.removed || 0, metadata: k.metadataChanged || 0, template: k.templateChanged || 0 }) : '') : t('integrations.catalogUpToDate');
+            // UN solo tasto: controlla e, se c'e' una revisione nuova, dice anche COSA cambierebbe (numeri e primi nomi)
+            text = _checkText(r.body);
             cls = r.body.available ? '' : 'ok';
         }
     } catch (e) { text = String((e && e.message) || e || t('integrations.catalogUpdateFail')); cls = 'err'; }
-    _busy = ''; render(); _msg('set-catalog-msg', text, cls);
+    _busy = ''; render(); _msg('set-catalog-msg', text, cls); { const m = $('set-catalog-msg'); if (m) m.style.whiteSpace = 'pre-line'; }   // il riepilogo va a capo, una riga per categoria
 }
 
 // Se l'indirizzo e' quello predefinito si salva VUOTO: l'installazione continua a seguire il predefinito, anche se un giorno cambia.
