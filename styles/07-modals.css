@@ -239,8 +239,12 @@
         /* Riga "Velocità": etichetta + select inline, stesso look dei campi del modale. */
         .disc-speed { display:flex; align-items:center; gap:10px; font-size:var(--fs-sm); color:var(--text-muted); cursor:pointer; }
         .disc-speed > span { min-width:64px; }
+        /* «Velocità | Solo ping»: la spunta sta accanto alla tendina, divisa da una barra; la tendina e' larga quanto la voce piu' lunga. */
+        .disc-speed-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
+        .disc-bar { color:var(--text-muted); opacity:.55; }
+        .disc-pingonly { display:flex; align-items:center; gap:6px; font-size:var(--fs-sm); color:var(--text-muted); cursor:pointer; }
         .disc-speed select {
-            flex:1; max-width:320px;
+            flex:none; max-width:210px;
             background: var(--bg-color); color: var(--text-main);
             border: 1px solid var(--hairline); border-radius: var(--radius-md);
             padding: 4px 8px; font-family: inherit; font-size: var(--fs-sm); cursor: pointer;

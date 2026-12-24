@@ -1190,15 +1190,21 @@
       <!-- Linea full-frame: separa "cosa/dove scansionare" (sopra) da "come scansionare" (sotto). -->
       <div class="disc-sep"></div>
       <div class="disc-opt-row">
-        <label class="disc-speed" data-i18n-tip="disc.speedTip" data-tip="Bilanciata: consigliata, ritmo gentile. Veloce: in parallelo, più rapida. Prudente: serializzata con pause casuali per non farsi notare da un IDS — più lenta. Solo ping: vede chi risponde e basta, senza la fase SNMP, che è la più rumorosa per un IDS.">
+        <div class="disc-speed-row">
+        <label class="disc-speed" data-i18n-tip="disc.speedTip" data-tip="Bilanciata: consigliata, ritmo gentile. Veloce: in parallelo, più rapida. Prudente: serializzata con pause casuali per non farsi notare da un IDS — più lenta.">
           <span data-i18n="disc.speed">Velocità</span>
           <select id="disc-scan-mode" data-change="disc-speed">
             <option value="normal" data-i18n="disc.speedFast">Veloce</option>
             <option value="safe" selected data-i18n="disc.speedBalanced">Bilanciata (consigliata)</option>
             <option value="stealth" data-i18n="disc.speedCareful">Prudente (reti monitorate)</option>
-            <option value="pingonly" data-i18n="disc.speedPingOnly">Solo ping (senza SNMP)</option>
           </select>
         </label>
+        <span class="disc-bar" aria-hidden="true">|</span>
+        <label class="disc-pingonly" data-i18n-tip="disc.pingOnlyTip" data-tip="Vede chi risponde e basta, senza la fase SNMP, che è la più rumorosa per un IDS. Spegne «Includi chi non risponde al ping» e «Segui i collegamenti tra gli switch».">
+          <input id="disc-ping-only" type="checkbox" data-change="disc-speed">
+          <span data-i18n="disc.speedPingOnly">Solo ping (senza SNMP)</span>
+        </label>
+        </div>
         <fieldset class="disc-scan-group">
           <legend><i class="fas fa-sliders-h" aria-hidden="true"></i> <span data-i18n="disc.moreGroup">Cerca più a fondo</span> <span class="disc-group-hint" data-i18n="disc.moreGroupHint">— trova di più, impiega più tempo</span></legend>
           <div class="disc-opt-grid">

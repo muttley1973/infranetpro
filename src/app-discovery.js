@@ -267,8 +267,8 @@ function openDiscovery(prefillCidr){
     _discShowSetupPhase();   // apre sempre in fase SETUP (form visibile, tabella nascosta)
     const deepOpt = document.getElementById('disc-deep-scan');
     if(deepOpt) deepOpt.checked = _loadDeepScanPref();
-    const speedSel = document.getElementById('disc-scan-mode');
-    if(speedSel && speedSel.value === 'pingonly') speedSel.value = 'safe';   // non si ricorda: una scansione senza SNMP e' una scelta di QUESTA volta
+    const pingOnlyBox = document.getElementById('disc-ping-only');
+    if(pingOnlyBox) pingOnlyBox.checked = false;   // non si ricorda: una scansione senza SNMP e' una scelta di QUESTA volta
     const ibtn = document.getElementById('disc-import-btn');
     if(ibtn) ibtn.disabled = true;
     _discPopulateVlanList();   // campo VLAN: datalist delle VLAN note + reset campo/hint
@@ -596,8 +596,8 @@ async function runDiscovery(){
     // il ping ma rispondono a SNMP). Opt-in, default OFF = comportamento invariato.
     // «Solo ping»: lo sweep senza la fase SNMP (la piu' rumorosa per un IDS). Le due opzioni che DIPENDONO da SNMP — sondare i muti
     // all'ICMP e seguire i vicini LLDP/CDP — non hanno senso senza: restano spente, e dal dialogo sono grigie.
-    // «Solo ping» e' una voce della tendina Velocita' (ritmo gentile, come «Bilanciata»): lo sweep senza SNMP.
-    const pingOnly = scanMode === 'pingonly';
+    // «Solo ping» e' una spunta accanto alla Velocita' (il ritmo lo sceglie la tendina): lo sweep senza SNMP.
+    const pingOnly = !!document.getElementById('disc-ping-only')?.checked;
     _discLastPingOnly = pingOnly;
     const ignorePing = !pingOnly && !!document.getElementById('disc-ignore-ping')?.checked;
     const expandTopology = !pingOnly && !!document.getElementById('disc-expand-topology')?.checked;
@@ -2023,12 +2023,12 @@ expose({
 // casella che si spunta per ULTIMA vince: nessuna voce resta grigia e inutilizzabile, e quella che si accende spegne chi la contraddice.
 const _DISC_SNMP_OPTS = ['disc-ignore-ping','disc-expand-topology'];
 function _discPingOnlyChanged(){
-    if(document.getElementById('disc-scan-mode')?.value !== 'pingonly') return;
+    if(!document.getElementById('disc-ping-only')?.checked) return;
     for(const id of _DISC_SNMP_OPTS){ const el = document.getElementById(id); if(el) el.checked = false; }
 }
 function _discSnmpOptChanged(el){
     if(!el?.checked) return;
-    const po = document.getElementById('disc-scan-mode'); if(po && po.value === 'pingonly') po.value = 'safe';   // la voce spuntata per ultima vince
+    const po = document.getElementById('disc-ping-only'); if(po) po.checked = false;   // la voce spuntata per ultima vince
 }
 
 registerChangeActions({
