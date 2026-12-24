@@ -31,11 +31,11 @@
 <tr>
 <td align="center" width="50%">
 <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="26" alt=""><br><b>Manuale tecnico — Italiano</b></a><br>
-<sub>101 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
+<sub>102 pagine illustrate · interfaccia, onboarding e manuale completi in italiano, con selettore IT/EN nell'app.</sub>
 </td>
 <td align="center" width="50%">
 <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="26" alt=""><br><b>Technical manual — English</b></a><br>
-<sub>100 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
+<sub>101 illustrated pages · fully bilingual UI, onboarding and manual, with an in-app IT/EN switcher.</sub>
 </td>
 </tr>
 </table>
@@ -115,7 +115,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
   <b>Full feature manual (PDF)</b> —
   <a href="MANUALE_TECNICO_IT.pdf"><img src="GitHub%20Images/flag-it.svg" width="20" alt=""> Italiano</a> ·
   <a href="TECHNICAL_MANUAL_EN.pdf"><img src="GitHub%20Images/flag-gb.svg" width="20" alt=""> English</a><br>
-  <sub>Dark cover, white printable interior, 23 illustrated chapters — 101 pages in Italian, 100 in English.</sub>
+  <sub>Dark cover, white printable interior, 23 illustrated chapters — 102 pages in Italian, 101 in English.</sub>
 </p>
 
 <p align="center">
@@ -199,7 +199,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - **Properties as tiles.** A device, a cable, a port, a room or the project opens as a summary with one tile per area; a tile opens its area at full height, with a back button, instead of a stack of accordions.
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
-- **Device backups** — each device says where its configuration backup is, with which tool, when it was made, how often it should be and when someone last tried to restore it; a printable page lists the network devices with the most exposed first, and a late backup raises one notice. InfraNet keeps the pointer, never the configuration.
+- **Device backups** — each device says where its configuration backup is, with which tool, when it was made, how often it should be and when someone last tried to restore it; a printable page lists the network devices with the most exposed first, and a late backup raises one notice. InfraNet keeps the pointer, never the configuration. With **Semaphore** it also runs the backup (and, if the administrator turns it on, a restore with dry run and safety backup) and sees the files appear in a folder it reads — only name, date and size. Short guide: [docs/semaphore-backup.md](docs/semaphore-backup.md) (Italian: [docs/semaphore-backup.it.md](docs/semaphore-backup.it.md)); example playbooks with their proof status: [integrations/ansible/semaphore](integrations/ansible/semaphore/README.md).
 - **Backup and restore from the app** — *Settings → Backup*: download the installation as one file (Full, LAN only, WAN only, or part by part), password-protected when it holds credentials; restore reads the file first, sets the current state aside, and writes only what you ticked.
 - **Tags and one map filter** — give devices your own tags (what they are for, how much they matter), managed in *Settings → Tags*, one list for the installation. The filter bar switches between **VLAN, tag and device type**: the chosen devices stay lit on the floor plan and in the rack, everything else fades, and the header says which filter is on. Tags are written by you only.
 - **Who to call** — a supplier list per project (name, phone, hours); each device names its supplier, contract and expiry. A tile at the bottom of the device panel, and a printable one-page sheet from the user menu: who looks after what, the internet lines with their circuit, and what has nobody to call.
@@ -290,7 +290,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 
 **🔒 Security & 🌍 Bilingual**
 - Session auth with admin, technician and viewer roles — a viewer's page is read-only too, not only the server —, a rate-limited login, a loopback bind and secrets structurally excluded from every data surface. See [Security](#authentication--roles).
-- Complete Italian and English interface, onboarding and a ~101-page manual, guarded by an `it ↔ en` key-parity test.
+- Complete Italian and English interface, onboarding and a ~102-page manual, guarded by an `it ↔ en` key-parity test.
 
 ---
 

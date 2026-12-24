@@ -127,3 +127,9 @@ inventory = ./infranet_inventory.py
 
 It is read-only and stateless: nothing is written back to InfraNet. The API surface
 is fully described at `${INFRANET_URL}/api/v1/openapi.json`.
+
+## Backups with Semaphore
+
+The other direction — Ansible *writing* device backups for InfraNet to watch — is a separate feature, set up in *Settings → Backup → Ansible (Semaphore)*.
+Example playbooks (with what is proven and what is not) are in [`semaphore/`](semaphore/README.md), and the step-by-step guide is
+[`docs/semaphore-backup.md`](../../docs/semaphore-backup.md).

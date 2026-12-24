@@ -3497,11 +3497,11 @@ the person saves it, and it carries `ai: true`. Every text that reaches a config
 ### The Guide tab
 
 A fifth tab of the right panel, `#tab-guide`, a complete tab like the others (the "?" icon and the word "Guide", always visible; when the Time Machine adds its "Changes" tab the five share the bar by content width instead of equal widths, so none is cut — `#right-tab-bar:has(#tab-changes:not([hidden]))` in `06-panels.css`), with the panel
-`#guide-panel-wrap` drawn by `src/app-guide.js` each time it comes into view. It is **not one text but one topic per panel** — General, Rack, Device, Port, Cable,
-Assistant, Time Machine, the list in `lib/guide-topics.js` — and it opens on the topic of **where you come from**: `guideTopicFor({ tab, selType })` takes the
+`#guide-panel-wrap` drawn by `src/app-guide.js` each time it comes into view. It is **not one text but one topic per panel** — Quick start, General, Rack, Device, Port, Cable,
+Assistant, Time Machine, plus one task topic, Backup (reached from the row of topics, not from a panel) — the list in `lib/guide-topics.js` — and it opens on the topic of **where you come from**: `guideTopicFor({ tab, selType })` takes the
 last right-panel tab the user was in (`switchRightTab` announces every change with `inp:right-tab`; `null` until one is chosen, because at start the Rack tab is
 there by default, not by choice → General) and, for Properties, what is really selected (`selType` only when `selId` is set): node, VM or PDU outlet → Device,
-port → Port, cable → Cable, nothing → General; Rack → Rack, Assistant → Assistant, Changes → Time Machine. A row of topic buttons (`data-act="guide-topic"`,
+port → Port, cable → Cable, nothing → General; Rack → Rack, Assistant → Assistant, Changes → Time Machine. The Backup topic is never chosen by `guideTopicFor`: it is opened with its button (its manual chapter is the API one). A row of topic buttons (`data-act="guide-topic"`,
 `aria-pressed` on the one in view) moves to the others; after the redraw the keyboard focus stays on the clicked button (⚠️ the selector is
 `.guide-chip[data-topic]`: the container carries the same attribute and caught the focus once). The page shows a kicker, the topic title, the project and how
 many devices, the topic's lead, its numbered points (3 to 6; keys `guide.<topic>.<n>.t` and `.b`, both languages) and the buttons *Open the chapter “…”*,

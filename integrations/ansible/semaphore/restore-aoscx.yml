@@ -1,0 +1,40 @@
+---
+# Ripristino della configurazione di uno switch ArubaOS-CX da un file salvato dal backup.
+# Lo lancia InfraNet (modello di Semaphore con «Prompts: Limit» attivo): `limit` = UN apparato, `backup_file` = il nome del file scelto.
+# Con «a secco» (--check) non scrive niente: mostra solo cosa cambierebbe.
+- name: Ripristino configurazione AOS-CX
+  hosts: aoscx
+  gather_facts: false
+  vars:
+    backup_dir: /backup
+  tasks:
+    - name: Controlla il nome del file
+      ansible.builtin.assert:
+        that:
+          - backup_file is defined
+          - backup_file is match('^[A-Za-z0-9._-]+\.cfg$')
+          # Il file deve essere di QUESTO apparato: un file di un altro non si applica mai.
+          - backup_file is match('^' ~ inventory_hostname ~ '_')
+        fail_msg: "Nome file mancante, strano, o di un altro apparato: non applico niente."
+        quiet: true
+
+    - name: Legge il file dal NAS
+      ansible.builtin.slurp:
+        src: "{{ backup_dir }}/{{ backup_file }}"
+      register: salvato
+      delegate_to: localhost
+      no_log: true
+
+    - name: Controlla che sia una configurazione intera
+      ansible.builtin.assert:
+        that:
+          - (salvato.content | b64decode) | length > 500
+          - "'hostname' in (salvato.content | b64decode)"
+        fail_msg: "Il file e' vuoto o incompleto: non applico niente."
+        quiet: true
+
+    - name: Applica la configurazione salvata
+      arubanetworks.aoscx.aoscx_config:
+        src: "{{ backup_dir }}/{{ backup_file }}"
+        save_when: modified
+      # Con --check il modulo dice cosa cambierebbe e non scrive.

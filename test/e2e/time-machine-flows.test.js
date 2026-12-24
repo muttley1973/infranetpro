@@ -873,17 +873,17 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     };
     const seleziona = (tipo, id) => page.evaluate(([t, i]) => { selType = t; selId = i; renderProps(); switchRightTab('props'); }, [tipo, id]);
 
-    // ── dalla planimetria (nessuna scheda scelta): la guida GENERALE, con i sei passi e la riga dei sette argomenti ──
+    // ── dalla planimetria (nessuna scheda scelta): la guida GENERALE, con i sei passi e la riga dei nove argomenti ──
     let v = await apriGuida('general');
     assert.ok(await page.evaluate(() => document.getElementById('tab-guide').classList.contains('active') && document.getElementById('tab-guide').getAttribute('aria-selected') === 'true' && ['tab-rack', 'tab-props', 'tab-ai'].every((id) => !document.getElementById(id).classList.contains('active'))), 'in vista, con l etichetta, e le altre cedono il posto');
     assert.strictEqual(v.titolo, 'Orientati'); assert.match(v.sub, /\S+ · \d+ device/, 'sottotitolo: il progetto e quanti device: ' + v.sub);
     assert.strictEqual(v.numeri, '123456', 'sei passi numerati');
     assert.deepStrictEqual(v.punti, ['Parti dalla planimetria', 'Collega con i cavi', 'Scopri e Verifica', 'Leggi la rete', 'Salva e torna indietro', 'Guarda com’era: la Time Machine']);
-    assert.deepStrictEqual(v.chips, ['Primi passi', 'Generale', 'Rack', 'Dispositivo', 'Porta', 'Cavo', 'Assistente', 'Time Machine']);
+    assert.deepStrictEqual(v.chips, ['Primi passi', 'Generale', 'Rack', 'Dispositivo', 'Porta', 'Cavo', 'Assistente', 'Time Machine', 'Backup']);
     assert.strictEqual(v.acceso, 'general'); assert.strictEqual(v.premuto, 'general', 'aria-pressed dice quale e acceso');
     // la riga degli argomenti sta dentro il pannello (va a capo, non esce) e i pulsanti in fondo si raggiungono
     const dentro = () => page.evaluate(() => { const p = document.getElementById('guide-panel-wrap'), r = p.getBoundingClientRect(); return { orizzontale: p.scrollWidth > p.clientWidth + 1, fuori: Array.from(p.querySelectorAll('.guide-chip')).filter((b) => { const q = b.getBoundingClientRect(); return q.right > r.right + 0.5 || q.left < r.left - 0.5; }).length }; });
-    assert.deepStrictEqual(await dentro(), { orizzontale: false, fuori: 0 }, 'i sette argomenti vanno a capo dentro il pannello');
+    assert.deepStrictEqual(await dentro(), { orizzontale: false, fuori: 0 }, 'i nove argomenti vanno a capo dentro il pannello');
     await page.locator('[data-act="guide-close"]').scrollIntoViewIfNeeded();
     assert.ok(await page.evaluate(() => { const b = document.querySelector('[data-act="guide-close"]').getBoundingClientRect(), p = document.getElementById('guide-panel-wrap').getBoundingClientRect(); return b.bottom <= p.bottom + 1 && b.top >= p.top; }), 'in fondo i pulsanti sono raggiungibili');
     await chiudiGuida('rack');                                                    // nessuna scheda scelta: si torna al Rack, com era
@@ -921,6 +921,12 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     assert.strictEqual(v.titolo, 'La Time Machine'); assert.strictEqual(v.acceso, 'time'); assert.strictEqual(v.premuto, 'time');
     assert.deepStrictEqual(v.punti, ['Una fotografia a ogni Salva', 'Guarda il passato', 'Cosa è cambiato', 'Ripristina e pulisci']);
     assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.topic === 'time' && document.getElementById('guide-panel-wrap').scrollTop === 0), 'dopo il ridisegno la tastiera resta sul pulsante dell argomento');
+    // l'argomento Backup (la guida breve di Semaphore) non si apre da nessun pannello: solo col suo pulsante
+    await page.click('.guide-chip[data-topic="backup"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide').dataset.topic === 'backup', null, { timeout: 3000 });
+    v = await vista();
+    assert.strictEqual(v.titolo, 'Il backup degli apparati'); assert.strictEqual(v.numeri, '12345'); assert.strictEqual(v.acceso, 'backup');
+    assert.deepStrictEqual(v.punti, ['Dove finiscono i file', 'Collega Semaphore', 'Un modello per sistema operativo', 'L’apparato', 'Il ripristino']);
     await chiudiGuida('ai');
     // riaprendo, l'argomento si sceglie di nuovo da dove si arriva (non resta quello scelto col clic)
     v = await apriGuida('ai'); assert.strictEqual(v.acceso, 'ai');
@@ -955,7 +961,7 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     await page.click('#tab-rack');
     v = await apriGuida('rack');
     assert.strictEqual(v.titolo, 'The rack');
-    assert.deepStrictEqual(v.chips, ['Quick start', 'General', 'Rack', 'Device', 'Port', 'Cable', 'Assistant', 'Time Machine']);
+    assert.deepStrictEqual(v.chips, ['Quick start', 'General', 'Rack', 'Device', 'Port', 'Cable', 'Assistant', 'Time Machine', 'Backup']);
     await page.waitForSelector('[data-act="guide-chapter"]', { timeout: 6000 });
     assert.deepStrictEqual((await vista()).bottoni, ['Open the chapter “' + INDICE.chapters.rack.en.title + '”', 'Open the full guide', 'Close the guide']);
     const [pop2] = await Promise.all([c.ctx.waitForEvent('page', { timeout: 5000 }), page.click('[data-act="guide-chapter"]')]);

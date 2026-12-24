@@ -1,0 +1,47 @@
+---
+# Backup della configurazione di VyOS. SOLO lettura sull'apparato.
+- name: Backup configurazione VyOS
+  hosts: vyos
+  gather_facts: false
+  vars:
+    backup_dir: /backup
+  tasks:
+    - name: Legge la configurazione
+      vyos.vyos.vyos_command:
+        commands:
+          - show configuration commands
+      register: cfg
+      no_log: true
+
+    - name: Controlla che sia intera
+      ansible.builtin.assert:
+        that:
+          - cfg.stdout[0] | length > 200
+          - "'set ' in cfg.stdout[0]"
+        fail_msg: "Configurazione vuota o incompleta: non salvo niente."
+        quiet: true
+
+    - name: Scrive il file sul NAS
+      ansible.builtin.copy:
+        content: "{{ cfg.stdout[0] }}\n"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}_{{ lookup('pipe', 'date +%Y-%m-%d_%H%M') }}.cfg"
+        mode: "0600"
+      delegate_to: localhost
+      no_log: true
+
+    # Pulizia: solo dopo che il file nuovo e' scritto, e solo i file di QUESTO apparato.
+    - name: Elenca i backup dell'apparato
+      ansible.builtin.find:
+        paths: "{{ backup_dir }}"
+        patterns: "{{ inventory_hostname }}_*.cfg"
+      register: vecchi
+      delegate_to: localhost
+
+    - name: Tiene solo gli ultimi N
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ (vecchi.files | sort(attribute='mtime'))[:-(keep | default(30) | int)] }}"
+      loop_control:
+        label: "{{ item.path }}"
+      delegate_to: localhost

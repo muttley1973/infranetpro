@@ -53,8 +53,8 @@ test('i suggerimenti sul bordo destro non si tagliano: la finestra Storia apre a
 });
 
 // ── gli argomenti ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-test('otto argomenti, nell ordine (i «Primi passi» per primi); ognuno ha capitoli del manuale, un timbro per capitolo, icona e punti; il modulo li conosce solo per nome (niente prototype)', () => {
-  assert.deepStrictEqual(GUIDE_TOPICS.map((x) => x.id), ['start', 'general', 'rack', 'device', 'port', 'cable', 'ai', 'time']);
+test('nove argomenti, nell ordine (i «Primi passi» per primi); ognuno ha capitoli del manuale, un timbro per capitolo, icona e punti; il modulo li conosce solo per nome (niente prototype)', () => {
+  assert.deepStrictEqual(GUIDE_TOPICS.map((x) => x.id), ['start', 'general', 'rack', 'device', 'port', 'cable', 'ai', 'time', 'backup']);
   for (const tp of GUIDE_TOPICS) {
     assert.ok(Array.isArray(tp.chapters) && tp.chapters.length > 0 && tp.chapters.every((c) => /^[a-z0-9-]+$/.test(c)), tp.id + ': capitoli');
     assert.deepStrictEqual(Object.keys(tp.reviewed).sort(), tp.chapters.slice().sort(), tp.id + ': un timbro per ogni capitolo, e nessuno in piu');

@@ -1,0 +1,37 @@
+---
+# Ripristino della configurazione di Extreme EXOS da un file del backup. Lo lancia InfraNet: limit = UN apparato, backup_file = il file scelto.
+# Con «a secco» (--check) non scrive niente. NON PROVATO su un apparato vero finche' non e' scritto nel diario del lab.
+- name: Ripristino configurazione Extreme EXOS
+  hosts: exos
+  gather_facts: false
+  vars:
+    backup_dir: /backup
+  tasks:
+    - name: Controlla il nome del file
+      ansible.builtin.assert:
+        that:
+          - backup_file is defined
+          - backup_file is match('^[A-Za-z0-9._-]+\.cfg$')
+          - backup_file is match('^' ~ inventory_hostname ~ '_')
+        fail_msg: "Nome file mancante, strano, o di un altro apparato: non applico niente."
+        quiet: true
+
+    - name: Legge il file dal NAS
+      ansible.builtin.slurp:
+        src: "{{ backup_dir }}/{{ backup_file }}"
+      register: salvato
+      delegate_to: localhost
+      no_log: true
+
+    - name: Controlla che sia una configurazione intera
+      ansible.builtin.assert:
+        that:
+          - (salvato.content | b64decode) | length > 200
+          - "'configure' in (salvato.content | b64decode)"
+        fail_msg: "Il file e' vuoto o incompleto: non applico niente."
+        quiet: true
+
+    - name: Applica la configurazione salvata
+      community.network.exos_config:
+        src: "{{ backup_dir }}/{{ backup_file }}"
+        save_when: modified
