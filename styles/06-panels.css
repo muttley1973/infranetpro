@@ -961,3 +961,6 @@
 .rules-lb { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .rules-lb b { font-size:var(--fs-sm); font-weight:600; }
 .rules-lb small { font-size:var(--fs-xs); color:var(--text-muted); line-height:1.35; }
+.pcab-lbl-wrap { padding:0; justify-content:stretch; }
+.pcab-lbl-half { flex:1 1 0; min-height:0; width:100%; box-sizing:border-box; padding:8px 8px; display:flex; flex-direction:column; justify-content:center; align-items:center; overflow:hidden; }
+.pcab-lbl-half > div { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25; }

@@ -106,21 +106,21 @@ function _preview(){
     if(f.has('lunghezza') && lab.lengthM != null) chips.push(lab.lengthM + ' m');
     if(f.has('colore') && lab.colorName) chips.push(t('pcab.color.' + lab.colorName));
     const dot = f.has('colore') && lab.color ? `<span class="pcab-lbl-dot" style="background:${escapeHTML(lab.color)}"></span>` : '';
-    const W = 240, H = dim ? Math.max(46, Math.round(W * dim[1] / dim[0])) : 62;
+    const W = 240, H0 = dim ? Math.max(46, Math.round(W * dim[1] / dim[0])) : 62, H = _wrap() ? Math.max(H0, 104) : H0;   // a bandierina: due meta' da due righe, con aria dal centro
     const second = lab.from.replace(/^->/, '→');
     const lines = [];
     // A bandierina: la prima riga ripetuta nelle due meta' (come il PDF, server/label-sheet.js).
     if(_wrap()){
-        for(const fold of [`<div class="pcab-lbl-fold"></div>`, '']){
-            lines.push(`<div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`, fold);
-        }
+        // Ogni meta' e' un riquadro che centra il suo testo (come il PDF): la scritta non si schiaccia contro la piega.
+        const half = () => `<div class="pcab-lbl-half"><div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div><div class="pcab-lbl-l2">${escapeHTML(second)}</div></div>`;
+        lines.push(half(), `<div class="pcab-lbl-fold"></div>`, half());
     } else {
         lines.push(`<div class="pcab-lbl-l1">${dot}${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`);
         if(chips.length) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(chips.join('  ·  '))}</div>`);
         if(f.has('note') && lab.notes) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(lab.notes)}</div>`);
     }
     box.innerHTML = `<div class="pcab-lbl-count">${escapeHTML(n === 1 ? t('pcab.lbl.count1') : t('pcab.lbl.count', { n }))}</div>`
-        + `<div class="pcab-lbl-sheet" style="width:${escapeHTML(String(W))}px;height:${escapeHTML(String(H))}px">${lines.join('')}</div>`
+        + `<div class="pcab-lbl-sheet${_wrap() ? ' pcab-lbl-wrap' : ''}" style="width:${escapeHTML(String(W))}px;height:${escapeHTML(String(H))}px">${lines.join('')}</div>`
         + (dim ? `<div class="pcab-lbl-count">${escapeHTML(dim[0] + "×" + dim[1])} mm</div>` : '');
 }
 

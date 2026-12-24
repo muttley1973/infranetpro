@@ -82,6 +82,13 @@ test('etichette alimentazione: finestra dalla scheda e dal menu, copie, CSV e PD
     assert.equal(await p.locator('#lblexp-wrap-row').isVisible(), true, 'la bandierina si offre anche per i cavi di alimentazione');
     await p.check('#lblexp-wrap');
     assert.equal(await p.locator('#lblexp-preview .pcab-lbl-fold').count(), 1, 'l\'anteprima mostra le due meta\'');
+    // la scritta non si schiaccia contro la piega: almeno 6 px d'aria sopra e sotto (come nel PDF, dove ogni meta' centra il suo testo)
+    const gaps = await p.evaluate(() => {
+      const r = (e) => e.getBoundingClientRect(); const fold = r(document.querySelector('#lblexp-preview .pcab-lbl-fold'));
+      const l2 = [...document.querySelectorAll('#lblexp-preview .pcab-lbl-l2')].map(r), l1 = [...document.querySelectorAll('#lblexp-preview .pcab-lbl-l1')].map(r);
+      return { above: fold.top - l2[0].bottom, below: l1[1].top - fold.bottom };
+    });
+    assert.ok(gaps.above >= 6 && gaps.below >= 6, 'aria dalla piega: ' + JSON.stringify(gaps));
     const [pdf] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.click(vai)]);
     assert.match(pdf.suggestedFilename(), /_power_labels\.pdf$/);
     assert.equal(fs.readFileSync(await pdf.path()).slice(0, 4).toString(), '%PDF');
