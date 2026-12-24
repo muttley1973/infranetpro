@@ -80,6 +80,17 @@ header {
     background: var(--btn-bg-hover);
     border-color: var(--btn-border-hover);
 }
+/* La X di chiusura di TUTTE le finestre (bottone .toolbar-btn con la sola icona fa-times): un quadrato vero, con la X
+   esattamente al centro. Prima il bottone era 28,5 x 29,6 (padding 4px 8px scritto in linea) e il glifo, per le metriche
+   del font, stava circa 0,8px piu' in alto. Il padding in linea si batte solo con !important. */
+.toolbar-btn:has(> i.fa-times:only-child) {
+    box-sizing: border-box; width: 30px; height: 30px; padding: 0 !important;
+    justify-content: center; align-items: center; gap: 0;
+}
+.toolbar-btn > i.fa-times:only-child {
+    display: block; width: 1em; height: 1em; line-height: 1; text-align: center;
+}
+
 /* Salva e i .primary restano come nell'originale (nessun override colore/glow):
    l'enfasi "azione attiva" vive solo su Verifica (#btn-drift, vedi Step 8). */
 .toolbar-btn.soft { box-shadow: 0 0 14px rgba(0,212,255,.18); }
