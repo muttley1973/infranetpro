@@ -1,0 +1,87 @@
+<!-- stamp:3390e7b98e -->
+<p class="lead">A well-drawn device has <strong>the ports it actually has</strong>. InfraNet starts from a
+  <strong>NetBox-compatible hardware catalog</strong>, treats <strong>PDUs</strong> as first-class citizens and
+  never double-counts <strong>combo ports</strong>. Everything stays <strong>manual-first</strong>.</p>
+  <h3>1 · Apply a model (NetBox-compatible catalog)</h3>
+  <p>In <strong>Properties → Ports</strong> you pick the <strong>real model</strong> from a catalog of thousands
+  of devices (NetBox's CC0 library). The device inherits its exact ports — <strong>copper, SFP/SFP+, QSFP,
+  management</strong> — in the right number and order, instead of a generic count.</p>
+  <div class="note"><span class="nt">Vendor-neutral</span>
+  The catalog describes ports in a <strong>vendor-independent</strong> language: applying a model invents nothing
+  and reorders nothing. It is refreshed with one command (<code>npm run update-device-types</code>) without
+  touching your projects.</div>
+  <h4>Where the catalog comes from, and how to rebuild it</h4>
+  <p><strong>The catalog ships inside the application</strong>: there is nothing to download on first run. It
+  derives from <strong>NetBox's device-type library</strong>, which is <strong>CC0 — public domain</strong>: no
+  licence obligation travels with it. It is not a full copy but a <strong>selection</strong>: the devices InfraNet
+  can draw stay in — network, power, NAS, access points, console servers — while accessories and peripherals
+  (phones, printers, rack kits, blanking panels) stay out, because they do not belong in the document.</p>
+  <p>The snapshot of the source is recorded with its <strong>exact commit</strong>. That serves two purposes:
+  knowing how old the catalog you are using is, and being able to <strong>rebuild the very same one</strong> a
+  year from now, when the upstream library has moved on.</p>
+  <div class="term">
+    <div><span class="c"># update to the latest public library (needs git and network)</span></div>
+    <div><span class="p">$</span> npm run update-device-types</div>
+    <div>&nbsp;</div>
+    <div><span class="c"># rebuild EXACTLY the version recorded in the manifest</span></div>
+    <div><span class="p">$</span> npm run update-device-types -- --ref=&lt;commit&gt;</div>
+    <div>&nbsp;</div>
+    <div><span class="c"># offline, from a local checkout of the library</span></div>
+    <div><span class="p">$</span> npm run update-device-types -- --input=C:\path\to\devicetype-library</div>
+  </div>
+  <p>Without the catalog the application still works: the <strong>Apply a model</strong> field simply does not
+  appear, and you declare ports by hand as always. A control that cannot do anything is not left there
+  pretending.</p>
+  <div class="note"><span class="nt">Which model, and undoing it</span> Under the field the panel says <strong>«From the catalogue: …»</strong> and adds
+  «changed since» if the port count or the front panel was changed by hand afterwards. Applying a model — also «Adopt» and «apply the new entry» — can
+  be undone with <strong>Ctrl+Z</strong>. On a device with a declared chassis the model changes its brand, model and height, never its ports. The <strong>red bin</strong> next to «From the catalogue: …» takes the model off: the link goes, and so do brand and model if they are still the ones the model wrote; ports, front panel, height and outlets stay.</div>
+    <h3>2 · PDU — the rack's power outlets</h3>
+  <p>InfraNet draws the <strong>PDU</strong> with its <strong>outlets</strong> — up to <strong>48</strong> —
+  inside the rack frame, which grows with the PDU's height (1U, 2U and beyond).</p>
+  <p>In <strong>Properties → Power</strong>, populated by the NetBox import or filled in by hand, you say outlet
+  by outlet <strong>which device</strong> it powers and on <strong>which inlet</strong>. Outlets are not network
+  ports: you don't run a data cable to them and they don't count towards spare ports.</p>
+  <p><strong>Outlet type.</strong> In the same section each outlet can be given its type — IEC C13, C19, combined C13/C19, Schuko, Italian, French,
+  Swiss, British, NEMA — one at a time or <em>From</em> outlet <em>To</em> outlet, and the rack draws its shape. A type imported from NetBox is drawn too;
+  an outlet with no type stays as it was: nothing is guessed. The types also include Eaton C39, HDOT Cx and NEMA
+  L5-20R, L5-30R, L6-20R, L6-30R.</p>
+  <h4>Moving, adding and removing outlets</h4>
+  <p>In the rack an outlet is <strong>dragged</strong>: a mark shows where it will land. Its cable, type and group go
+  with it; names written by hand stay, automatic ones (<span class="mono">P3</span>) follow the position. From the
+  <strong>Modules</strong> library, group <strong>Outlets</strong>, a tile dropped on a PDU or UPS adds an outlet of
+  that type where you leave it. <strong>Del</strong> removes the selected outlet, but not one that feeds
+  something.</p>
+  <p><strong>The input.</strong> A PDU has one face, the outlets: it has no rear and therefore no Inlets &amp; connections card. It has an <strong>Input</strong> card instead, where you declare the <strong>cord that brings it power</strong>: the plug (C20, NEMA, locking NEMA L6-20P / L6-30P, IEC 60309 blue single-phase or red three-phase, hardwired…) and the <strong>maximum current in amps</strong>, as on the nameplate. The rack draws the plug at one end of the strip, to scale. Nothing is assumed: with nothing declared, nothing is drawn.</p>
+  <h4>Outlet groups: what stays on when the power goes</h4>
+  <p>A power strip answers "what is fed". A <strong>UPS</strong> has to answer a different question, the only one
+  it is bought for: <strong>what stays on in the dark, and what can I sacrifice to last longer</strong>. That is a
+  property of the <strong>group</strong>, not of the single outlet, and in <strong>Properties → Outlet groups</strong>
+  you declare it with two answers only: whether the group <strong>can be switched on its own</strong> or stays
+  always on, and whether the <strong>battery holds it</strong> or it is merely surge-filtered. Each group takes a
+  colour, which the rack repeats as a <strong>thin band</strong> above its outlets: the fill colour keeps saying
+  the state. The groups reach the handover dossier too, next to every outlet.</p>
+  <p>When you apply a catalog model, the groups the maker already wrote into the outlet names ("Group 1 Outlet 3",
+  "Primary Group", "Segment2-1") arrive <strong>already filled in</strong>. What the name does not say stays for
+  you to declare: an outlet's position is not evidence. And your word is never overwritten — no update renames the
+  groups you declared.</p>
+  <div class="note amber"><span class="nt">It is a declaration, not a measurement</span>
+  The SNMP standard for UPSs (RFC 1628) <strong>has no outlet groups at all</strong>: every brand keeps them in its
+  own private dictionary. That is why you write the group, and InfraNet does not pretend to have read it off the
+  device.</div>
+  <table>
+    <tr><th>Outlet state</th><th>Meaning</th></tr>
+    <tr><td><span style="color:var(--active-color);font-weight:800">Active</span></td><td>Outlet with a device connected and powered.</td></tr>
+    <tr><td><span style="color:var(--text-muted);font-weight:800">Inactive</span></td><td>Free or switched-off outlet — the default of an undocumented one.</td></tr>
+    <tr><td><span style="color:var(--fault-color);font-weight:800">Faulty</span></td><td>Outlet flagged as failed.</td></tr>
+  </table>
+  <div class="note green"><span class="nt">Your word wins</span>
+  If you import the PDU from NetBox the imported connections stay the <strong>source</strong>; your edits are
+  <strong>separate overrides</strong>, <strong>resettable</strong> back to the imported value. The auxiliary
+  ports — <strong>Ethernet management, serial, sensor, USB, expansion</strong> — are kept apart, and only the
+  Ethernet management port acts as a network port.</div>
+  <h3>3 · Combo ports</h3>
+  <p>A <strong>combo</strong> port is one physical position shared between copper and an SFP slot, where you use
+  <strong>one at a time</strong>: InfraNet models it as <strong>one</strong> position, not two.</p>
+  <div class="note"><span class="nt">Why it matters</span>
+  Counting them as separate ports would inflate the real capacity. Treating them as shared slots keeps the
+  drawing, the spare-port count and the topology aligned.</div>

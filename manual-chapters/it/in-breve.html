@@ -1,0 +1,41 @@
+<!-- stamp:7355a86727 -->
+<p class="lead">InfraNet Pro serve a <strong>disegnare e tenere aggiornata</strong> la documentazione di
+  una rete: dove stanno fisicamente gli apparati (la planimetria), come sono montati nei rack, come sono
+  cablati e quali VLAN trasportano. È pensato per chi la rete la conosce — tecnici, system integrator,
+  MSP — e ha bisogno di un documento sempre vero, non di un disegno che invecchia in un cassetto.</p>
+  <h3>Due viste dello stesso progetto</h3>
+  <div class="grid2">
+    <div class="card"><div class="ch">🗺 Mappa (fisica)</div>
+      <p>Dove sono <strong>fisicamente</strong> i dispositivi: planimetria con stanze, rack posizionati,
+      prese a muro, access point. La realtà che tocchi con le mani.</p></div>
+    <div class="card"><div class="ch">🕸 Topologia (logica)</div>
+      <p>Come sono <strong>logicamente connessi</strong>: le linee tra apparati ricavate da LLDP/CDP e
+      dalle tabelle degli switch, con i filtri per VLAN, trunk e wireless.</p></div>
+  </div>
+  <p>Non sono due disegni diversi: sono lo <strong>stesso grafo</strong> letto in chiave fisica o logica.
+  Si passa dall'una all'altra con i tasti <span class="kbd">1</span> e <span class="kbd">2</span>.</p>
+  <h3>Il principio: manual-first</h3>
+  <div class="note"><span class="nt">La rete suggerisce, l'uomo decide</span>
+  Il dato che inserisci a mano <strong>non viene mai sovrascritto in automatico</strong>. La scoperta
+  SNMP e la verifica di coerenza sono <em>consiglieri</em>: propongono, segnalano, evidenziano — ma i
+  rack e i cavi che disegni tu restano la legge. È questo che rende l'output affidabile per una consegna.</div>
+  <p>Da qui derivano molte scelte dell'app: la scoperta automatica <em>riempie i buchi</em> ma non
+  riscrive i campi che hai compilato; la verifica di coerenza ti mostra le differenze ma non cancella
+  nulla da sola; ogni allineamento alla realtà è sempre una tua decisione esplicita, con un click.</p>
+  <div class="note"><span class="nt">🔒 Il lucchetto: il manual-first reso visibile</span>
+  Accanto a <strong>IP</strong>, <strong>hostname</strong> e alla <strong>VLAN di una porta</strong> trovi un piccolo lucchetto. Non è una funzione nuova: rende soltanto <strong>visibile e cliccabile</strong> la protezione descritta qui sopra. <strong>Lucchetto aperto</strong> = il campo segue la rete (lo aggiorna il Sync). <strong>Lucchetto chiuso</strong> = il valore è la tua decisione: il Sync non lo tocca e la <em>Verifica documentazione</em> ti avvisa se la realtà diverge. Bloccalo dove il valore <em>deve</em> restare fisso (es. un IP statico, la VLAN di una porta); lascialo aperto dove vuoi che segua la rete. Accanto allo <strong>stato operativo</strong> c'è lo stesso lucchetto, ma lì racconta un'altra storia: il ciclo di vita di un apparato non lo misura nessuno — nessun device annuncia via SNMP di essere in dismissione — quindi non c'è nessuna rete da cui difendere il campo. Lucchetto chiuso, lì, vuol dire che lo stato è una <strong>tua dichiarazione</strong> e non un valore ripreso dal DCIM da cui hai importato.</div>
+  <p><strong>Indirizzo IPv6.</strong> Accanto all'IPv4, il pannello del dispositivo ha un campo <strong>IPv6</strong>
+  con lo <strong>stesso lucchetto</strong> dell'IPv4. Su un device SNMP il <strong>Sync lo popola in automatico</strong>
+  leggendo l'indirizzo <em>proprio</em> del dispositivo (IPv6 instradabile, global/ULA — i link-local
+  <span class="mono">fe80::…</span> non sono un indirizzo di gestione). Chiudi il lucchetto per fissarlo a mano: il
+  Sync non lo tocca più e la <strong>Verifica ti avvisa</strong> se il device ne riporta uno diverso. L'IPv6 di un
+  dispositivo <em>vicino</em> può inoltre emergere dalla scoperta profonda (neighbor discovery).</p>
+  <p><strong>Modello, matricola e firmware.</strong> Accanto a ciascuno dei tre campi dell'inventario c'è lo
+  stesso lucchetto, ma <strong>si chiude da solo</strong> appena scrivi tu il valore (e si riapre se lo svuoti).
+  Qui il significato è l'opposto di quello di IP e hostname: lucchetto chiuso = <strong>la Verifica non lo
+  contesta</strong>, anche se l'apparato dice altro. Serve a questo: la Verifica confronta questi campi con ciò che
+  l'apparato legge via SNMP, e un modello scritto con il nome commerciale (invece della sigla dell'ENTITY-MIB)
+  veniva segnalato come «apparato sostituito» a ogni scansione. Il Sync non riempie un campo bloccato e «Adotta»
+  non lo riscrive. Una <strong>matricola bloccata non segnala più una sostituzione vera</strong>: per rimettere il
+  controllo, riapri il lucchetto. I valori che hai scritto <em>prima</em> di questa versione non hanno il
+  lucchetto: lo ottengono quando li riscrivi o clicchi il lucchetto.</p>

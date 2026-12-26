@@ -1,0 +1,281 @@
+<!-- stamp:0bb479807c -->
+<p class="lead">Un cavo si crea col <strong>tasto destro</strong>: click sulla porta sorgente, poi sulla
+  destinazione. Il colore segue la VLAN, lo <strong>stile</strong> dice quanto è affidabile.</p>
+  <h3>La lingua visiva dei cavi</h3>
+  <table>
+    <tr><th>Aspetto</th><th>Significato</th></tr>
+    <tr><td>Linea continua colorata</td><td><strong>Manuale</strong> o <strong>scoperto</strong> via LLDP/CDP</td></tr>
+    <tr><td>Linea tratteggiata animata</td><td><strong>Inferito</strong> da MAC/ARP/FDB — da confermare</td></tr>
+    <tr><td>Onda sinusoidale</td><td><strong>Collegamento wireless</strong></td></tr>
+  </table>
+  <div class="note"><span class="nt">Uplink dedotto verso uno switch “cieco”</span>
+  Se il Sync trova il MAC di uno switch <em>documentato</em> appreso sulla porta di un altro switch, aggancia
+  l'uplink anche quando lo switch a valle non risponde in SNMP: sappiamo <em>che</em> è dietro quella porta,
+  non su <em>quale</em> porta entra. Il cavo nasce <strong>“Inferito · da verificare”</strong> — anche se la
+  porta locale è un <strong>membro LAG</strong> — e ne viene agganciato <strong>uno solo</strong>: confermalo
+  e sistema a mano la porta a valle e gli altri membri. Mai mostrato come “LAG” confermato: l'aggregazione a
+  valle non è stata osservata.</div>
+  <div class="note"><span class="nt">Due cavi paralleli non sono un LAG finché qualcuno non lo misura</span>
+  Fra due switch, due cavi possono essere un bundle (LACP/EtherChannel) oppure una <b>ridondanza con
+  spanning-tree</b>, dove uno inoltra e l'altro è bloccato — e la porta bloccata ha il link su, quindi
+  nessuno stato di porta distingue i due casi. LLDP e CDP non dicono niente sull'aggregazione. InfraNet
+  perciò mostra il LAG solo quando un apparato lo <b>dichiara</b> (tabelle ifStack / 802.3ad, che il Sync
+  legge) o quando l'hai dichiarato tu; altrimenti restano due cavi, e la coincidenza te la dice la riga di
+  diagnosi del collegamento automatico. Lo spanning-tree, invece, si legge e si mostra: la scheda dello switch dice quale <b>versione</b> parla — STP (802.1D), RSTP (802.1w), MSTP (802.1s), oppure le modalità Cisco PVST+, Rapid-PVST+ e MST; il suggerimento spiega cosa vuol dire e da quale MIB è stata letta, e se lo switch non la pubblica dice «non letta» —, chi è il root, da quale porta ci si arriva e quali porte sono bloccate, e una porta bloccata porta sul LED una sottile diagonale — così, fra i due cavi, si vede quale è quello fermo. Se a essere bloccato è un Port-channel, il segno compare su ogni porta che lo compone, e lo stesso segno è nel dossier PDF e nell'export draw.io. Vale per l'albero predefinito dello switch, e quando la modalità Cisco lo dimostra la scheda e il suggerimento del LED dicono quale: «VLAN 1» con PVST+ e Rapid-PVST+, «istanza 0 (CIST)» con MST; altrimenti resta «albero predefinito», perché la versione standard dice la famiglia del protocollo, non se lo switch fa un albero per VLAN. Su un <b>Aruba CX</b> la scheda distingue MSTP e RPVST dai ruoli delle porte, come fa Netdisco: in MSTP dice «MSTP (Aruba)» e «istanza 0 (CIST)»; in RPVST, dove la tabella standard resta quella di prima e non descrive gli alberi, legge la MIB dell'Aruba <b>VLAN per VLAN</b> — una riga per ogni VLAN con il suo root, la priorità, il costo, la porta radice e i cambi di topologia, poi le porte bloccate con la loro VLAN (e la protezione che le ha fermate, quando è una protezione: root guard, BPDU guard…) — e il suggerimento del LED dice «STP blocking · VLAN 99». Se l'RPVST è acceso ma la modalità non si riconosce, la scheda dice «non letto» invece di credere alla tabella vecchia. Anche su un <b>Cisco</b> in MST o Rapid-PVST+ le porte bloccate arrivano da <b>ogni</b> istanza o VLAN, e la riga lo dice («Porte bloccate, tutte le istanze» o «tutte le VLAN»); una porta a cui lo switch non dà un nome esce col suo numero («porta STP 7»). Se uno switch non pubblica la radice ma tiene una porta bloccata — un MikroTik con RouterOS prima della 7.23 — la scheda scrive «Radice: non letta» e mostra la porta. Fuori da questi casi, un anello in un'altra VLAN (o in un'altra istanza) non si vede, e se lo switch non dà una lettura valida la scheda dice «non letto», mai «spento». È una lettura, non un giudizio: la Panoramica lo elenca ancora fra le cose che l'app non giudica.</div>
+  <div class="note"><span class="nt">Su Cisco l'aggregazione sta in una tabella sola</span>
+  Un IOS dichiara il <code>Port-channel</code> come interfaccia <em>propVirtual</em>, non come aggregato
+  802.3ad, e di tabelle che parlino di LAG ne pubblica <b>una</b>: <code>ifStackTable</code>, dove ogni
+  porta membro dice sotto quale aggregato vive. InfraNet legge quella — e riconosce l'aggregatore dal
+  <b>nome</b> oltre che dal tipo, perché su quegli stessi switch anche le interfacce di VLAN sono
+  <em>propVirtual</em> e il tipo da solo non basterebbe a distinguerle. Effetto pratico: le porte membro
+  ereditano dal bundle il <b>trunk</b> e le <b>VLAN trasportate</b>, che su Cisco si configurano lì e non
+  sulla singola porta. ⚠️ La <b>modalità LACP</b> (attivo/passivo) resta una tua dichiarazione: quel dato
+  vive nella MIB 802.3ad, che quelle immagini non espongono affatto.</div>
+  <div class="note"><span class="nt">Un membro senza link si vede</span>
+  Con un cavo giù il bundle resta su e nessuno se ne accorge. La riga <em>Aggregazioni LAG</em> della Dashboard conta
+  i gruppi con un membro giù e li mette per primi; la scheda dello switch e la riga della porta nella Verifica dicono
+  quanti sono su quanti e quali («Port-channel1: 1 membro su 2 giù (Ethernet0/2)»). La porta resta nel gruppo finché il
+  link è giù, anche se l'apparato intanto smette di dichiararla aggregata.</div>
+  <div class="note"><span class="nt">Su Cisco la tabella MAC è una per VLAN</span>
+  Con la community semplice uno switch Cisco risponde solo per la VLAN 1. InfraNet legge l'elenco delle VLAN e
+  chiede la tabella <b>VLAN per VLAN</b> (<span class="mono">community@VLAN</span>; con SNMPv3 il contesto
+  <span class="mono">vlan-N</span>, che sullo switch va abilitato: <span class="mono">snmp-server group &lt;nome&gt; v3 priv
+  context vlan- match prefix</span>). Alcune immagini virtuali di laboratorio non rispondono: lì la VLAN risulta
+  <b>non letta</b>, che non è «vuota». Su un trunk che permette tutte le VLAN nel progetto entrano solo quelle che lo
+  switch ha davvero, fino alla 4094.</div>
+  <h3>Il pannello del cavo: cosa puoi impostare</h3>
+  <p>Selezionando un cavo il pannello di destra diventa il suo <strong>editor</strong>, e ciò che scrivi a
+  mano è autorevole (<em>manual-first</em>). È ordinato in riquadri — <strong>Collegamento</strong>, <strong>VLAN</strong>, <strong>Percorso fisico</strong>, <strong>Specifiche fisiche</strong> — ciascuno con i suoi valori principali in vista.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 300">
+      <rect x="0" y="0" width="760" height="300" fill="#fff"/>
+      <rect x="50" y="24" width="330" height="256" rx="10" fill="#1e2733" stroke="#30363d"/>
+      <g font-family="-apple-system,Segoe UI,sans-serif">
+        <text x="68" y="48" fill="#fff" font-size="11" font-weight="700">Proprietà cavo</text>
+        <rect x="300" y="35" width="64" height="15" rx="7" fill="none" stroke="#00d4ff"/><text x="332" y="46" fill="#7fe6ff" font-size="7.2" text-anchor="middle">MANUALE</text>
+        <line x1="66" y1="58" x2="364" y2="58" stroke="#2a323d"/>
+        <text x="68" y="78" fill="#6e7681" font-size="8.5">Da</text><text x="120" y="78" fill="#cdd8e3" font-size="8.5">SW-01 · Gi0/12</text>
+        <text x="68" y="96" fill="#6e7681" font-size="8.5">A</text><text x="120" y="96" fill="#cdd8e3" font-size="8.5">WA-14 · presa a muro</text>
+        <line x1="66" y1="108" x2="364" y2="108" stroke="#2a323d"/>
+        <text x="68" y="131" fill="#9aa4ad" font-size="8.5">Modalità</text>
+        <rect x="150" y="120" width="66" height="18" rx="5" fill="#00d4ff"/><text x="183" y="133" fill="#04222a" font-size="8.5" font-weight="700" text-anchor="middle">Access</text>
+        <rect x="222" y="120" width="66" height="18" rx="5" fill="none" stroke="#3a4450"/><text x="255" y="133" fill="#9aa4ad" font-size="8.5" text-anchor="middle">Trunk</text>
+        <text x="68" y="161" fill="#9aa4ad" font-size="8.5">VLAN access</text>
+        <rect x="222" y="150" width="66" height="18" rx="4" fill="#0d1117" stroke="#30363d"/><text x="230" y="163" fill="#7fe6ff" font-size="8.5">10</text>
+        <text x="68" y="189" fill="#9aa4ad" font-size="8.5">VLAN nativa</text>
+        <rect x="222" y="178" width="66" height="18" rx="4" fill="#0d1117" stroke="#30363d"/><text x="230" y="191" fill="#cdd8e3" font-size="8.5">1</text>
+        <text x="68" y="217" fill="#9aa4ad" font-size="8.5">Override colore</text>
+        <rect x="222" y="206" width="26" height="16" rx="3" fill="#00d4ff" stroke="#fff" stroke-width=".5"/>
+        <line x1="66" y1="230" x2="364" y2="230" stroke="#2a323d"/>
+        <text x="68" y="248" fill="#cdd8e3" font-size="9" font-weight="700">Specifiche fisiche</text>
+        <rect x="206" y="238" width="32" height="15" rx="7" fill="#3a2a05" stroke="#f5a623"/><text x="222" y="249" fill="#f5a623" font-size="8" text-anchor="middle">⚠ 1</text>
+        <g font-size="7" font-family="monospace" text-anchor="middle">
+          <rect x="68" y="260" width="42" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="89" y="270" fill="#9aa4ad">Rame</text>
+          <rect x="116" y="260" width="42" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="137" y="270" fill="#9aa4ad">Cat6</text>
+          <rect x="164" y="260" width="42" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="185" y="270" fill="#9aa4ad">RJ45</text>
+          <rect x="212" y="260" width="34" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="229" y="270" fill="#9aa4ad">1G</text>
+          <rect x="252" y="260" width="46" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="275" y="270" fill="#9aa4ad">PoE+</text>
+          <rect x="304" y="260" width="44" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="326" y="270" fill="#9aa4ad">30m</text>
+        </g>
+      </g>
+      <g font-family="-apple-system,Segoe UI,sans-serif">
+        <circle cx="416" cy="126" r="3" fill="#00d4ff"/><text x="428" y="129" font-size="9" fill="#23292f">Access o Trunk con un clic — compare il campo giusto</text>
+        <circle cx="416" cy="159" r="3" fill="#00d4ff"/><text x="428" y="162" font-size="9" fill="#23292f">La VLAN che scrivi qui è autorevole (manual-first)</text>
+        <circle cx="416" cy="213" r="3" fill="#00d4ff"/><text x="428" y="216" font-size="9" fill="#23292f">Override: forza un colore sul cavo</text>
+        <circle cx="416" cy="246" r="3" fill="#00d4ff"/><text x="428" y="249" font-size="9" fill="#23292f">Specifiche fisiche con validazione che spiega il perché</text>
+        <circle cx="416" cy="279" r="3" fill="#00d4ff"/><text x="428" y="282" font-size="9" fill="#23292f">Doppio clic sul cavo → percorso fisico (Fig. 5)</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 4</b> — L'editor del cavo: estremi in sola lettura, <b>Access/Trunk</b>, VLAN,
+      override colore, specifiche fisiche con la pillola <b>⚠</b> degli avvisi.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Da / A</strong> — i due estremi, in sola lettura.</li>
+    <li><strong>Stato</strong> — le pastiglie che dicono <em>che cos'è questo cavo</em>: la modalità
+      (<b>TRUNK</b> o <b>ACCESS</b>), come è nato (manuale, scoperto, membro di una LAG), con quale
+      protocollo, e il suo stato di prova.</li>
+    <li><strong>VLAN</strong> — dalla 2.10.1 è <strong>una sezione sola</strong>, apribile come le
+      altre del pannello, e dentro c'è tutto quel che riguarda la VLAN, in quest'ordine:
+      <ul>
+        <li>che VLAN <em>si applica</em> a questo cavo, e da dove lo sappiamo;</li>
+        <li>la <strong>modalità</strong> Access o Trunk — compare il campo giusto a seconda della scelta;</li>
+        <li>la <strong>VLAN nativa</strong> (PVID), modificabile: il campo porta la tua
+          <em>dichiarazione</em>, e quel che vale oggi resta come suggerimento in grigio;</li>
+        <li>le <strong>VLAN trasportate</strong> (<span class="mono">10,20,100-200</span>), mostrate
+          anche come pastiglie colorate: su un trunk nessuna VLAN vince, quindi si vedono tutte;</li>
+        <li>l'<strong>Override colore</strong> — forza un colore su quel cavo, scavalcando la VLAN.</li>
+      </ul></li>
+    <li><strong>Specifiche fisiche</strong> — Mezzo, Categoria, Connettore, Velocità, PoE, Lunghezza. La <strong>Categoria</strong> ha quindici voci: da Cat 3 a Cat 8 per il rame (comprese Cat 5 e Cat 7A), OS1 e OS2 e da OM1 a OM5 per la fibra. Le regole di velocità e di portata parlano solo delle categorie per cui esiste una cifra di norma; per le altre tacciono, invece di inventare una soglia. Un valore che la tendina non offre — scritto, per esempio, da un import — si vede comunque: non diventa <em>Non specificata</em>.</li>
+    <li><strong>Collegamento wireless</strong> — nasce collegando i due badge radio 📶 degli apparati Wi-Fi: è
+      un'associazione radio e non ha specifiche fisiche.</li>
+  </ul>
+  <h3>Il percorso fisico del cavo</h3>
+  <p>Un collegamento reale è spesso una <strong>catena</strong>: switch, patch panel, presa a muro, endpoint.
+  Il <strong>doppio click su un cavo in topologia</strong> evidenzia <em>tutto il percorso</em>, non solo il
+  tratto cliccato, e raccoglie i segmenti in un pannello dove li selezioni e modifichi uno per uno.</p>
+  <figure>
+    <div class="fig dark"><svg viewBox="0 0 760 250">
+      <defs>
+        <filter id="m-cavi-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="760" height="250">
+          <feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <rect x="0" y="0" width="760" height="250" fill="#0d1117"/>
+      <g stroke="#161d27"><path d="M0 62 H760 M0 125 H760 M0 188 H760 M150 0 V250 M340 0 V250 M530 0 V250"/></g>
+      <rect x="200" y="14" width="360" height="26" rx="13" fill="#1c1605" stroke="#f5c518"/>
+      <text x="380" y="31" fill="#f5c518" font-size="9.5" text-anchor="middle" font-family="sans-serif">Percorso fisico evidenziato — premi Esc per uscire</text>
+      <path d="M96 150 L246 150 L436 150 L626 150" stroke="#00d4ff" stroke-width="3" fill="none" filter="url(#m-cavi-glow)"/>
+      <g font-family="sans-serif" text-anchor="middle">
+        <rect x="56" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="96" cy="142" r="4" fill="#f5c518"/><text x="96" y="166" fill="#cdd8e3" font-size="9">Switch</text>
+        <rect x="206" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="246" cy="142" r="4" fill="#f5c518"/><text x="246" y="166" fill="#cdd8e3" font-size="9">Patch panel</text>
+        <rect x="396" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="436" cy="142" r="4" fill="#f5c518"/><text x="436" y="166" fill="#cdd8e3" font-size="9">Presa a muro</text>
+        <rect x="586" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="626" cy="142" r="4" fill="#f5c518"/><text x="626" y="166" fill="#cdd8e3" font-size="9">PC / endpoint</text>
+      </g>
+      <g opacity=".28" font-family="sans-serif" text-anchor="middle"><rect x="396" y="60" width="80" height="36" rx="6" fill="#1e2733" stroke="#30363d"/><text x="436" y="82" fill="#6e7681" font-size="8.5">altro ramo</text></g>
+      <text x="380" y="222" fill="#5b6675" font-size="8.5" text-anchor="middle" font-family="sans-serif">switch → patch panel → presa → endpoint · ogni segmento è selezionabile e modificabile</text>
+    </svg></div>
+    <figcaption><b>Fig. 5</b> — Il <b>percorso fisico</b>: estremi in
+      <span style="color:var(--idle-color)">giallo</span>, tracciato in <span style="color:var(--accent)">ciano</span>, rami
+      estranei attenuati. Si esce con <b>Esc</b>.</figcaption>
+  </figure>
+  <h3>Far passare un cavo da pannelli e prese</h3>
+  <p>Un collegamento già tirato si può <strong>spezzare</strong> senza rifarlo: nel pannello del cavo scegli
+  <strong>Instrada attraverso pass-through…</strong> e clicca la porta di passaggio (quelle valide sono gialle).
+  Una tappa per volta; si parte anche fra due apparati attivi, uno switch e un altro.</p>
+  <table>
+    <tr><th>Catena</th><th>Quando succede</th></tr>
+    <tr><td>switch → patch panel → presa → PC, NAS, telefono</td><td>Il caso normale dell'ufficio.</td></tr>
+    <tr><td>switch → pannello → pannello → switch</td><td>Due armadi, o due unità dello stesso armadio; anche con cassetti in fibra.</td></tr>
+    <tr><td>switch → pannello → presa → switch</td><td>Uno switch o un router in un'altra stanza, dietro una presa.</td></tr>
+    <tr><td>apparato → presa → pannello → pannello → presa → apparato</td><td>Due prese ponticellate in armadio.</td></tr>
+  </table>
+  <p>Una presa ha due lati: il patch panel da una parte e un apparecchio dall'altra. Un secondo cavo sullo
+  stesso lato viene rifiutato, con il motivo.</p>
+  <p>Il <strong>tipo di posa</strong> segue la tratta: dal pannello alla presa è un <em>permanent link</em>; fra due
+  pannelli dello stesso armadio è una <em>patch cord</em>; fra due armadi l'app lo lascia dire a te, perché può
+  essere un cavetto volante o un cavo posato in canalina.</p>
+  <h3>La presa, il pannello e la descrizione della porta</h3>
+  <p>Con la <strong>tratta nel muro</strong> documentata una volta (presa ↔ porta di pannello, che non cambia
+  mai) e la bretella nota, la presa di un dispositivo non va più mantenuta a mano: si ricava dalla porta dello
+  switch su cui è imparato. La bretella la disegni a mano, oppure la dichiara la descrizione di quella porta.</p>
+  <div class="note"><span class="nt">Strategia: nella descrizione della porta scrivi dove va il cavo, non chi è attaccato</span>
+  Il patch panel è passivo: nessuna misura può dire da quale presa a muro arriva un cavo. <strong>Chi</strong> è
+  attaccato, invece, l'app lo misura da sola — è il MAC che parla su quella porta. Conviene quindi dedicare la
+  descrizione della porta dello switch all'unica cosa che nessuno può misurare: <strong>dove va il cavo</strong>,
+  cioè la porta di pannello e la presa, in una riga sola: <span class="mono">p=PP-A-2; w=WA-02 | ufficio CED</span>; con <span class="mono">s=</span> si aggiunge la sala della presa (<span class="mono">p=PP-A-2; w=WA-02; s=Ufficio 2</span>). Vale anche la
+  forma breve «presa | testo» (<span class="mono">WA-02 | 203</span>, o <span class="mono">PP1-14 |</span>). Non è la <em>posizione</em> dell'apparato
+  (<span class="mono">s=…; r=…; u=…</span>, scritta sull'apparato stesso): quella è una sola per apparato, questa è una per porta. È anche il dato più stabile: cambia solo quando qualcuno rifà una bretella, cioè mentre è già in rack con la
+  console aperta. Una descrizione che nomina una persona o un PC invecchia al primo trasloco; una che nomina la
+  presa resta vera per anni.<br/>
+  ⚠️ InfraNet <strong>legge</strong> quella descrizione a ogni lettura (Verifica, Sincronizzazione, monitoraggio) e,
+  se la «Descrizione» della porta è vuota, la <strong>scrive da sola</strong> nel documento: l'apparato non si tocca
+  mai. Una descrizione che hai scritto tu non viene mai sovrascritta, nemmeno se l'apparato dice altro; una che è
+  ancora la copia di ciò che l'apparato diceva segue l'apparato quando cambia; e se un apparato si limita a
+  ripetere il nome dell'interfaccia non conta come descrizione. Il report «Descrizioni di porta» — si apre dal pulsante in fondo al dettaglio della riga «Cavi»
+  della Dashboard — conta le porte che la scrivono in una delle due forme (il separatore lo scegli tu, nel
+  report) e dice se ciò che nomina <strong>esiste</strong> nel progetto: come presa a muro, o come porta di un
+  patch panel col nome «pannello-numero». Il report non dice se è la presa <em>giusta</em>: quello lo confronta il Sync col disegno (qui sotto). Se il progetto non documenta nessuna presa, il report lo dice invece di dichiarare
+  «non trovate» tutte le prese. Il report è diviso per apparato: ogni riquadro si apre, e il titolo dice quante porte hanno una descrizione, quante nominano una presa e quante no, e quante di quelle prese nel progetto non si trovano; prima gli apparati con qualcosa da controllare. Nel report una descrizione uguale a quella letta dall'apparato risulta «misurato», una
+  diversa «dichiarato».<br/>
+  Attenzione ai limiti dell'apparato: alcuni (Cisco, Arista) tagliano il testo a 64 caratteri, e si adotta il testo
+  tagliato; l'Aruba CX rifiuta del tutto una descrizione più lunga. Per questo ciò che conta va <strong>prima</strong> del
+  separatore: è la parte che arriva sempre.</div>
+  <h3>La descrizione dichiara la catena al Sync</h3>
+  <table>
+    <tr><th>Sulla porta dello switch</th><th>Che cosa dice</th></tr>
+    <tr><td><span class="mono">p=PP-A-2; w=WA-02 | testo</span></td><td>La bretella va alla porta 2 del pannello PP-A, e di lì il cavo nel muro arriva alla presa WA-02.</td></tr>
+    <tr><td><span class="mono">w=WA-02 | testo</span> o <span class="mono">WA-02 | testo</span></td><td>Solo la presa. Se la tratta nel muro è disegnata, la bretella va al suo pannello; se non c'è nessun pannello, il cavo è porta ↔ presa.</td></tr>
+    <tr><td><span class="mono">p=PP-A-2 | testo</span> o <span class="mono">PP-A-2 | testo</span></td><td>Solo il pannello: la presa si legge dalla tratta disegnata.</td></tr>
+    <tr><td><span class="mono">p=PP-A-2; w=WA-02; s=Ufficio 2</span></td><td>In più, la sala della presa: viene confrontata con la planimetria.</td></tr>
+  </table>
+  <p>Le chiavi sono fisse: <span class="mono">p</span> è il pannello (una porta «pannello-numero»), <span class="mono">w</span> la presa a muro e, facoltativa, <span class="mono">s</span> la sua sala. L'ordine non conta, uno spazio vale il punto e virgola, e dopo la barra scrivi quello che vuoi. Quando il Sync <strong>vede un dispositivo</strong> su quella porta disegna, come <em>dedotto</em>, ciò che manca: la bretella, la tratta nel muro (se <span class="mono">p</span> la nomina e non è disegnata) e il dispositivo sulla presa. Se la descrizione cambia, ciò che era nato da lei se ne va. Patch panel e prese devono già esistere nel progetto con quei nomi: il Sync tira i cavi, non crea oggetti. Su una porta senza dispositivo non disegna: la riga viene soltanto controllata.</p>
+  <p>La <strong>Verifica</strong> controlla la riga tratto per tratto, anche senza dispositivo: se la bretella o la tratta nel muro sono disegnate in un altro modo, o la riga nomina qualcosa che non c'è (o che c'è due volte), lo scrive in «Connettori e catena cavi» e <strong>non tocca i tuoi cavi</strong>. Con un tratto contraddetto non collega nemmeno il dispositivo. Il muro resta invisibile: il confronto è fra ciò che hai scritto sull'apparato e ciò che hai disegnato.</p>
+  <p><strong>La sala della presa</strong> è il rettangolo <em>Stanza</em> in cui la presa è disegnata. Se la
+  sala scritta è diversa, la Verifica lo segnala e il cavo non viene collegato; se la presa non è in nessuna
+  stanza, lo segnala soltanto. Fra due prese con lo stesso nome, la sala dice quale. Nel pannello della porta una
+  riga riassume pannello → presa · sala, e dice da dove viene la sala.</p>
+  <p>Anche dove la tratta è tutta disegnata (switch → patch panel → presa), la porta dello switch non conta come «di transito»: il Sync guarda cosa impara lì e mette il cavo dedotto <strong>sulla presa</strong>, mai direttamente sulla porta. Una presa tiene un apparato solo (o un telefono con il PC in cascata). Un cavo scritto da te non si muove mai. Un AP, un telefono o un PC annunciati via LLDP/CDP su una porta che serve una presa finiscono anch'essi nella presa; e fra due apparati già uniti da una tratta disegnata il Sync non aggiunge un cavo diretto.</p>
+  <h3>Validazioni intelligenti (avvisi, non blocchi)</h3>
+  <p>L'app controlla la coerenza delle specifiche fisiche e <strong>spiega il perché</strong> quando qualcosa
+  non torna:</p>
+  <ul>
+    <li>10G su Cat5e → serve Cat6A; su <strong>Cat6</strong> 802.3an/TSB-155 ammette 10G
+      <strong>fino a 55 m</strong>, quindi entro quella lunghezza nessun avviso;</li>
+    <li>rame oltre 100 m → fuori standard TIA-568, usa fibra;</li>
+    <li><strong>fibra oltre la portata della sua classe ottica</strong> alla velocità dichiarata (OM3 regge
+      300 m a 10G ma 100 m a 40G): senza classe, velocità e lunghezza l'app non si pronuncia;</li>
+    <li><strong>cavo non ottico su un pannello solo fibra</strong> (cassetto ottico, o patch panel dichiarato come
+      fibra) — rame o DAC — e <strong>monomodale contro multimodale</strong> fra il pannello e il cavo: OM3 su un
+      pannello OM4 non è una contraddizione, OS2 su un pannello OM4 sì. Servono i dati dichiarati da entrambe le
+      parti, altrimenti l'app tace;</li>
+    <li>PoE su fibra, e incoerenze mezzo↔connettore (RJ45 su fibra).</li>
+  </ul>
+  <p>Restano <strong>avvisi</strong>: documentare resta libero, ma sai subito cosa e perché.</p>
+  <h3>Wireless: la porta radio</h3>
+  <div class="note"><span class="nt">Associazioni “a onda”</span>
+  Gli apparati Wi-Fi espongono un <strong>badge antenna 📶</strong>: la <em>porta radio</em>, un connettore
+  virtuale che ospita molti client senza occupare porte fisiche. Trascina un collegamento dal client al badge
+  e nasce già wireless. Un AP con più SSID su VLAN diverse manda ogni client sulla VLAN del suo SSID, e
+  l'uplink cablato diventa un trunk con tutte quelle VLAN.</div>
+  <div class="note"><span class="nt">Il cifrario: Auto, AES o TKIP</span>
+  Accanto alla sicurezza, ogni SSID ha il <strong>cifrario</strong> dei dati: <em>Auto</em>, <em>AES</em> o
+  <em>TKIP</em>, lo stesso vocabolario di NetBox. <strong>TKIP</strong> è il cifrario di WPA (2003) e lo
+  standard lo ha ritirato: con WPA2 è un <strong>avviso</strong>, con WPA3 un <strong>errore</strong>, perché
+  WPA3 richiede AES. <em>Non detto</em> non è <em>Auto</em>: il campo resta vuoto finché non lo dichiari.</div>
+  <div class="note"><span class="nt">Larghezza, potenza e ruolo della radio</span>
+  Una radio ha anche la <strong>larghezza di canale</strong> (MHz), la <strong>potenza di trasmissione</strong> (dBm) e il
+  <strong>ruolo RF</strong>: <em>access point</em> o <em>stazione</em>. Sono dichiarazioni, e l'app non le giudica: non c'è una
+  cifra di norma da citare (la potenza consentita dipende dal paese). Il client associato le eredita dalla radio che lo serve.
+  <strong>WEP</strong> sta fra le sicurezze solo per documentare una rete che esiste: è un <strong>errore</strong>, perché protegge
+  come una rete aperta ma lascia credere il contrario, e il 6 GHz lo rifiuta come Open e WPA2. Sul collegamento radio ci sono
+  <strong>stato</strong>, <strong>sicurezza</strong> e <strong>cifrario</strong> propri, e una <strong>descrizione</strong>.</div>
+  <div class="note"><span class="nt">Modalità AP — capacità ≠ ruolo</span>
+  I campi SSID compaiono solo su chi <em>è</em> access point per tipo. Un PC usato come <strong>hotspot</strong>
+  attiva <strong>«Modalità AP»</strong> in <em>Rete &amp; Accesso</em> e trasmette un SSID <strong>senza
+  cambiare tipo</strong>. Opt-in e reversibile: spegnendola i BSS orfani vengono rimossi. Allo stesso modo, spegnendo il Wi-Fi di un client se ne va anche la sua associazione (con Annulla).</div>
+  <h3>Una porta, un cavo</h3>
+  <p>Un apparato con <strong>una sola porta</strong> (una Shield, una telecamera) ha un solo cavo. Il Sync deduce il cavo di un terminale dalle
+  tabelle MAC degli switch: dopo uno spostamento il vecchio cavo, ormai falso, restava accanto al nuovo, e una telecamera dietro uno switch non
+  gestito riceveva anche un cavo più grossolano verso la porta a monte. Ora un cavo disegnato da te (o uno LLDP/CDP) non viene mai scavalcato; fra
+  i dedotti vince il più specifico, poi quello appena letto. I progetti che avevano i doppioni si sistemano all'apertura, con un avviso che dice
+  quanti ne sono stati tolti. Un telefono con un PC dietro ne tiene due, com'è giusto.</p>
+  <h3>Gli apparati che parlano poco</h3>
+  <p>Uno switch elenca un MAC solo finché lo ricorda, e alcuni se ne scordano in mezzo minuto: un apparato che parla di rado (una scheda UPS, un
+  modulo IoT) poteva restare senza cavo per sempre. Ora, mentre si leggono gli apparati, la <strong>Verifica</strong> chiama in parallelo quelli
+  ancora senza cavo — i wireless no — così il loro indirizzo è nella tabella quando la si legge. Non c'è attesa in più. Un cavo nato così resta
+  anche quando l'apparato torna a tacere.</p>
+  <h3>Lo stato di prova del cavo</h3>
+  <p>Dopo una <strong>Verifica documentazione</strong> ogni cavo eredita la <em>raggiungibilità</em> dei suoi
+  estremi, e il pannello la dice con la notazione unica (cap. 3). Nella riga <strong>Stato</strong> ci sono due
+  cose separate: <em>cosa è</em> il collegamento (Access, Trunk, membro di un LAG) e, accanto,
+  <em>quanto ci si fida</em>.</p>
+  <table>
+    <tr><th>Segno</th><th>Da cosa nasce</th></tr>
+    <tr><td><strong>Misurato</strong></td>
+        <td>Adiacenza <strong>forte</strong>: un protocollo di vicinato (LLDP/CDP) ha dichiarato quel vicino.</td></tr>
+    <tr><td><strong>Dedotto</strong></td>
+        <td>Inferenza <strong>debole</strong>, dalle tabelle di inoltro (FDB/MAC/ARP): plausibile, non confermata.</td></tr>
+    <tr><td><strong>Dichiarato</strong></td>
+        <td>Cavo <strong>manuale</strong>. Resta tale anche se il device tace: «è giù» è una notizia sul
+        <em>nodo</em>, non sul cablaggio.</td></tr>
+    <tr><td><strong>Contraddetto</strong></td>
+        <td>La realtà lo smentisce: la porta annuncia un vicino diverso, l'estremo ha cambiato IP o identità
+        hardware, oppure la porta è <strong>spenta a mano</strong> sotto un cavo dichiarato attivo — due
+        dichiarazioni in conflitto.</td></tr>
+    <tr><td><strong>Non risulta</strong></td>
+        <td>Il <em>fantasma</em>: un cavo dedotto la cui evidenza è <strong>svanita</strong>. Resta disegnato,
+        mai cancellato — e quello che manca è una lettura, non una tua dichiarazione.</td></tr>
+  </table>
+  <p>Quando c'è, accanto al segno compare una <strong>pastiglia discreta</strong> col dettaglio — il protocollo
+  e la forza dell'adiacenza, per esempio <span class="mono">LLDP · 92%</span>. È il dettaglio di quel segno,
+  non una seconda opinione: prima erano due badge che potevano dire cose diverse.</p>
+  <div class="note"><span class="nt">Il fantasma è visibile, non nascosto</span>
+  Sulla mappa un cavo dedotto è <strong>tratteggiato</strong>, uno che ha perso l'evidenza
+  <strong>attenuato</strong>, un dichiarato pieno. Nella <em>Dashboard</em> la tessera «Cavi» somma
+  «N fantasma · N dedotti · N dichiarati». I segni compaiono solo <em>dopo</em> una Verifica: su una rete mai
+  controllata non si inventano fantasmi. E se lo switch non ha dato la tabella MAC di una VLAN, il cavo verso una
+  porta di quella VLAN non diventa fantasma: la sua scheda dice che non è stato ricontrollato.</div>
+  <div class="note green"><span class="nt">Lo stesso segno anche nella Dashboard</span>
+  Nella lista «Cavi» della Dashboard ogni cavo porta <strong>la stessa pastiglia</strong> che vedi qui:
+  stesse parole, stesso colore, stesso motore. Fino alla 2.11.2 quella lista aveva un vocabolario tutto
+  suo — lo stesso cavo diceva «Forte» di là e «Misurato» di qua.</div>

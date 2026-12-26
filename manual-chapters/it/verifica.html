@@ -1,0 +1,108 @@
+<!-- stamp:f7103e1775 -->
+<p class="lead">La divergenza fra documento e realtà si chiama <strong>drift</strong>: il pulsante
+  <strong>Verifica</strong> interroga i dispositivi reali e ti mostra solo le differenze.</p>
+  <div class="note green"><span class="nt">Il risultato è uno STATO</span>
+  L'esito <strong>atterra nella Dashboard</strong>, colonna <strong>«Verifica»</strong> (cap. 15), che si apre
+  da sola e <strong>resta come stato</strong> dopo salva/riapri: ogni categoria è una <strong>riga
+  navigabile</strong> con le sue tre azioni. Qui il <em>cosa</em>; nel cap. 15 il <em>dove</em>.</div>
+  <div class="note"><span class="nt">E le macchine virtuali?</span>
+  La Verifica guarda anche le <strong>VM</strong>, ma non le conta fra le categorie rosse: scrive nella loro scheda ciò
+  che la rete dice, accanto allo stato che hai dichiarato (cap. 5).</div>
+  <h3>Le categorie del report</h3>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 250">
+      <rect x="0" y="0" width="760" height="250" fill="#fff"/>
+      <g font-family="sans-serif" font-size="9.6">
+        <text x="24" y="26" font-size="11" font-weight="800" fill="#0d1117">Verifica documentazione — 3 discrepanze da verificare</text>
+        <line x1="24" y1="34" x2="736" y2="34" stroke="#e1e7ee"/>
+        <g><rect x="28" y="52" width="12" height="12" rx="2" fill="#39d353"/><text x="50" y="62" fill="#0d1117" font-weight="700">Porte coerenti</text><text x="700" y="62" text-anchor="end" fill="#566069">22</text></g>
+        <g><rect x="28" y="82" width="12" height="12" rx="2" fill="#f5a623"/><text x="50" y="92" fill="#0d1117" font-weight="700">Discrepanze di stato</text><text x="700" y="92" text-anchor="end" fill="#566069">1</text>
+           <text x="60" y="108" fill="#3a424b" font-size="8.8" font-family="monospace">Core-01 / P12   vlan: 10 → 20</text><text x="700" y="108" text-anchor="end" fill="#0d83a8" font-size="8.5">[⟳] [🚫] [🔍]</text></g>
+        <g><rect x="28" y="126" width="12" height="12" rx="2" fill="#00d4ff"/><text x="50" y="136" fill="#0d1117" font-weight="700">Cambio IP (stesso MAC)</text><text x="700" y="136" text-anchor="end" fill="#566069">0</text></g>
+        <g><rect x="28" y="154" width="12" height="12" rx="2" fill="#6e7681"/><text x="50" y="164" fill="#0d1117" font-weight="700">Documentati, assenti in rete</text><text x="700" y="164" text-anchor="end" fill="#566069">0</text></g>
+        <g><rect x="28" y="182" width="12" height="12" rx="2" fill="#4aa3ff"/><text x="50" y="192" fill="#0d1117" font-weight="700">In rete, non documentati</text><text x="700" y="192" text-anchor="end" fill="#566069">1</text>
+           <text x="60" y="208" fill="#3a424b" font-size="8.8" font-family="monospace">00:1A:2B:…  vista su Core-01 · Gi0/24</text></g>
+        <g><rect x="28" y="226" width="12" height="12" rx="2" fill="#f85149"/><text x="50" y="236" fill="#0d1117" font-weight="700">Cavi fantasma</text><text x="700" y="236" text-anchor="end" fill="#566069">1</text></g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 10</b> — Le differenze per categoria, ognuna con le sue azioni <b>⟳ Aggiorna doc</b>,
+      <b>🚫 Ignora</b>, <b>🔍 Investiga</b> nella colonna «Verifica» (cap. 15).</figcaption>
+  </figure>
+  <table>
+    <tr><th>Categoria</th><th>Significato</th></tr>
+    <tr><td><span class="swatch" style="background:#39d353"></span><strong>Porte coerenti</strong></td><td>Doc e realtà combaciano (solo conteggio).</td></tr>
+    <tr><td><span class="swatch" style="background:#f5a623"></span><strong>Discrepanze di stato</strong></td><td>Porta documentata attiva ma giù, o VLAN/velocità diverse.</td></tr>
+    <tr><td><span class="swatch" style="background:#db61a2"></span><strong>Identità hardware</strong></td><td>Serial o modello diverso dal documentato, oppure <strong>nessun indirizzo delle porte</strong> è più quello di prima (vale anche per gli apparati senza matricola): apparato forse <strong>sostituito</strong> (firmware diverso = solo informativo); accetti in un click o ignori. Un campo che hai scritto tu a mano è <strong>bloccato</strong> (lucchetto chiuso) e non viene contestato.</td></tr>
+    <tr><td><span class="swatch" style="background:#00d4ff"></span><strong>Cambio IP (stesso MAC)</strong></td><td>Device vivo a un IP diverso → aggiorni l'IP in un click.</td></tr>
+    <tr><td><span class="swatch" style="background:#6e7681"></span><strong>Documentati, assenti</strong></td><td>Muto a ogni segnale (SNMP, ping, ARP, TCP) su una subnet raggiunta → ingrigito sulla mappa.</td></tr>
+    <tr><td><span class="swatch" style="background:#4aa3ff"></span><strong>In rete, non documentati</strong></td><td>Un MAC sullo switch ma non sulla mappa → puoi “aggiungerlo alla mappa”.</td></tr>
+    <tr><td><span class="swatch" style="background:#f85149"></span><strong>Cavi fantasma</strong></td><td>Cavo con la porta giù da più verifiche di fila (soglia: 3).</td></tr>
+    <tr><td><span class="swatch" style="background:#d29922"></span><strong>Connettori e catena cavi</strong></td><td>Un dispositivo che il disegno mette su una presa è imparato dietro un'altra porta. <strong>⟳</strong> sposta il cavo dove il dispositivo è adesso (resta tuo; due dispositivi scambiati si scambiano insieme), <strong>Ignora</strong> lo lascia dov'è. Se descrizione della porta e disegno nominano prese diverse si segnala soltanto, come una riga <span class="mono">p=…; w=…</span> che il disegno contraddice o che nomina qualcosa che non c'è. Lo stesso se la sala scritta con <span class="mono">s=</span> non è quella in cui la presa è disegnata. La riga sparisce da sola quando il dispositivo torna al suo posto.</td></tr>
+  </table>
+  <div class="note"><span class="nt">Reti della LAN</span>
+  Fra le righe della «Verifica» c'è <strong>«Reti della LAN»</strong>: da device documentati <strong>e lease
+  DHCP</strong> estrae ogni <strong>/24</strong> del progetto e la classifica — <strong>🟢 covered</strong>
+  (switch SNMP raggiungibile: topologia ricostruibile dal Sync), <strong>🟠 blocked</strong> (switch presente ma
+  muto), <strong>⚪ open</strong> (nessuno switch SNMP) — col bottone <strong>«Scopri rete»</strong> che apre
+  <em>Scopri</em> già compilato. Dopo una Verifica ogni /24 porta un <strong>badge di presenza</strong>
+  (🟢 <em>verificata</em> se lo sweep l'ha osservata, ⚪ <em>non raggiunta</em>), asse distinto dalla copertura, e
+  i <strong>device non verificabili</strong> sono <strong>annidati sotto la loro rete</strong> con le azioni
+  ignora/investiga/spiega. Ogni /24 dice infine se è <strong>«dichiarata /N»</strong> nel piano (in testa) o
+  <strong>«non dichiarata»</strong>, la <span class="mono">/24</span> assunta; lo <em>scan</em> resta comunque
+  per /24.</div>
+  <div class="note amber"><span class="nt">Presenza multi-segnale e BYOD</span>
+  La presenza non si giudica solo via SNMP: ogni IP documentato è sondato anche con <strong>ping, ARP e
+  TCP</strong>. I device utente sul Wi-Fi ospiti (VLAN endpoint, uplink affollati, MAC randomizzati) finiscono in
+  una <strong>riga grigia collassata</strong>; espansa, ogni riga dice <strong>perché è nascosta</strong>
+  (Telefono o tablet, Uplink a device di rete, VLAN guest), col dettaglio nel tooltip, e «Mostra utente/BYOD» la
+  riporta in chiaro. Il <strong>rosso «assente» richiede una prova che un host vivo non può sopprimere</strong> —
+  <strong>ARP-miss sul segmento locale</strong> o <strong>porta di accesso giù da più sync</strong>; un silenzio
+  o una subnet non raggiunta danno <strong>grigio</strong>, cioè <em>non verificabile</em>, e un <strong>Sync</strong> senza
+  sweep non colora mai di rosso. Dietro un router con SNMP il device resta <strong>verde anche
+  cross-subnet</strong>: l'<strong>ARP del router</strong> o la sua <strong>cache Neighbor Discovery IPv6</strong>
+  prova che è vivo, anche IPv6-only.</div>
+  <div class="note"><span class="nt">Colori di presenza in planimetria</span>
+  Dopo un Sync o una Verifica i <strong>floor node</strong> si colorano (i <strong>rack device</strong> no: lì
+  c'è già il <strong>LED SNMP</strong>): <strong>🟢 verde</strong> = presente per un qualsiasi segnale positivo
+  (SNMP, MAC in FDB, lease attivo, ARP — anche cross-subnet via router); <strong>🔴 rosso</strong> = assente
+  <em>provato</em>, con le stesse due prove qui sopra; <strong>⚪ grigio</strong> = non verificabile. Con
+  l'opzione <strong>«Lease rilasciato = probabilmente scollegato»</strong> attiva (scheda Import lease DHCP) un
+  device grigio col lease rilasciato viene annotato così: resta grigio, mai rosso. Anche i device
+  <strong>senza MAC documentato</strong> (solo IP) sono giudicati per-device.</div>
+  <div class="note"><span class="nt">VLAN di gestione</span>
+  Una VLAN marcata <strong>«di management»</strong> è l'opposto della guest: uno sconosciuto che vi compare non è
+  mai nascosto come BYOD ma segnalato con un <strong>badge di sicurezza rosso «Su rete di gestione»</strong>, e
+  l'adozione lo propone già come apparato di rete.</div>
+  <div class="note green"><span class="nt">Rinnovo automatico IP (opt-in)</span>
+  Si accende dalle <strong>Proprietà del progetto</strong> → <strong>Regole del progetto</strong>, insieme al salvataggio automatico e a <strong>Annota ogni verifica in Storia</strong> (e al caricamento dei lease DHCP). Attivandolo, l'identità del device è il <strong>MAC</strong> e l'IP solo un attributo che ruota; gli IP fissati
+  a mano non vengono <em>mai</em> toccati e ogni rinnovo finisce nella Storia.</div>
+  <h3>Presenza in rete: il server controlla da solo</h3>
+  <p>Con la pagina chiusa, il <strong>server</strong> controlla che ogni indirizzo IP <em>documentato</em> risponda ancora (ping, poi ARP, poi porta TCP) e prepara <strong>proposte</strong>: un apparato il cui indirizzo è cambiato viene <em>proposto</em>, mai cambiato da solo — nel documento non arriva niente finché qualcuno non approva. Si accende <strong>per progetto</strong> dal popover <span class="kbd">Automazioni</span> (spento di default): ogni 1, 6, 12 o 24 ore, in una <strong>fascia oraria</strong> sull'ora del <em>server</em> (il popover la mostra, con l'anteprima dei prossimi controlli), oppure <strong>Controlla ora</strong>. Un controllo alla volta in tutto il server, mai sopra un lavoro manuale in corso; un controllo interrotto da uno spegnimento è segnato come tale. Non è la <strong>Verifica</strong>: qui non si leggono né porte né VLAN.</p>
+  <p>Nella pagina: un <strong>indicatore nella sotto-header</strong> dice com'è andato l'ultimo controllo e quante proposte aspettano (ambra, con il motivo, se il controllo è fallito, interrotto, parziale o saltato per un problema); il <strong>riquadro nella Panoramica</strong> elenca le proposte da decidere e gli ultimi cinque controlli. <strong>Applica</strong> scatta prima la fotografia di «prima» (obbligatoria), poi cambia il documento aperto con un punto di annulla e una riga nella Storia: non salva da solo. Le proposte già autorizzate («segui il dispositivo») si applicano all'apertura, una volta sola. Nella <strong>Storia</strong> compare una riga «Presenza in rete» solo per i controlli andati male o saltati per un problema, mai per quelli riusciti. L'accesso è dell'amministratore finché la tabella <strong>Permessi</strong> (Utenti e accessi) non dice altro.</p>
+  <h3>Lease DHCP come fonte (cross-VLAN)</h3>
+  <p>I <strong>lease DHCP</strong> coprono <em>tutte</em> le VLAN, dove l'ARP locale è cieca.
+  Da <span class="kbd">Automazioni</span> → sezione <span class="kbd">DHCP</span> → <span class="kbd">Lease
+  DHCP</span> → <span class="kbd">Carica</span> <strong>incolli o carichi</strong> la tabella (riconosciuta da
+  sola: ISC dhcpd, dnsmasq, Kea CSV, CSV generico — pfSense / OPNsense / MikroTik / Synology / Windows), che
+  alimenta lo stesso motore della Verifica: <strong>cambio IP cross-VLAN</strong>, presenza per-MAC,
+  <strong>non documentati</strong> con hostname. Più server si <strong>accumulano come fonti persistite</strong>
+  (fuse per-MAC, vince la scadenza più recente); per ognuna: rinnova, svuota, rimuovi, «Verifica ora».</p>
+  <div class="note"><span class="nt">Mappa di identità, non di presenza</span> I lease dicono <em>chi ha quale
+  IP</em>, non <em>chi è acceso</em>: un documentato assente dai lease finisce tra i <strong>Non
+  verificabili</strong>, mai tra gli assenti (può avere IP statico); i lease <strong>scaduti</strong> sono
+  ignorati e la riga di un IP <strong>fissato a mano</strong> chiede conferma prima di sovrascrivere.
+  File/incolla è incluso; il recupero <strong>live</strong> via API (FortiGate / PAN-OS / OPNsense / MikroTik) è
+  un pacchetto driver opzionale.</div>
+    <h3>La salute, solo come informazione</h3>
+  <p>Oltre al confronto col documento, la Verifica riporta tre cose lette dall'apparato (cap.&nbsp;10):
+  <strong>Interfacce con errori in aumento</strong>, <strong>Sensori in avviso</strong> e
+  <strong>Vicini non più riferiti</strong>. Sono righe <em>informative</em>: non c'è un documento da correggere né una
+  soglia superata, e dicono da quale OID e quando l'apparato l'ha detto. Fa eccezione un
+  <strong>sensore in allarme critico</strong>: entra nel conteggio da fare e il banner smette di dire «allineato».</p>
+<h3>Il risultato non aspetta il Salva</h3>
+  <p>La presenza è <strong>salvata appena misurata</strong>, senza premere Salva: è una <strong>misura della
+  rete</strong>, non una tua modifica. Riaprendo il progetto gli apparati spenti sono ancora rossi, anche a
+  salvataggio automatico spento e con la Verifica fatta dalla <strong>verifica live</strong>.</p>
+  <div class="note"><span class="nt">Il documento resta tuo</span>
+  Le <em>tue</em> modifiche non salvate restano tali e il file del progetto non viene riscritto: la presenza vive
+  accanto allo storico, e una misura vecchia non batte mai una più recente.</div>

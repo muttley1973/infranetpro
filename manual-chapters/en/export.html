@@ -1,0 +1,148 @@
+<!-- stamp:0dad5fcaf4 -->
+<h3>Floor plan and backup</h3>
+  <ul>
+    <li><strong>Floor plan</strong> — it is drawn as <strong>vector</strong> (VLAN-coloured cables and device icons) and sits <strong>inside the dossier PDF</strong>: it is the <em>Floor plan</em> option of <strong>Export PDF</strong>, on by default, not a separate file. With a VLAN filter active it shows only that VLAN.</li>
+    <li><strong>JSON</strong> — the project in a <strong>versioned format</strong>, for moving it between installations. It is <strong>secret-free</strong>: SNMP communities and backup references are <strong>stripped</strong> on export — a backup of the network, not of passwords. On import InfraNet accepts older saved files too.</li>
+    <li><strong>CSV</strong> — bulk import of tens of devices from a spreadsheet or CMDB; the <span class="mono">rack</span>, <span class="mono">rackU</span> and <span class="mono">sizeU</span> columns put each device in its place in the rack.</li>
+  </ul>
+  <div class="note green"><span class="nt">The floor plan in the PDF stays vector</span>
+  Inside the PDF the map is <strong>vector</strong>: you can print it at any size — plotter included —
+  <strong>without losing sharpness</strong>, unlike a raster image that pixelates.</div>
+  <h3>Export the rack to draw.io</h3>
+  <p>From <strong>Import/Export → Export to draw.io</strong> you get a <code>.drawio</code> file with <strong>one
+  page per rack</strong>. It is not a screenshot: frame, devices and ports are <strong>native, editable
+  shapes</strong> inside draw.io's own rack container, each device snapped to its U slot. Move a server, rename a
+  port, add a note — it all stays editable.</p>
+  <ul>
+    <li>The <strong>device names</strong> sit <strong>outside the rack</strong>, leaving the device face entirely
+      for the interfaces.</li>
+    <li>The <strong>SNMP status stripe</strong> is not exported: it is a <em>live</em> indicator, whereas the
+      file is a <em>static snapshot</em>.</li>
+    <li>A device with a <strong>skin</strong> carries its artwork over as a vector image with the real ports
+      overlaid.</li>
+  </ul>
+  <div class="note green"><span class="nt">One cable layer per VLAN, with a table</span>
+  The export includes the <strong>intra-rack cables</strong> as native connectors, split across <strong>separate
+  layers — one per VLAN</strong>, each <strong>named after the VLAN</strong>, coloured by VLAN and routed in
+  dedicated lanes so they don't overlap. In draw.io open <strong>Edit → Layers</strong> and turn on the VLAN you
+  care about: alongside its cables a <strong>table</strong> lists the connections, one cable per row.</div>
+  <div class="note"><span class="nt">Isolate a cable: click the row to highlight it</span>
+  In diagrams.net's <strong>View</strong> mode, <strong>clicking a table row highlights that cable</strong>: the
+  line thickens, <em>stays</em> highlighted and the view scrolls onto it. Clicking the header clears it.</div>
+  <div class="note"><span class="nt">A4 format, or A3 if it doesn't fit</span>
+  Each page is exported as <strong>A4 portrait</strong>; if the content doesn't fit — a very tall rack, a VLAN
+  with many cables — the page switches to <strong>A3</strong> by itself.</div>
+  <div class="note"><span class="nt">What about Visio?</span>
+  Visio does not open <code>.drawio</code> files. If you need it, open the file in diagrams.net and use
+  <strong>File → Export as → VSDX</strong>: the result is flattened, because draw.io's native rack shapes have no
+  Visio equivalent.</div>
+  <h3>Printing cable labels</h3>
+  <p>From <strong>Import/Export → Export labels</strong> you generate cable labels ready to print on standard
+  market media. The window has <strong>two tabs</strong>: <strong>Network cables</strong> and <strong>Power cables</strong>, each with its number of cables (a tab with no cables stays off); the format, the generic grid, the preview and the hint are shared, the fields change with the tab. With a power cable's card open the window opens on the right tab, with the «only this cable / all» choice: the cable's card no longer shows the label preview or a print button, labels are printed from here.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 170">
+      <rect x="0" y="0" width="760" height="170" fill="#fff"/>
+      <text x="24" y="24" font-size="9.5" font-weight="700" fill="#0d1117" font-family="sans-serif">Avery L7651 sheet (A4 · 65/sheet)</text>
+      <rect x="24" y="32" width="300" height="120" rx="6" fill="#fafcfe" stroke="#d8dee6"/>
+      <g stroke="#cfd6df" fill="#ffffff">
+        <rect x="34" y="42" width="52" height="20" rx="2"/><rect x="92" y="42" width="52" height="20" rx="2"/><rect x="150" y="42" width="52" height="20" rx="2"/><rect x="208" y="42" width="52" height="20" rx="2"/><rect x="266" y="42" width="48" height="20" rx="2"/>
+        <rect x="34" y="66" width="52" height="20" rx="2"/><rect x="92" y="66" width="52" height="20" rx="2"/><rect x="150" y="66" width="52" height="20" rx="2"/><rect x="208" y="66" width="52" height="20" rx="2"/><rect x="266" y="66" width="48" height="20" rx="2"/>
+        <rect x="34" y="90" width="52" height="20" rx="2"/><rect x="92" y="90" width="52" height="20" rx="2"/><rect x="150" y="90" width="52" height="20" rx="2"/><rect x="208" y="90" width="52" height="20" rx="2"/><rect x="266" y="90" width="48" height="20" rx="2"/>
+        <rect x="34" y="114" width="52" height="20" rx="2"/><rect x="92" y="114" width="52" height="20" rx="2"/><rect x="150" y="114" width="52" height="20" rx="2"/><rect x="208" y="114" width="52" height="20" rx="2"/><rect x="266" y="114" width="48" height="20" rx="2"/>
+      </g>
+      <g font-family="monospace" font-size="6" fill="#0d1117" text-anchor="middle">
+        <text x="60" y="55">WA-01</text><text x="118" y="55">WA-02</text><text x="176" y="55">WA-03</text><text x="234" y="55">WA-04</text>
+        <text x="60" y="79">WA-05</text><text x="118" y="79">WA-06</text><text x="176" y="79">WA-07</text><text x="234" y="79">WA-08</text>
+      </g>
+      <text x="372" y="24" font-size="9.5" font-weight="700" fill="#0d1117" font-family="sans-serif">Dymo LabelWriter roll</text>
+      <g stroke="#d8dee6" fill="#fafcfe">
+        <rect x="372" y="44" width="180" height="26" rx="4"/><rect x="372" y="78" width="180" height="26" rx="4"/><rect x="372" y="112" width="180" height="26" rx="4"/>
+      </g>
+      <g font-family="monospace" font-size="9" fill="#0d1117"><text x="386" y="61">SW01:Gi0/12 → WA-14</text><text x="386" y="95">SW01:Gi0/13 → WA-15</text><text x="386" y="129">SW01:Gi0/14 → WA-16</text></g>
+      <text x="586" y="24" font-size="9.5" font-weight="700" fill="#0d1117" font-family="sans-serif">Formats</text>
+      <g font-family="sans-serif" font-size="8.6" fill="#3a424b">
+        <text x="586" y="46">• Avery L7651 (A4)</text>
+        <text x="586" y="64">• Avery 22806 (Letter)</text>
+        <text x="586" y="82">• Dymo 99010 / 11353</text>
+        <text x="586" y="100">• Generic grid (mm)</text>
+        <text x="586" y="118">• CSV (mail-merge)</text>
+        <text x="586" y="136" fill="#8b949e">+ flag wrap</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 14</b> — Labels on <b>Avery</b> sheets (L7651 A4, 22806 Letter), <b>Dymo</b> rolls
+      (99010, 11353), a generic grid configurable in mm, or CSV for mail-merge. Preview is live.</figcaption>
+  </figure>
+  <ul>
+    <li>Choose the <strong>fields</strong> to print (by default only the label ID) and the <strong>flag
+      wrap</strong> option, which repeats the ID in both halves so it reads from either side.</li>
+    <li>Geometries are nominal: do a <strong>test print</strong> against the label sheet to check alignment; any
+      offset can be corrected with the "generic grid".</li>
+  </ul>
+  <h3>Handover dossier</h3>
+  <div class="note green"><span class="nt">The dossier lives inside “Export PDF”</span>
+  <strong>Import/Export → Export PDF</strong> opens a single dialog, and at the top of it sits the
+  <strong>Handover dossier</strong>: the <strong>cover page</strong> with the key figures up front and the
+  <strong>change history</strong> as its last chapter, its checkbox <strong>always on and locked</strong> — every PDF is a
+  dossier, so there is no second menu entry to look for. Below it, the <strong>sections all start switched
+  on</strong> and you untick what the recipient does not need. There are floor plan, <strong>Dashboard</strong>, rack fronts <strong>and rears</strong> (the rear page appears for racks with something at the back: power inlets, console, chassis cards, PDUs and their cables),
+  cable inventory, as-built path trace, port assignment, VLAN/IPAM, <strong>virtual machines</strong>,
+  <strong>power (PDUs)</strong>, <strong>power (cables)</strong>, asset register, <strong>WAN (the site map)</strong> and the rest.
+  Touch nothing and you get the complete dossier. Under «Handover dossier» a tick, <strong>Company logo and name on the cover</strong>, shows what will come out: it is there for projects linked to a site, and you clear it for one PDF.
+  For an MSP it is a <em>billable deliverable</em>; for a company, <em>insurance against staff turnover</em>.</div>
+  <div class="note"><span class="nt">Power cables: dossier, CSV, JSON, API and labels</span>
+  The dossier's <strong>Power: cables</strong> chapter has one line per cable — from (what supplies), outlet, to (what is powered), inlet, type, length, colour, note and state (<em>connected</em>, <em>moved</em>, <em>unplugged</em>, <em>device missing</em>) — and adds up the metres of the lengths <em>you wrote</em> only; with no cables the page says so. The same table comes out of <strong>Export labels → Power cables → format «CSV — full cable register»</strong>, the project's JSON export and the API (<span class="mono">/api/v1/projects/{id}/power-cables</span>, without the note). The <strong>labels</strong> (<strong>Export labels → Power cables</strong>): one per cable, on two lines — «PDU-A · outlet 3» and «→ SRV-01 · inlet 1» — as CSV for mail-merge or as PDF on Avery L7651 / 22806, Dymo 99010 / 11353 or a generic grid, with a <strong>copies</strong> field; type, length, colour and note appear only if you tick them and wrote them. The PDF formats also offer the <strong>flag label</strong>: outlet and destination repeated on the two halves. Exporting writes nothing into the project.</div>
+  <div class="note amber"><span class="nt">Power: one restore sheet per PDU</span>
+  The <strong>Power</strong> chapter opens with a totals line, then gives <strong>each PDU a sheet</strong> with
+  everything needed to put it back: identity (brand, model, serial, firmware, asset tag, warranty), position,
+  electrical rating, management (mode, ports, IP and MAC), the <strong>backup pointer</strong>, what it is
+  <strong>powered from</strong>, and the <strong>outlets and loads</strong> list — for every outlet its state,
+  the device it powers, that device's power port, and whether the link was <em>imported</em> or set <em>by
+  hand</em>. A sheet never splits across two pages: tear it off and you have that PDU whole. An undeclared field
+  prints a dash, <em>never</em> a zero; and a PDU that declares an outlet count without listing the outlets says
+  so, instead of passing a row of zeros off as a measurement.</div>
+  <div class="note"><span class="nt">Notes sit next to their device</span>
+  The <strong>note</strong> you wrote on a device is printed <strong>under its own row</strong> in the
+  <strong>Asset register</strong>, not in a chapter of its own: a separate chapter forced the reader to match
+  names back to devices before the note meant anything. Notes written on <em>structural cabling</em> are not
+  printed: the register lists IT assets, not the building's wiring.</div>
+  <div class="note"><span class="nt">The Dashboard up front</span>
+  Right after the floor plan, one page with the <strong>three questions</strong> and their verdicts — the same
+  ones you see on screen, with the same <strong>provenance dot</strong> next to every number. It is the
+  <em>executive summary</em>: the reader gets the judgement first and the data backing it later. It lists no
+  devices, so it fits on <strong>one page</strong> and actually gets read. At the bottom, the <strong>“What I'm
+  not looking at”</strong> line travels with the dossier — putting in writing what was <em>not</em> assessed
+  protects whoever hands it over as much as it is honest towards whoever receives it.</div>
+  <div class="note"><span class="nt">Virtual machines in the dossier</span>
+  VMs get a <strong>chapter of their own</strong>: one row per machine, grouped by host, with role or service,
+  state, VLAN, IP, allocated resources, owner and criticality. On the cover they have <strong>their own
+  counter</strong>: they are <em>never</em> added to the device count, because a host with ten VMs is still one
+  installed appliance. Whatever you left blank prints as &laquo;-&raquo;: the dossier invents nothing.</div>
+  <div class="note amber"><span class="nt">The “Recoverability (DR)” section — the runbook to rebuild from</span>
+  An optional page, <strong>one row per managed device</strong>, built for the day of the disaster:
+  <strong>where</strong> each config backup lives (pointer and method, <em>never</em> the file or the
+  credentials), the <strong>date and time</strong> of the last one, the <strong>serial and firmware</strong> to
+  procure and reflash, the <strong>lifecycle</strong> (declared warranty and end-of-life dates, summed up by the
+  worst state) and the <strong>rack</strong> it goes back into — under a header verdict <strong>“X/Y
+  recoverable · N without a backup · N without a location · N with an unresolved identity · N
+  end-of-life”</strong>, the last four shown only when greater than zero. The thresholds are the <em>same</em> as
+  card ④: the dossier you hand over cannot say something different from the app. Kept <em>off-site</em>, this
+  page lets you rebuild the LAN even with InfraNet down, and carries the same secret-free allowlist as the asset
+  register.</div>
+  <div class="note amber"><span class="nt">WAN: the site map, and what it takes to rebuild it</span>
+  The <strong>WAN</strong> chapter is the floor <em>above</em> the project: the sites declared in the
+  <strong>Organization</strong> view (chapter 22), drawn as in the <em>Schematic</em> view on screen — <strong>vector, on a white
+  ground</strong>, so it stays readable printed and zoomed — followed by <strong>one card per WAN line and per
+  link</strong>. Each card holds what you need at 3am: the <strong>provider</strong> and the <strong>circuit
+  id</strong> you dictate on the phone, the <strong>port bandwidth</strong> (the speed of the port, not the contract's), the
+  <strong>SLA</strong> reference, the <strong>WAN interface</strong> and the <strong>public addresses</strong>;
+  for a link, its kind, its state with <em>who says so</em>, VRF/service/overlay, the IKE version, the
+  <strong>device at each end</strong>, the <strong>peer address</strong> (the <em>other</em> end's, as seen from
+  here) and the <strong>reachable networks</strong> — which on an IPsec link <em>are</em> the encryption domain:
+  bring the tunnel back up without them and nothing passes through it. Unlike the PDU sheets, the four fields you
+  telephone with stay printed <strong>even when empty, with a dash</strong>: a line with no circuit id is
+  something to see <em>now</em>, not on the night you need it. The header <strong>counts the chapter's own
+  gaps</strong> (lines with no id or no provider, links with no declared networks, sites with no line). With no
+  site declared the page says so, rather than disappearing.</div>
+  <p>For a leaner dossier, untick the sections you do not need — even all of them: the cover page and the
+  change history always print. Tip: run a <em>Sync</em> just before exporting, so ports, VLANs and status are up
+  to date.</p>

@@ -1,0 +1,62 @@
+<!-- stamp:630684e43c -->
+<p class="lead"><strong>History</strong> (ch. 17) says <em>who</em> changed <em>what</em>. The <strong>Time Machine</strong> goes one step
+  further: it shows you the project <strong>as it was</strong> — the same floor plan, the same rack, the same cables of a day gone by — read-only,
+  and tells you what is different since then, field by field.</p>
+  <div class="note"><span class="nt">In one sentence</span>
+  A bar under the map with a snapshot on every Save: touch one and you see the network as it was; “List” tells you what changed since
+  then; “LIVE” takes you back to now.</div>
+  <h3>The bar</h3>
+  <p>Under the map there is the <strong>Time Machine</strong> tab: one click opens the bar; to hide it, drag the handle down or double-click
+  it. On the left is the <strong>clock</strong>: at the present it says “the network as it is now”, while looking at the past it gives the time,
+  the date and who took the snapshot. In the middle is the <strong>time axis</strong>, with five lanes:</p>
+  <table>
+    <tr><th>Lane</th><th>What it shows</th></tr>
+    <tr><td><strong>Devices</strong></td><td>how many devices there were, snapshot after snapshot</td></tr>
+    <tr><td><strong>Cables</strong></td><td>how many links there were</td></tr>
+    <tr><td><strong>Snapshots</strong></td><td>one dot per snapshot; those too close together are grouped (zoom in to see them one by one)</td></tr>
+    <tr><td><strong>Changes</strong></td><td>the entries of the History journal, over the same time</td></tr>
+    <tr><td><strong>Verifications</strong></td><td>the outcome of the Verify runs, to read the health of the network over time</td></tr>
+  </table>
+  <p>The controls at the top: <strong>−</strong> and <strong>+</strong> (or the mouse wheel on the axis) change the time window, from <em>1 year</em>
+  down to <em>15 minutes</em>, and the label between them says which; the tag icon, “Name this moment”, creates a named point that stays
+  forever; the list icon, “Open History”, opens the History window with the number of snapshots; <strong>LIVE</strong> goes back to now.</p>
+  <h3>Where the snapshots come from</h3>
+  <p>A snapshot is the complete state of the project at one moment. One is made <strong>on every Save</strong> (no more than one every ten
+  minutes), before risky operations (import, bulk adoption) and when you name a moment. They do not all stay: <strong>history is thinned, it does
+  not end</strong>. The last 48 hours are all kept; after that one per hour is kept up to 7 days, one per day up to 90 days, one per week up to a
+  year, one per month beyond. Named points are never thinned. Snapshots live <strong>outside the project file</strong>, in the history store: the
+  project does not get heavier.</p>
+  <div class="note"><span class="nt">A Save on another project does not cost you the snapshot</span> The «one snapshot every ten minutes» brake counts
+  <strong>per project</strong>: saving another project no longer loses this one's snapshot, and the label of a snapshot just taken no longer covers
+  «live».</div>
+    <h3>Looking at the past</h3>
+  <p>Touch a snapshot on the axis: the project goes back to how it was. The banner at the top says <strong>“As it was on … · read-only”</strong>, and the
+  floor plan, the rack and the cables are those of then — even the neighbours that the topology had seen, not those the network reports today.</p>
+  <ul>
+    <li><strong>It is a view, not an edit.</strong> Nothing is saved and the commands that would write are switched off; the network is not read again.</li>
+    <li><strong>Your unsaved work stays intact.</strong> “Back to live” (or <span class="kbd">Esc</span>) takes you back exactly where you were.</li>
+    <li>Switching project while you look at the past dismisses the past. A <strong>viewer</strong> user does not see the bar.</li>
+  </ul>
+  <h3>Only changes, and the colours</h3>
+  <p>“<strong>Only changes</strong>” highlights what has changed <em>since then</em> and dims everything else — on the floor plan, in the rack and on
+  the cables. The legend is in the header of the bar:</p>
+  <ul>
+    <li><strong>as it was</strong> — as it is in the snapshot, no difference;</li>
+    <li><strong>added since</strong> (green) — it was not there, it arrived later;</li>
+    <li><strong>removed since</strong> (red) — it was there, then it was removed: in the past you still see it;</li>
+    <li><strong>changed since</strong> (amber) — it was there and still is, but with something different.</li>
+  </ul>
+  <h3>The list of changes</h3>
+  <p>“<strong>List</strong>” opens the <strong>Changes</strong> tab of the right-hand panel (it appears only while you look at the past): everything that
+  is different since then, in three groups — <em>Devices</em>, <em>Cables</em> and <em>Project settings</em>. Every entry opens and shows, field by
+  field, the value then and the value now. A click on a field takes you to the <strong>Properties</strong> panel of that element, on the field itself,
+  which flashes: it is the way to go from “what changed” to “where do I fix it”.</p>
+  <div class="note"><span class="nt">What counts as a change</span> Only the fields that are <strong>documentation</strong> — name, IP, model, VLAN,
+  placement… The values the app <em>measures</em> (SNMP state, counters, live readings) are not changes, and <strong>credentials never appear</strong>, neither
+  in the list nor in the detail. A field that was empty and that Sync filled in later is not a change of the network but something the app
+  <em>learned</em>: that is why it does not highlight the device. With the tick “Also show devices completed by Sync” they appear, with the
+  label “read by Sync”.</div>
+  <h3>Restoring</h3>
+  <p>From the banner of the past, “<strong>Restore…</strong>” takes the project back to that version. It asks for confirmation and, before overwriting,
+  saves a <strong>safety point</strong> of the current state (the same mechanism as the Restore tab of History, ch. 17): if you realise you were
+  wrong, you go back from History.</p>

@@ -1,0 +1,320 @@
+<!-- stamp:e4579e7fd2 -->
+<p class="lead">The <strong>Dashboard</strong> is a <strong>read-only</strong> view that <strong>never touches
+  the document</strong>. It answers three questions in three columns: <strong>LAN</strong> (does it describe
+  everything?), <strong>Compliance</strong> (does it still match reality?), <strong>Expansion</strong> (how much
+  can I grow?). Every tile carries its number and a <strong>verdict in words</strong>.</p>
+  <div class="note"><span class="nt">In one sentence</span>
+  It is not a metrics cockpit but the answer to “is my document complete, current and with headroom?”, with
+  <strong>where it comes from</strong> next to every number.</div>
+  <div class="note"><span class="nt">Who counts in “Answering over SNMP”</span>
+  The <strong>driver</strong> in <strong>Properties → Management → Integration</strong> decides: if it is set, the device is
+  counted; without it, the device is <strong>not on this tile</strong>: neither counted nor listed, because
+  there is nothing to do about it from here. This holds for <em>any type</em>: what counts is whether you
+  poll it, not what it is.</div>
+  <div class="note amber"><span class="nt">One ratio, a small figure, and the names</span>
+  <p>The tile carries <strong>one ratio</strong>: how many <strong>answer</strong> among those you poll
+  (<em>“12 of 13”</em>). Next to it, small and grey, the <strong>number</strong> of devices you do not poll
+  (<em>“20 not observed”</em>): it is not an alarm and opens no list, but it keeps a green “1 of 1” from
+  staying silent about the other ninety-nine that nobody looks at. It is absent on the dashed row: the verdict
+  already says “no SNMP access configured”.</p>
+  <p>When something is wrong, the verdict writes the <strong>names</strong> straight away — at most three, then “+N”.</p>
+  <ul>
+    <li><strong>No answer</strong> (red) — the last read <em>failed</em> (<em>“no answer: OfficeJet8715”</em>):
+      fix it with credentials, by powering the device on, or by no longer polling it.</li>
+    <li><strong>Never queried</strong> (amber) — the access is configured but nobody has read yet
+      (<em>“never queried: SW-Floor2”</em>): not a fault, a job to do. One <strong>Verify</strong> is enough.</li>
+    <li><strong>Green</strong> — everything you poll <em>actually answered</em>. With <em>zero</em> access configured the row is
+      dashed, not green — and so it is when the accesses exist but no read has ever happened:
+      <em>“configured, never queried”</em> is not a zero, it is a missing measurement.</li>
+  </ul>
+  <p>The count covers <strong>every</strong> device with SNMP Integration — printers, NAS, cameras, UPS included.
+  For those without, the <strong>Check</strong> still verifies their <em>presence</em> (FDB, ARP, ping).</p></div>
+  <div class="note green"><span class="nt">What's new: the Check lives here</span>
+  The middle column <strong>“Compliance”</strong> is <strong>the home of the Check</strong>: launched from the
+  toolbar, the Dashboard opens here by itself and leaves the result as a <strong>state</strong> that stays, not
+  a window that disappears.</div>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 200">
+      <rect x="0" y="0" width="760" height="200" fill="#fff"/>
+      <g font-family="sans-serif" font-size="9.2">
+        <text x="20" y="22" font-size="10.5" font-weight="800" fill="#0d1117">1 · PROJECT</text>
+        <text x="20" y="35" fill="#6e7681" font-size="8.2">describes everything?</text>
+        <circle cx="24" cy="51" r="4.4" fill="#f5a623"/><text x="35" y="55" fill="#0d1117" font-weight="700">3 sections to complete</text><text x="238" y="55" text-anchor="end" fill="#1a7f37" font-weight="700">−2</text>
+        <rect x="20" y="68" width="220" height="44" rx="5" fill="#f6f8fa"/><rect x="20" y="68" width="4" height="44" rx="2" fill="#f5a623"/>
+        <text x="34" y="82" fill="#0d1117" font-weight="700">Device name</text><circle cx="30" cy="79" r="2.5" fill="#f5a623"/>
+        <text x="34" y="101" font-size="15" font-weight="800" fill="#0d1117">12</text><text x="60" y="101" fill="#6e7681" font-size="8.2">of 31 · 19 to confirm</text>
+        <text x="20" y="132" fill="#6e7681" font-size="8.2">Subnets — · 5 undeclared</text>
+        <text x="266" y="22" font-size="10.5" font-weight="800" fill="#0d1117">2 · VERIFY</text>
+        <text x="266" y="35" fill="#6e7681" font-size="8.2">still matches?</text>
+        <circle cx="270" cy="51" r="4.4" fill="#f5a623"/><text x="281" y="55" fill="#0d1117" font-weight="700">recheck needed</text><text x="484" y="55" text-anchor="end" fill="#1a7f37" font-weight="700">−5</text>
+        <rect x="266" y="68" width="220" height="44" rx="5" fill="#f6f8fa"/><rect x="266" y="68" width="4" height="44" rx="2" fill="#f5a623"/>
+        <text x="280" y="82" fill="#0d1117" font-weight="700">Ports to check</text><circle cx="276" cy="79" r="2.5" fill="#00d4ff"/>
+        <text x="280" y="101" font-size="15" font-weight="800" fill="#0d1117">15</text><text x="306" y="101" fill="#6e7681" font-size="8.2">of 181 · to be defined</text>
+        <text x="266" y="132" fill="#6e7681" font-size="8.2">Last read 12/12 · read 3d ago</text>
+        <text x="512" y="22" font-size="10.5" font-weight="800" fill="#0d1117">3 · EXPANSION</text>
+        <text x="512" y="35" fill="#6e7681" font-size="8.2">how much can I grow?</text>
+        <circle cx="516" cy="51" r="4.4" fill="#39d353"/><text x="527" y="55" fill="#0d1117" font-weight="700">ample headroom</text>
+        <rect x="512" y="68" width="220" height="44" rx="5" fill="#f6f8fa"/>
+        <text x="526" y="82" fill="#0d1117" font-weight="700">Free ports</text><circle cx="522" cy="79" r="2.5" fill="#8957e5"/>
+        <text x="526" y="101" font-size="15" font-weight="800" fill="#0d1117">166</text><text x="560" y="101" fill="#6e7681" font-size="8.2">of 208</text>
+        <text x="512" y="132" fill="#6e7681" font-size="8.2">Free addresses 1239 · across 5 subnets</text>
+        <line x1="20" y1="150" x2="740" y2="150" stroke="#e1e7ee"/>
+        <text x="20" y="168" fill="#3a424b" font-size="8.4" font-weight="700">Provenance:</text>
+        <circle cx="100" cy="165" r="3" fill="#0d83a8"/><text x="108" y="168" fill="#566069" font-size="8.2">Declared</text>
+        <circle cx="168" cy="165" r="3" fill="#39d353"/><text x="176" y="168" fill="#566069" font-size="8.2">Measured</text>
+        <circle cx="236" cy="165" r="3" fill="#8957e5"/><text x="244" y="168" fill="#566069" font-size="8.2">Derived</text>
+        <circle cx="300" cy="165" r="3" fill="none" stroke="#6e7681" stroke-width="1"/><text x="308" y="168" fill="#566069" font-size="8.2">Not declared</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 11</b> — The three columns on <i>Network+Lab</i>: health dot, delta since the last read
+    (−2, −5), a bar on the most urgent item, provenance on every number. After a Check, “Compliance” shows the
+    outcome (<b>Fig. 12</b>).</figcaption>
+  </figure>
+  <div class="note"><span class="nt">One pill, everywhere in the Dashboard</span>
+  In the lists a click opens, every label has the <strong>same shape</strong>: where an entry
+  came from (<em>Measured</em>, <em>Derived</em>, <em>Declared</em>) and the
+  <strong>reason</strong> it is on the list (<em>no gateway</em>, <em>unverifiable</em>) are
+  read with the same sign — what tells them apart is the <strong>word</strong> and the
+  colour, not two different drawings. And the certainty words are the <strong>six from
+  chapter 3</strong>: there is no second alphabet to learn here, and the absence carries the
+  <strong>hollow ring</strong> here too.</div>
+  <h3>The “Compliance” column: where the Check lands</h3>
+  <p>After a <strong>Check</strong>, the <strong>when strip</strong> at the top carries two dates — the last
+  <em>Sync</em> and the last <em>Check</em> — and below it appears <strong>one row per kind of
+  difference</strong>: ports that changed state, undocumented devices, ghost cables, hardware identity, changed
+  addresses. Each opens <em>in place</em> with the <strong>three actions</strong> <strong>Update doc</strong>,
+  <strong>Ignore</strong>, <strong>Investigate</strong>.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 384">
+      <rect x="0" y="0" width="760" height="384" fill="#fff"/>
+      <g font-family="sans-serif">
+        <rect x="24" y="14" width="372" height="356" rx="10" fill="#ffffff" stroke="#d8dee6"/>
+        <text x="40" y="37" font-size="11" font-weight="800" fill="#0d1117">2 · VERIFY</text>
+        <text x="40" y="51" font-size="8.4" fill="#6e7681">does it still match reality?</text>
+        <circle cx="45" cy="65" r="4.6" fill="#f5a623"/>
+        <text x="55" y="69" font-size="9.4" font-weight="700" fill="#0d1117">4 differences to review</text>
+        <text x="372" y="69" text-anchor="end" font-size="8.4" font-weight="700" fill="#1a7f37">−3 since last</text>
+        <line x1="40" y1="80" x2="380" y2="80" stroke="#e6ebf0"/>
+        <text x="40" y="95" font-size="8.6"><tspan fill="#6e7681">Last read&#160;&#160;</tspan><tspan fill="#0d1117" font-weight="700">12/12 · 3 d</tspan></text>
+        <text x="40" y="110" font-size="8.6"><tspan fill="#6e7681">Verify&#160;&#160;</tspan><tspan fill="#9a6700" font-weight="700">4 to review</tspan><tspan fill="#6e7681"> · checked 2 d</tspan></text>
+        <line x1="40" y1="120" x2="380" y2="120" stroke="#e6ebf0"/>
+        <rect x="40" y="128" width="340" height="38" rx="6" fill="#f6f8fa" stroke="#00d4ff" stroke-width="1.3"/>
+        <circle cx="54" cy="142" r="3" fill="#00d4ff"/>
+        <text x="62" y="145" font-size="8.8" font-weight="600" fill="#3a424b">Ports changed state</text>
+        <text x="368" y="146" text-anchor="end" font-size="9" fill="#00d4ff">▾</text>
+        <text x="54" y="161" font-size="15" font-weight="800" fill="#9a6700">1</text>
+        <text x="70" y="161" font-size="8.4" fill="#9a6700">to review</text>
+        <rect x="40" y="169" width="340" height="50" rx="6" fill="#eef2f6" stroke="#dbe3ec"/>
+        <text x="54" y="186" font-size="8.4" font-weight="600" fill="#0d1117">Core-01 · port P12</text>
+        <text x="150" y="186" font-size="8" fill="#9a6700">VLAN 10 → 20</text>
+        <rect x="54" y="196" width="82" height="15" rx="4" fill="#ffffff" stroke="#00d4ff"/><text x="61" y="206" font-size="7.4" fill="#0a5566">⟳ Update doc</text>
+        <rect x="142" y="196" width="54" height="15" rx="4" fill="#ffffff" stroke="#d0d7de"/><text x="149" y="206" font-size="7.4" fill="#57606a">🚫 Ignore</text>
+        <rect x="202" y="196" width="72" height="15" rx="4" fill="#ffffff" stroke="#d0d7de"/><text x="209" y="206" font-size="7.4" fill="#57606a">🔍 Investigate</text>
+        <rect x="40" y="224" width="340" height="34" rx="6" fill="#f6f8fa" stroke="#e1e7ee"/>
+        <circle cx="54" cy="238" r="3" fill="#00d4ff"/>
+        <text x="62" y="235" font-size="8.8" font-weight="600" fill="#3a424b">Unknown on the network</text>
+        <text x="54" y="252" font-size="14" font-weight="800" fill="#9a6700">1</text>
+        <text x="70" y="252" font-size="8.2" fill="#9a6700">to review</text>
+        <rect x="40" y="264" width="340" height="34" rx="6" fill="#f6f8fa" stroke="#e1e7ee"/>
+        <circle cx="54" cy="278" r="3" fill="#00d4ff"/>
+        <text x="62" y="275" font-size="8.8" font-weight="600" fill="#3a424b">Ghost cables</text>
+        <text x="54" y="292" font-size="14" font-weight="800" fill="#9a6700">1</text>
+        <text x="70" y="292" font-size="8.2" fill="#9a6700">to review</text>
+        <rect x="40" y="304" width="340" height="34" rx="6" fill="#f6f8fa" stroke="#e1e7ee"/>
+        <circle cx="54" cy="318" r="3" fill="#8957e5"/>
+        <text x="62" y="315" font-size="8.8" font-weight="600" fill="#3a424b">LAN networks</text>
+        <text x="54" y="332" font-size="14" font-weight="800" fill="#0d1117">5</text>
+        <text x="70" y="332" font-size="8.2" fill="#6e7681">coverage per subnet</text>
+        <g stroke="#c2ccd6" fill="none"><path d="M380 108 C394 104 398 96 410 94"/><path d="M380 200 C394 202 398 210 408 212"/><path d="M380 320 C392 320 398 318 408 316"/></g>
+        <g font-size="8.2" fill="#3a424b">
+          <text x="414" y="88">The last <tspan font-weight="700">Verify, as state</tspan>:</text>
+          <text x="414" y="99">survives save/reopen.</text>
+          <text x="414" y="206">The same <tspan font-weight="700">three actions</tspan> from the</text>
+          <text x="414" y="217">report — Update · Ignore · Investigate —</text>
+          <text x="414" y="228">now <tspan font-weight="700">inside the column</tspan>.</text>
+          <text x="414" y="312"><tspan font-weight="700">“LAN networks”</tspan>: coverage</text>
+          <text x="414" y="323">per subnet, moved here.</text>
+        </g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 12</b> — “Compliance” after a Check: two dates on top, one row per kind of difference;
+    the open row shows the three actions <b>inside</b> the column, the dot shows <b>provenance</b> (measured ·
+    inferred).</figcaption>
+  </figure>
+  <h3>The provenance of every number</h3>
+  <p>The Dashboard <strong>never presents an estimate as a fact</strong>: a dot says where each number comes
+  from, in the six words of ch. 3. Missing data comes out <strong>dashed</strong> — “not declared” when your
+  writing is missing, “no reading” when a measurement is — never as a zero.</p>
+  <table>
+    <tr><th>Provenance</th><th>Meaning</th></tr>
+    <tr><td><span class="swatch" style="background:#1a7f37"></span><strong>Measured</strong></td><td>Read from the device at the last SNMP Sync/Check.</td></tr>
+    <tr><td><span class="swatch" style="background:#0d83a8"></span><strong>Declared</strong></td><td>You wrote it in the document.</td></tr>
+    <tr><td><span class="swatch" style="background:#a371f7"></span><strong>Derived</strong></td><td>Derived from other signals (e.g. free addresses with an assumed <span class="kbd">/24</span>).</td></tr>
+    <tr><td><span class="swatch" style="background:#fff;box-shadow:inset 0 0 0 2px #6e7681"></span><strong>Not declared</strong></td><td>Nobody wrote it: dashed tile, never a zero.</td></tr>
+    <tr><td><span class="swatch" style="background:#fff;box-shadow:inset 0 0 0 2px #6e7681"></span><strong>No reading</strong></td><td>Nobody <em>read</em> it: a measurement is missing, not your data. Same empty ring — what tells them apart is the word.</td></tr>
+  </table>
+  <div class="note green"><span class="nt">Subnets follow the DECLARED prefix</span>
+  The <strong>addressing plan is law</strong> (ch. 12): a subnet declared in the VLAN panel — a
+  <span class="mono">/16</span> as much as a <span class="mono">/28</span> — counts <strong>with its real
+  prefix</strong>, not with a convenient <span class="mono">/24</span>: <strong>“Free addresses”</strong> counts
+  the true capacity and <strong>“Subnets”</strong> puts the <strong>declared ones first</strong>. Networks in use
+  but not declared come out marked <strong>“not declared”</strong> (a <span class="mono">/24</span> assumed as a
+  fallback) with the verdict <strong>“N to declare”</strong>; devices outside a declared subnet that is too
+  <strong>small</strong> surface the same way, neither hidden nor counted twice.</div>
+  <div class="note"><span class="nt">The glance: one verdict per column</span>
+  At the top of each column sits a <strong>health dot</strong> (🟢 fine · 🟡 minor gaps · 🔴 serious problem)
+  with a sober sentence. <strong>Red is reserved</strong> for a network that was <em>never read</em>; a project
+  read recently but with discrepancies stays <strong>amber</strong>. Next to it, if a previous read exists, the
+  <strong>delta “since the last read”</strong> (<span style="color:var(--active-color);font-weight:800">−N</span> ·
+  <span style="color:var(--fault-color);font-weight:800">+N</span>).</div>
+  <div class="note amber"><span class="nt">The item to start from</span>
+  In every column the <strong>most urgent</strong> item gets a <strong>coloured bar on the left</strong>, amber
+  or red by severity; if the column is fine there is no bar — highlighting “166 free ports” would say something
+  false.</div>
+  <div class="note green"><span class="nt">Looking does not dirty the document — with one deliberate exception</span>
+  Opening the Dashboard and clicking around <strong>never marks the project as modified</strong>: the chosen card
+  and the “since last read” comparison live in the <strong>browser</strong> (localStorage). <strong>The exceptions</strong>: the <strong>three actions</strong> of the “Compliance” drill-down and the choices of the <em>Location</em> row (Apply, Ignore, the lines for vendors, “Carries no label”), which touch the document
+  and mark it modified — <em>deciding</em> a difference is a change.</div>
+  <div class="note"><span class="nt">Every row opens in place</span>
+  A click on a row <strong>lists what is behind it</strong>, <em>inside the column</em>: <strong>cables</strong>
+  are listed <em>all</em> of them, both ends resolved by name and split into tabs by <b>how we know</b> —
+  <b>measured</b>, <b>declared</b>, <b>derived</b>, and after a Verify also <b>contradicted</b> (the network
+  denies the cable) and <b>not read</b> (an inference whose evidence evaporated); <strong>LAG
+  aggregations</strong> in the three tabs of their origin, each named after the devices that <em>own the
+  ports</em> of the group; <strong>LLDP/CDP neighbours</strong> give a name to a bare
+  chassis MAC; <strong>free addresses</strong> give the free ones <em>out of the usable</em> per subnet;
+  <strong>free ports</strong> count <strong>switch</strong> capacity — patch panels, appliances (NVR, KVM,
+  console server, NAS, firewall…) and <strong>wall outlets</strong> stay <strong>apart</strong> (“+N non-switch”)
+  — in two tabs, <strong>In rack</strong> and <strong>Outside rack</strong>. In <strong>“Compliance”</strong> the
+  rows open the <strong>cases to decide</strong>: the only place you <em>act</em> from.</div>
+  <div class="note green"><span class="nt">…and the entries take you there</span>
+  The detail entries are <strong>live</strong>: a click leaves the Dashboard and takes you to where the thing
+  is seen or edited. An inferred <strong>cable</strong> lights up its <strong>physical path</strong> across the
+  floor plan and the rack; a <strong>subnet</strong>, a <strong>gateway</strong> or a <strong>VLAN</strong>
+  opens the panel where it is <strong>declared</strong>, already on the right entry; an <strong>LLDP/CDP
+  neighbour</strong> that matches a cable <strong>lights up that cable</strong>.</div>
+  <div class="note"><span class="nt">The detail reports live here</span>
+  Where a tile has a verdict, its <strong>full report</strong> opens from the drill-down: the <strong>free-port
+  table</strong> (<strong>CSV</strong> export) from <em>Expansion</em>, the <strong>L3 → gateway map</strong>,
+  exportable too, from the <em>Gateway</em> tile. These were entries of a separate “Reports” menu; the toolbar
+  keeps only <strong>Change history</strong>, a log over time rather than a snapshot of state.</div>
+  <h3>The bar: the Summary and one entry per card</h3>
+  <p>At the top the <strong>bar</strong> lists the <span class="kbd">Summary</span> and then every card by name — <span class="kbd">LAN</span> ·
+  <span class="kbd">Compliance</span> · <span class="kbd">Expansion</span> · <span class="kbd">Recoverability</span> ·
+  <span class="kbd">Security &amp; Services</span> · <span class="kbd">Health</span>. <strong>Summary</strong> is the three columns just described;
+  choosing a card opens it <strong>full screen</strong>, with its rows one under the other, and the choice is remembered.</p>
+  <h4>④ Recoverability (DR) — “if it dies tonight, can you bring it back?”</h4>
+  <p>The card counts the <strong>managed devices</strong> and gives a verdict <strong>“X of Y
+  recoverable”</strong>; three pieces are needed:</p>
+  <ul>
+    <li><strong>A fresh configuration backup</strong> — the pointer to <em>where</em> the backup lives (never
+      the file), updated within the last <strong>30 days</strong>.</li>
+    <li><strong>Known hardware identity</strong> — make/model (declared or via SNMP) <em>or</em> the serial;
+      a missing <strong>firmware</strong> is only a warning. If the declared serial does not match the measured
+      one, the device is marked “replaced?” and does <strong>not</strong> count — unless you wrote the serial yourself: a locked field is not contested.</li>
+    <li><strong>Location</strong> — the rack it goes back into, and that the device does not <em>contradict</em>: if the label it carries (see below) says another place, one of the two is out of date and the device does not count as recoverable until you decide, like a serial number that differs.</li>
+  </ul>
+  <p>Alongside, three <em>advisory</em> signals that do not lower the verdict: <strong>presence</strong> (recent
+  or stale), <strong>redundancy</strong> (a declared <strong>HA</strong> twin: single points of failure surface
+  by difference), <strong>lifecycle</strong>. Each row lists the devices missing that piece, with the IP next to
+  the name.</p>
+  <h4>Location written on the device — “Label the devices”</h4>
+  <p>Every device already has a <strong>location</strong> field (<code>sysLocation</code>, read over SNMP). If the place is written there in a short form with fixed names,
+  <code>s=Server Room; r=Main Rack; u=26 | free text</code> — <code>s</code> the room, <code>r</code> the rack, <code>u</code> the unit — InfraNet reads it: the order does not
+  matter when reading, and the free text comes after the <code>|</code>. The names are short because the field holds 255 characters and what is left over is yours. The
+  <strong>room</strong> is not a field of the rack: it is the <em>Room</em> rectangle on the floor plan that contains it, and when there is not exactly one, nothing is written.
+  <strong>InfraNet never writes to devices</strong>: it prepares the text, and a person runs it.</p>
+  <p>The work lives in the space that opens when you click the <strong>Location</strong> row, with no window. <strong>Once</strong>, “Label the devices”, in three steps that close
+  by themselves: ① <em>how it is written</em>, with a real example from your project; ② <em>what I write</em>: for each ready device “says now → I will write”, a field for the
+  <strong>free text</strong> (it fills the useful space, with a character counter) and a <strong>CLI lines</strong> button that copies that device's complete lines — configuration
+  mode, the location line, save — and gives the <code>ssh://</code> address to connect to; for all of them together the <strong>Ansible draft</strong> and the <strong>CSV</strong>;
+  ③ <em>to sort out</em>: the vendors InfraNet has no line for, <strong>one per vendor, not one per device</strong> — write it yourself, ask the assistant (ch. 13), or “Carries no
+  label” and they leave the list (Undo brings them back). A bar says how many devices already say where they are and goes up after each Sync; when none is left, the button disappears.</p>
+  <p><strong>Every day</strong> there is no window: you move a switch, write the new place on the device, the Sync reads it, and the row says “1 to check” and lists
+  <code>SW-CORE · Rack B · U 5 → Rack A · U 12</code> with two choices — <strong>Apply</strong> (the project takes the place the device says: the device wins) and
+  <strong>Ignore</strong> (the project stays as it is; it comes back only if the device says a different place). If rack and unit match but the device does not say the
+  floor-plan room, or says another one, the line is only completed: it is not a disagreement.</p>
+  <div class="note amber"><span class="nt">The lines have not yet been run with a playbook</span>
+  The lines with the location were written by hand on five families — Cisco IOS, Arista EOS, Junos, Aruba CX, MikroTik — and read back after a reboot; the commands to enter
+  configuration and to save are the usual ones of the family: try them on a single device first. A line for another vendor, written by you or proposed by the assistant, is
+  marked “not tested”.</div>
+  <div class="note"><span class="nt">Lifecycle — “when it dies, can you still replace it?”</span>
+  In <strong>Properties → Record</strong>, two dates: <strong>Warranty until</strong> and <strong>End of life
+  (EOL)</strong> — <strong>declared and nothing else</strong>, no OID provides them: an empty field means “I
+  don't know”, never “unlimited”. The row summarises from the most severe: <strong>out of production</strong>
+  (past EOL), <strong>out of warranty</strong>, <strong>expiring</strong> within <strong>90 days</strong>; the
+  denominator is <em>who declares a date</em>, not the fleet, and the verdict says how many carry none. It is
+  <em>advisory</em>: a device out of production with a fresh backup stays <strong>recoverable</strong> — EOL
+  says you cannot <em>buy it again</em>, not that you cannot bring it back up.</div>
+  <h4>⑤ Security &amp; Services — “how exposed is management?”</h4>
+  <p>Only <strong>measured or declared</strong> signals, never invented ones:</p>
+  <ul>
+    <li><strong>Encrypted SNMP access</strong> — how many devices speak <strong>v3</strong> and how many still
+      <strong>v1/v2c</strong> (community in the clear); the drill-down lists the weak ones.</li>
+    <li><strong>Default community</strong> — how many use a <em>guessable</em> community (public/private). The
+      <strong>raw value</strong> <em>never</em> leaves the engine; only an <strong>administrator</strong> sees in
+      the drill-down <em>which</em> known default it is (public/private/empty), never a <em>custom</em>
+      community.</li>
+    <li><strong>Management VLAN</strong> — how many VLANs you marked as management; the drill-down lists them
+      <strong>by name</strong>, more than one included.</li>
+    <li><strong>Wireless VLAN coherence</strong> — how many <strong>SSIDs</strong> announce a VLAN that their
+      access point's <em>uplink</em> does not carry; the drill-down lists them with the AP that broadcasts them,
+      <strong>zero = coherent</strong>.</li>
+  </ul>
+  <div class="note amber"><span class="nt">The honest verdict</span>
+  <strong>Red</strong> with a reachable guessable community; <strong>amber</strong> for SNMP in the clear, no
+  management VLAN or an SSID outside the trunk; <strong>green</strong> when management is hardened;
+  <strong>grey</strong> until you configure <em>even one</em> SNMP access — zero measurements does not mean zero
+  exposure.</div>
+  <h4>⑥ Health — “what is wrong <em>right now</em>?”</h4>
+  <p>The only card on the <strong>present</strong>: it adds no polling, it <strong>composes the telemetry
+  already returned</strong> during the Check:</p>
+  <ul>
+    <li><strong>Resources (RAM · disks)</strong> — memory in use (without cache and buffers, which the system frees when needed) and full volumes, read via HOST-RESOURCES.</li>
+    <li><strong>Continuity (UPS)</strong> — on battery, runtime left, charge, output load.</li>
+    <li><strong>Consumables</strong> — toner and ink running out (Printer-MIB).</li>
+    <li><strong>CPU load</strong> — the busiest among those that reported it: a <em>number</em>, not a
+      verdict.</li>
+  </ul>
+  <p>The <strong>denominator of every row is whoever actually answered</strong> with that telemetry: a NAS that
+  does not speak Printer-MIB is not in the count, and the row stays <strong>dashed</strong>.</p>
+  <div class="note amber"><span class="nt">Yesterday's health is not today's</span>
+  Without <em>even one</em> read the verdict is <strong>grey</strong>, never green; a green <strong>decays to
+  amber</strong> when the <strong>oldest</strong> read passes <strong>6 hours</strong>. Running the
+  <strong>Check</strong> again brings it back to the present.</div>
+  <div class="note"><span class="nt">“What I am not looking at” — the declared perimeter</span>
+  At the bottom of every card a sober row names the dimensions this summary does <strong>not</strong> judge (the
+  full text is in the <em>tooltip</em>): WAN/circuits, L3 routing, spanning tree, firewall/ACL, AAA·syslog·NTP,
+  backup restore testing, temperature and interface errors, trunk symmetry, 802.1X/NAC. The list is
+  <strong>alive</strong>: a dimension that gets modelled disappears by itself — as just happened to
+  <em>power/UPS</em>, <em>device health</em> and <em>warranty/EOL</em>.</div>
+  <div class="note"><span class="nt">A verdict has an age too</span>
+  After <strong>seven days</strong> with no Sync or Check, a green verdict in <b>Compliance</b> and
+  <b>Expansion</b> — the columns that rest on a measurement — turns amber: <em>“read N days ago —
+  re-check”</em>.<br/>
+  The gate does not touch <b>LAN</b> (a document does not age) nor <b>Recoverability</b>, which already has its
+  own clock (the 30 days on the backup).</div>
+  <h3>Inside “Compliance”: IPAM conflicts, declared status and VLAN names from the network</h3>
+  <p>Two IPAM checks and one declared field complete the middle column:</p>
+  <ul>
+    <li><strong>Declared status</strong> — the <strong>operational status</strong> you write in
+      <strong>Properties</strong> (<em>planned · staged · in stock · in service · failed · decommissioning ·
+      out of service</em>), held up against the measurement. The big number is the
+      <strong>contradictions</strong>: a device that <strong>answers</strong> while you have it down as out of
+      service — there it is the documentation that has gone stale, and whenever there is at least one it takes
+      the column's headline. Beside it, how many <strong>absences the declaration explained</strong>: those are
+      the reds we did not light, and they deserve saying out loud. If <em>nobody</em> declares a status the row
+      stays <strong>dashed</strong> rather than a green zero: that is a gap, not a pass.</li>
+    <li><strong>IPAM conflicts</strong> — the <strong>same IP</strong> on two documented devices (VMs included)
+      or two <strong>VLANs with overlapping subnets</strong>; zero = green, otherwise the drill-down lists the
+      devices and the shared address, or the overlapping subnets.</li>
+    <li><strong>VLAN names</strong> — the names <em>read via SNMP</em> compared with the declared ones: the
+      Dashboard fills the gaps (a VLAN in use with no name) and flags the <strong>conflicts</strong> (your name ≠
+      the network's, or two switches disagreeing). The <strong>declared value is never rewritten</strong>: you
+      decide, from the VLAN panel.</li>
+  </ul>
+  <div class="note"><span class="nt">Status changes how silence reads, never the measurement</span>
+  A device declared <strong>planned</strong> that does not answer is <strong>not a fault</strong>: it is not
+  installed yet, and it stops being red on the floor plan. The Verify still records the absence exactly as
+  before — only <em>how it reads</em> changes. An empty field means <strong>not declared</strong>: a project
+  that does not use this field behaves in every respect as it did.</div>

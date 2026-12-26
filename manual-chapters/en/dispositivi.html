@@ -1,0 +1,68 @@
+<!-- stamp:796f2927a7 -->
+<p class="lead">Every element is dragged from the left-hand library. Types come pre-configured with
+  an icon, port count and sensible attributes: a patch panel starts with 24 ports, a switch with 24, a
+  server with a 2U height. Everything remains customisable.</p>
+  <h3>Rack appliances</h3>
+  <table>
+    <tr><th>Type</th><th>Default</th><th>Type</th><th>Default</th></tr>
+    <tr><td>Switch</td><td>1U · 24 ports</td><td>Server</td><td>2U · 4 ports</td></tr>
+    <tr><td>Router</td><td>1U · 8 ports</td><td>Storage / NAS (SAN/RAID)</td><td>2U · 4 ports</td></tr>
+    <tr><td>Firewall</td><td>1U · 4 ports</td><td>UPS · PDU</td><td>power continuity / distribution</td></tr>
+    <tr><td>Patch panel · Fiber drawer</td><td>passive · 24 ports (2U · 1U)</td><td>KVM · Console server</td><td>out-of-band access</td></tr>
+    <tr><td>WLAN Controller</td><td>AP management</td><td>PBX / Phone system</td><td>telephony</td></tr>
+    <tr><td>Blank panel · Cable management · Shelf</td><td>structural elements (the shelf: chapter 6)</td><td>Media converter</td><td>copper ↔ fibre</td></tr>
+  </table>
+  <div class="note"><span class="nt">Generic passive element</span> For what sits in a cabinet without power or an address and has no type of its own (a ventilation grille, a splitter, an organiser, a made-to-measure panel) there is the <strong>Generic passive element</strong> (Rack · Passive, 1U): name, height in U, category, brand, model and inventory, with no IP or MAC. When dropped it is named <span class="mono">PAS-01</span>, <span class="mono">PAS-02</span>…</div>
+  <div class="note"><span class="nt">The fiber drawer, slot by slot</span>
+  It is a passive panel like the patch panel: it has only a hostname, no IP, and every port is a hop of the cable.
+  In <em>Properties → Specifications</em> you pick the connector — LC duplex, LC quad, SC, SC duplex, ST, FC,
+  MTP/MPO — and in the rack the vertical slots show that connector's openings; for the modules with several
+  connectors you decide whether a port is a duplex or a single connector. With <strong>Compose slots…</strong> each
+  slot can hold a different module, or be a blank plate: drag a module onto a slot, or tap it (it stays active)
+  and sweep over the slots to paint a stretch — the gesture for a tablet — or pick “All the same as…”. You work
+  on a draft: nothing changes until you press <em>Apply</em>. Ports come from the modules and are numbered one
+  after the other, so changing a module that has more or fewer ports renumbers the ones after it and cables stay
+  on the port <em>number</em>: before you apply, the window tells you how many cables sit on ports that move. The PDF dossier and the draw.io export draw the same slots, with the connector's openings and the blank plates; in draw.io every port stays a cell that cables attach to.</div>
+  <div class="note"><span class="nt">Cards of a rack device that are described in the rack chapter</span>
+  <strong>Inlets &amp; connections</strong> (power, console, USB, network, fans, modules), <strong>Chassis slots</strong> and the <strong>Module inserted</strong> field of a
+  port with a slot are declared from the device's Properties; how they are drawn and what they do is in chapter 6.</div>
+  <div class="note"><span class="nt">Detected identity, and its badges</span>
+  At the top of a device's Properties a box says who the application thinks the device is and how it knows: the source of the identification, how
+  sure it is, and the manufacturer suggested by the MAC. Beside them, <strong>badges</strong> show what the device actually has, and a click goes
+  there: <strong>SNMP</strong> (green, red or grey according to the last reading) opens the <em>Integration</em> section, <strong>LAG n</strong>
+  opens the LAG groups and <strong>Trunk n</strong> opens the first trunk port. The network services the last scan found on the device (for example
+  <em>http 80</em>, <em>ssh 22</em>) are listed too; a device already in the project gets them at its next Discover. A badge appears only if the
+  device has that thing.</div>
+  <div class="note"><span class="nt">Operating system and firmware: two fields</span>
+  In <em>Properties</em>, right after <strong>Model</strong>, the <strong>Operating system</strong> is picked from a <strong>closed list</strong> — the list depends on the device type: for a
+  PC Windows, macOS, Linux; for a switch or a firewall RouterOS, Cisco IOS, Junos, FortiOS and the other network systems (the «Network devices» group); for a server its distributions too (the «Linux» group).
+  <strong>Firmware / version</strong> is <strong>free text</strong> (for example «7.14.2»). Each has its own padlock, meaning what it always meant: closed = the Verify does not overwrite it.
+  The operating system gives the <strong>coloured logo</strong> shown beside the name in the panel header, in the card that opens when you hover a device on the floor plan and in the VM rows;
+  <strong>the device's icon on the floor plan does not change</strong>. The first time an old project is opened, where the text of «Firmware / OS» names a known system the operating system is declared for you and <em>the text stays</em>
+  in the firmware; whatever is not recognised is left alone. The operating system also goes into the export, the API and the assistant's context.</div>
+  <div class="note"><span class="nt">Who to call</span>
+  The last tile of a device's panel (panels, outlets, rooms and the other passive items do not have it) holds <strong>the supplier</strong>, the <strong>contract number</strong> and the <strong>expiry</strong>.
+  Suppliers are written <strong>once</strong> per project — name, phone, hours — and a device picks one from a list: the phone number is one fact in one place (a name already written does not make a duplicate; removing a supplier removes it from the devices that had it, after a confirmation).
+  The expiry is the <strong>warranty the device already has</strong>: no new dates, no new alerts. From the user menu, <strong>Who to call</strong> opens a page to print and hang next to the cabinet: the suppliers with their big phone number and their devices
+  (contract, expiry, «expires in N days» in amber), the site's internet lines with provider and circuit, and at the bottom <strong>the devices with nobody to call</strong>. Everything is declared by you: no reading fills these fields.</div>
+  <h3>Floor plan endpoints</h3>
+  <table>
+    <tr><th>Type</th><th>Use</th><th>Type</th><th>Use</th></tr>
+    <tr><td>Wall socket</td><td>termination point (auto-named WA-01…)</td><td>PC / Workstation</td><td>user workstation</td></tr>
+    <tr><td>Access Point</td><td>Wi-Fi coverage (auto-named AP-01…)</td><td>VoIP phone</td><td>telephony, often with cascaded PC</td></tr>
+    <tr><td>Network printer</td><td>endpoint with IP</td><td>Smartphone / Tablet</td><td>mobile endpoint (Wi-Fi / cellular, BYOD/MDM)</td></tr>
+    <tr><td>Webcam / CCTV</td><td>video surveillance (auto-named CAM-01…)</td><td>Desktop NAS</td><td>Synology/QNAP, SMB/NFS/iSCSI</td></tr>
+    <tr><td>IoT device</td><td>sensors, embedded controllers</td><td>Smart TV / Media player</td><td>AV / signage</td></tr>
+    <tr><td>Projector</td><td>meeting room</td><td>Badge reader</td><td>access control</td></tr>
+    <tr><td>Room/Area</td><td>resizable structural element</td><td>Custom endpoint</td><td>uncovered cases</td></tr>
+  </table>
+  <div class="note"><span class="nt">Auto-naming</span>
+  Wall sockets, access points and cameras number themselves as you drag them in: no need to rename
+  fifty sockets one by one.</div>
+  <div class="note"><span class="nt">An empty field means "I don't know"</span>
+  Device-card fields — a projector's lumens, an NVR's channels, a UPS's VA rating — start out
+  <b>empty</b>, with a grey suggested value there only to show you the unit and the order of
+  magnitude. Until you type into one, InfraNet treats that fact as <b>not declared</b>: it stays
+  out of the handover dossier, out of the reports, and the AI assistant answers "not documented".
+  Dropdowns open on "— not declared —" for the same reason. Clearing a value you had entered
+  really removes the declaration, instead of reverting to the suggestion.</div>

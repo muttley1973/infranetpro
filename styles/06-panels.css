@@ -748,6 +748,61 @@
 .guide-step p { margin:0; font-size:var(--fs-sm); line-height:1.5; color:var(--text-muted); }
 .guide-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:22px; }
 
+/* Il MANUALE letto nella Guida (src/app-guide.js): l'elenco dei capitoli e il testo del capitolo (frammenti di manual-chapters/, ripuliti dalla build dei manuali).
+   Solo token: nessun colore nuovo. Le figure restano su fondo chiaro (sono disegnate cosi' nel manuale), la variante `.dark` su fondo scuro. */
+.guide-actions-top { margin:4px 0 14px; }
+.guide-toc { list-style:none; margin:0 0 6px; padding:0; display:flex; flex-direction:column; gap:6px; }
+.guide-toc-item { display:flex; align-items:flex-start; gap:12px; width:100%; padding:8px 10px; border:1px solid var(--panel-border); border-radius:var(--radius-sm); background:var(--surface-2); color:var(--text-main); font:inherit; text-align:left; cursor:pointer; }
+.guide-toc-item:hover, .guide-toc-item:focus-visible { border-color:var(--accent); }
+.guide-toc-item strong { display:block; font-size:var(--fs-md); }
+.guide-toc-desc { display:block; margin-top:2px; font-size:var(--fs-sm); color:var(--text-muted); line-height:1.4; }
+/* «Dettagli nel manuale» sotto un punto, e l'elenco delle sezioni in testa a un capitolo. */
+.guide-more-row { margin-top:8px; }
+.guide-more { display:inline-flex; align-items:center; gap:6px; padding:2px 0; border:0; background:none; color:var(--accent); font:inherit; font-size:var(--fs-sm); cursor:pointer; }
+.guide-more:hover, .guide-more:focus-visible { text-decoration:underline; }
+.guide-secs { margin:0 0 14px; padding:8px 10px; border:1px solid var(--panel-border); border-radius:var(--radius-sm); background:var(--surface-2); display:flex; flex-direction:column; gap:2px; }
+.guide-secs-title { font-size:var(--fs-2xs); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--text-muted); margin-bottom:2px; }
+.guide-sec-link { display:block; width:100%; padding:3px 0; border:0; background:none; color:var(--accent); font:inherit; font-size:var(--fs-sm); text-align:left; cursor:pointer; }
+.guide-sec-link:hover, .guide-sec-link:focus-visible { text-decoration:underline; }
+.guide-doc h3:focus { outline:none; }
+.guide-sec-flash { animation:guide-sec-flash 1.6s ease-out; }
+@keyframes guide-sec-flash { 0% { background:var(--accent-soft); } 100% { background:transparent; } }
+@media (prefers-reduced-motion:reduce) { .guide-sec-flash { animation:none; } }
+.guide-doc-msg { margin:10px 0; font-size:var(--fs-sm); color:var(--text-muted); }
+.guide-title:focus { outline:none; }
+.guide-doc { font-size:var(--fs-md); line-height:1.55; color:var(--text-main); overflow-wrap:anywhere; }
+.guide-doc p { margin:0 0 10px; }
+.guide-doc .lead { font-size:var(--fs-md); color:var(--text-main); }
+.guide-doc h3 { margin:20px 0 6px; font-size:var(--fs-md); font-weight:700; color:var(--text-main); }
+.guide-doc h4 { margin:14px 0 4px; font-size:var(--fs-sm); font-weight:700; color:var(--text-main); letter-spacing:.02em; }
+.guide-doc ul, .guide-doc ol { margin:0 0 10px; padding-left:20px; }
+.guide-doc li { margin:3px 0; }
+.guide-doc a { color:var(--accent); }
+.guide-doc .kbd { font-family:var(--font-mono); font-size:var(--fs-sm); padding:0 5px; border:1px solid var(--panel-border); border-bottom-width:2px; border-radius:4px; background:var(--surface-2); white-space:nowrap; }
+.guide-doc .mono, .guide-doc code { font-family:var(--font-mono); font-size:var(--fs-sm); }
+.guide-doc .note { margin:10px 0; padding:8px 12px; border-left:3px solid var(--accent); border-radius:0 6px 6px 0; background:var(--accent-soft); font-size:var(--fs-sm); }
+.guide-doc .note.amber { border-color:var(--idle-color); background:color-mix(in srgb, var(--idle-color) 12%, transparent); }
+.guide-doc .note.green { border-color:var(--active-color); background:color-mix(in srgb, var(--active-color) 12%, transparent); }
+.guide-doc .note.red { border-color:var(--fault-color); background:var(--danger-soft); }
+.guide-doc .note .nt { display:block; margin-bottom:2px; font-weight:700; color:var(--text-main); }
+.guide-doc table { display:block; max-width:100%; overflow-x:auto; border-collapse:collapse; margin:10px 0; font-size:var(--fs-sm); }
+.guide-doc th { text-align:left; padding:5px 8px; border-bottom:2px solid var(--accent); background:var(--surface-2); font-weight:700; }
+.guide-doc td:first-child { min-width:8.5em; }
+.guide-doc td { padding:5px 8px; border-bottom:1px solid var(--hairline); vertical-align:top; }
+.guide-doc .term { margin:10px 0; padding:8px 12px; border-radius:8px; background:var(--bg-color); color:var(--text-main); font-family:var(--font-mono); font-size:var(--fs-sm); line-height:1.7; overflow-x:auto; }
+.guide-doc .term .p { color:var(--accent); }
+.guide-doc .term .c { color:var(--text-muted); }
+.guide-doc .swatch { display:inline-block; width:11px; height:11px; margin-right:5px; border-radius:2px; vertical-align:-1px; box-shadow:0 0 0 1px rgba(0,0,0,.25) inset; }
+.guide-doc figure { margin:12px 0; }
+.guide-doc .fig { border:1px solid var(--panel-border); border-radius:10px; overflow:hidden; background:#fff; }
+.guide-doc .fig.dark { background:var(--bg-color); }
+.guide-doc .fig svg { display:block; width:100%; height:auto; }
+.guide-doc figcaption { margin-top:4px; font-size:var(--fs-xs); color:var(--text-muted); }
+.guide-doc .grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; margin:10px 0; }
+.guide-doc .card { padding:8px 10px; border:1px solid var(--panel-border); border-radius:9px; background:var(--surface-2); }
+.guide-doc .card .ch { display:flex; align-items:center; gap:7px; margin-bottom:2px; font-weight:700; }
+.guide-doc .card p { margin:0; font-size:var(--fs-sm); color:var(--text-muted); }
+
 /* «Mostrami»: il tasto sotto un punto della Guida e l'alone che accende il comando (src/app-guide-show.js). Non esegue niente. */
 .guide-show-row { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .guide-show { display:inline-flex; align-items:center; gap:6px; padding:3px 11px; border:1px solid var(--accent); border-radius:14px; background:transparent; color:var(--accent); font:inherit; font-size:var(--fs-sm); cursor:pointer; }

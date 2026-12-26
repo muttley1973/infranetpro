@@ -1,0 +1,324 @@
+<!-- stamp:dbdd5aefea -->
+<p class="lead">InfraNet Pro speaks <strong>SNMP v1, v2c and v3</strong> natively. Give a device a driver and
+  an address and the app reads interfaces, VLANs, port status, MACs and — where exposed — printer toner,
+  CPU/RAM, UPS and power continuity.</p>
+  <h3>Three actions that look similar but answer different questions</h3>
+  <table>
+    <tr><th></th><th>🔍 Discover</th><th>⟳ Sync</th><th>✓ Verify</th></tr>
+    <tr><td><strong>Question</strong></td><td>"What is on the network that I have not drawn?"</td><td>"How are the devices I drew doing right now?"</td><td>"Does my drawing match reality?"</td></tr>
+    <tr><td><strong>Starts from</strong></td><td>a range/subnet</td><td>already configured IPs</td><td>already configured IPs</td></tr>
+    <tr><td><strong>Finds new devices?</strong></td><td><strong>Yes</strong></td><td>No (at most adds cables)</td><td>No (flags them, does not create them)</td></tr>
+    <tr><td><strong>When</strong></td><td>first mapping / new devices</td><td>quick status and topology refresh</td><td>audit "is the doc still accurate?"</td></tr>
+  </table>
+  <div class="note amber"><span class="nt">In the toolbar they are not three equal buttons</span>
+  The three <em>questions</em> stay distinct, but the toolbar has one primary action: <strong>Verify</strong>.
+  One click re-reads the SNMP data (<strong>it includes Sync</strong>), rebuilds the topology and <em>then</em>
+  compares against reality. The <strong>bare Sync</strong> lives in the <span class="kbd">Automation</span>
+  menu; <strong>Discover</strong> keeps its own button. How recent the last read is shows in the status bar,
+  next to the <strong>SNMP</strong> counter («4/18 SNMP · 3 d»); a click opens the Dashboard.</div>
+  <div class="note"><span class="nt">The most common confusion: Discover ≠ Sync</span>
+  <strong>Discover</strong> starts from a <em>range</em> and looks for new hosts. <strong>Sync</strong> starts
+  from the <em>IPs you already have</em>, refreshes them and derives cables from forwarding tables (FDB) and
+  LLDP/CDP: you do not need Discover to get connections.</div>
+  <h3>Discovery: scanning a subnet</h3>
+  <ol class="steps">
+    <li>You give one or more subnets (e.g. <span class="mono">192.168.1.0/24, 10.0.5.0/24</span>) and the SNMP credentials.</li>
+    <li>The app scans IP by IP, <strong>classifies vendor and type</strong> from the device profile (including the standard printer and UPS battery tables, when it publishes them) and presents
+      the candidates.</li>
+    <li>You pick which ones to import: they enter the rack with basic data already filled in.</li>
+  </ol>
+  <p><strong>What you can enter.</strong> A <strong>list</strong> of entries, separated by a comma, a semicolon,
+  a space or a new line (<span class="mono">192.168.1.0/24, 10.0.5.0/24, 10.0.9.1-50</span>). Each entry is a
+  subnet (<span class="mono">192.168.1.0/24</span>, from <span class="mono">/22</span> to
+  <span class="mono">/30</span>: at most 1024 hosts per entry), a range
+  (<span class="mono">192.168.1.1-254</span>) or a single address. An address written with leading zeros
+  (<span class="mono">010.0.0.5</span>) is read as <span class="mono">10.0.0.5</span>, and that is the
+  address the app probes. Multicast, broadcast and <span class="mono">0.0.0.0/8</span> are not hosts: they
+  are refused, and the message says why.</p>
+  <p><strong>Known networks.</strong> Under the field sits the list of networks the app already knows: the ones
+  the server is connected to (with the real netmask, never assumed to be /24) and the subnets
+  <em>declared in the project</em> (prefixes and VLANs). A box <strong>adds or removes</strong> that entry from
+  the text, which stays the only source: an entry you type by hand that matches ticks the box by itself, and
+  nothing starts ticked. A network too large for one scan (a <span class="mono">/16</span>) is shown but cannot
+  be ticked, and its hover says why.</p>
+  <p><strong>One network after the other.</strong> The networks are scanned <strong>one after the other, never at
+  the same time</strong>: the sweep is the phase that looks like a scan to an intrusion detector, and the spinning
+  button says where it is (“Network 2 of 3”), with the address of the current network on the line. Before a single packet goes out the app checks the list: a wrong entry
+  <strong>stops the whole scan</strong> and says which one (with the usual reason), a duplicate or an entry
+  already inside another is said and not repeated, and the total stays within 4096 addresses and 32 entries.
+  The results are merged (an address shows once); a network that fails is named, with its reason, and the others
+  go on. The <strong>VLAN association</strong> applies to one network, so it is off while the list has more than
+  one.</p>
+  <p><strong>Community per network.</strong> With several networks (or with one, when there is something to
+  offer) a <strong>“Community per network”</strong> block appears: one masked field per network, <em>empty =
+  the “SNMP community” field</em>. Where devices <strong>already documented</strong> in that network use a
+  community, the row says “Documented here: N” and offers <strong>“Use their community”</strong>: the suggestion
+  comes from data the project already holds, is made <em>per network</em> (the community of a device is never
+  suggested for another network) and is <strong>never used by itself</strong> — one click puts it in the masked
+  field. If the devices of a network use <em>different</em> ones, the app picks none and says so. Nothing of it
+  is saved: the value stays in memory and is gone when the dialog closes. The “SNMP community” field is no
+  longer pre-filled from the first device of the project.</p>
+  <p><strong>Scan options.</strong> Under the fields sit the <strong>Speed</strong> and a <strong>“Search
+  deeper”</strong> box of four options: they find more at the cost of time, and stay separate because some add noise on the
+  network. <em>Follow the links between switches</em> starts ticked, the others are ticked by hand.</p>
+  <ul>
+    <li><strong>Speed</strong> — the probe pace toward <em>unknown</em> hosts: <strong>Fast</strong> (parallel),
+      <strong>Balanced</strong> (the default) or <strong>Careful (monitored networks)</strong> — a serialised
+      sweep in <strong>random order</strong> with random pauses, nmap's <em>polite</em> profile: documenting the
+      network <strong>does not trip its IDS/IPS</strong>, but is slower. Polling of known devices stays parallel.
+      <strong>Fast and Balanced</strong> also resolve the <strong>NetBIOS names</strong> of Windows PCs;
+      <strong>Careful</strong> does not, to leave no NetBIOS footprint.</li>
+    <li><strong>Recognise devices better</strong> — probes the most common TCP ports (HTTP banner, Google Cast,
+      RTSP) to refine type and vendor.</li>
+    <li><strong>Also find quiet devices</strong> — listens to mDNS/Bonjour and SSDP/UPnP announcements on the
+      local segment: it recognises phones, TVs, printers, smart appliances and IP cameras (via ONVIF) that
+      <strong>ignore ping/SNMP</strong>, with a <em>measured</em>, vendor-neutral type and model. Same subnet
+      only.</li>
+    <li><strong>Ping only (no SNMP)</strong> — an entry of the <em>Speed</em> drop-down, at the gentle pace of <em>Balanced</em>: it skips the SNMP phase, the noisiest one for an IDS: it sees who answers and nothing more. It excludes the two options that depend on SNMP (<em>Include hosts that ignore ping</em> and <em>Follow the links between switches</em>): choosing it turns them off, and ticking one of them puts the speed back to <em>Balanced</em>; no entry is left greyed out. It is not remembered: each scan chooses it.</li>
+    <li><strong>Include hosts that ignore ping</strong> — SNMP-probes <em>every</em> address in the range, useful
+      behind firewalls that block ping but let SNMP through. Slower.</li>
+    <li><strong>Follow the links between switches</strong> — follows the announced LLDP/CDP <em>neighbours</em>,
+      widening discovery beyond the given range; the neighbour filter covers every scanned network, and with
+      different communities the walk starts once per community, with the devices of those networks.</li>
+  </ul>
+  <p><strong>When ping stays silent.</strong> A router or firewall that rate-limits ICMP lets the first pings of a
+  burst through and drops the rest. So an address that does not answer ping is also tried on TCP ports 80, 443, 22
+  and 23, the same ones <strong>Verify</strong> uses. Not on the server's own segment (ARP is enough there), nor in
+  <em>Careful</em> or <em>Ping only</em>. On large empty ranges the scan takes longer. A device behind such a limit
+  with none of those ports open can still be missed: if it answers SNMP, <em>Include hosts that ignore
+  ping</em> finds it.</p>
+  <p>When the scan ends the panel switches to the <strong>results phase</strong>: the form disappears, only the
+  <strong>table</strong> of found devices stays, and <strong>“‹ New search”</strong> takes you back to the form
+  with the range already filled in.</p>
+  <h4>One device with several addresses</h4>
+  <p>A core switch with a gateway per VLAN answers on every address, yet it is one device: the table shows one row,
+  marked <strong>“+N NIC”</strong>, and a click on the mark splits it again. Rows are joined when the device itself
+  proves it: the addresses of its own IP table, the same serial number, the same mDNS identifier, or the same
+  SNMPv3 engine (identifier, number of restarts and start time), which is read <strong>without
+  credentials</strong>. With empty or different values, or different names, the rows stay apart: a name or a MAC
+  alone never joins them.</p>
+  <p>The imported device <strong>remembers its addresses</strong>: a later scan of a single network reports it as
+  already there and does not change its main address. When no reading can decide, tick the rows and press
+  <strong>“They are the same device”</strong>: the app asks to confirm, warns if the serial numbers differ, and the
+  choice is kept in the project. The remembered addresses do not have a line of their own on the device panel
+  yet.</p>
+  <p>When a <strong>new</strong> device answers SNMP on several addresses, InfraNet gives it the one on the management
+  network: the management VLAN if you declared it, then an address that is not on a declared point-to-point link, then
+  the network where most other devices answer. A device already in the project does not change address. A PC on another
+  network, found by ping without a MAC, gets it from the router's ARP table.</p>
+  <p>SNMP v3 detection works even <strong>without credentials</strong> on the first pass — it recognises the
+  device and says authentication is needed — and handles mixed-version environments in one scan.</p>
+  <p><strong>v3 credentials and protocols.</strong> They go in <em>Properties → Management → Integration</em>: user,
+  authentication protocol and passphrase, privacy protocol and passphrase, security level. Authentication
+  can be <span class="mono">MD5</span>, <span class="mono">SHA-1</span> or the <span class="mono">SHA-2</span>
+  family (224, 256, 384, 512); privacy <span class="mono">DES</span>, <span class="mono">AES-128</span> or
+  <span class="mono">AES-256</span>. AES-256 is not standardised and comes in <strong>two variants</strong>,
+  <em>Blumenthal</em> and <em>Reeder</em>, which derive the key differently: a device speaks only one. With
+  MD5, SHA-1 or SHA-224 authentication the wrong one does not raise an error but a <strong>timeout</strong> —
+  a device that looks switched off — while with SHA-256 or longer the two coincide. A protocol the app does
+  not know is never replaced by another: the read stops with an error that names the field and the values
+  accepted.</p>
+  <p><strong>Vendor recognition.</strong> The manufacturer is resolved from two local, refreshable datasets:
+  <strong>IEEE OUI</strong> (from the MAC) and <strong>IANA PEN</strong> (from
+  <span class="mono">sysObjectID</span>). Together they cover tens of thousands of vendors, so a new model is
+  recognised <em>without</em> updating the app: refresh them with <span class="mono">npm run update-oui</span>
+  and <span class="mono">npm run update-pen</span>.</p>
+  <div class="note"><span class="nt">The sign next to the percentage: from the signals, not the score</span>
+  In the results table the confidence stays a <strong>percentage</strong>, but the <strong>sign</strong> beside
+  it (ch. 3) does not come from there. It reads <strong>Measured</strong> only when something authoritative
+  spoke — the device answered SNMP, or a neighbour declared it over LLDP/CDP — and <strong>Derived</strong> in
+  every other case. The score is a vote that <em>adds up</em> heterogeneous signals (NetBIOS, SMB, open ports,
+  hostname, MAC, ping) and gets high with neither SNMP nor LLDP: calling that “measured” would pass a
+  well-summed pile of clues off as a reading. The tooltip always gives you both. And a barely recognised row is
+  <strong>no longer painted red</strong>: not being sure about something is not a fault.</div>
+  <h3>Live check (two depths)</h3>
+  <p>From the <strong>Automations</strong> popover the switch of the <strong>Live check</strong> card turns it on in the background at a
+  chosen <strong>depth</strong>. <strong>Light</strong> refreshes <em>only</em> the SNMP data at short intervals
+  (5–30 min) <strong>without</strong> touching the topology — the cheap “is it up right now?” path.
+  <strong>Full</strong> runs a silent <strong>Verify</strong> at hourly-to-daily intervals: it already includes
+  the SNMP refresh and adds the comparison against reality plus history. The two depths do <em>not</em> run
+  together — a Verify subsumes the poll — and an in-flight guard prevents overlapping runs. Honest limit: it
+  runs while the browser tab stays <strong>open</strong> — also when the tab is in the background or behind
+  another window. Chrome can, however, freeze or discard a tab left in the background for a long time (its
+  memory saving): the live check then stops, and nothing here can prevent it.</p>
+  <p><strong>A running round is visible.</strong> The scheduled round is silent — it opens nothing — but the
+  <span class="kbd">Auto</span> badge in the header shows a spinning icon in place of the countdown for as long
+  as the round lasts (from a few tens of seconds to a few minutes, depending on how many devices there are).
+  While the round reads the devices — the longest part — <strong>Save</strong> is off, and a click on
+  <strong>Verify</strong>, on <span class="kbd">Refresh now</span> or a right-click on
+  <strong>Topology</strong> answers with a notice (<em>the live check is reading the network</em>)
+  instead of doing nothing; the Topology is drawn from the latest data read. A round that has started is not
+  redone: you wait for it to end.</p>
+  <p><strong>A device that does not answer does not stop the round.</strong> Every SNMP read has a deadline,
+  wider than the longest time the program allows that device (with the factory settings, from 70 seconds to
+  about two minutes; it grows if you raise the SNMP timeout). Past that time the read is abandoned: the device
+  shows <em>in error</em>, with the reason, and the round goes on with the others. The same goes for the
+  reachability check (ping and TCP ports) of the <strong>Verify</strong>: if it does not answer within a time
+  proportional to the number of addresses, the Verify goes on <em>without</em> the multi-signal presence and
+  declares nobody absent just because it could not look.</p>
+  <div class="note green"><span class="nt">UPS and power continuity units</span>
+  UPS and ATS units have no interfaces to map: Sync queries dedicated parameters and fills a “Live status” block
+  — mains/battery feed, percentage and remaining runtime, load, voltages. UPS OIDs are standard (RFC 1628,
+  vendor-neutral); a UPS that gives none of those values — several makers keep them in tables of their own — does not leave the card blank: it says “Not readable with this profile”.<br/>
+  <strong>For transfer switches no equivalent standard exists</strong>: we use the <em>APC PowerNet</em> profile,
+  the only publicly documented one. An ATS from another make answers the session but not those OIDs, and the
+  card <strong>says so</strong> — “Not readable with this profile” — instead of staying blank as though you had
+  never queried it. No values are invented.</div>
+  <div class="note"><span class="nt">Sync finds wireless clients too</span>
+  Beyond cables, Sync recognises <strong>wireless associations</strong> and draws them as <strong>waves</strong>,
+  not cables. It derives them from two <em>vendor-neutral</em> SNMP signals: the <strong>FDB</strong> (a MAC
+  learned on a radio interface) and the <strong>L3 neighbour table</strong> (ARP/ND), the latter universal and
+  covering devices that don't expose the FDB. It works on the <strong>all-in-one</strong> box, whose FDB already
+  holds the wireless clients — <em>provided it exposes the radio as an interface of its own</em>, see the
+  note below. The client gets a station radio attached to the AP's radio; the
+  <strong>BSS/SSID</strong> is chosen by <em>VLAN match</em>, and when ambiguous you pick it. The L3 signal fires
+  only for devices that <strong>broadcast an SSID</strong>, so a station is never mistaken for an AP. As always
+  <em>manual-first</em>: a hand-drawn wave is never touched, and the client must already be a node — Sync
+  <em>links</em>, it does not invent the device.
+  <br/><br/><strong>Honest note.</strong> A device exposing SNMP on the LAN is required: typical <strong>ISP
+  all-in-one</strong> boxes are out of reach. Works on enterprise AP/WLC, MikroTik, UniFi, OpenWrt and PC
+  hotspots.
+  <br/><br/><strong>The vendors' own tables.</strong> SNMP has no standard client table, so a reader takes the <em>published</em> tables of the
+  vendors — Cisco wireless controllers, Aruba Instant, MikroTik, Ubiquiti airOS, one line of data per vendor — and draws the radio link on the access
+  point the controller names. A table is asked only of a device that declares that vendor.</div>
+  <div class="note"><span class="nt">A quiet device gets its cable</span>
+  A switch lists a MAC address only for as long as it remembers it, and a device that rarely talks (a UPS card, an IoT module) can be missing from
+  the table at the moment it is read. While Sync and Verify read the devices, the ones still <strong>without a cable</strong> are now pinged alongside
+  — wireless ones excluded — so that their address is in the table when it is read. Nothing waits for it: a scan takes no longer.</div>
+  <h3>Autosave</h3>
+  <p>From the <strong>project properties</strong> (nothing selected) → <strong>Project rules</strong>, <strong>Autosave</strong> (opt-in, off by default)
+  persists fresh data by itself after any real change — an edit, a Sync, a Verify — a few seconds after activity
+  settles; just browsing never saves. Periodic verification is not a separate switch: it lives in
+  <strong>Live check</strong> at depth <em>Full</em>. Each Verify appends a history row and can keep
+  restorable snapshots — see ch.&nbsp;17.</p>
+  <div class="note"><span class="nt">Two things saving now tells you</span>
+  If you <strong>edit while a save is in flight</strong>, the Save button stays in its «unsaved» state: that
+  edit could not have been inside a request that had already left, and switching the signal off would have
+  said otherwise. With
+  autosave enabled the difference mattered even more — the last edit of the day could stay in memory and never
+  reach the disk.
+  <br/><br/>And if <strong>another session has written in the meantime</strong>, the save stops instead of going
+  over it: it shows you <strong>who wrote and when</strong>, and offers to overwrite. Before, the last one in
+  won silently, and whoever lost their work was told everything had gone fine. An autosave that meets the same thing stops and says so in the notices. If <strong>the server is not answering</strong> or the session has expired, Verify and Sync <strong>write nothing</strong> to the document. A server data file that cannot be read, with no spare copy, is set aside instead of being overwritten. Two people documenting two
+  different racks the same afternoon is not a laboratory scenario; with the <em>sites</em>, which are one per
+  installation, any two sessions are enough.</div>
+  <div class="note amber"><span class="nt">If a project is reopened from its safety copy</span>
+  Every save keeps the previous version beside the file. If one day the project file cannot be read — it is
+  truncated, or on Windows an antivirus holds it for a moment — InfraNet opens <strong>that copy</strong>
+  instead of telling you the project is gone. It is <strong>older</strong> content, and it now says so when the
+  project opens, <em>before</em> you save over it: from that point on the recovered version would be the good
+  one, and nothing would mention the previous one again. The warning tells the two cases apart — the file is
+  <em>missing</em>, or it is there and <em>will not open</em> — and blocks nothing: it is your call.</div>
+  <h3>Silent to this key</h3>
+  <p>With <strong>SNMPv2c a wrong community raises no error</strong>: the agent silently drops the
+  request and the probe times out. From outside that is indistinguishable from a device with no
+  SNMP at all — and it is the most common way to file an entire estate as “unmanaged” after merely
+  knocking with the wrong key. Discover says it now: the row carries a grey
+  <strong>“SNMP”</strong> badge with a muted speaker (the tooltip says why and what to do), and their count sits
+  at the top of the table, under the <strong>“Silent to this key”</strong> filter, which is what makes someone
+  re-run the scan with the other community.</p>
+  <div class="note"><span class="nt">When it appears, and when it does not</span>
+  Only where something <strong>authoritative</strong> licensed the expectation of an answer: a
+  neighbouring device <strong>declared it over LLDP/CDP</strong>, or the project already
+  <strong>documents it with an SNMP driver</strong> and the host is alive. It never appears on a PC
+  or a printer without SNMP: those are correct as they are, and a badge on every quiet host would be
+  noise — and noise on a signal erases it. A documented device that is <em>switched off</em> stays
+  absent, not silent: those send a person to two different places. ⚠️ A neighbour announced by a
+  switch that does not answer our key <strong>used not to appear at all</strong> — not a wrong row,
+  an absence, which reads as “not there”. It now shows, with who announced it, from which port and
+  under what name.</div>
+  <h3>When the VLAN column stays empty</h3>
+  <p>After a Sync you may find the <strong>VLAN empty</strong> on ports that clearly have one. The
+  reading did not fail: the reading is saying <em>“this device did not declare it to me”</em>. The
+  standard exposes it in <span class="mono">dot1qPvid</span>, but not every switch publishes it —
+  on some it stays at&nbsp;1 whatever the port's real VLAN is. Where one exists, the app also tries
+  the vendor's own path; where neither answers, <strong>the field stays absent</strong>.</p>
+  <p>That choice is deliberate, and it changes what you see: this case used to come out as
+  <span class="mono">1</span>, which is indistinguishable from a <em>measured</em>&nbsp;1. From
+  there on every reader treated it as a value read from the device, and the VLAN you had
+  <strong>declared</strong> — or the one the app had propagated along the cable — could no longer
+  prevail over a measurement that had never existed. An empty cell is information; an invented&nbsp;1
+  is damage.</p>
+  <div class="note"><span class="nt">A “1” is not always a measurement</span>
+  A device that knows <strong>only</strong> VLAN&nbsp;1 is not switching VLANs: its interface is
+  simply <em>untagged</em>, and what it says carries no authority over a VLAN it does not know. One
+  that knows others too, when it says&nbsp;1, is <em>choosing</em> it — and then it counts. That is
+  why a controller or a switch living in VLAN&nbsp;99 can no longer paint the cable of a network
+  that declares 99 with VLAN&nbsp;1.
+  ⚠️ <strong>What to do about it:</strong> <strong>declare</strong> that port's VLAN in the cable
+  panel (ch.&nbsp;8). Your word is not overwritten by the Sync, and if one day the device starts
+  declaring something that does not match, the panel tells you instead of choosing for you.</div>
+  <h3>Which rows are ports</h3>
+  <p>The standard (RFC 2863) wants a row for <em>every</em> sub-layer — a VLAN, a bridge, an aggregate, the CPU's NIC — and does not say which rows
+  are ports. A switch running a Linux firmware answers with its CPU's network card (<span class="mono">eth0</span>), the bridge
+  (<span class="mono">switch</span>) and the management VLAN (<span class="mono">switch.1</span>) next to the real ports: all ethernet, all with
+  the base MAC. Taken literally, the CPU became «port 1» and every real port shifted by one. No rule by brand, operating system or name (except
+  the <span class="mono">parent.N</span> form): the reader separates what the device <em>proves</em> from what stays ambiguous.</p>
+  <ul>
+    <li><strong>Proven children.</strong> <span class="mono">lan1.10</span> with its parent present and the same MAC is not a port: it comes out
+    as a <strong>logical</strong> interface (it carries the management IP and VLAN). The VLAN is never taken from the number in the name.</li>
+    <li><strong>Service interfaces.</strong> Not a bridge port, it carries the MAC of one that is (a MAC that belongs to <em>exactly one</em> bridge port: where every port shares the system MAC the test proves nothing and nothing is hidden), and it is not in a LAG: it may be the CPU or a
+    real out-of-band management port, and from outside they are identical. It is neither deleted nor numbered: the device panel shows
+    <strong>Service interfaces</strong> and, for each name, you choose <em>Service</em>, <em>It is a port</em> (it joins at the end, no other port
+    moves) or <em>Ignore</em>. The choice is yours, is kept in the project and applies to every later read.</li>
+  </ul>
+  <div class="note"><span class="nt">The price, stated</span> On 468 captured reads, 13 change and none is reordered. A 10G uplink and a few aggregates
+  land in that list until you promote them. The out-of-band management ports of devices whose ports each carry their own MAC (Eltex, Huawei, Comware,
+  Zyxel) stay ports: on 465 public recordings the devices with service interfaces went from 11 to 2.</div>
+  <p><strong>Port names.</strong> Where one description repeats on every port (five virtio NICs all answering «Red Hat, Inc. Device 0001») the reader
+  takes the interface name (<span class="mono">eth0</span>…<span class="mono">eth4</span>), and applying a reading never matches a port by a name that
+  is not unique.</p>
+  <div class="note"><span class="nt">An incomplete read decides nothing</span> If the bridge table comes back <em>cut</em> — a timeout, or the read's
+  time budget skipping the tail of the list — there is no proof either way. The reader classifies nothing and reports the read as incomplete; on a
+  device that already has its ports the application adds none and does not raise the count, so the CPU does not slip back among the ports and
+  stay there after the next complete read. A table that is simply empty (the agent does not publish it) stays silence, not an alarm.</div>
+    <h3>Device health: interfaces, sensors and neighbours</h3>
+  <p>At every <strong>Sync</strong>, after the main read, a separate pass asks each switch, router, firewall and SD-WAN
+  device that answered how it is doing. Whatever the device does not say stays <em>not read</em>: never zero, and never
+  «all fine».</p>
+  <ul>
+    <li><strong>Interfaces.</strong> State and the error, discard and FCS counters of the <strong>ports</strong>: the loopback (by type), the service interfaces — even ignored — and the logical ones are left out, so a 26-port switch says 26. Two readings give
+    a <strong>difference</strong> — «N errors between reading A and reading B» — never a per-second rate; a restart,
+    cleared counters or a counter the device does not publish produce no invented difference. The
+    <strong>Interface health</strong> list in <em>Properties → Ports</em> shows only the interfaces that rose; in a port's
+    panel two short rows (<strong>Errors</strong>, <strong>Since boot</strong>) say how many, and how it is known
+    appears when you hover them.</li>
+    <li><strong>Sensors.</strong> Temperature, fans, power supplies and voltages, from the ENTITY-SENSOR-MIB standard
+    (a vendor's MIB only where the standard does not reach). The <strong>Environmental sensors</strong> fold shows one
+    sensor per line: <strong>CRITICAL</strong> in red or <strong>WARNING</strong> in amber before the value,
+    <strong>OK</strong> in green only when the device itself says so. The severity is the device's; only where it is
+    silent does a threshold you wrote apply, and the line's hover says who decided. A sensor the device does not have
+    leaves no line: the fold says <em>not published</em> (it happens on virtual machines).</li>
+    <li><strong>Neighbours.</strong> LLDP/CDP neighbours that a device used to report and no longer does appear in the
+    <strong>Verification</strong> (ch.&nbsp;14), never in the panel: after three healthy reads without it a neighbour is
+    «silent», which does not mean the cable was removed.</li>
+  </ul>
+  <div class="note"><span class="nt">A measurement, not a declaration</span> All of this lives next to the history and
+  <strong>does not enter the project</strong>, the export, the snapshots or <strong>Undo</strong>. The only thing the
+  project saves, of all the health data, is the thresholds you write.</div>
+  <h3>Tolerances: where you set them</h3>
+  <p>The project panel has a <strong>Health thresholds</strong> section with three starting numbers: temperature warning
+  and critical, and how many more errors an interface must show to be flagged (empty = every rise). A device can be the
+  exception <em>field by field</em>: an empty field means «as the project», and a number equal to the project's is not an
+  exception.</p>
+  <ul>
+    <li><strong>Where you see the warning.</strong> On the row of a temperature, of an interface or of a port's
+    <em>Errors</em> there is a small button: it opens a panel under the row with the reading (a temperature on a scale),
+    the fields, the scope — <em>Only this device</em> (the default) or <em>The whole project</em> — and
+    <strong>the effect written before you apply</strong> («SW-CORE changes: was in warning, becomes fine»).</li>
+    <li><strong>The table.</strong> <span class="kbd">Thresholds table</span> opens a window with one row per device, its
+    reading next to the numbers, the project's row on top and two groups: <strong>With their own threshold</strong> and
+    <strong>As the project</strong>. A device's own number has a blue border and a ↺ inside the field to send it back to
+    the project; one that follows the project is grey. Type a number in a device of the second group and it moves to the
+    first. In each group's header <strong>Set for all</strong> writes only the fields you fill, and <strong>All back to
+    the project</strong> acts on the rows the filters show. At the top: search by name or IP, filters (all, with
+    exception, in warning, not read) and type.</li>
+  </ul>
+  <div class="note"><span class="nt">One Undo step</span> Every change is a single <strong>Undo</strong> step, and writing
+  the same value again does not mark the project as modified. The exceptions of a deleted device disappear at the next
+  write.</div>
+  <h3>The location read from the device</h3>
+  <p>In the device card the <strong>location</strong> field (<code>sysLocation</code>) read over SNMP, if it is written in the short form (<code>s=…; r=…; u=…</code>), is shown
+  <strong>in pieces</strong> — Room · Rack · Unit — with the free text below; a key InfraNet does not know is drawn dashed, and text outside the form is left as it is. If the floor plan says a
+  different room the card notes it (the room is not changed from there: you move the rack); if the project says another place, <strong>CLI lines</strong> copies the lines to rewrite the
+  device. The work for all devices is in ch. 15.</p>

@@ -1,0 +1,76 @@
+<!-- stamp:4d7ff481ba -->
+<p class="lead">On a documented network, multiple people work over time. Sooner or later the question comes:
+  <strong>"who changed this, and when?"</strong>. <strong>History</strong> is the chronological log
+  of project changes — an <em>append-only</em> diary: entries accumulate, they are never deleted.</p>
+  <div class="note"><span class="nt">In one sentence</span>
+  It turns the map from a "snapshot of today" into a "film of how we got here".</div>
+  <h3>What is recorded</h3>
+  <p>Only <strong>structural events</strong>, not every minor tweak: device added/removed/renamed,
+  cable created/removed, cable routed or a hop removed, cable changed (run type, cable type, category, medium, length, status, with before and after; notes only as “changed”), port VLAN changed, Sync and Verify run (with outcome), documentation
+  aligned, project renamed, device moved to another outlet, seen out of place or back. A removed device says how many cables went with it, and a Sync how many it added and removed. Every entry carries <strong>date and time, user, action, object and detail</strong>.</p>
+  <h3>By date or by cable</h3>
+  <p>The <strong>Changes</strong> tab has two views. <strong>By date</strong> is the log in time order. <strong>By
+  cable</strong> gathers the lines into one block per connection, named by its two ends: open it to read its story —
+  drawn, routed through a panel or a socket, changed, deleted. A cable that is gone is marked “no longer
+  connected”. Lines written before this feature stay in the date view.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 170">
+      <rect x="0" y="0" width="760" height="170" fill="#fff"/>
+      <g font-family="sans-serif">
+        <text x="24" y="26" font-size="11" font-weight="800" fill="#0d1117">Change history</text>
+        <line x1="24" y1="34" x2="736" y2="34" stroke="#e1e7ee"/>
+        <g font-size="9.4">
+          <text x="30" y="56" font-size="12">🏷</text><text x="52" y="56" fill="#0d1117" font-weight="700">Port VLAN changed «Core-01 / P12» — VLAN 20</text><text x="52" y="70" fill="#8b949e" font-size="8.4">12/06/2026, 15:42 · mario</text>
+          <text x="30" y="94" font-size="12">🔗</text><text x="52" y="94" fill="#0d1117" font-weight="700">Cable created «Core-01 P5 → Sw-Piano2 P1»</text><text x="52" y="108" fill="#8b949e" font-size="8.4">12/06/2026, 11:08 · laura</text>
+          <text x="30" y="132" font-size="12">➕</text><text x="52" y="132" fill="#0d1117" font-weight="700">Device added «AP-07» — Access Point</text><text x="52" y="146" fill="#8b949e" font-size="8.4">11/06/2026, 17:20 · mario</text>
+        </g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 13</b> — The log, most recent at the top. Filter by device/user/action and
+      <b>export as CSV</b> for handovers and audits.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Cannot be undone.</strong> Unlike everything else, History survives Undo/Redo: a log that can be erased would not be reliable.</li>
+    <li><strong>Export as CSV</strong> to attach documentary proof (handovers, audits, proof of work for MSPs).</li>
+    <li>Only meaningful if <strong>each person uses their own credentials</strong>: with a single "admin" account, the "who" column loses its value.</li>
+  </ul>
+  <div class="note"><span class="nt">What a Sync line says</span> “<strong>18/18 SNMP devices read</strong> · no read errors · <strong>25 without SNMP, not read</strong>”. The Sync queries only the devices that have an SNMP integration: the line says how many it read and how many real devices it leaves out (rooms and cabling passives do not count). It does not say the rest of the network answers — the Check judges that. The lines of automatic rounds reach the disk <strong>at once</strong>, without waiting for a save; a change to the document (a cable, a renewed IP) stays tied to the save.</div>
+  <h3>Verifications over time and restore points</h3>
+  <p>The same window now has <strong>three tabs</strong>. <strong>Changes</strong> is the log above.
+  <strong>Verifications</strong> is the <em>timeline</em>: every Verify (manual or scheduled) leaves a lightweight
+  row with date and divergences, so you can read the network's health over time. <strong>Restore</strong> keeps
+  <strong>full snapshots</strong> of the state: you can <em>create a point</em> whenever you like and
+  <strong>restore</strong> it later — before doing so the app automatically saves a safety point. A snapshot is
+  also taken on Save and before risky operations (import, bulk adopt). The whole history lives
+  <strong>outside the project file</strong>, so the data doesn't bloat, behind an interface already ready for a
+  database.</p>
+    <h3>Clearing a list</h3>
+  <p>At the top right of the History window there is the <strong>trash</strong>: it clears the list of the tab you are looking at —
+  <em>Changes</em>, <em>Verifications</em> or <em>Restore</em> — and the tooltip says which. Only <strong>administrators</strong> use it; it asks for
+  confirmation, saying <em>how many</em> entries you are about to delete, and it <strong>cannot be undone</strong>. One <strong>line</strong> always
+  remains in the journal, “History cleared”, saying who did it and when: the log stays append-only, and one that empties itself without a
+  trace would be a hole.</p>
+  <ul>
+    <li><strong>Changes</strong> — the journal starts again from that line.</li>
+    <li><strong>Verifications</strong> — the Verify curve, in the Time Machine too (ch. 18), starts again from zero.</li>
+    <li><strong>Restore</strong> — deletes <em>all</em> snapshots, named ones too: afterwards you can no longer go back to any earlier version and the
+      Time Machine is left with no points.</li>
+  </ul>
+  <p>The trash is not there while you look at the past, and not there for someone with only the viewer role (the server refuses the request anyway).</p>
+<h3>The trend: is this network getting better known?</h3>
+  <p>The <strong>Checks</strong> tab no longer opens on just the list of snapshots: it opens on
+  their <strong>reading</strong>. A bar says <em>where you are</em> — the last check split into
+  <strong>consistent</strong>, <strong>mismatched</strong> and <strong>not verifiable</strong>
+  devices — and four sparklines say <em>where you are going</em>, that is the shape of the series: a
+  plain “from → to” throws that away, and two equal endpoints often hide a curve that moved in
+  between.</p>
+  <div class="note"><span class="nt">Why it may refuse a verdict</span>
+  If the share of the network that <strong>cannot be looked at</strong> has grown, the verdict is
+  “not comparable”: an improvement in the other curves could come from that rather than from the
+  network. In the same spirit a manual check and an automatic poll are never compared (they are two
+  instruments), the series <strong>breaks</strong> if the network changes size — two different
+  estates do not compare — and a <em>blind</em> check, one that could measure nothing, does not drag
+  the curve down: it leaves the trend and joins the coverage. Below three samples there is no trend,
+  and it says so: the confirmed share <strong>matures with use</strong>, it is not there on the first
+  run. And when the trend is flat it gives the reason — which category is holding the mismatches up
+  — because “flat” on its own is not something you can act on.</div>

@@ -1,0 +1,62 @@
+<!-- stamp:1f0c48bbf8 -->
+<p class="lead">La vista Topologia legge i vicini dichiarati dagli apparati (LLDP/CDP) e le tabelle di
+  forwarding, e li disegna come linee sulla mappa. È lo <strong>specchio</strong> tra il cablaggio che hai
+  documentato e ciò che la rete racconta di sé.</p>
+  <figure>
+    <div class="fig dark"><svg viewBox="0 0 760 130">
+      <rect x="0" y="0" width="760" height="130" fill="#0d1117"/>
+      <g stroke-width="3" fill="none">
+        <line x1="60" y1="40" x2="240" y2="40" stroke="#39d353"/>
+        <line x1="60" y1="72" x2="240" y2="72" stroke="#00aaff" stroke-dasharray="8 6"/>
+        <line x1="60" y1="104" x2="240" y2="104" stroke="#ff8c00" stroke-dasharray="8 6"/>
+      </g>
+      <g font-family="sans-serif" fill="#cdd8e3" font-size="10">
+        <text x="270" y="44">Continua verde — link già cablato nel progetto</text>
+        <text x="270" y="76">Tratteggio ciano — vicino LLDP non ancora cablato</text>
+        <text x="270" y="108">Tratteggio arancione — vicino CDP non ancora cablato</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 8</b> — Le linee della topologia. Un click sulla linea tratteggiata apre il dettaglio
+      e il comando <b>“Crea cavo”</b>, che abbina le porte per nome interfaccia.</figcaption>
+  </figure>
+  <h3>Filtri che agiscono solo qui</h3>
+  <ul>
+    <li><strong>TRUNK + ACCESS</strong> — cicla fra tre stati a ogni clic: <em>insieme</em>, <em>solo
+      access</em>, <em>solo trunk</em>. Le linee escluse <strong>spariscono</strong>, non vengono
+      sbiadite: una linea quasi trasparente resta comunque da leggere e da scavalcare col mouse. Come
+      per il mezzo, la pillola porta accanto quante ne sta nascondendo. Una tratta che porta insieme
+      trunk e access resta visibile in entrambi i filtri, perché è vera in entrambi; una scoperta via
+      LLDP e mai documentata non ha un modo dichiarato, quindi esce da tutti e due e viene contata a
+      parte — chiamarla “access” sarebbe un'invenzione.</li>
+    <li><strong>ENDPOINT</strong> — nasconde l'ultimo tratto verso i terminali: la vista si ferma alle
+      prese a muro e alla dorsale (utile per leggere la struttura senza il rumore dei PC). Terminale
+      vuol dire <em>ha un indirizzo IP</em>: quindi ci rientra anche il telefono VoIP, che pure regge
+      il PC in cascata. Prese, patch panel e media converter no — non hanno un IP, sono rame, e
+      restano a segnare il confine della vista filtrata.</li>
+    <li><strong>CAVO + WLAN</strong> — cicla fra tre stati a ogni clic: <em>cavo e onde insieme</em>,
+      <em>solo cavo</em>, <em>solo WLAN</em>. Serve a guardare una natura per volta: un access point con
+      dodici client wireless è illeggibile in mezzo ai quaranta cavi che gli passano sotto. Quando un
+      filtro è attivo, la pillola porta accanto il numero di collegamenti che sta nascondendo.</li>
+  </ul>
+  <div class="note"><span class="nt">Quando la porta non si sa</span>
+  Due apparati che si annunciano a vicenda <strong>sono attaccati</strong>, anche quando il nome di porta
+  che si scambiano non corrisponde a nessuna porta del documento. In quel caso la linea viene disegnata
+  lo stesso, con un <strong>?</strong> al posto della porta: e&#768; la forma onesta di quello che si e&#768;
+  misurato, invece di scegliere una porta a caso pur di disegnare qualcosa. Se fra i due esiste gia&#768; un
+  cavo tuo, la coppia risulta confermata e il collegamento preciso prevale.</div>
+  <div class="note"><span class="nt">Perche&#769; un vicino non e&#768; diventato un cavo</span>
+  A fine Sincronizzazione la riga di riepilogo conta i vicini annunciati che non hanno prodotto un
+  collegamento, <strong>divisi per motivo</strong>, perche&#769; chiedono cose diverse: «apparato non nel
+  documento» si chiude scansionandolo o aggiungendolo; «porta locale non risolta» vuol dire che il
+  protocollo ha nominato una porta che non combacia con nessuna delle sue.</div>
+  <div class="note"><span class="nt">Un vicino sentito attraverso uno switch non gestito</span>
+  Uno switch non gestito <strong>inoltra</strong> i pacchetti LLDP (un ponte conforme no): lo switch a monte «sente» un PC a due salti sulla porta
+  dell'uplink e lo disegnerebbe come un cavo diretto, con la fiducia piena di un protocollo che dichiara il vicino. La prova che non lo è sta nella
+  tabella MAC <em>della stessa porta</em>: più di quattro MAC fisici, o il MAC di un apparato di rete documentato (un cavo ha due capi). Un vicino
+  così non diventa un cavo e viene riportato come <strong>«dietro un segmento condiviso»</strong>; un apparato di rete annunciato su una porta
+  affollata (un vero uplink) non si tocca. Alla Sincronizzazione dopo, il cavo sbagliato dedotto da una lettura precedente viene tolto — solo un
+  dedotto: un cavo disegnato o confermato da te, o scelto in «Segmento L2 condiviso», non si tocca mai. La porta dello switch non gestito non si
+  può leggere: il cavo verso di lui resta da disegnare a te.</div>
+    <div class="note"><span class="nt">Crea cavo dal suggerimento</span>
+  Lascia che LLDP trovi i vicini, poi clicca “Crea cavo” sulla linea tratteggiata: cabli la rete sulla
+  mappa senza disegnare ogni collegamento a mano.</div>

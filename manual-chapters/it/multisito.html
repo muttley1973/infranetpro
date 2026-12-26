@@ -1,0 +1,153 @@
+<!-- stamp:6a3d271a86 -->
+<p class="lead">Un progetto documenta <strong>un edificio</strong>. Questo è il piano <em>sopra</em>: come gli
+  edifici si parlano fra loro. Non è una finestra a parte: è una <strong>vista dell'area di lavoro</strong>. Il pulsante
+  <strong>Organizzazione</strong>, accanto al selettore di progetto, è un interruttore — acceso diventa ciano e
+  <strong>la mappa geografica prende il posto della planimetria</strong>; spento, la planimetria torna com'era. Sotto la
+  mappa sta un <strong>cassetto</strong> con quattro schede — <strong>Sedi</strong>, <strong>Collegamenti</strong>,
+  <strong>Linee WAN</strong>, <strong>Coerenza</strong> — e il riquadro in alto, quello che sulla planimetria filtra le VLAN,
+  qui filtra i <strong>tipi di connessione</strong>.</p>
+  <p><strong>L'azienda nei report.</strong> Accanto al nome dell'organizzazione, nella barra del cassetto, il pulsante <strong>Logo</strong> apre un riquadro con un <strong>logo</strong> (PNG, JPG o SVG, fino a circa 500 KB; un SVG resta vettoriale nel PDF). Compare sulla copertina del dossier, insieme al nome dell'azienda e — se il progetto è collegato a una sede — alla sede (solo i due nomi, senza indirizzo). Un progetto <strong>non collegato a nessuna sede</strong> (la casa, una prova) ha la copertina senza logo e senza il nome dell'azienda. Si imposta anche senza sedi dichiarate. I dati stanno nell'installazione, come l'organizzazione, non nel progetto, e a scriverli è chi può modificare l'organizzazione.</p>
+  <div class="note"><span class="nt">Si scrive a mano, e non è un ripiego</span>
+  Nessun apparato viene interrogato: qui si <strong>dichiara</strong>. L'azienda con due o cinque sedi che questo
+  livello ha in mente non ha un DCIM da cui pescare, e il giorno in cui ce l'ha (l'import NetBox più avanti) va a
+  riempire <em>questi stessi campi</em>, non altri. La lettura è aperta a tutti; a scrivere è solo
+  l'<strong>amministratore</strong>, perché documentare non è amministrare.</div>
+  <div class="note amber"><span class="nt">Una sola organizzazione per installazione</span>
+  La vista mostra <strong>le stesse sedi qualunque progetto sia aperto</strong>: l'organizzazione appartiene
+  all'<em>installazione</em> di InfraNet, non al singolo progetto. È il modello, non una svista — l'azienda è una,
+  e una copia dentro ogni progetto sarebbe lo stesso fatto scritto in cinque posti.</div>
+  <h3>1 · Le sedi</h3>
+  <p>Ogni sede ha un <strong>nome</strong>, un <strong>ruolo</strong> — <em>Hub</em>, <em>Spoke</em> o
+  <em>Indipendente</em>, ed è il ruolo che decide la forma della mappa — un <strong>indirizzo</strong>, le sue
+  <strong>reti</strong> e, soprattutto, il <strong>progetto</strong> che la documenta. Il progetto è
+  <strong>un riferimento, mai una copia</strong>: la sede punta al documento dell'edificio, che resta l'unico
+  posto in cui quell'edificio è descritto.</p>
+  <div class="note green"><span class="nt">«Prendi le reti dal progetto»</span>
+  Invece di ribattere a mano quello che il progetto della sede già dice, un pulsante le porta su. Prende le reti
+  <strong>dichiarate</strong> — le righe del pannello Reti — e <strong>mai</strong> le /24 dedotte dagli indirizzi
+  degli apparati: le prime sono un documento, e copiare un documento dentro un altro è onesto; le seconde sono una
+  deduzione, e promuoverle a dichiarazione aziendale sarebbe inventare con la faccia di una scelta. E
+  <strong>aggiunge soltanto</strong>, non sostituisce: una riga scritta a mano e una presa ieri dal progetto si
+  somigliano troppo perché un clic sbagliato possa cancellare il lavoro di qualcuno. Ti dice due numeri —
+  quante ne ha aggiunte e quante il progetto ne dichiara — perché «aggiunte 0 su 4» e «aggiunte 0 su 0» sono due
+  risposte diverse.</div>
+  <h3>2 · Le linee WAN</h3>
+  <p>Una riga per ogni linea che esce da un edificio, con quello che serve <strong>quando è giù</strong>:
+  <strong>operatore</strong> e <strong>codice del circuito</strong> — quello che si detta al telefono — il
+  <strong>tipo di servizio</strong> (FTTH, FTTC, FWA, xDSL, SDSL, fibra dedicata, fibra spenta, carrier ethernet,
+  MPLS, mobile, satellitare), la <strong>banda della porta</strong>, il tipo di <strong>indirizzamento</strong>
+  (statico, DHCP, PPPoE), gli <strong>indirizzi pubblici</strong> e l'<strong>interfaccia WAN</strong> su cui
+  arriva.</p>
+  <div class="note amber"><span class="nt">La banda della porta non è quella del contratto</span>
+  Sono due cose diverse e si somigliano abbastanza da fare danni: la porta è a 1 Gb/s, il contratto garantisce
+  30 Mb/s. Il campo dice la <strong>banda della porta</strong> (così l'ha voluto chi usa l'app): la banda del contratto
+  non ci si scrive, perché direbbe una cosa falsa sotto un'etichetta che dice «della porta». Se la banda della porta non la
+  conosci, il campo resta <strong>vuoto</strong>.</div>
+  <div class="note"><span class="nt">Gli indirizzi pubblici sono un elenco</span>
+  Non uno solo. Una linea aziendale arriva con un blocco instradato, l'IPv6 viaggia sulla stessa linea e una
+  coppia in alta affidabilità ne espone più d'uno: un campo singolo diventerebbe falso il giorno dopo.</div>
+  <div class="note green"><span class="nt">«Leggi le linee WAN dal DCIM»</span>
+  Se la sede è nata da un <strong>import NetBox</strong> (capitolo 20), un pulsante legge i circuiti che
+  terminano in quel sito e li <strong>aggiunge</strong> — mai sostituisce, per la stessa ragione delle reti.
+  Arriva quello di cui NetBox può rispondere: operatore, codice, tipo di servizio e banda della porta (da <span class="mono">port_speed</span>; il <span class="mono">commit_rate</span> del contratto non si usa). Vengono
+  offerti <strong>solo i circuiti attivi</strong>: una linea in progetto o dismessa, importata, diventerebbe
+  indistinguibile da una in esercizio. Tutto ciò che non ha potuto piazzare — un circuito diretto a una sede che
+  qui non c'è, una linea già presente, una lettura troncata — te lo <strong>dice</strong>, invece di lasciarlo
+  cadere.</div>
+  <h3>3 · I collegamenti: due domande, non una</h3>
+  <p>Un collegamento fra due sedi risponde a <strong>due</strong> domande diverse, e InfraNet le tiene su due
+  campi separati: <strong>Trasporto</strong> («su cosa viaggia») e <strong>Tunnel</strong> («cosa ci corre
+  sopra»).</p>
+  <table>
+    <tr><th>Campo</th><th>Che cosa dice</th><th>Valori</th></tr>
+    <tr><td><strong>Trasporto</strong></td><td>Su cosa viaggia</td><td>Internet · MPLS · VPLS · VPWS · VXLAN · EVPN · Collegamento diretto · Altro</td></tr>
+    <tr><td><strong>Tunnel</strong></td><td>Cosa ci corre sopra</td><td>Nessuno · IPsec · GRE · WireGuard · OpenVPN · L2TP · SD-WAN · Altro</td></tr>
+  </table>
+  <div class="note"><span class="nt">Perché due campi e non uno</span>
+  Un <strong>IPsec dentro un MPLS</strong> è un collegamento solo, e capita spesso. Con un campo unico bisognava
+  sceglierne uno dei due e l'altro spariva dal documento. Con due assi si scrive quello che c'è davvero — e
+  «Internet + IPsec», «MPLS + Nessuno», «MPLS + IPsec» diventano tre righe che si distinguono a colpo d'occhio.
+  Ognuno dei due può restare <strong>non dichiarato</strong>: «non lo so» è già un'informazione, e con
+  <em>Altro</em> puoi scrivere tu come si chiama.</div>
+  <p>Sul collegamento stanno poi le cose che servono a rimetterlo in piedi:</p>
+  <ul>
+    <li><strong>Reti raggiungibili presso ogni sede</strong> — una dichiarazione per capo. Su un IPsec
+      <em>sono</em> l'encryption domain: rialzare il tunnel senza quelle non fa passare niente. Attraverso un hub
+      è legittimo che un collegamento porti anche le reti di una terza sede.</li>
+    <li><strong>Linee WAN che lo trasmettono</strong> — vale per ogni natura, ed è la domanda del ripristino:
+      «la fibra di Milano è giù, cosa cade con lei?». La scheda offre solo le linee delle due sedi ai capi.</li>
+    <li><strong>L'apparato a ogni capo</strong> — scelto fra i dispositivi del progetto di quella sede, oppure
+      scritto a mano: la CE di un operatore spesso non è un nodo documentato, e obbligare a sceglierla da un
+      elenco renderebbe indocumentabile il caso più comune. Quello che scegli risulta <em>collegato</em> e dice
+      quando smette di risolversi; quello che scrivi resta una dichiarazione.</li>
+    <li><strong>Operatore, codice del circuito e nome</strong> — «GRE-LAB» è il nome, «GRE» è la natura: sono
+      domande diverse e hanno campi diversi.</li>
+    <li><strong>Stato</strong> — <em>Up</em> o <em>Down</em>, con <strong>chi lo afferma</strong>. Finché nessuno
+      lo dice resta «non pronunciato», che non è la stessa cosa di «funziona».</li>
+  </ul>
+  <h3>4 · La mappa</h3>
+  <p>La mappa è <strong>geografica</strong>: ogni sede è un cerchio posto dove sta davvero, su una carta OpenStreetMap, e i
+  collegamenti sono le linee fra i cerchi. Il <strong>colore</strong> dice lo stato — verde attivo, rosso giù (con la
+  sigla <em>GIÙ</em> sulla linea), grigio non dichiarato — e il <strong>tratto</strong> dice il tipo: pieno, tratteggio
+  lungo, tratteggio corto, puntinato; così un colore non significa mai due cose. Due collegamenti fra le stesse due
+  sedi — il caso vero: un MPLS principale e un IPsec di scorta — si aprono <strong>a ventaglio</strong> invece di
+  sovrapporsi.</p>
+  <p>Mappa e cassetto vanno <strong>insieme</strong>: scegliere una riga della tabella la accende sulla carta, e un clic su
+  un cerchio o su una linea sceglie la riga corrispondente, con la sua scheda a sinistra. Un <strong>doppio clic su una
+  sede apre il suo progetto</strong> (lo fa anche il pulsante <em>Apri la planimetria</em> della scheda): da dentro, il
+  percorso in alto legge <em>InfraNet Pro / organizzazione / progetto / vista</em>, e il nome dell'organizzazione è la
+  strada per tornare su — atterrando sulla sede da cui vieni. Il cassetto si trascina a qualunque altezza e si ripiega
+  fino alla sua barra, restituendo lo spazio alla carta; una sede senza posizione non ha un cerchio e sta elencata sotto
+  la mappa, con un pulsante per darle una posizione.</p>
+  <div class="note"><span class="nt">Il riquadro: tipi di connessione, non VLAN</span>
+  Il riquadro in alto sulla mappa ha una pastiglia per ogni <strong>tipo di collegamento</strong> che esiste
+  nell'organizzazione (MPLS, fibra dedicata, IPsec, WireGuard, SD-WAN, «non dichiarato»), col suo conteggio. Un clic la
+  spegne e il riquadro dice quanti collegamenti nasconde — guardare non è documentare, quindi non c'è niente «da
+  salvare». Una seconda riga elenca i <strong>tipi di accesso WAN</strong> scritti sulle sedi (FTTH, FWA, mobile…):
+  sceglierne uno accende le sedi che lo hanno. I colori delle VLAN restano sulla planimetria.</div>
+  <div class="note"><span class="nt">Lo Schema: la stessa organizzazione disegna sempre la stessa mappa</span>
+  I due pulsanti a icona sul bordo sinistro della mappa passano da <strong>Geografica</strong> a <strong>Schema</strong>: le
+  sedi diventano <strong>riquadri</strong> con dentro le loro linee WAN, e i collegamenti le linee fra i riquadri. La
+  geometria è <strong>deterministica</strong>: nessuna simulazione fisica che si assesta da sola. Una mappa che si riordina
+  a ogni apertura non si può confrontare con quella di ieri né stampare due volte uguale. La forma segue il
+  <strong>ruolo dichiarato</strong>: un hub va al centro, e con zero hub o con due si torna all'anello invece di sceglierne
+  uno al posto tuo. Il riquadro di una sede dice <strong>quanto c'è dentro</strong> — «42 dispositivi · 1 rack» — e una sede
+  il cui progetto non è ancora collegato si riconosce a colpo d'occhio.</div>
+  <div class="note"><span class="nt">La stessa mappa, sulle strade vere</span>
+  Nella scheda Sedi dai a ogni sede una <em>Posizione sulla carta</em> — scritta a mano, proposta da <em>Trova
+  dall'indirizzo</em> o letta dal DCIM, sempre scelta da te — e le sedi compaiono come cerchi su una mappa OpenStreetMap,
+  con i loro collegamenti. Le tessere della carta le scarica e le conserva il tuo server, quindi il browser non parla con
+  nessuno; l'unica cosa che esce è l'indirizzo che cerchi con <em>Trova</em>.</div>
+  <h3>5 · Coerenza</h3>
+  <p>L'ultima scheda controlla il documento <strong>su se stesso</strong>, sui soli dati dichiarati, e tiene
+  separate due cose che non si somigliano affatto:</p>
+  <ul>
+    <li><strong>Incoerenze</strong> — qualcosa è <em>sbagliato</em>: un collegamento che trasporta una rete che
+      nessuna sede rivendica, la stessa subnet dichiarata in due sedi, un capo che punta a una sede che non
+      esiste, uno spoke che non tocca nessun hub, un collegamento che dichiara una linea WAN che non appartiene a
+      nessuna delle sue due sedi — una linea di Torino non può trasportare un Milano-Roma —, un indirizzo
+      dichiarato pubblico che non lo è.</li>
+    <li><strong>Lacune</strong> — niente è rotto, ma a una domanda non si può rispondere: una linea senza
+      indirizzo pubblico, un collegamento che non dice quali reti raggiunge o su quale linea corre.</li>
+  </ul>
+  <div class="note"><span class="nt">«Non ho potuto controllare» è una terza risposta</span>
+  Ogni controllo che non è stato possibile eseguire lascia <strong>il proprio nome e il motivo</strong>. Un
+  elenco vuoto deve voler dire «ho guardato e non c'è niente», mai anche «non ho guardato»: sono la stessa
+  schermata e due situazioni opposte.</div>
+  <div class="note amber"><span class="nt">Il collegamento che non dice su quale linea corre</span>
+  Sulla prima organizzazione vera, <strong>cinque collegamenti su otto</strong> non lo dicevano — e nulla lo
+  segnalava. È la lacuna che si paga più cara, perché è esattamente la domanda che si fa la notte del guasto.
+  Il <em>collegamento diretto</em> fra due edifici tuoi è l'unica eccezione: lì il vuoto è la risposta giusta,
+  perché quel collegamento <em>è</em> la linea.</div>
+  <div class="note amber"><span class="nt">L'indirizzo «pubblico» che non è pubblico</span>
+  Il campo <em>Indirizzi pubblici</em> di una linea accetta quello che scrivi, e c'è un caso in cui la cosa
+  sbagliata è anche la più naturale da incollare: dietro un <strong>CGNAT</strong> l'indirizzo che il router
+  mostra sulla porta WAN è un <code>100.64.x.x</code>, e lì da fuori non ti raggiunge nessuno. Stessa cosa per
+  un indirizzo privato, un loopback, uno <code>0.0.0.0</code>. La riga riporta l'indirizzo <em>come l'hai
+  scritto</em> e che cos'è — «100.64.8.2 · CGNAT» — perché «non è pubblico» e «è il NAT dell'operatore» mandano
+  a girare due campi diversi. Gli indirizzi di <strong>documentazione</strong> (203.0.113.x e simili) non
+  vengono segnalati: sono proprio quelli che il suggerimento sotto il campo ti propone come esempio.</div>
+  <h3>6 · E sulla carta</h3>
+  <p>Tutto questo finisce nel <strong>capitolo WAN</strong> del dossier di consegna (capitolo 19): la mappa
+  ridisegnata per la stampa e una <strong>scheda di ripristino</strong> per ogni linea e per ogni collegamento.
+  In testata il capitolo <strong>conta i propri buchi</strong>, invece di nasconderli.</p>

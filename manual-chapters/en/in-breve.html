@@ -1,0 +1,40 @@
+<!-- stamp:7355a86727 -->
+<p class="lead">InfraNet Pro is designed to <strong>draw and keep up to date</strong> the documentation of
+  a network: where devices physically are (the floor plan), how they are mounted in racks, how they are
+  cabled and which VLANs they carry. It is built for people who know the network — engineers, system integrators,
+  MSPs — and need documentation that is always accurate, not a drawing gathering dust in a drawer.</p>
+  <h3>Two views of the same project</h3>
+  <div class="grid2">
+    <div class="card"><div class="ch">🗺 Map (physical)</div>
+      <p>Where devices are <strong>physically</strong> located: floor plan with rooms, positioned racks,
+      wall sockets, access points. The reality you can touch with your hands.</p></div>
+    <div class="card"><div class="ch">🕸 Topology (logical)</div>
+      <p>How devices are <strong>logically connected</strong>: lines between devices derived from LLDP/CDP and
+      switch forwarding tables, with filters for VLAN, trunk and wireless.</p></div>
+  </div>
+  <p>These are not two separate drawings: they are the <strong>same graph</strong> read from a physical or logical
+  perspective. You switch between them with the <span class="kbd">1</span> and <span class="kbd">2</span> keys.</p>
+  <h3>The principle: manual-first</h3>
+  <div class="note"><span class="nt">The network suggests, the human decides</span>
+  Data you enter manually is <strong>never overwritten automatically</strong>. SNMP discovery
+  and consistency checking are <em>advisors</em>: they propose, flag, highlight — but the
+  racks and cables you draw remain the authority. This is what makes the output trustworthy for a handover.</div>
+  <p>Many of the app's design choices follow from this: automatic discovery <em>fills in the gaps</em> but does not
+  overwrite fields you have filled in; consistency checking shows you the differences but does not delete
+  anything on its own; every alignment with reality is always your explicit decision, with a single click.</p>
+  <div class="note"><span class="nt">🔒 The lock: manual-first made visible</span>
+  Next to <strong>IP</strong>, <strong>hostname</strong> and a <strong>port's VLAN</strong> there is a small lock. It is not a new feature: it simply makes the protection described above <strong>visible and one-click</strong>. <strong>Lock open</strong> = the field follows the network (the Sync updates it). <strong>Lock closed</strong> = the value is your decision: the Sync leaves it alone and <em>Verify documentation</em> warns you if reality diverges. Close it where the value <em>must</em> stay fixed (e.g. a static IP, a port's VLAN); leave it open where you want it to follow the network. The <strong>operating status</strong> carries the same lock, but there it tells a different story: nobody measures a device's lifecycle — no device announces over SNMP that it is being decommissioned — so there is no network to defend the field from. A closed lock there means the status is <strong>your own declaration</strong> rather than a value taken from the DCIM you imported from.</div>
+  <p><strong>IPv6 address.</strong> Alongside IPv4, the device panel has an <strong>IPv6</strong> field with the
+  <strong>same padlock</strong> as IPv4. On an SNMP device the <strong>Sync auto-populates</strong> it by reading the
+  device's <em>own</em> address (routable IPv6, global/ULA — link-local <span class="mono">fe80::…</span> is not a
+  management address). Close the padlock to fix it by hand: the Sync leaves it alone and <strong>Verify warns you</strong>
+  if the device reports a different one. A <em>neighbouring</em> device's IPv6 can also surface from the deep scan
+  (neighbour discovery).</p>
+  <p><strong>Model, serial number and firmware.</strong> Each of the three inventory fields has the same padlock,
+  but it <strong>closes by itself</strong> as soon as you write the value (and opens again if you empty it). Here
+  the meaning is the opposite of IP and hostname: a closed padlock means <strong>Verify does not contest
+  it</strong>, even if the device says otherwise. It exists for one reason: Verify compares these fields with what
+  the device reads over SNMP, and a model written with the commercial name (instead of the ENTITY-MIB code) was
+  flagged “replaced” on every scan. The Sync does not fill a locked field and “Adopt” does not overwrite it. A
+  <strong>locked serial no longer flags a real swap</strong>: to bring the check back, open the padlock. Values you
+  wrote <em>before</em> this version have no padlock: they get one when you rewrite them or click it.</p>

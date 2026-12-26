@@ -1,0 +1,283 @@
+<!-- stamp:0bb479807c -->
+<p class="lead">A cable is created with the <strong>right mouse button</strong>: right-click the source port,
+  then the destination. The colour follows the VLAN, the <strong>style</strong> says how reliable it is.</p>
+  <h3>The visual language of cables</h3>
+  <table>
+    <tr><th>Appearance</th><th>Meaning</th></tr>
+    <tr><td>Solid coloured line</td><td><strong>Manual</strong> or <strong>discovered</strong> via LLDP/CDP</td></tr>
+    <tr><td>Animated dashed line</td><td><strong>Inferred</strong> from MAC/ARP/FDB — to be confirmed</td></tr>
+    <tr><td>Sine wave</td><td><strong>Wireless connection</strong></td></tr>
+  </table>
+  <div class="note"><span class="nt">Deduced uplink to a “blind” switch</span>
+  If Sync finds a <em>documented</em> switch's MAC learned on another switch's port, it attaches the uplink even
+  when the downstream switch does not answer SNMP: we know <em>that</em> it sits behind that port, not
+  <em>which</em> of its ports the cable enters. The cable is born <strong>“Inferred · to verify”</strong> — even
+  when the local port is a <strong>LAG member</strong> — and only <strong>one</strong> is attached: confirm it
+  and fix the downstream port and the other members by hand. It is never shown as a confirmed “LAG”, because the
+  downstream aggregation was never observed.</div>
+  <div class="note"><span class="nt">Where an LLDP neighbour lands</span>
+  Some agents give no local port number in the LLDP table («port 0»): when the device announces a single LLDP port, the neighbour is read on that
+  port. A Junos device announces its port id as a number («509») and the interface name in the port <em>description</em> («ge-0/0/0.0»): when the id
+  finds no port the description is tried — strong matches only, since a number inside free text is not a port number. And when the port MAC a
+  neighbour announces is the MAC of a documented device, it is that device, even if the neighbour announces two chassis.</div>
+  <div class="note"><span class="nt">Two parallel cables are not a LAG until something measures it</span>
+  Between two switches, two cables can be a bundle (LACP/EtherChannel) or <b>spanning-tree redundancy</b>,
+  where one port forwards and the other is blocked — and a blocked port still has its link up, so no port
+  state separates the two cases. LLDP and CDP say nothing about aggregation. InfraNet therefore shows a LAG
+  only where a device <b>reports</b> it (the ifStack / 802.3ad tables the Sync reads) or where you declared
+  it; otherwise the cables stay two, and the coincidence is reported in the auto-link diagnosis line.
+  Spanning-tree, however, is read and shown: the switch's card says which <b>version</b> it speaks — STP (802.1D), RSTP (802.1w), MSTP (802.1s), or the Cisco modes PVST+, Rapid-PVST+ and MST; the hint explains what it means and which MIB it was read from, and if the switch does not publish it, it says “not read” —, which bridge is root, which port leads to it and which ports are blocked, and a blocked port carries a thin diagonal on its LED — so, of the two cables, you can see which one is held. If a Port-channel is the blocked one, the mark appears on every port that makes it up, and the same mark is in the PDF dossier and the draw.io export. It covers the switch's default tree, and where the Cisco mode proves which one it is, the card and the LED hint say so: “VLAN 1” with PVST+ and Rapid-PVST+, “instance 0 (CIST)” with MST; otherwise it stays “default tree”, because the standard version tells the protocol family, not whether the switch runs one tree per VLAN. On an <b>Aruba CX</b> the card tells MSTP and RPVST apart from the port roles, the way Netdisco does: in MSTP it says “MSTP (Aruba)” and “instance 0 (CIST)”; in RPVST, where the standard table keeps what it held before and does not describe the trees, it reads the Aruba MIB <b>VLAN by VLAN</b> — one row per VLAN with its root, priority, cost, root port and topology changes, then the blocked ports with their VLAN (and the guard that stopped them, when it is a guard: root guard, BPDU guard…) — and the LED hint says “STP blocking · VLAN 99”. If RPVST is on but the mode cannot be told, the card says “not read” instead of trusting the stale table. On a <b>Cisco</b> in MST or Rapid-PVST+ the blocked ports also come from <b>every</b> instance or VLAN, and the row says so (“Blocked ports, all instances” or “all VLANs”); a port the switch does not name shows its number (“STP port 7”). A switch that publishes no root but holds a port blocked — a MikroTik with RouterOS before 7.23 — gets “Root: not read” and the port. Outside these cases, a ring in another VLAN (or another instance) is not seen, and if the switch gives no valid reading the card says “not read”, never “off”. It is a reading, not a verdict: the Overview still lists it among the things the app does not judge.</div>
+  <div class="note"><span class="nt">On Cisco, aggregation lives in one table only</span>
+  IOS declares a <code>Port-channel</code> as a <em>propVirtual</em> interface rather than an 802.3ad
+  aggregate, and of the tables that speak about LAGs it publishes <b>one</b>: <code>ifStackTable</code>,
+  where every member port states which aggregate it lives under. InfraNet reads that one — and recognises
+  the aggregator by <b>name</b> as well as by type, because on those same switches the VLAN interfaces are
+  <em>propVirtual</em> too, so the type alone could not tell them apart. In practice: member ports inherit
+  the <b>trunk</b> and its <b>carried VLANs</b> from the bundle, which on Cisco is where they are configured
+  rather than on the individual port. ⚠️ The <b>LACP mode</b> (active/passive) stays your declaration: that
+  value lives in the 802.3ad MIB, which those images do not expose at all.</div>
+  <div class="note"><span class="nt">A member with no link shows</span>
+  With one cable down the bundle stays up and nobody notices. The <em>Link aggregations</em> row of the Dashboard
+  counts the groups with a member down and lists them first; the switch's card and the port's row in the Verify say how
+  many out of how many, and which («Port-channel1: 1 of 2 members down (Ethernet0/2)»). The port stays in the group while
+  its link is down, even if the device meanwhile stops declaring it aggregated.</div>
+  <div class="note"><span class="nt">On Cisco the MAC table is one per VLAN</span>
+  With the plain community a Cisco switch answers for VLAN 1 only. InfraNet reads the VLAN list and asks for the table
+  <b>VLAN by VLAN</b> (<span class="mono">community@VLAN</span>; with SNMPv3 the context <span class="mono">vlan-N</span>,
+  which must be enabled on the switch: <span class="mono">snmp-server group &lt;name&gt; v3 priv context vlan- match
+  prefix</span>). Some virtual lab images do not answer: there the VLAN is <b>not read</b>, which is not «empty». On a
+  trunk that allows every VLAN only the ones the switch really has enter the project, up to 4094.</div>
+  <h3>The cable panel: what you can set</h3>
+  <p>Selecting a cable turns the right-hand panel into its <strong>editor</strong>, and what you write by hand is
+  authoritative (<em>manual-first</em>). It is arranged in tiles — <strong>Connection</strong>, <strong>VLAN</strong>, <strong>Physical path</strong>, <strong>Physical specs</strong> — each with its main values in view.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 300">
+      <rect x="0" y="0" width="760" height="300" fill="#fff"/>
+      <rect x="50" y="24" width="330" height="256" rx="10" fill="#1e2733" stroke="#30363d"/>
+      <g font-family="-apple-system,Segoe UI,sans-serif">
+        <text x="68" y="48" fill="#fff" font-size="11" font-weight="700">Cable properties</text>
+        <rect x="300" y="35" width="64" height="15" rx="7" fill="none" stroke="#00d4ff"/><text x="332" y="46" fill="#7fe6ff" font-size="7.2" text-anchor="middle">MANUAL</text>
+        <line x1="66" y1="58" x2="364" y2="58" stroke="#2a323d"/>
+        <text x="68" y="78" fill="#6e7681" font-size="8.5">From</text><text x="120" y="78" fill="#cdd8e3" font-size="8.5">SW-01 · Gi0/12</text>
+        <text x="68" y="96" fill="#6e7681" font-size="8.5">To</text><text x="120" y="96" fill="#cdd8e3" font-size="8.5">WA-14 · wall socket</text>
+        <line x1="66" y1="108" x2="364" y2="108" stroke="#2a323d"/>
+        <text x="68" y="131" fill="#9aa4ad" font-size="8.5">Mode</text>
+        <rect x="150" y="120" width="66" height="18" rx="5" fill="#00d4ff"/><text x="183" y="133" fill="#04222a" font-size="8.5" font-weight="700" text-anchor="middle">Access</text>
+        <rect x="222" y="120" width="66" height="18" rx="5" fill="none" stroke="#3a4450"/><text x="255" y="133" fill="#9aa4ad" font-size="8.5" text-anchor="middle">Trunk</text>
+        <text x="68" y="161" fill="#9aa4ad" font-size="8.5">Access VLAN</text>
+        <rect x="222" y="150" width="66" height="18" rx="4" fill="#0d1117" stroke="#30363d"/><text x="230" y="163" fill="#7fe6ff" font-size="8.5">10</text>
+        <text x="68" y="189" fill="#9aa4ad" font-size="8.5">native VLAN</text>
+        <rect x="222" y="178" width="66" height="18" rx="4" fill="#0d1117" stroke="#30363d"/><text x="230" y="191" fill="#cdd8e3" font-size="8.5">1</text>
+        <text x="68" y="217" fill="#9aa4ad" font-size="8.5">Colour override</text>
+        <rect x="222" y="206" width="26" height="16" rx="3" fill="#00d4ff" stroke="#fff" stroke-width=".5"/>
+        <line x1="66" y1="230" x2="364" y2="230" stroke="#2a323d"/>
+        <text x="68" y="248" fill="#cdd8e3" font-size="9" font-weight="700">Physical specs</text>
+        <rect x="206" y="238" width="32" height="15" rx="7" fill="#3a2a05" stroke="#f5a623"/><text x="222" y="249" fill="#f5a623" font-size="8" text-anchor="middle">⚠ 1</text>
+        <g font-size="7" font-family="monospace" text-anchor="middle">
+          <rect x="68" y="260" width="42" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="89" y="270" fill="#9aa4ad">Copper</text>
+          <rect x="116" y="260" width="42" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="137" y="270" fill="#9aa4ad">Cat6</text>
+          <rect x="164" y="260" width="42" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="185" y="270" fill="#9aa4ad">RJ45</text>
+          <rect x="212" y="260" width="34" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="229" y="270" fill="#9aa4ad">1G</text>
+          <rect x="252" y="260" width="46" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="275" y="270" fill="#9aa4ad">PoE+</text>
+          <rect x="304" y="260" width="44" height="14" rx="3" fill="#0d1117" stroke="#30363d"/><text x="326" y="270" fill="#9aa4ad">30m</text>
+        </g>
+      </g>
+      <g font-family="-apple-system,Segoe UI,sans-serif">
+        <circle cx="416" cy="126" r="3" fill="#00d4ff"/><text x="428" y="129" font-size="9" fill="#23292f">Access or Trunk with one click — the right field appears</text>
+        <circle cx="416" cy="159" r="3" fill="#00d4ff"/><text x="428" y="162" font-size="9" fill="#23292f">The VLAN you enter here is authoritative (manual-first)</text>
+        <circle cx="416" cy="213" r="3" fill="#00d4ff"/><text x="428" y="216" font-size="9" fill="#23292f">Override: force a colour on the cable</text>
+        <circle cx="416" cy="246" r="3" fill="#00d4ff"/><text x="428" y="249" font-size="9" fill="#23292f">Physical specs with validation that explains why</text>
+        <circle cx="416" cy="279" r="3" fill="#00d4ff"/><text x="428" y="282" font-size="9" fill="#23292f">Double-click the cable → physical path (Fig. 5)</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 4</b> — The cable editor: endpoints (read-only), <b>Access/Trunk</b> mode, VLANs, colour
+      override, physical specs with the <b>⚠</b> warning badge.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>From / To</strong> — the two endpoints, read-only.</li>
+    <li><strong>Status</strong> — the badges that answer <em>what is this cable</em>: the mode
+      (<b>TRUNK</b> or <b>ACCESS</b>), how it came to be (manual, discovered, part of a LAG), over which
+      protocol, and its proof state.</li>
+    <li><strong>VLAN</strong> — from 2.10.1 this is <strong>one section</strong>, collapsible like every
+      other in the panel, holding everything about the VLAN in this order:
+      <ul>
+        <li>which VLAN <em>applies</em> to this cable, and how we know;</li>
+        <li>the <strong>Access or Trunk</strong> mode — the right field appears depending on the choice;</li>
+        <li>the editable <strong>native VLAN</strong> (PVID): the field carries your
+          <em>declaration</em>, and what applies today stays as a grey hint;</li>
+        <li>the <strong>carried VLANs</strong> (<span class="mono">10,20,100-200</span>), also shown as
+          coloured pills: on a trunk no VLAN wins, so all of them are shown;</li>
+        <li>the <strong>Colour override</strong> — forces a colour on that cable, overriding the VLAN's.</li>
+      </ul></li>
+    <li><strong>Physical specs</strong> — Medium, Category, Connector, Speed, PoE, Length. The <strong>Category</strong> has fifteen entries: Cat 3 to Cat 8 for copper (Cat 5 and Cat 7A included), OS1 and OS2 and OM1 to OM5 for fibre. The speed and reach rules speak only for the categories that have a figure from the standard; for the others they stay silent rather than invent a threshold. A value the list does not offer — one written by an import, say — is still shown: it does not turn into <em>Not specified</em>.</li>
+    <li><strong>Wireless connection</strong> — born by joining the two 📶 radio badges of Wi-Fi devices: it is a
+      radio association and has no physical specs.</li>
+  </ul>
+  <h3>The physical cable path</h3>
+  <p>A real connection is often a <strong>chain</strong>: switch, patch panel, wall socket, endpoint. A
+  <strong>double-click on a cable in topology</strong> highlights <em>the entire path</em>, not just the clicked
+  segment, and collects the segments in one panel where you select and edit them one by one.</p>
+  <figure>
+    <div class="fig dark"><svg viewBox="0 0 760 250">
+      <defs>
+        <filter id="m-cavi-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="760" height="250">
+          <feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <rect x="0" y="0" width="760" height="250" fill="#0d1117"/>
+      <g stroke="#161d27"><path d="M0 62 H760 M0 125 H760 M0 188 H760 M150 0 V250 M340 0 V250 M530 0 V250"/></g>
+      <rect x="200" y="14" width="360" height="26" rx="13" fill="#1c1605" stroke="#f5c518"/>
+      <text x="380" y="31" fill="#f5c518" font-size="9.5" text-anchor="middle" font-family="sans-serif">Physical path highlighted — press Esc to exit</text>
+      <path d="M96 150 L246 150 L436 150 L626 150" stroke="#00d4ff" stroke-width="3" fill="none" filter="url(#m-cavi-glow)"/>
+      <g font-family="sans-serif" text-anchor="middle">
+        <rect x="56" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="96" cy="142" r="4" fill="#f5c518"/><text x="96" y="166" fill="#cdd8e3" font-size="9">Switch</text>
+        <rect x="206" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="246" cy="142" r="4" fill="#f5c518"/><text x="246" y="166" fill="#cdd8e3" font-size="9">Patch panel</text>
+        <rect x="396" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="436" cy="142" r="4" fill="#f5c518"/><text x="436" y="166" fill="#cdd8e3" font-size="9">Wall socket</text>
+        <rect x="586" y="128" width="80" height="44" rx="6" fill="#1e2733" stroke="#f5c518" stroke-width="2" filter="url(#m-cavi-glow)"/><circle cx="626" cy="142" r="4" fill="#f5c518"/><text x="626" y="166" fill="#cdd8e3" font-size="9">PC / endpoint</text>
+      </g>
+      <g opacity=".28" font-family="sans-serif" text-anchor="middle"><rect x="396" y="60" width="80" height="36" rx="6" fill="#1e2733" stroke="#30363d"/><text x="436" y="82" fill="#6e7681" font-size="8.5">other branch</text></g>
+      <text x="380" y="222" fill="#5b6675" font-size="8.5" text-anchor="middle" font-family="sans-serif">switch → patch panel → wall socket → endpoint · each segment is selectable and editable</text>
+    </svg></div>
+    <figcaption><b>Fig. 5</b> — <b>Physical path</b> highlighting: endpoints in
+      <span style="color:var(--idle-color)">yellow</span>, trace in <span style="color:var(--accent)">cyan</span>, unrelated
+      branches dimmed. Press <b>Esc</b> to exit.</figcaption>
+  </figure>
+  <h3>Running a cable through panels and sockets</h3>
+  <p>A link you already drew can be <strong>split</strong> without redoing it: in the cable panel choose
+  <strong>Route through pass-through…</strong> and click the port it passes through (the valid ones are yellow).
+  One hop at a time; you can also start between two active devices, one switch and another.</p>
+  <table>
+    <tr><th>Chain</th><th>When it happens</th></tr>
+    <tr><td>switch → patch panel → socket → PC, NAS, phone</td><td>The ordinary office case.</td></tr>
+    <tr><td>switch → panel → panel → switch</td><td>Two cabinets, or two units of the same cabinet; fibre drawers too.</td></tr>
+    <tr><td>switch → panel → socket → switch</td><td>A switch or router in another room, behind a socket.</td></tr>
+    <tr><td>device → socket → panel → panel → socket → device</td><td>Two sockets bridged in the cabinet.</td></tr>
+  </table>
+  <p>A socket has two sides: the patch panel on one and a piece of equipment on the other. A second cable on the
+  same side is refused, with the reason.</p>
+  <p>The <strong>run type</strong> follows the segment: panel to socket is a <em>permanent link</em>; between two
+  panels of the same cabinet it is a <em>patch cord</em>; between two cabinets the app leaves it to you, because it
+  may be a flying patch cord or a cable laid in a tray.</p>
+  <h3>The socket, the panel and the port description</h3>
+  <p>With the <strong>in-wall run</strong> documented once (socket ↔ panel port, which never changes) and the
+  patch cord known, the socket of a device no longer has to be maintained by hand: it follows from the switch port
+  it is learned on. You draw the patch cord by hand, or the description of that port declares it.</p>
+  <div class="note"><span class="nt">A convention: put where the cable goes in the port description, not who is plugged in</span>
+  A patch panel is passive: no measurement can tell which wall socket a cable comes from. <strong>Who</strong> is
+  plugged in, on the other hand, the app measures on its own — it is the MAC that speaks on that port. So spend the
+  switch port description on the one thing nobody can measure: <strong>where the cable goes</strong>, that is
+  the panel port and the socket, in a single line: <span class="mono">p=PP-A-2; w=WA-02 | office 3</span>; with <span class="mono">s=</span> you add the room of the socket (<span class="mono">p=PP-A-2; w=WA-02; s=Office 2</span>). The short form
+  “jack | text” works too (<span class="mono">WA-02 | 203</span>, or <span class="mono">PP1-14 |</span>). It is not the <em>location</em> of the device
+  (<span class="mono">s=…; r=…; u=…</span>, written on the device itself): that is one per device, this is one per port. It is also the most stable fact: it changes only when someone re-patches, which is exactly when they are in the rack with the console open.
+  A description naming a person or a PC goes stale the first time someone moves desk; one naming the socket stays
+  true for years.<br/>
+  ⚠️ InfraNet <strong>reads</strong> that description on every read (Check, Sync, monitoring) and, if the port
+  “Description” is empty, <strong>writes it there by itself</strong> in the document: the device is never touched.
+  A description you typed is never overwritten, not even when the device says something else; one that is still a
+  copy of what the device said follows the device when it changes; and a device that merely repeats the interface
+  name does not count as having a description. The “Port descriptions” report — it opens from the button at the foot of the “Cables” row of the
+  Dashboard — counts the ports that write it in either form (you choose the separator, in the report)
+  and says whether what it names <strong>exists</strong> in the project: as a wall jack, or as a patch-panel
+  port named “panel-number”. The report does not say whether it is the <em>right</em> jack: Sync compares that with the drawing (below). If the project documents no jacks at all, the report says so instead of calling every jack
+  “not found”. The report is grouped by device: each block opens, and its title says how many ports have a description, how many name a jack and how many do not, and how many of those jacks are not found in the project; devices with something to check come first. In the report a description equal to the one read from the device shows as “measured”, a different
+  one as “declared”.<br/>
+  Mind the device limits: some (Cisco, Arista) cut the text at 64 characters, and the cut text is what gets
+  adopted; Aruba CX refuses a longer description altogether. That is why what matters goes <strong>before</strong> the
+  separator: it is the part that always arrives.</div>
+  <h3>The description declares the chain to Sync</h3>
+  <table>
+    <tr><th>On the switch port</th><th>What it says</th></tr>
+    <tr><td><span class="mono">p=PP-A-2; w=WA-02 | text</span></td><td>The patch cord goes to port 2 of panel PP-A, and from there the in-wall cable reaches socket WA-02.</td></tr>
+    <tr><td><span class="mono">w=WA-02 | text</span> or <span class="mono">WA-02 | text</span></td><td>The socket only. If the in-wall run is drawn, the patch cord goes to its panel; if there is no panel, the cable is port ↔ socket.</td></tr>
+    <tr><td><span class="mono">p=PP-A-2 | text</span> or <span class="mono">PP-A-2 | text</span></td><td>The panel only: the socket is read from the drawn run.</td></tr>
+    <tr><td><span class="mono">p=PP-A-2; w=WA-02; s=Office 2</span></td><td>Adds the room of the socket, which is compared with the floor plan.</td></tr>
+  </table>
+  <p>The keys are fixed: <span class="mono">p</span> is the panel (a port named “panel-number”), <span class="mono">w</span> the wall socket and, optionally, <span class="mono">s</span> its room. Order does not matter, a space works like the semicolon, and after the bar you write what you like. When Sync <strong>sees a device</strong> on that port it draws, as <em>inferred</em>, whatever is missing: the patch cord, the in-wall run (when <span class="mono">p</span> names it and it is not drawn) and the device on the socket. When the description changes, what came from it goes away. Patch panels and sockets must already be in the project under those names: Sync runs cables, it does not create objects. On a port with no device it draws nothing: the line is only checked.</p>
+  <p><strong>Verify</strong> checks the line segment by segment, device or no device: if the patch cord or the in-wall run is drawn another way, or the line names something that is not there (or is there twice), it says so under “Connectors and cable chain” and <strong>leaves your cables alone</strong>. With a contradicted segment the device is not cabled either. The wall stays out of sight: the comparison is between what you wrote on the device and what you drew.</p>
+  <p><strong>The room of a socket</strong> is the <em>Room</em> rectangle the socket is drawn in. If the written
+  room differs, Verify says so and the cable is not drawn; if the socket is in no room, it only says so. Between two
+  sockets with the same name, the room tells which. In the port panel one line sums up panel → socket · room, and
+  says where the room comes from.</p>
+  <p>Even where the whole run is drawn (switch → patch panel → outlet), the switch port no longer counts as a transit link: Sync looks at what it learns there and puts the inferred cable <strong>on the outlet</strong>, never straight on the port. An outlet takes one device (or a phone with the PC behind it). A cable you wrote never moves. An access point, phone or PC announced over LLDP/CDP on a port that serves an outlet goes into the outlet too; and between two devices already joined by a drawn run Sync adds no direct cable.</p>
+  <h3>Smart validation (warnings, not blocks)</h3>
+  <p>The app checks that medium, category, connector, speed, PoE and length are consistent, and
+  <strong>explains why</strong> when something does not add up:</p>
+  <ul>
+    <li>10G on Cat5e → Cat6A required; on <strong>Cat6</strong> 802.3an/TSB-155 allows 10G <strong>up to
+      55 m</strong>, so within that length there is no warning;</li>
+    <li>copper run over 100 m → outside TIA-568, use fibre;</li>
+    <li><strong>fibre beyond the reach of its optical class</strong> at the declared speed: on multimode the
+      distance <em>drops</em> as the bitrate rises — OM3 carries 300 m at 10G but 100 m at 40G. Class, speed and
+      length must all be declared, or the app says nothing;</li>
+    <li><strong>a cable that is not fibre on a fibre-only panel</strong> (a fiber drawer, or a patch panel declared
+      as fibre) — copper or DAC — and <strong>single-mode against multimode</strong> between the panel and the cable:
+      OM3 on an OM4 panel is no contradiction, OS2 on an OM4 panel is. Both sides must be declared, or the app says
+      nothing;</li>
+    <li>PoE on fibre, and medium↔connector inconsistencies (RJ45 on fibre).</li>
+  </ul>
+  <p>These remain <strong>warnings</strong>: documenting stays free, but you know immediately what and why.</p>
+  <h3>Wireless: the radio port</h3>
+  <div class="note"><span class="nt">"Wave" associations</span>
+  Wi-Fi devices expose an <strong>antenna badge 📶</strong>: the <em>radio port</em>, a virtual connector that
+  hosts many clients without occupying physical ports. Drag a connection from the client to the badge and it is
+  created as wireless. An AP broadcasting several SSIDs on different VLANs lands each client on the VLAN of its
+  SSID, and its wired uplink becomes a trunk carrying all of them.</div>
+  <div class="note"><span class="nt">The cipher: Auto, AES or TKIP</span>
+  Next to the security, every SSID has the data <strong>cipher</strong>: <em>Auto</em>, <em>AES</em> or
+  <em>TKIP</em>, the vocabulary NetBox uses. <strong>TKIP</strong> is the cipher of WPA (2003) and the standard
+  has retired it: with WPA2 it is a <strong>warning</strong>, with WPA3 an <strong>error</strong>, because WPA3
+  requires AES. <em>Not stated</em> is not <em>Auto</em>: the field stays empty until you declare it.</div>
+  <div class="note"><span class="nt">A radio's width, power and role</span>
+  A radio also has its <strong>channel width</strong> (MHz), its <strong>transmit power</strong> (dBm) and its
+  <strong>RF role</strong>: <em>access point</em> or <em>station</em>. They are declarations, and the app does not judge them: there is
+  no figure from the standard to cite (the power allowed depends on the country). The associated client inherits them from the
+  radio that serves it. <strong>WEP</strong> is among the security choices only to document a network that exists: it is an
+  <strong>error</strong>, because it protects like an open network but leads people to believe otherwise, and 6 GHz refuses it like
+  Open and WPA2. The radio link has its own <strong>status</strong>, <strong>security</strong> and <strong>cipher</strong>, and a
+  <strong>description</strong>.</div>
+  <div class="note"><span class="nt">AP mode — capability, not role</span>
+  SSID fields appear only on devices that <em>are</em> access points by type. A PC used as a
+  <strong>hotspot</strong> can turn on <strong>"AP mode"</strong> in <em>Network &amp; Access</em> and broadcast
+  an SSID <strong>without changing its type</strong>: it stays a PC, with the SSID editor unlocked. Opt-in and
+  reversible — turning it off removes any orphaned BSS. Likewise, turning a client's Wi-Fi off removes its association (with Undo).</div>
+  <h3>One port, one cable</h3>
+  <p>A device with <strong>a single port</strong> (a Shield, a camera) has one cable. The Sync deduces a terminal's cable from the switches' MAC
+  tables: after a move the old, now false, cable stayed next to the new one, and a camera behind an unmanaged switch also got a coarser cable to
+  the upstream port. Now a cable you drew (or an LLDP/CDP one) is never overruled; among deduced ones the most specific wins, then the one just
+  read. Projects that already have the duplicates are fixed when opened, with a notice saying how many were removed. A phone with a PC behind it
+  keeps its two, as it should.</p>
+  <h3>The cable's proof-state</h3>
+  <p>After a <strong>Documentation check</strong> every cable inherits the <em>reachability</em> of its
+  endpoints, and the panel says it in the single notation (ch. 3). The <strong>Status</strong> row now holds
+  two separate things: <em>what</em> the link is (Access, Trunk, LAG member) and, next to it,
+  <em>how far it is trusted</em>.</p>
+  <table>
+    <tr><th>Sign</th><th>Where it comes from</th></tr>
+    <tr><td><strong>Measured</strong></td>
+        <td>A <strong>strong</strong> adjacency: a neighbour protocol (LLDP/CDP) declared that neighbour.</td></tr>
+    <tr><td><strong>Derived</strong></td>
+        <td>A <strong>weak</strong> inference from forwarding tables (FDB/MAC/ARP): plausible, not confirmed.</td></tr>
+    <tr><td><strong>Declared</strong></td>
+        <td>A <strong>manual</strong> cable. It stays declared even when the device goes quiet: “it's down”
+        is news about the <em>node</em>, not about the cabling.</td></tr>
+    <tr><td><strong>Contradicted</strong></td>
+        <td>Reality says otherwise: the port announces a different neighbour, the endpoint changed its IP or
+        hardware identity, or the port is <strong>shut by hand</strong> under a cable declared live — two
+        declarations in conflict.</td></tr>
+    <tr><td><strong>No reading</strong></td>
+        <td>The <em>ghost</em>: an inferred cable whose evidence has <strong>vanished</strong>. It stays drawn,
+        never deleted — and what is missing is a reading, not a declaration of yours.</td></tr>
+  </table>
+  <p>Where there is one, a <strong>quiet chip</strong> sits next to the sign with the detail — the protocol and
+  the strength of the adjacency, for instance <span class="mono">LLDP · 92%</span>. It is that sign's detail,
+  not a second opinion: these used to be two badges that could disagree.</p>
+  <div class="note"><span class="nt">The ghost is visible, not hidden</span>
+  On the map an inferred cable is <strong>dashed</strong>, one that lost its evidence <strong>faded</strong>, a
+  declared one solid. In the <em>Dashboard</em> the “Cables” tile sums up “N ghost · N inferred · N declared”.
+  Signs appear only <em>after</em> a check: on a network never verified, no ghosts are invented. And if the switch did
+  not give the MAC table of a VLAN, a cable to a port of that VLAN does not turn into a ghost: its card says it was not
+  re-checked.</div>
+  <div class="note green"><span class="nt">The same sign in the Dashboard too</span>
+  In the Dashboard's “Cables” list every cable carries <strong>the same pill</strong> you see here:
+  same words, same colour, same engine. Up to 2.11.2 that list had a vocabulary of its own — the same
+  cable said “Strong” over there and “Measured” over here.</div>

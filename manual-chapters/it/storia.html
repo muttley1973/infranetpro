@@ -1,0 +1,78 @@
+<!-- stamp:4d7ff481ba -->
+<p class="lead">Su una rete documentata lavorano più persone nel tempo. Prima o poi arriva la domanda:
+  <strong>“chi ha cambiato questa cosa, e quando?”</strong>. La <strong>Storia</strong> è il registro
+  cronologico delle modifiche del progetto — un diario <em>append-only</em>: le voci si accumulano, non si
+  cancellano.</p>
+  <div class="note"><span class="nt">In una frase</span>
+  Trasforma la mappa da “fotografia di oggi” a “film di come ci siamo arrivati”.</div>
+  <h3>Cosa viene registrato</h3>
+  <p>Solo gli <strong>eventi strutturali</strong>, non ogni ritocco: dispositivo aggiunto/rimosso/rinominato,
+  cavo creato/rimosso, cavo instradato o una tappa tolta, cavo modificato (posa, tipo, categoria, mezzo, lunghezza, stato, con il prima e il dopo; delle note solo «modificate»), VLAN di una porta cambiata, Sync e Verifica eseguiti (con esito), documentazione
+  allineata, progetto rinominato, dispositivo spostato di presa, visto fuori posto o tornato al suo. Un apparato rimosso dice quanti cavi si è portato via, e un Sync quanti ne ha aggiunti e tolti. Ogni voce porta <strong>data e ora, utente, azione, oggetto e dettaglio</strong>.</p>
+  <h3>Per data o per cavo</h3>
+  <p>La scheda <strong>Modifiche</strong> ha due viste. <strong>Per data</strong> è il registro in ordine di tempo.
+  <strong>Per cavo</strong> raccoglie le righe in un riquadro per collegamento, intitolato con i suoi due capi:
+  aprendolo leggi la sua storia — tirato, fatto passare da un pannello o da una presa, modificato, cancellato. Un
+  cavo che non c'è più è segnato «non più collegato». Le righe scritte prima di questa funzione restano nella
+  vista per data.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 170">
+      <rect x="0" y="0" width="760" height="170" fill="#fff"/>
+      <g font-family="sans-serif">
+        <text x="24" y="26" font-size="11" font-weight="800" fill="#0d1117">Storia modifiche</text>
+        <line x1="24" y1="34" x2="736" y2="34" stroke="#e1e7ee"/>
+        <g font-size="9.4">
+          <text x="30" y="56" font-size="12">🏷</text><text x="52" y="56" fill="#0d1117" font-weight="700">VLAN porta modificata «Core-01 / P12» — VLAN 20</text><text x="52" y="70" fill="#8b949e" font-size="8.4">12/06/2026, 15:42 · mario</text>
+          <text x="30" y="94" font-size="12">🔗</text><text x="52" y="94" fill="#0d1117" font-weight="700">Cavo creato «Core-01 P5 → Sw-Piano2 P1»</text><text x="52" y="108" fill="#8b949e" font-size="8.4">12/06/2026, 11:08 · laura</text>
+          <text x="30" y="132" font-size="12">➕</text><text x="52" y="132" fill="#0d1117" font-weight="700">Dispositivo aggiunto «AP-07» — Access Point</text><text x="52" y="146" fill="#8b949e" font-size="8.4">11/06/2026, 17:20 · mario</text>
+        </g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 13</b> — Il registro, più recenti in alto. Filtro per dispositivo/utente/azione ed
+      <b>esporta CSV</b> per consegne e audit.</figcaption>
+  </figure>
+  <ul>
+    <li><strong>Non si annulla.</strong> A differenza di tutto il resto, la Storia sopravvive a Annulla/Ripristina: un registro che si cancella non sarebbe attendibile.</li>
+    <li><strong>Esporta CSV</strong> per allegare la prova documentale (consegne, audit, dimostrazione del lavoro per gli MSP).</li>
+    <li>Ha senso solo se <strong>ogni persona usa le proprie credenziali</strong>: con un unico “admin” la colonna “chi” perde valore.</li>
+  </ul>
+  <div class="note"><span class="nt">Cosa dice la riga di un Sync</span> «<strong>18/18 apparati SNMP letti</strong> · nessun errore di lettura · <strong>25 senza SNMP, non letti</strong>». Il Sync interroga solo gli apparati che hanno un'integrazione SNMP: la riga dice quanti ne ha letti e quanti apparati veri lascia fuori (stanze e passivi di cablaggio non contano). Non dice che il resto della rete risponda — quello lo giudica la Verifica. Le righe dei giri automatici finiscono sul disco <strong>subito</strong>, senza aspettare il Salva; una modifica al documento (un cavo, un IP rinnovato) resta invece legata al Salva.</div>
+  <h3>Verifiche nel tempo e punti di ripristino</h3>
+  <p>La stessa finestra ora ha <strong>tre schede</strong>. <strong>Modifiche</strong> è il registro qui sopra.
+  <strong>Verifiche</strong> è la <em>linea del tempo</em>: ogni Verifica (manuale o programmata) lascia una riga
+  leggera con data e divergenze, così leggi la salute della rete nel tempo. <strong>Ripristino</strong> conserva
+  <strong>fotografie complete</strong> dello stato: puoi <em>creare un punto</em> quando vuoi e
+  <strong>ripristinarlo</strong> in seguito — prima di farlo l'app salva in automatico un punto di sicurezza.
+  Uno snapshot nasce da solo anche al Salva e prima delle operazioni rischiose (import, adozione in blocco).
+  Tutto lo storico vive <strong>fuori dal file di progetto</strong>, così i dati non si appesantiscono, dietro
+  un'interfaccia già pronta per un database.</p>
+    <h3>Azzerare una lista</h3>
+  <p>In alto a destra della finestra Storia c'è il <strong>cestino</strong>: azzera la lista della scheda che stai guardando —
+  <em>Modifiche</em>, <em>Verifiche</em> o <em>Ripristino</em> — e il suggerimento dice quale. Lo usano solo gli <strong>amministratori</strong>;
+  chiede conferma dicendo <em>quante</em> voci stai per cancellare, e <strong>non si può annullare</strong>. Resta sempre <strong>una riga</strong> nel
+  giornale, «Storia azzerata», con chi l'ha fatto e quando: il registro resta in sola aggiunta, e uno che si svuota senza lasciare traccia
+  sarebbe un buco.</p>
+  <ul>
+    <li><strong>Modifiche</strong> — il giornale riparte da quella riga.</li>
+    <li><strong>Verifiche</strong> — la curva delle Verifiche, anche nella Time Machine (cap. 18), riparte da zero.</li>
+    <li><strong>Ripristino</strong> — cancella <em>tutte</em> le fotografie, anche quelle con un nome: dopo non puoi più tornare a nessuna
+      versione precedente e la Time Machine resta senza punti.</li>
+  </ul>
+  <p>Il cestino non c'è mentre guardi il passato e non c'è per chi ha solo il ruolo di visualizzatore (il server rifiuta comunque la richiesta).</p>
+<h3>La tendenza: questa rete la stiamo conoscendo meglio?</h3>
+  <p>In testa alla scheda <strong>Verifiche</strong> non c'è più soltanto l'elenco delle fotografie:
+  c'è la loro <strong>lettura d'insieme</strong>. Una barra dice <em>dove sei</em> — l'ultima
+  Verifica divisa in apparati <strong>coerenti</strong>, <strong>disallineati</strong> e
+  <strong>non verificabili</strong> — e quattro sparkline dicono <em>dove vai</em>, cioè la forma
+  della serie: un semplice “da → a” la butterebbe via, e capita spesso che due estremi uguali
+  nascondano una curva che in mezzo si è mossa.</p>
+  <div class="note"><span class="nt">Perché può rifiutarsi di dare un verdetto</span>
+  Se la parte di rete che <strong>non si riesce a guardare</strong> è cresciuta, il verdetto è
+  «non confrontabile»: un miglioramento delle altre curve potrebbe venire da lì e non dalla rete.
+  Allo stesso modo non si confrontano una Verifica manuale e un poll automatico (sono due
+  strumenti), la serie si <strong>spezza</strong> se la rete cambia taglia — due reti diverse non si
+  confrontano — e una Verifica <em>cieca</em>, che non ha potuto misurare niente, non abbassa la
+  curva: esce dalla tendenza ed entra nella copertura. Sotto tre campioni non c'è tendenza, e lo
+  dice: la quota di confermato <strong>matura con l'uso</strong>, non è lì al primo giro. E quando
+  la tendenza è ferma ne dà il motivo — quale categoria tiene su i disallineamenti — perché
+  “ferma” da solo non è una cosa su cui si agisce.</div>

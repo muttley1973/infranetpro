@@ -1,0 +1,328 @@
+<!-- stamp:e4579e7fd2 -->
+<p class="lead">La <strong>Dashboard</strong> è una vista di <strong>sola lettura</strong> che <strong>non tocca
+  mai il documento</strong>. Risponde a tre domande in tre colonne: <strong>LAN</strong> (descrive tutto?),
+  <strong>Verifica</strong> (corrisponde ancora alla realtà?), <strong>Espansione</strong> (quanto posso
+  crescere?). Ogni riquadro porta il suo numero e un <strong>verdetto in parole</strong>.</p>
+  <div class="note"><span class="nt">In una frase</span>
+  Non è un cruscotto di metriche, ma la risposta a «il mio documento è completo, aggiornato e con margine?»,
+  con accanto a ogni numero <strong>da dove viene</strong>.</div>
+  <div class="note"><span class="nt">Chi conta in «Rispondono a SNMP»</span>
+  Decide il <strong>driver</strong> nel pannello <strong>Proprietà → Gestione → Integrazione</strong>: se è impostato,
+  l'apparato entra nel conto; senza, <strong>non è di questa scheda</strong>: non si conta e non si elenca,
+  perché da qui non c'è niente da fare per lui. Vale per <em>qualunque tipo</em>: conta se lo interroghi,
+  non che cosa sia.</div>
+  <div class="note amber"><span class="nt">Un rapporto, un numero in piccolo, e i nomi</span>
+  <p>Il riquadro porta <strong>un rapporto</strong>: quanti <strong>rispondono</strong> fra quelli che interroghi
+  (<em>«12 di 13»</em>). Accanto, piccolo e grigio, il <strong>numero</strong> degli apparati che non
+  interroghi (<em>«20 non osservati»</em>): non è un allarme e non apre nessun elenco, ma impedisce a un
+  «1 di 1» verde di tacere che gli altri novantanove non si guardano. Sulla riga tratteggiata non c'è: il
+  verdetto dice già «nessun accesso SNMP configurato».</p>
+  <p>Quando qualcosa non va, il verdetto scrive subito i <strong>nomi</strong> — al più tre, poi «+N».</p>
+  <ul>
+    <li><strong>Senza risposta</strong> (rosso) — l'ultima lettura è <em>fallita</em>
+      (<em>«senza risposta: OfficeJet8715»</em>): si sana con le credenziali, accendendo l'apparato o non
+      interrogandolo più.</li>
+    <li><strong>Mai interrogati</strong> (ambra) — l'accesso è configurato ma nessuno ha ancora letto
+      (<em>«mai interrogati: SW-Piano2»</em>): non è un guasto, è un lavoro da fare. Basta una
+      <strong>Verifica</strong>.</li>
+    <li><strong>Verde</strong> — tutto quello che interroghi <em>ha risposto davvero</em>. Con <em>zero</em>
+      accessi configurati la riga è tratteggiata, non verde — e lo è anche quando gli accessi ci sono ma
+      non è mai stata fatta una lettura: <em>«configurati, mai interrogati»</em> non è uno zero, è
+      un'assenza di misura.</li>
+  </ul>
+  <p>Il conto vale per <strong>tutti</strong> gli apparati con Integrazione SNMP — anche stampanti, NAS,
+  telecamere, UPS. Quelli senza, la <strong>Verifica</strong> ne controlla comunque la <em>presenza</em>
+  (FDB, ARP, ping).</p></div>
+  <div class="note green"><span class="nt">La novità: la Verifica vive qui</span>
+  La colonna centrale <strong>«Verifica»</strong> è <strong>la casa della Verifica</strong>: al lancio dalla
+  barra, la Dashboard si apre da sola qui e deposita il risultato come <strong>stato</strong> che resta, non
+  una finestra che sparisce.</div>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 200">
+      <rect x="0" y="0" width="760" height="200" fill="#fff"/>
+      <g font-family="sans-serif" font-size="9.2">
+        <text x="20" y="22" font-size="10.5" font-weight="800" fill="#0d1117">1 · PROGETTO</text>
+        <text x="20" y="35" fill="#6e7681" font-size="8.2">descrive tutto?</text>
+        <circle cx="24" cy="51" r="4.4" fill="#f5a623"/><text x="35" y="55" fill="#0d1117" font-weight="700">3 sezioni da completare</text><text x="238" y="55" text-anchor="end" fill="#1a7f37" font-weight="700">−2</text>
+        <rect x="20" y="68" width="220" height="44" rx="5" fill="#f6f8fa"/><rect x="20" y="68" width="4" height="44" rx="2" fill="#f5a623"/>
+        <text x="34" y="82" fill="#0d1117" font-weight="700">Nome device</text><circle cx="30" cy="79" r="2.5" fill="#f5a623"/>
+        <text x="34" y="101" font-size="15" font-weight="800" fill="#0d1117">12</text><text x="60" y="101" fill="#6e7681" font-size="8.2">di 31 · 19 da confermare</text>
+        <text x="20" y="132" fill="#6e7681" font-size="8.2">Subnet — · 5 non dichiarate</text>
+        <text x="266" y="22" font-size="10.5" font-weight="800" fill="#0d1117">2 · VERIFICA</text>
+        <text x="266" y="35" fill="#6e7681" font-size="8.2">corrisponde ancora?</text>
+        <circle cx="270" cy="51" r="4.4" fill="#f5a623"/><text x="281" y="55" fill="#0d1117" font-weight="700">da verificare</text><text x="484" y="55" text-anchor="end" fill="#1a7f37" font-weight="700">−5</text>
+        <rect x="266" y="68" width="220" height="44" rx="5" fill="#f6f8fa"/><rect x="266" y="68" width="4" height="44" rx="2" fill="#f5a623"/>
+        <text x="280" y="82" fill="#0d1117" font-weight="700">Porte da verificare</text><circle cx="276" cy="79" r="2.5" fill="#00d4ff"/>
+        <text x="280" y="101" font-size="15" font-weight="800" fill="#0d1117">15</text><text x="306" y="101" fill="#6e7681" font-size="8.2">di 181 · da fare</text>
+        <text x="266" y="132" fill="#6e7681" font-size="8.2">Ultima lettura 12/12 · letto 3 gg</text>
+        <text x="512" y="22" font-size="10.5" font-weight="800" fill="#0d1117">3 · ESPANSIONE</text>
+        <text x="512" y="35" fill="#6e7681" font-size="8.2">quanto posso crescere?</text>
+        <circle cx="516" cy="51" r="4.4" fill="#39d353"/><text x="527" y="55" fill="#0d1117" font-weight="700">margine ampio</text>
+        <rect x="512" y="68" width="220" height="44" rx="5" fill="#f6f8fa"/>
+        <text x="526" y="82" fill="#0d1117" font-weight="700">Porte libere</text><circle cx="522" cy="79" r="2.5" fill="#8957e5"/>
+        <text x="526" y="101" font-size="15" font-weight="800" fill="#0d1117">166</text><text x="560" y="101" fill="#6e7681" font-size="8.2">di 208</text>
+        <text x="512" y="132" fill="#6e7681" font-size="8.2">Indirizzi liberi 1239 · su 5 subnet</text>
+        <line x1="20" y1="150" x2="740" y2="150" stroke="#e1e7ee"/>
+        <text x="20" y="168" fill="#3a424b" font-size="8.4" font-weight="700">Provenienza:</text>
+        <circle cx="110" cy="165" r="3" fill="#0d83a8"/><text x="118" y="168" fill="#566069" font-size="8.2">Dichiarato</text>
+        <circle cx="186" cy="165" r="3" fill="#39d353"/><text x="194" y="168" fill="#566069" font-size="8.2">Misurato</text>
+        <circle cx="254" cy="165" r="3" fill="#8957e5"/><text x="262" y="168" fill="#566069" font-size="8.2">Dedotto</text>
+        <circle cx="318" cy="165" r="3" fill="none" stroke="#6e7681" stroke-width="1"/><text x="326" y="168" fill="#566069" font-size="8.2">Non dichiarato</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 11</b> — Le tre colonne su <i>Rete+Lab</i>: pallino di salute, delta dall'ultima
+    lettura (−2, −5), barra sulla voce più urgente, provenienza su ogni numero. Dopo una Verifica,
+    «Verifica» mostra l'esito (<b>Fig. 12</b>).</figcaption>
+  </figure>
+  <div class="note"><span class="nt">Una sola pastiglia, in tutta la Dashboard</span>
+  Nelle liste che si aprono al clic ogni etichetta ha la <strong>stessa forma</strong>: la
+  provenienza di una voce (<em>Misurato</em>, <em>Dedotto</em>, <em>Dichiarato</em>) e il
+  <strong>motivo</strong> per cui quella voce è in lista (<em>senza gateway</em>,
+  <em>non verificabile</em>) si leggono con lo stesso segno — a distinguerli sono la
+  <strong>parola</strong> e il colore, non due disegni diversi. E le parole della certezza
+  sono le <strong>sei del capitolo 3</strong>: qui non c'è un secondo alfabeto da
+  imparare, e anche qui l'assenza porta l'<strong>anello vuoto</strong>.</div>
+  <h3>La colonna «Verifica»: dove atterra la Verifica</h3>
+  <p>Dopo una <strong>Verifica</strong>, la <strong>striscia del quando</strong> in cima porta due date —
+  l'ultimo <em>Sync</em> e l'ultima <em>Verifica</em> — e sotto compare una <strong>riga per ogni tipo di
+  differenza</strong>: porte cambiate di stato, dispositivi non documentati, cavi fantasma, identità hardware,
+  indirizzi cambiati. Ognuna si apre <em>sul posto</em> con le <strong>tre azioni</strong>
+  <strong>Aggiorna doc</strong>, <strong>Ignora</strong>, <strong>Investiga</strong>.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 384">
+      <rect x="0" y="0" width="760" height="384" fill="#fff"/>
+      <g font-family="sans-serif">
+        <rect x="24" y="14" width="372" height="356" rx="10" fill="#ffffff" stroke="#d8dee6"/>
+        <text x="40" y="37" font-size="11" font-weight="800" fill="#0d1117">2 · VERIFICA</text>
+        <text x="40" y="51" font-size="8.4" fill="#6e7681">corrisponde ancora alla realtà?</text>
+        <circle cx="45" cy="65" r="4.6" fill="#f5a623"/>
+        <text x="55" y="69" font-size="9.4" font-weight="700" fill="#0d1117">4 differenze da fare</text>
+        <text x="372" y="69" text-anchor="end" font-size="8.4" font-weight="700" fill="#1a7f37">−3 dall'ultima</text>
+        <line x1="40" y1="80" x2="380" y2="80" stroke="#e6ebf0"/>
+        <text x="40" y="95" font-size="8.6"><tspan fill="#6e7681">Ultima lettura&#160;&#160;</tspan><tspan fill="#0d1117" font-weight="700">12/12 · 3 gg</tspan></text>
+        <text x="40" y="110" font-size="8.6"><tspan fill="#6e7681">Verifica&#160;&#160;</tspan><tspan fill="#9a6700" font-weight="700">4 da fare</tspan><tspan fill="#6e7681"> · verificato 2 gg</tspan></text>
+        <line x1="40" y1="120" x2="380" y2="120" stroke="#e6ebf0"/>
+        <rect x="40" y="128" width="340" height="38" rx="6" fill="#f6f8fa" stroke="#00d4ff" stroke-width="1.3"/>
+        <circle cx="54" cy="142" r="3" fill="#00d4ff"/>
+        <text x="62" y="145" font-size="8.8" font-weight="600" fill="#3a424b">Porte cambiate di stato</text>
+        <text x="368" y="146" text-anchor="end" font-size="9" fill="#00d4ff">▾</text>
+        <text x="54" y="161" font-size="15" font-weight="800" fill="#9a6700">1</text>
+        <text x="70" y="161" font-size="8.4" fill="#9a6700">da fare</text>
+        <rect x="40" y="169" width="340" height="50" rx="6" fill="#eef2f6" stroke="#dbe3ec"/>
+        <text x="54" y="186" font-size="8.4" font-weight="600" fill="#0d1117">Core-01 · porta P12</text>
+        <text x="150" y="186" font-size="8" fill="#9a6700">VLAN 10 → 20</text>
+        <rect x="54" y="196" width="88" height="15" rx="4" fill="#ffffff" stroke="#00d4ff"/><text x="61" y="206" font-size="7.4" fill="#0a5566">⟳ Aggiorna doc</text>
+        <rect x="148" y="196" width="52" height="15" rx="4" fill="#ffffff" stroke="#d0d7de"/><text x="155" y="206" font-size="7.4" fill="#57606a">🚫 Ignora</text>
+        <rect x="206" y="196" width="66" height="15" rx="4" fill="#ffffff" stroke="#d0d7de"/><text x="213" y="206" font-size="7.4" fill="#57606a">🔍 Investiga</text>
+        <rect x="40" y="224" width="340" height="34" rx="6" fill="#f6f8fa" stroke="#e1e7ee"/>
+        <circle cx="54" cy="238" r="3" fill="#00d4ff"/>
+        <text x="62" y="235" font-size="8.8" font-weight="600" fill="#3a424b">Sconosciuti in rete</text>
+        <text x="54" y="252" font-size="14" font-weight="800" fill="#9a6700">1</text>
+        <text x="70" y="252" font-size="8.2" fill="#9a6700">da fare</text>
+        <rect x="40" y="264" width="340" height="34" rx="6" fill="#f6f8fa" stroke="#e1e7ee"/>
+        <circle cx="54" cy="278" r="3" fill="#00d4ff"/>
+        <text x="62" y="275" font-size="8.8" font-weight="600" fill="#3a424b">Cavi fantasma</text>
+        <text x="54" y="292" font-size="14" font-weight="800" fill="#9a6700">1</text>
+        <text x="70" y="292" font-size="8.2" fill="#9a6700">da fare</text>
+        <rect x="40" y="304" width="340" height="34" rx="6" fill="#f6f8fa" stroke="#e1e7ee"/>
+        <circle cx="54" cy="318" r="3" fill="#8957e5"/>
+        <text x="62" y="315" font-size="8.8" font-weight="600" fill="#3a424b">Reti della LAN</text>
+        <text x="54" y="332" font-size="14" font-weight="800" fill="#0d1117">5</text>
+        <text x="70" y="332" font-size="8.2" fill="#6e7681">copertura per subnet</text>
+        <g stroke="#c2ccd6" fill="none"><path d="M380 108 C394 104 398 96 410 94"/><path d="M380 200 C394 202 398 210 408 212"/><path d="M380 320 C392 320 398 318 408 316"/></g>
+        <g font-size="8.2" fill="#3a424b">
+          <text x="414" y="88">L'ultima <tspan font-weight="700">Verifica, come stato</tspan>:</text>
+          <text x="414" y="99">sopravvive a salva/riapri.</text>
+          <text x="414" y="206">Le stesse <tspan font-weight="700">tre azioni</tspan> del report</text>
+          <text x="414" y="217">— Aggiorna · Ignora · Investiga —</text>
+          <text x="414" y="228">ora <tspan font-weight="700">dentro la colonna</tspan>.</text>
+          <text x="414" y="312"><tspan font-weight="700">«Reti della LAN»</tspan>: copertura</text>
+          <text x="414" y="323">per subnet, migrata qui.</text>
+        </g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 12</b> — «Verifica» dopo una Verifica: due date in alto, una riga per tipo di
+    differenza; la riga aperta mostra le tre azioni <b>dentro</b> la colonna, il pallino la
+    <b>provenienza</b> (misurato · dedotto).</figcaption>
+  </figure>
+  <h3>La provenienza di ogni numero</h3>
+  <p>La Dashboard <strong>non presenta mai una stima come un fatto</strong>: un pallino dice da dove viene ogni
+  numero, con le sei parole del cap. 3. Un dato che manca esce <strong>tratteggiato</strong> — «non dichiarato»
+  se manca la tua scrittura, «non risulta» se manca una lettura — mai come zero.</p>
+  <table>
+    <tr><th>Provenienza</th><th>Significato</th></tr>
+    <tr><td><span class="swatch" style="background:#1a7f37"></span><strong>Misurato</strong></td><td>Letto dall'apparato all'ultimo Sync/Verifica SNMP.</td></tr>
+    <tr><td><span class="swatch" style="background:#0d83a8"></span><strong>Dichiarato</strong></td><td>L'hai scritto tu nel documento.</td></tr>
+    <tr><td><span class="swatch" style="background:#a371f7"></span><strong>Dedotto</strong></td><td>Ricavato da altri segnali (es. indirizzi liberi col <span class="kbd">/24</span> assunto).</td></tr>
+    <tr><td><span class="swatch" style="background:#fff;box-shadow:inset 0 0 0 2px #6e7681"></span><strong>Non dichiarato</strong></td><td>Nessuno l'ha scritto: riquadro tratteggiato, mai uno zero.</td></tr>
+    <tr><td><span class="swatch" style="background:#fff;box-shadow:inset 0 0 0 2px #6e7681"></span><strong>Non risulta</strong></td><td>Nessuno l'ha <em>letto</em>: manca una misura, non un tuo dato. Stesso anello vuoto — a distinguerli è la parola.</td></tr>
+  </table>
+  <div class="note green"><span class="nt">Le subnet vanno sul prefisso DICHIARATO</span>
+  Il <strong>piano di indirizzamento è legge</strong> (cap. 12): una subnet dichiarata nel pannello VLAN — una
+  <span class="mono">/16</span> come una <span class="mono">/28</span> — vale <strong>col suo prefisso
+  reale</strong>, non con una <span class="mono">/24</span> di comodo: <strong>«Indirizzi liberi»</strong>
+  conta la capacità vera e <strong>«Subnet»</strong> mette le <strong>dichiarate per prime</strong>. Le reti
+  usate ma non dichiarate escono marcate <strong>«non dichiarata»</strong> (<span class="mono">/24</span>
+  assunta come ripiego) col verdetto <strong>«N da dichiarare»</strong>; i device fuori da una dichiarata
+  troppo <strong>piccola</strong> emergono allo stesso modo, né nascosti né contati due volte.</div>
+  <div class="note"><span class="nt">Il colpo d'occhio: un verdetto per colonna</span>
+  In cima a ogni colonna, un <strong>pallino di salute</strong> (🟢 a posto · 🟡 lacune non gravi · 🔴 problema
+  serio) con una frase sobria. Il <strong>rosso è riservato</strong> a una rete <em>mai letta</em>; un progetto
+  letto di recente con discrepanze resta <strong>giallo</strong>. Accanto, se c'è una lettura precedente, il
+  <strong>delta «dall'ultima lettura»</strong> (<span style="color:var(--active-color);font-weight:800">−N</span> ·
+  <span style="color:var(--fault-color);font-weight:800">+N</span>).</div>
+  <div class="note amber"><span class="nt">La voce da cui partire</span>
+  In ogni colonna la voce <strong>più urgente</strong> prende una <strong>barra colorata a sinistra</strong>,
+  ambra o rossa secondo la gravità; se la colonna è a posto non c'è barra — evidenziare «166 porte libere»
+  direbbe il falso.</div>
+  <div class="note green"><span class="nt">Guardare non sporca il documento — con un'eccezione voluta</span>
+  Aprire la Dashboard e cliccarci dentro <strong>non marca mai il progetto come modificato</strong>: scheda
+  scelta e confronto «dall'ultima lettura» vivono nel <strong>browser</strong> (localStorage).
+  <strong>Eccezioni</strong>: le <strong>tre azioni</strong> del drill-down «Verifica» e le scelte della riga <em>Posizione</em> (Applica, Ignora, le righe per i
+  costruttori, «Non porta etichetta»), che toccano il documento e lo marcano modificato — <em>decidere</em> una differenza è una modifica.</div>
+  <div class="note"><span class="nt">Ogni riga si apre sul posto</span>
+  Un clic su una riga <strong>elenca cosa c'è dietro</strong>, <em>dentro la colonna</em>: i <strong>cavi</strong>
+  li elenca <em>tutti</em>, coi due capi risolti a nome e divisi in schede per <b>come lo sappiamo</b> —
+  <b>misurato</b>, <b>dichiarato</b>, <b>dedotto</b>, e dopo una Verifica anche <b>contraddetto</b> (la rete
+  smentisce il cavo) e <b>non risulta</b> (un dedotto che ha perso l'evidenza); le <strong>aggregazioni
+  LAG</strong> nelle tre schede della loro origine, ognuna col nome degli apparati che <em>possiedono le
+  porte</em> del gruppo; i <strong>vicini LLDP/CDP</strong> danno un nome al
+  chassis-MAC nudo; gli <strong>indirizzi liberi</strong> danno i liberi <em>sugli utilizzabili</em> per
+  subnet; le <strong>porte libere</strong> contano la capacità <strong>switch</strong> — patch panel, apparati
+  (NVR, KVM, console server, NAS, firewall…) e <strong>prese a muro</strong> restano <strong>a parte</strong>
+  («+N non switch») — in due schede, <strong>In rack</strong> e <strong>Fuori rack</strong>. Nella
+  <strong>«Verifica»</strong> le righe aprono i <strong>casi da decidere</strong>: l'unico posto da cui si
+  <em>agisce</em>.</div>
+  <div class="note green"><span class="nt">…e le voci ti ci portano</span>
+  Le voci del dettaglio sono <strong>vive</strong>: un clic esce dalla Dashboard e ti porta dove quella cosa
+  si vede o si modifica. Un <strong>cavo</strong> dedotto illumina il suo <strong>percorso fisico</strong> sulla
+  planimetria e nel rack; una <strong>subnet</strong>, un <strong>gateway</strong> o una <strong>VLAN</strong>
+  apre il pannello dove si <strong>dichiarano</strong>, già sulla voce giusta; un <strong>vicino LLDP/CDP</strong>
+  che corrisponde a un cavo <strong>evidenzia quel cavo</strong>.</div>
+  <div class="note"><span class="nt">I report di dettaglio vivono qui</span>
+  Dove un tile ha il verdetto, il suo <strong>report completo</strong> si apre dal drill-down: la
+  <strong>tabella delle porte libere</strong> (export <strong>CSV</strong>) da <em>Espansione</em>, la
+  <strong>mappa L3 → gateway</strong>, esportabile anch'essa, dal tile <em>Gateway</em>. Erano voci di un menu
+  «Report» a parte; in barra resta la sola <strong>Storia modifiche</strong>, registro nel tempo e non
+  fotografia di stato.</div>
+  <h3>La barra: la Sintesi e una voce per scheda</h3>
+  <p>In cima, la <strong>barra</strong> elenca la <span class="kbd">Sintesi</span> e poi ogni scheda per nome — <span class="kbd">LAN</span> ·
+  <span class="kbd">Verifica</span> · <span class="kbd">Espansione</span> · <span class="kbd">Ripristinabilità</span> ·
+  <span class="kbd">Sicurezza &amp; Servizi</span> · <span class="kbd">Salute</span>. <strong>Sintesi</strong> sono le tre colonne appena viste;
+  scegliere una scheda la apre <strong>a tutto schermo</strong>, con le sue righe una sotto l'altra, e la scelta si ricorda.</p>
+  <h4>④ Ripristinabilità (DR) — «se cade stanotte, lo rimetti in piedi?»</h4>
+  <p>La scheda conta gli <strong>apparati gestiti</strong> e dà un verdetto <strong>«X di Y
+  ripristinabili»</strong>; servono tre pezzi:</p>
+  <ul>
+    <li><strong>Backup della configurazione fresco</strong> — il puntatore a <em>dove</em> vive il backup (mai
+      il file), aggiornato negli ultimi <strong>30 giorni</strong>.</li>
+    <li><strong>Identità hardware nota</strong> — marca/modello (dichiarato o via SNMP) <em>oppure</em> il
+      seriale; il <strong>firmware</strong> mancante è solo un avviso. Se il seriale dichiarato non coincide
+      col misurato, l'apparato è marcato «sostituito?» e <strong>non</strong> conta — a meno che la matricola l'abbia scritta tu: un campo bloccato non si contesta.</li>
+    <li><strong>Posizione</strong> — il rack in cui torna, e che l'apparato non <em>contraddice</em>: se l'etichetta che porta (v. sotto) dice un altro posto, uno dei due è vecchio e l'apparato non conta come ripristinabile finché non decidi, come per la matricola diversa.</li>
+  </ul>
+  <p>Accanto, tre segnali <em>advisory</em> che non abbassano il verdetto: <strong>presenza</strong> (recente o
+  stantìa), <strong>ridondanza</strong> (gemello <strong>HA</strong> dichiarato: i single-point-of-failure
+  emergono per differenza), <strong>ciclo di vita</strong>. Ogni riga elenca gli apparati a cui manca quel
+  pezzo, con l'IP accanto al nome.</p>
+  <h4>Posizione scritta sull'apparato — «Etichetta gli apparati»</h4>
+  <p>Ogni apparato ha già un campo <strong>posizione</strong> (<code>sysLocation</code>, letto via SNMP). Se ci trovi scritto il posto in una forma breve con
+  nomi fissi, <code>s=Server Room; r=Main Rack; u=26 | testo libero</code> — <code>s</code> la stanza, <code>r</code> il rack, <code>u</code> l'unità — InfraNet lo
+  legge: in lettura l'ordine non conta, il testo libero sta dopo il <code>|</code>. I nomi sono corti perché il campo ne tiene 255 e quello che avanza è tuo. La
+  <strong>stanza</strong> non è un campo del rack: è il rettangolo <em>Stanza</em> della planimetria che lo contiene, e se non ce n'è uno solo non si scrive niente.
+  <strong>InfraNet non scrive mai sugli apparati</strong>: prepara il testo, e lo lancia una persona.</p>
+  <p>Il lavoro sta nello spazio che si apre cliccando la riga <strong>Posizione</strong>, senza finestre. <strong>Una volta</strong>, «Etichetta gli apparati», in tre passi che
+  si chiudono da soli: ① <em>come si scrive</em>, con un esempio vero del tuo progetto; ② <em>cosa scrivo</em>: per ogni apparato pronto «ora dice → scriverò», un campo per il
+  <strong>testo libero</strong> (riempie lo spazio utile, col contatore dei caratteri) e il pulsante <strong>Righe CLI</strong>, che copia le righe complete di
+  quell'apparato — modo configurazione, la riga con la posizione, salvataggio — e dice l'indirizzo <code>ssh://</code> per collegarti; per tutti insieme la
+  <strong>bozza Ansible</strong> e il <strong>CSV</strong>; ③ <em>da sistemare</em>: i costruttori per cui InfraNet non sa la riga, <strong>uno per costruttore, non uno per
+  apparato</strong> — la scrivi tu, la chiedi all'assistente (cap. 13), oppure «Non porta etichetta» e escono dal lavoro (Annulla li riporta). Una barra dice quanti
+  apparati dicono già dove sono e sale dopo ogni Sync; quando non resta niente, il pulsante sparisce.</p>
+  <p><strong>Ogni giorno</strong> non c'è nessuna finestra: sposti uno switch, scrivi il posto nuovo sull'apparato, il Sync lo legge, e la riga dice «1 da verificare» e
+  lista <code>SW-CORE · Rack B · U 5 → Rack A · U 12</code> con due scelte — <strong>Applica</strong> (il progetto prende il posto che dice l'apparato: vince l'apparato) e
+  <strong>Ignora</strong> (il progetto resta com'è; torna solo se l'apparato dice un posto diverso). Se rack e unità coincidono ma l'apparato non dice la stanza della
+  planimetria, o ne dice un'altra, la riga viene solo completata: non è un disaccordo.</p>
+  <div class="note amber"><span class="nt">Le righe non sono ancora state lanciate con un playbook</span>
+  Le righe con la posizione sono state scritte a mano su cinque famiglie — Cisco IOS, Arista EOS, Junos, Aruba CX, MikroTik — e rilette dopo il riavvio; i comandi per
+  entrare in configurazione e salvare sono quelli abituali della famiglia: provali su un apparato solo prima. Una riga di un altro costruttore, scritta da te o
+  proposta dall'assistente, è segnata «non collaudata».</div>
+  <div class="note"><span class="nt">Ciclo di vita — «quando muore, lo puoi ancora sostituire?»</span>
+  In <strong>Proprietà → Scheda</strong>, due date: <strong>Garanzia fino al</strong> e <strong>Fine vita
+  (EOL)</strong> — <strong>dichiarate e basta</strong>, nessun OID le fornisce: campo vuoto significa «non lo
+  so», mai «illimitata». La riga riassume dalla più grave: <strong>fuori produzione</strong> (oltre l'EOL),
+  <strong>fuori garanzia</strong>, <strong>in scadenza</strong> entro <strong>90 giorni</strong>; il
+  denominatore è <em>chi dichiara una data</em>, non la flotta, e il verdetto dice quanti restano senza. È
+  <em>advisory</em>: un apparato fuori produzione con backup fresco resta <strong>ripristinabile</strong> —
+  l'EOL dice che non lo <em>ricompri</em>, non che non lo rimetti su.</div>
+  <h4>⑤ Sicurezza &amp; Servizi — «quanto è esposta la gestione?»</h4>
+  <p>Solo segnali <strong>misurati o dichiarati</strong>, mai inventati:</p>
+  <ul>
+    <li><strong>Accesso SNMP cifrato</strong> — quanti apparati parlano <strong>v3</strong> e quanti ancora
+      <strong>v1/v2c</strong> (community in chiaro); il drill-down elenca i deboli.</li>
+    <li><strong>Community di default</strong> — quanti usano una community <em>indovinabile</em>
+      (public/private). Il <strong>valore grezzo</strong> non esce <em>mai</em> dal motore; solo a un
+      <strong>amministratore</strong> il drill-down mostra <em>quale</em> default noto (public/private/vuota),
+      mai una community <em>personalizzata</em>.</li>
+    <li><strong>VLAN di gestione</strong> — quante VLAN hai marcato «di gestione»; il drill-down le elenca
+      <strong>per nome</strong>, anche più d'una.</li>
+    <li><strong>Coerenza VLAN wireless</strong> — quanti <strong>SSID</strong> annunciano una VLAN che
+      l'<em>uplink</em> del loro access point non trasporta; il drill-down li elenca con l'AP che li emette,
+      <strong>zero = coerente</strong>.</li>
+  </ul>
+  <div class="note amber"><span class="nt">Il verdetto onesto</span>
+  <strong>Rosso</strong> con una community indovinabile raggiungibile; <strong>giallo</strong> per SNMP in
+  chiaro, nessuna VLAN di gestione o un SSID fuori dal trunk; <strong>verde</strong> quando la gestione è
+  irrigidita; <strong>grigio</strong> finché non configuri <em>nemmeno un</em> accesso SNMP — zero misure non
+  vuol dire esposizione zero.</div>
+  <h4>⑥ Salute — «che problemi ci sono <em>adesso</em>?»</h4>
+  <p>L'unica scheda sul <strong>presente</strong>: non aggiunge interrogazioni, <strong>compone la telemetria
+  già restituita</strong> durante la Verifica:</p>
+  <ul>
+    <li><strong>Risorse (RAM · dischi)</strong> — memoria occupata (senza cache e buffer, che il sistema libera quando serve) e volumi pieni, letti via HOST-RESOURCES.</li>
+    <li><strong>Continuità (UPS)</strong> — sotto batteria, autonomia residua, carica, carico in uscita.</li>
+    <li><strong>Consumabili</strong> — toner e inchiostro in esaurimento (Printer-MIB).</li>
+    <li><strong>Carico CPU</strong> — il più carico fra quelli che l'hanno riportato: un <em>numero</em>, non
+      un verdetto.</li>
+  </ul>
+  <p>Il <strong>denominatore di ogni riga è chi ha davvero risposto</strong> con quella telemetria: un NAS che
+  non parla Printer-MIB non è nel conto, e la riga resta <strong>tratteggiata</strong>.</p>
+  <div class="note amber"><span class="nt">Una salute «di ieri» non è la salute di adesso</span>
+  Senza <em>nemmeno</em> una lettura il verdetto è <strong>grigio</strong>, mai verde; un verde <strong>decade
+  a giallo</strong> quando la lettura <strong>più vecchia</strong> supera le <strong>6 ore</strong>.
+  Rilanciare la <strong>Verifica</strong> lo riporta al presente.</div>
+  <div class="note"><span class="nt">«Cosa non sto guardando» — il perimetro dichiarato</span>
+  In fondo a ogni scheda una riga sobria nomina le dimensioni che questa sintesi <strong>non</strong> valuta
+  (il testo completo è nel <em>tooltip</em>): WAN/circuiti, routing L3, spanning-tree, firewall/ACL,
+  AAA·syslog·NTP, verifica del ripristino del backup, temperatura ed errori d'interfaccia, simmetria dei
+  trunk, 802.1X/NAC. L'elenco è <strong>vivo</strong>: una dimensione modellata sparisce da sola — è appena
+  successo ad <em>alimentazione/UPS</em>, <em>salute degli apparati</em> e <em>garanzia/EOL</em>.</div>
+  <div class="note"><span class="nt">Un verdetto ha anche un'età</span>
+  Dopo <strong>sette giorni</strong> senza Sync o Verifica, un verdetto verde in <b>Verifica</b> e
+  <b>Espansione</b> — le colonne che poggiano su una misura — passa ad ambra: <em>«letto N giorni fa —
+  riverifica»</em>.<br/>
+  Il gate non tocca <b>LAN</b> (un documento non invecchia) né <b>Ripristinabilità</b>, che ha già il suo
+  orologio (i 30 giorni sul backup).</div>
+  <h3>Nella «Verifica»: conflitti IPAM, stato dichiarato e nomi VLAN dalla rete</h3>
+  <p>Due controlli da IPAM e un campo dichiarato completano la colonna centrale:</p>
+  <ul>
+    <li><strong>Stato dichiarato</strong> — lo <strong>stato operativo</strong> che scrivi nel pannello
+      <strong>Proprietà</strong> (<em>pianificato · preparato · a magazzino · in servizio · guasto · in
+      dismissione · fuori servizio</em>), messo davanti alla misura. Il numero grande sono le
+      <strong>contraddizioni</strong>: un apparato che <strong>risponde</strong> mentre lo dai fuori servizio —
+      lì è la documentazione a essere scaduta, e quando ce n'è almeno una prende il titolo della colonna.
+      Accanto, quante <strong>assenze la dichiarazione ha spiegato</strong>: sono i rossi che non abbiamo
+      acceso, e vanno detti ad alta voce. Se <em>nessuno</em> dichiara uno stato la riga resta
+      <strong>tratteggiata</strong>, non uno zero verde: è una lacuna, non una promozione.</li>
+    <li><strong>Conflitti IPAM</strong> — lo <strong>stesso IP</strong> su due apparati documentati (VM
+      incluse) o due <strong>VLAN con subnet sovrapposte</strong>; zero = verde, altrimenti il drill-down
+      elenca i device e l'indirizzo condiviso, o le subnet in overlap.</li>
+    <li><strong>Nomi VLAN</strong> — i nomi <em>letti via SNMP</em> confrontati coi dichiarati: la Dashboard
+      colma le lacune (una VLAN in uso senza nome) e segnala i <strong>conflitti</strong> (il tuo nome ≠ quello
+      di rete, o due switch discordi). Il <strong>dichiarato non viene mai riscritto</strong>: decidi tu, dal
+      pannello VLAN.</li>
+  </ul>
+  <div class="note"><span class="nt">Lo stato cambia la lettura del silenzio, mai la misura</span>
+  Un apparato <strong>pianificato</strong> che non risponde <strong>non è un guasto</strong>: non è ancora
+  installato, e sulla planimetria smette di essere rosso. La Verifica però continua a registrare l'assenza
+  esattamente come prima — cambia solo <em>come si legge</em>. Campo vuoto significa <strong>non
+  dichiarato</strong>: un progetto che questo campo non lo usa si comporta in tutto e per tutto come prima.</div>

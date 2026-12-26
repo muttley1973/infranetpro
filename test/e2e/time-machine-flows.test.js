@@ -831,7 +831,7 @@ test('E2E Storia: un visualizzatore non ha il cestino, e il server rifiuta comun
   } finally { await chiudi(c); }
 });
 
-test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arrivi (generale, rack, dispositivo, porta, cavo, assistente), la riga degli argomenti li fa girare, il capitolo si apre alla sua pagina del manuale, e si chiude tornando a dove si era`, { skip: SKIP }, async () => {
+test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arrivi (generale, rack, dispositivo, porta, cavo, assistente), la riga degli argomenti li fa girare, il capitolo si legge nella scheda (niente PDF), e si chiude tornando a dove si era`, { skip: SKIP }, async () => {
   const c = await avvia({});
   const { page } = c;
   const INDICE = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'manual-index.json'), 'utf8'));
@@ -931,44 +931,115 @@ test(`E2E Guida: la scheda Guida si apre sull'ARGOMENTO del pannello da cui arri
     // riaprendo, l'argomento si sceglie di nuovo da dove si arriva (non resta quello scelto col clic)
     v = await apriGuida('ai'); assert.strictEqual(v.acceso, 'ai');
 
-    // ── il capitolo del manuale: il pulsante c e (l'indice arriva dal server), nomina il capitolo e apre il PDF alla SUA pagina ──
+    // ── il capitolo del manuale: il pulsante c e (l'indice arriva dal server), nomina il capitolo e lo LEGGE nella scheda: niente PDF, niente finestra nuova ──
+    const nuove = []; c.ctx.on('page', (pg) => nuove.push(pg));
     await page.click('.guide-chip[data-topic="rack"]');
     await page.waitForSelector('[data-act="guide-chapter"]', { timeout: 6000 });
     v = await vista();
-    assert.deepStrictEqual(v.bottoni, ['Apri il capitolo «' + INDICE.chapters.rack.it.title + '»', 'Apri la guida completa', 'Chiudi la guida']);
-    const [pop] = await Promise.all([c.ctx.waitForEvent('page', { timeout: 5000 }), page.click('[data-act="guide-chapter"]')]);
-    await pop.waitForURL(/\/manual\/it#page=\d+$/, { timeout: 8000 }).catch(() => {});      // senza opener la pagina nasce vuota: si aspetta che parta
-    assert.strictEqual(pop.url().replace(/^https?:\/\/[^/]+/, ''), '/manual/it#page=' + INDICE.chapters.rack.it.page, 'il capitolo del rack, alla sua pagina: ' + pop.url());
-    await pop.close();
+    assert.deepStrictEqual(v.bottoni, ['Apri il capitolo «' + INDICE.chapters.rack.it.title + '»', 'Tutti i capitoli', 'Chiudi la guida']);
+    const lettura = () => page.evaluate(() => {
+      const w = document.getElementById('guide-panel-wrap'), g = w.querySelector('.guide[data-view="read"]'), d = g && g.querySelector('.guide-doc'), r = w.getBoundingClientRect();
+      if (!g) return null;
+      const svgIds = Array.from(d.querySelectorAll('svg [id]')).map((e) => e.id);
+      return {
+        cap: g.dataset.chapter, kicker: g.querySelector('.guide-kicker').textContent, titolo: g.querySelector('.guide-title').textContent,
+        bottoni: Array.from(g.querySelectorAll('.guide-actions button')).map((b) => b.textContent.trim()),
+        h3: d.querySelectorAll('h3').length, testo: d.textContent.length, figure: d.querySelectorAll('figure svg').length,
+        orizzontale: w.scrollWidth > w.clientWidth + 1,
+        fuori: Array.from(d.querySelectorAll('figure, .note, p, h3, ul, ol, .term')).filter((e) => e.getBoundingClientRect().right > r.right + 0.5).length,
+        idPrefissati: svgIds.every((i) => i.startsWith('m-rack-')), scripts: d.querySelectorAll('script, [onclick], [onerror], iframe').length,
+        fuoco: document.activeElement && document.activeElement.classList.contains('guide-title'),
+      };
+    });
+    await page.click('[data-act="guide-chapter"]');
+    await page.waitForFunction(() => { const g = document.querySelector('#guide-panel-wrap .guide[data-view="read"] .guide-doc'); return g && g.querySelector('h3'); }, null, { timeout: 8000 });
+    let L = await lettura();
+    assert.strictEqual(L.cap, 'rack'); assert.strictEqual(L.titolo, INDICE.chapters.rack.it.title); assert.strictEqual(L.kicker, 'Manuale · capitolo ' + INDICE.chapters.rack.num);
+    assert.deepStrictEqual(L.bottoni, ['Torna alla guida', 'Tutti i capitoli', 'Chiudi la guida', 'Torna alla guida', 'Tutti i capitoli', 'Chiudi la guida'], 'in cima e in fondo');
+    assert.ok(L.h3 >= 3 && L.testo > 2000 && L.figure >= 1, 'il testo del capitolo c e, con le sue figure: ' + JSON.stringify(L));
+    assert.deepStrictEqual([L.orizzontale, L.fuori, L.idPrefissati, L.scripts, L.fuoco], [false, 0, true, 0, true], 'niente esce dal pannello, id delle figure prefissati, niente di attivo, il fuoco passa al titolo: ' + JSON.stringify(L));
+    assert.strictEqual(nuove.length, 0, 'nessuna finestra nuova: il manuale si legge qui');
+    // l'indice delle sezioni in testa al capitolo: un titolo per ogni sezione (`<h3>`), e un clic porta la sezione in cima al pannello
+    const sez = await page.evaluate(() => { const w = document.getElementById('guide-panel-wrap'); return { link: w.querySelectorAll('.guide-sec-link').length, h3: w.querySelectorAll('.guide-doc h3').length, ids: Array.from(w.querySelectorAll('.guide-doc h3')).every((h, i) => h.id === 'guide-sec-' + (i + 1)) }; });
+    assert.ok(sez.h3 >= 5 && sez.link === sez.h3 && sez.ids, 'un rimando per sezione, e gli id seguono la posizione: ' + JSON.stringify(sez));
+    await page.locator('.guide-sec-link').nth(7).click();
+    const alto = () => page.evaluate(() => { const w = document.getElementById('guide-panel-wrap'), h = document.activeElement; return { id: h.id, testo: h.textContent, scarto: Math.round(h.getBoundingClientRect().top - w.getBoundingClientRect().top) }; });
+    let A = await alto();
+    assert.strictEqual(A.id, 'guide-sec-8'); assert.match(A.testo, /^Telai modulari/); assert.ok(Math.abs(A.scarto) <= 2, 'la sezione e in cima al pannello e ha il fuoco: ' + JSON.stringify(A));
+    // «Torna alla guida»: di nuovo l'argomento da cui si era partiti, con la riga degli argomenti
+    await page.click('.guide-actions:not(.guide-actions-top) [data-act="guide-back"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide[data-topic="rack"]'), null, { timeout: 3000 });
+    assert.strictEqual((await vista()).acceso, 'rack');
+    // «Dettagli nel manuale» sotto i punti: il Rack li ha tutti e sei; dal 6 («Il ripiano») il manuale si apre GIA alla sezione del ripiano
+    const piu = await page.evaluate(() => Array.from(document.querySelectorAll('#guide-panel-wrap .guide-step')).map((st) => !!st.querySelector('.guide-more')));
+    assert.deepStrictEqual(piu, [true, true, true, true, true, true], 'Rack: un rimando per punto');
+    await page.locator('.guide-more').nth(5).click();
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'guide-sec-6', null, { timeout: 8000 });
+    A = await alto();
+    assert.match(A.testo, /^Il ripiano/); assert.ok(Math.abs(A.scarto) <= 2, 'dal punto «Il ripiano» il manuale e gia alla sua sezione: ' + JSON.stringify(A));
+    await page.click('.guide-actions:not(.guide-actions-top) [data-act="guide-back"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide[data-topic="rack"]'), null, { timeout: 3000 });
+    // un punto senza sezione (Cavo, «Come si crea») non ha il tasto; gli altri si
+    await page.click('.guide-chip[data-topic="cable"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide').dataset.topic === 'cable', null, { timeout: 3000 });
+    assert.deepStrictEqual(await page.evaluate(() => Array.from(document.querySelectorAll('#guide-panel-wrap .guide-step')).map((st) => !!st.querySelector('.guide-more'))), [false, true, true, true, true, true], 'Cavo: il punto 1 non ha una sezione, gli altri si');
+    await page.click('.guide-chip[data-topic="rack"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide').dataset.topic === 'rack', null, { timeout: 3000 });
     // un argomento su due capitoli apre il PRIMO (Dispositivo: L'interfaccia)
     await page.click('.guide-chip[data-topic="device"]');
     await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide').dataset.topic === 'device', null, { timeout: 3000 });
     assert.ok((await vista()).bottoni[0] === 'Apri il capitolo «' + INDICE.chapters.interfaccia.it.title + '»', 'il primo dei suoi capitoli');
-    // «Apri la guida completa»: il manuale dall'inizio, nella lingua della pagina
-    const [pop1] = await Promise.all([c.ctx.waitForEvent('page', { timeout: 5000 }), page.click('[data-act="guide-full"]')]);
-    await pop1.waitForURL(/\/manual\/it$/, { timeout: 8000 }).catch(() => {});
-    assert.match(pop1.url(), /\/manual\/it$/, 'manuale italiano, senza pagina: ' + pop1.url());
-    await pop1.close();
+    // «Tutti i capitoli»: l'elenco, un tasto per capitolo, e ognuno si legge qui
+    await page.click('[data-act="guide-full"]');
+    await page.waitForSelector('.guide[data-view="list"] .guide-toc-item', { timeout: 3000 });
+    const voci = await page.evaluate(() => Array.from(document.querySelectorAll('.guide-toc-item')).map((b) => b.dataset.chapter));
+    assert.deepStrictEqual(voci, Object.keys(INDICE.chapters), 'tutti i capitoli, nell ordine del manuale');
+    await page.click('.guide-toc-item[data-chapter="vlan"]');
+    await page.waitForFunction(() => { const g = document.querySelector('#guide-panel-wrap .guide[data-view="read"] .guide-doc'); return g && g.querySelector('h3'); }, null, { timeout: 8000 });
+    assert.strictEqual((await lettura()).titolo, INDICE.chapters.vlan.it.title);
+    // «Tutti i capitoli» dalla lettura torna all'elenco; da li «Torna alla guida» all'argomento; e il server serve ancora il PDF e l'indice
+    await page.click('.guide-actions-top [data-act="guide-full"]');
+    await page.waitForSelector('.guide[data-view="list"]', { timeout: 3000 });
+    await page.click('.guide[data-view="list"] [data-act="guide-back"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide[data-topic]'), null, { timeout: 3000 });
     const m = await fetch(c.srv.baseURL + '/manual/it');
-    assert.ok(m.status === 200 && /pdf/.test(m.headers.get('content-type')), 'il server serve il PDF (nella radice del repository)');
+    assert.ok(m.status === 200 && /pdf/.test(m.headers.get('content-type')), 'il server serve ancora il PDF (nella radice del repository), anche se la Guida non lo apre piu');
     const ix = await fetch(c.srv.baseURL + '/manual/index.json');
     assert.ok(ix.status === 200 && (await ix.json()).chapters.rack.stamp === INDICE.chapters.rack.stamp, 'il server serve l indice dei capitoli');
     assert.strictEqual((await fetch(c.srv.baseURL + '/manual/xx')).status, 404, 'una lingua che non c e: 404');
+    assert.strictEqual((await fetch(c.srv.baseURL + '/manual/chapter/it/rack')).status, 200); assert.strictEqual((await fetch(c.srv.baseURL + '/manual/chapter/it/nope')).status, 404);
+    // riaprire la scheda riparte sempre dall'argomento, mai da un capitolo rimasto a meta
+    await page.click('.guide-chip[data-topic="rack"]'); await page.click('[data-act="guide-chapter"]');
+    await page.waitForSelector('.guide[data-view="read"]', { timeout: 3000 });
+    await page.click('#tab-rack'); await page.click('#tab-guide');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide[data-topic]'), null, { timeout: 3000 });
 
-    // ── in inglese: testi, argomenti, titolo del capitolo e pagina del manuale inglese ──
-    await chiudiGuida('ai');
+    // ── in inglese: testi, argomenti, titolo del capitolo e testo del capitolo INGLESE ──
+    await chiudiGuida('rack');
     await page.evaluate(() => setLang('en'));
     await page.click('#tab-rack');
     v = await apriGuida('rack');
     assert.strictEqual(v.titolo, 'The rack');
     assert.deepStrictEqual(v.chips, ['Quick start', 'General', 'Rack', 'Device', 'Port', 'Cable', 'Assistant', 'Time Machine', 'Backup']);
     await page.waitForSelector('[data-act="guide-chapter"]', { timeout: 6000 });
-    assert.deepStrictEqual((await vista()).bottoni, ['Open the chapter “' + INDICE.chapters.rack.en.title + '”', 'Open the full guide', 'Close the guide']);
-    const [pop2] = await Promise.all([c.ctx.waitForEvent('page', { timeout: 5000 }), page.click('[data-act="guide-chapter"]')]);
-    await pop2.waitForURL(/\/manual\/en#page=\d+$/, { timeout: 8000 }).catch(() => {});
-    assert.strictEqual(pop2.url().replace(/^https?:\/\/[^/]+/, ''), '/manual/en#page=' + INDICE.chapters.rack.en.page, 'in inglese: il manuale inglese, la sua pagina: ' + pop2.url());
-    await pop2.close();
-    await chiudiGuida('rack');
+    assert.deepStrictEqual((await vista()).bottoni, ['Open the chapter “' + INDICE.chapters.rack.en.title + '”', 'All chapters', 'Close the guide']);
+    const [risp] = await Promise.all([page.waitForResponse((r) => /\/manual\/chapter\/en\/rack$/.test(r.url()), { timeout: 8000 }), page.click('[data-act="guide-chapter"]')]);
+    assert.strictEqual(risp.status(), 200, 'in inglese: il capitolo inglese');
+    await page.waitForFunction(() => { const g = document.querySelector('#guide-panel-wrap .guide[data-view="read"] .guide-doc'); return g && g.querySelector('h3'); }, null, { timeout: 8000 });
+    L = await lettura();
+    assert.strictEqual(L.titolo, INDICE.chapters.rack.en.title); assert.strictEqual(L.kicker, 'Manual · chapter ' + INDICE.chapters.rack.num);
+    assert.deepStrictEqual(L.bottoni.slice(0, 3), ['Back to the guide', 'All chapters', 'Close the guide']);
+    // in inglese il numero della sezione e un altro (nel manuale inglese «The shelf» e la nona): il tasto lo risolve nella lingua di adesso
+    await page.click('.guide-actions:not(.guide-actions-top) [data-act="guide-back"]');
+    await page.waitForFunction(() => document.querySelector('#guide-panel-wrap .guide[data-topic="rack"]'), null, { timeout: 3000 });
+    assert.strictEqual(await page.locator('.guide-more').first().textContent().then((x) => x.trim()), 'Details in the manual');
+    await page.locator('.guide-more').nth(5).click();
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === 'guide-sec-9', null, { timeout: 8000 });
+    A = await alto();
+    assert.match(A.testo, /^The shelf/); assert.ok(Math.abs(A.scarto) <= 2, 'in inglese «The shelf» e la sezione 9: ' + JSON.stringify(A));
+    assert.strictEqual(nuove.length, 0, 'nessuna finestra nuova nemmeno in inglese');
+    await page.click('.guide-actions:not(.guide-actions-top) [data-act="guide-close"]');
+    await page.waitForFunction(() => document.getElementById('tab-rack').classList.contains('active') && !document.getElementById('guide-panel-wrap').classList.contains('active'), null, { timeout: 3000 });
     assert.deepStrictEqual(c.errs, [], 'nessun errore nella pagina: ' + c.errs.join(' | '));
   } finally { await chiudi(c); }
 });

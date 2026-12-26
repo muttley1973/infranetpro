@@ -1,0 +1,70 @@
+<!-- stamp:8b36bcdfbb -->
+<p class="lead">InfraNet can become a <strong>programmable source of truth</strong>: dashboards, wikis and
+  automation read the network inventory through a <strong>read-only REST API</strong>. It stays
+  <em>manual-first</em> — you write the truth, machines consume it.</p>
+  <h3>Access tokens</h3>
+  <p>An external tool authenticates with a <strong>token</strong>, created from the user menu →
+  <span class="kbd">Users and access</span> → <span class="kbd">API tokens</span>:</p>
+  <ul>
+    <li>pick a <strong>label</strong> (e.g. <span class="mono">ansible</span>) and press <span class="kbd">Generate token</span>;</li>
+    <li>it is shown <strong>only once</strong>: copy it right away;</li>
+    <li>the list keeps <strong>prefix</strong> and last-used date; you can <strong>revoke</strong> it anytime.</li>
+  </ul>
+  <div class="note"><span class="nt">Admins only, read-only</span> Token management is restricted to admins, and
+  tokens grant <strong>read-only</strong> access.</div>
+  <h3>What the API exposes</h3>
+  <p>Responses are <strong>sanitised</strong>: type, IP, MAC, VLAN, rack and brand, but <strong>never</strong>
+  secrets such as SNMP communities.</p>
+  <table>
+    <tr><th>Endpoint</th><th>What it returns</th></tr>
+    <tr><td><span class="mono">/api/v1/projects</span></td><td>the list of projects</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}</span></td><td>the full inventory: VLANs, racks, devices</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/devices</span></td><td>just the device list</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/links</span></td><td>cables and radio links, with both ends, the origin (declared or deduced), the cable's data and the proof state of the last Verify; free-text notes are not exposed</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/power-cables</span></td><td>power cables: both ends, type, length, colour and state (without the note, which may hold credentials)</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/ansible-inventory</span></td><td>the dynamic inventory for Ansible</td></tr>
+    <tr><td><span class="mono">/api/v1/openapi.json</span></td><td>the full API description (OpenAPI)</td></tr>
+  </table>
+  <div class="term">
+    <span class="c"># project 8 inventory, passing the token in the header</span><br/>
+    <span class="p">curl</span> -H "Authorization: Bearer inp_…" http://&lt;host-ip&gt;:8421/api/v1/projects/8
+  </div>
+  <h3>Dynamic inventory for Ansible</h3>
+  <p>The main use case: InfraNet is the <strong>source of truth</strong>, Ansible the
+  <strong>executor</strong>. <span class="kbd">integrations/ansible/</span> ships a ready-made script that turns
+  a project into a <strong>dynamic inventory</strong>: every device with an IP becomes a host, grouped by
+  <span class="mono">type_*</span>, <span class="mono">vlan_*</span>, <span class="mono">rack_*</span>,
+  <span class="mono">brand_*</span> and <span class="mono">backup_missing</span>.</p>
+  <div class="term">
+    <span class="c"># three variables and you're set</span><br/>
+    <span class="p">export</span> INFRANET_URL=http://&lt;host-ip&gt;:8421<br/>
+    <span class="p">export</span> INFRANET_TOKEN=inp_…<br/>
+    <span class="p">export</span> INFRANET_PROJECT=8<br/><br/>
+    <span class="c"># view the groups, then target a group</span><br/>
+    <span class="p">ansible-inventory</span> -i infranet_inventory.py --graph<br/>
+    <span class="p">ansible</span> type_switch -i infranet_inventory.py -m ping
+  </div>
+  <div class="note green"><span class="nt">No hand-kept inventory</span> Update the documentation in InfraNet and
+  the Ansible inventory follows: one source to keep current, not two.</div>
+  <div class="note"><span class="nt">Configuration backup — the pointer, not the file</span>
+  In Properties → Management → <span class="kbd">Configuration backup</span> you record <strong>where</strong> a device's
+  backup lives, with which <strong>method</strong> (Ansible, RANCID, Oxidized, Git, manual), <strong>how many days</strong> may pass before it is due again (empty = 30), when the last one was taken (<strong>Done now</strong>)
+  and when someone <strong>actually tried to put it back</strong> on a device (<strong>Tested now</strong>): InfraNet notes the <em>where</em>, <strong>never the
+  file</strong>, which holds secrets. The state gives four badges: <strong>Up to date</strong>, <strong>Late · N d</strong>, <strong>Never done</strong> (a place or a tool, but no date) and <strong>No backup</strong>.
+  From the user menu, <strong>Device backups</strong> opens the project's printable page: a row for every network device (and for any other with a declared backup), the most exposed on top, with the last backup and the restore test —
+  <em>a device nobody ever tried to restore is not really covered</em>. When a backup runs late <strong>one notice</strong> goes out with the other expiry notices (mail, Telegram…), without device names; another only if you redo it and it runs late again. The inventory then carries per host the <strong>network OS</strong> and
+  that pointer, and gathers into <span class="mono">backup_missing</span> the devices <strong>without</strong> a
+  recorded backup: a playbook finds them on its own. The path accepts no credentials.</div>
+  <h3>Backups with Semaphore: the guide in six steps</h3>
+  <p>The whole round with <strong>Semaphore</strong>, the web front end of Ansible: Semaphore logs into the devices and saves the configurations to a folder; InfraNet reads <em>only the name, date and size</em> of the files and shows the state. <strong>What is proven:</strong> backup on Cisco IOS XE, ArubaOS-CX, Arista EOS, Juniper Junos and MikroTik RouterOS; restore with a real change only on Cisco IOS XE. The other restores are written but still to be proven on your device.</p>
+  <ol>
+    <li><strong>The folder.</strong> You need a folder that Semaphore <em>writes</em> and InfraNet <em>reads</em> (in Docker, mounted read-only). A file belongs to a device if its name starts with the device's “name in Semaphore” and then has a date, for example <span class="mono">sw-core_2026-12-24_1352.cfg</span>. In <em>Settings → Backup → Device backups</em> type the path, <strong>Save</strong> and <strong>Test</strong>: it says how many files and devices it recognises.</li>
+    <li><strong>In Semaphore.</strong> For every device: a <em>key</em> (type “login with password”: the device's user and password), an <em>inventory</em> with the device and that key, and two <em>templates</em>, “Backup” and “Restore”, each with its playbook. In every template turn on <strong>Prompts: Limit</strong>: without it Semaphore ignores the limit and would run the whole inventory; InfraNet notices and stops the job. Example playbooks per vendor, with their proof status, are in <span class="mono">integrations/ansible/semaphore/</span>.</li>
+    <li><strong>The token.</strong> In your Semaphore user, <em>API tokens</em>, create a token. In <em>Settings → Backup → Ansible (Semaphore)</em> type the address and the token, press <strong>Test</strong>, pick the <em>Project</em> and <strong>Save</strong>. The token stays on the server: it never goes back to the browser and enters neither projects nor exports.</li>
+    <li><strong>Which template for which device.</strong> The <em>By operating system</em> table gives each operating system its backup and restore template; the first row covers devices with no operating system given. An operating system that is given but has no row <em>has no template</em>: using another vendor's template could end “succeeded” having done nothing, a fake backup. For a single device, <strong>Change…</strong> in <em>Properties → Management → Backup</em> picks its two templates.</li>
+    <li><strong>The device.</strong> In <em>Properties → Management → Configuration backup</em> choose the <strong>Ansible</strong> method and type in <strong>Name in Semaphore</strong> the device's name in the inventory (letters, digits, dot and hyphen only; capitals count). <strong>Save the project</strong>, because the server reads the saved one, and press <strong>Run backup</strong>: the state goes to “running” and then to <strong>Updated</strong>, and the file appears in the folder.</li>
+    <li><strong>Restore.</strong> It is <strong>off by default</strong>: the administrator turns it on with <strong>Allow restore from InfraNet</strong>, in <em>Settings → Backup → Ansible (Semaphore)</em>. Then <strong>Restore…</strong> in the device card asks for the version (one of the files in the folder), a successful <strong>dry run</strong> (good for one restore, 15 minutes), the device name as confirmation, and before writing it takes a <strong>safety backup</strong> that must succeed. If you tick “This is a test” and it succeeds, InfraNet writes “Last restore test” on its own. Try it on a lab device first.</li>
+  </ol>
+  <div class="note"><span class="nt">When something goes wrong</span>
+  The <strong>Failed</strong> state says the job failed, not why: the text is in Semaphore (InfraNet never reads it, it may hold secrets) and many playbooks hide it with <span class="mono">no_log</span>.
+  The causes met in testing: a <strong>wrong name</strong> in “Name in Semaphore” (a name that is not in the inventory fails the job); the <strong>project not saved</strong> before “Run backup”; <strong>SSH too old</strong> (Semaphore's client refuses the 2010 algorithms: use a newer image or firmware, or enable modern algorithms on the device); on <strong>Arista</strong> the user lands in user mode, and the inventory needs <span class="mono">ansible_become=yes</span> and <span class="mono">ansible_become_method=enable</span>; <strong>slow commands</strong> on loaded virtual machines: raise <span class="mono">ANSIBLE_PERSISTENT_COMMAND_TIMEOUT</span> in the template's environment.</div>

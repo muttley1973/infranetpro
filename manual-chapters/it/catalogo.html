@@ -1,0 +1,90 @@
+<!-- stamp:3390e7b98e -->
+<p class="lead">Un apparato disegnato bene ha <strong>le porte che ha davvero</strong>. InfraNet parte da un
+  <strong>catalogo hardware</strong> compatibile con NetBox, tratta le <strong>PDU</strong> come cittadini di prima
+  classe e non conta due volte le <strong>porte combo</strong>. Tutto resta <strong>manual-first</strong>.</p>
+  <h3>1 · Applica modello (catalogo NetBox-compatibile)</h3>
+  <p>In <strong>Proprietà → Porte</strong> scegli il <strong>modello reale</strong> da un catalogo di migliaia di
+  apparati (la libreria CC0 di NetBox). Il device eredita le sue porte esatte — <strong>rame, SFP/SFP+, QSFP,
+  gestione</strong> — nel numero e nell'ordine giusti.</p>
+  <div class="note"><span class="nt">Neutrale rispetto al produttore</span>
+  Il catalogo descrive le porte in modo <strong>indipendente dal vendor</strong>: applicare un modello non inventa
+  né riordina. Si aggiorna con un comando (<code>npm run update-device-types</code>) senza toccare i tuoi
+  progetti.</div>
+  <h4>Da dove viene il catalogo, e come si rigenera</h4>
+  <p><strong>Il catalogo arriva già dentro l'applicazione</strong>: al primo avvio non c'è niente da scaricare.
+  Deriva dalla <strong>libreria device-type di NetBox</strong>, che è <strong>CC0 — pubblico dominio</strong>:
+  nessun obbligo di licenza ti passa addosso. Non è una copia integrale ma una <strong>selezione</strong>: restano
+  gli apparati che InfraNet sa disegnare — rete, alimentazione, NAS, access point, console server — ed escono
+  accessori e periferiche (telefoni, stampanti, kit rack, pannelli ciechi) che nel documento non ci vanno.</p>
+  <p>La fotografia della sorgente è registrata con il suo <strong>commit esatto</strong>. Serve a due cose: sapere
+  a quando risale il catalogo che stai usando, e poter <strong>rigenerare lo stesso identico</strong> anche fra
+  un anno, quando la libreria a monte sarà andata avanti.</p>
+  <div class="term">
+    <div><span class="c"># aggiorna all'ultima libreria pubblica (serve git e la rete)</span></div>
+    <div><span class="p">$</span> npm run update-device-types</div>
+    <div>&nbsp;</div>
+    <div><span class="c"># rigenera ESATTAMENTE la versione registrata nel manifesto</span></div>
+    <div><span class="p">$</span> npm run update-device-types -- --ref=&lt;commit&gt;</div>
+    <div>&nbsp;</div>
+    <div><span class="c"># senza rete, da una copia locale della libreria</span></div>
+    <div><span class="p">$</span> npm run update-device-types -- --input=C:\percorso\devicetype-library</div>
+  </div>
+  <p>Senza il catalogo l'applicazione funziona lo stesso: il campo <strong>Applica modello</strong> semplicemente
+  non compare, e le porte le dichiari a mano come sempre. Un comando che non può funzionare non resta lì a
+  fingere.</p>
+  <div class="note"><span class="nt">Quale modello, e annullare</span> Sotto il campo il pannello dice <strong>«Dal catalogo: …»</strong> e aggiunge
+  «cambiato dopo» se le porte o il frontale sono stati cambiati a mano. Applicare un modello — anche «Adotta» e «applica la voce nuova» — si annulla
+  con <strong>Ctrl+Z</strong>. Su un apparato con un telaio dichiarato il modello ne cambia marca, modello e altezza, mai le porte.
+  Il <strong>cestino rosso</strong> accanto a «Dal catalogo: …» (<em>Togli il modello del catalogo</em>) scollega il modello e, se sono ancora quelli che aveva scritto lui,
+  anche marca e modello: porte, frontale, altezza e prese restano.</div>
+    <h3>2 · PDU — le prese di corrente del rack</h3>
+  <p>InfraNet disegna la <strong>PDU</strong> con le sue <strong>prese</strong> — fino a <strong>48</strong> —
+  dentro la cornice del rack, che cresce con l'altezza (1U, 2U e oltre).</p>
+  <p>In <strong>Proprietà → Alimentazione</strong>, popolato dall'import NetBox o a mano, dici presa per presa
+  <strong>quale apparato</strong> alimenta e su <strong>quale ingresso</strong>. Le prese non sono porte di rete e
+  non entrano nel conteggio delle porte libere.</p>
+  <h4>Il tipo di ogni presa</h4>
+  <p>Nella sezione <strong>Alimentazione</strong> di una PDU o di un UPS dai a ogni presa il suo <strong>tipo</strong> — IEC C13, C19, combinata C13/C19,
+  Schuko, italiana, francese, svizzera, britannica, NEMA — una alla volta oppure <em>Dalla presa N alla M</em> con <strong>Applica</strong> (anche
+  «libera» o «non cambiare»). Il rack ne disegna la forma, e un tipo importato da NetBox si disegna allo stesso modo. Una presa senza tipo resta com'era: niente è
+  indovinato. Fra i tipi ci sono anche Eaton C39, HDOT Cx e i NEMA L5-20R, L5-30R, L6-20R, L6-30R.</p>
+  <h4>Spostare, aggiungere e togliere prese</h4>
+  <p>Nel rack una presa si <strong>trascina</strong>: un segno mostra dove cadrà. Il suo cavo, il tipo e il gruppo
+  vengono con lei; i nomi scritti a mano restano, quelli automatici (<span class="mono">P3</span>) seguono la
+  posizione. Dalla libreria <strong>Moduli</strong>, gruppo <strong>Prese (uscite)</strong>, una tessera rilasciata
+  su una PDU o un UPS aggiunge una presa di quel tipo nel punto in cui la lasci. <strong>Canc</strong> toglie la
+  presa scelta, ma non una che alimenta qualcosa.</p>
+  <p><strong>L'ingresso.</strong> Una PDU ha una faccia sola, le prese: non ha un retro e quindi non ha la scheda Ingressi e connessioni. Ha invece la scheda <strong>Ingresso</strong>, dove dichiari il <strong>cavo che le porta la corrente</strong>: la spina (C20, NEMA, NEMA L6-20P / L6-30P a bloccaggio, IEC 60309 blu monofase o rossa trifase, cablato…) e la <strong>corrente massima in ampere</strong>, come sulla targa. Il rack disegna la spina a un capo della barra, in scala. Niente è presunto: senza dichiarazione non si disegna niente.</p>
+  <h4>Gruppi di prese: chi resta acceso quando manca la corrente</h4>
+  <p>Una barra risponde a «chi è alimentato». Un <strong>UPS</strong> deve rispondere a un'altra domanda, la sola
+  per cui lo si compra: <strong>chi resta acceso al buio, e chi posso sacrificare per durare di più</strong>. È una
+  proprietà del <strong>gruppo</strong>, non della singola presa, e in <strong>Proprietà → Gruppi di prese</strong>
+  la dichiari con due sole risposte: se il gruppo <strong>si può spegnere da solo</strong> oppure resta sempre
+  acceso, e se è <strong>tenuto dalla batteria</strong> o soltanto filtrato. Ogni gruppo prende un colore, che il
+  rack ripete come una <strong>fascia sottile</strong> sopra le sue prese: il colore di fondo continua a dire lo
+  stato. I gruppi finiscono anche nel dossier di consegna, accanto a ogni presa.</p>
+  <p>Applicando un modello dal catalogo, i gruppi che il costruttore ha già scritto nel nome delle prese
+  («Group 1 Outlet 3», «Primary Group», «Segment2-1») arrivano <strong>già compilati</strong>. Quello che il nome
+  non dice resta da dichiarare: la posizione di una presa non è un indizio. E la tua parola non viene mai
+  sovrascritta — i gruppi che hai dichiarato non li ribattezza nessun aggiornamento.</p>
+  <div class="note amber"><span class="nt">È una dichiarazione, non una misura</span>
+  Lo standard SNMP degli UPS (RFC 1628) <strong>non contempla i gruppi di prese</strong>: ogni marchio li tiene nel
+  proprio dizionario privato. Per questo il gruppo lo scrivi tu, e InfraNet non finge di averlo letto
+  dall'apparato.</div>
+  <table>
+    <tr><th>Stato presa</th><th>Significato</th></tr>
+    <tr><td><span style="color:var(--active-color);font-weight:800">Attiva</span></td><td>Presa con un apparato collegato e alimentato.</td></tr>
+    <tr><td><span style="color:var(--text-muted);font-weight:800">Inattiva</span></td><td>Presa libera o spenta — il default di una presa non documentata.</td></tr>
+    <tr><td><span style="color:var(--fault-color);font-weight:800">Guasta</span></td><td>Presa segnalata in avaria.</td></tr>
+  </table>
+  <div class="note green"><span class="nt">La tua parola vince</span>
+  Se importi la PDU da NetBox i collegamenti importati restano la <strong>fonte</strong>; le tue modifiche sono
+  <strong>override separati</strong>, <strong>azzerabili</strong> per tornare al dato importato. Le porte
+  ausiliarie — <strong>gestione Ethernet, seriale, sensori, USB, espansione</strong> — stanno a parte, e solo la
+  gestione Ethernet fa da porta di rete.</div>
+  <h3>3 · Porte combo</h3>
+  <p>Una porta <strong>combo</strong> è una posizione condivisa fra rame e slot SFP, dove se ne usa <strong>una
+  alla volta</strong>: InfraNet la modella come <strong>una</strong> posizione, non due.</p>
+  <div class="note"><span class="nt">Perché conta</span>
+  Contarle come porte distinte gonfierebbe la capacità reale. Trattarle come slot condivisi tiene allineati
+  disegno, porte libere e topologia.</div>

@@ -1,0 +1,62 @@
+<!-- stamp:1f0c48bbf8 -->
+<p class="lead">The Topology view reads the neighbours declared by devices (LLDP/CDP) and forwarding
+  tables, and draws them as lines on the map. It is the <strong>mirror</strong> between the cabling you have
+  documented and what the network reports about itself.</p>
+  <figure>
+    <div class="fig dark"><svg viewBox="0 0 760 130">
+      <rect x="0" y="0" width="760" height="130" fill="#0d1117"/>
+      <g stroke-width="3" fill="none">
+        <line x1="60" y1="40" x2="240" y2="40" stroke="#39d353"/>
+        <line x1="60" y1="72" x2="240" y2="72" stroke="#00aaff" stroke-dasharray="8 6"/>
+        <line x1="60" y1="104" x2="240" y2="104" stroke="#ff8c00" stroke-dasharray="8 6"/>
+      </g>
+      <g font-family="sans-serif" fill="#cdd8e3" font-size="10">
+        <text x="270" y="44">Solid green — link already cabled in the project</text>
+        <text x="270" y="76">Cyan dashes — LLDP neighbour not yet cabled</text>
+        <text x="270" y="108">Orange dashes — CDP neighbour not yet cabled</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 8</b> — Topology lines. Clicking a dashed line opens the detail
+      and the <b>"Create cable"</b> command, which matches ports by interface name.</figcaption>
+  </figure>
+  <h3>Filters active only here</h3>
+  <ul>
+    <li><strong>TRUNK + ACCESS</strong> — cycles through three states on each click: <em>together</em>,
+      <em>access only</em>, <em>trunk only</em>. Excluded lines <strong>disappear</strong> rather than
+      fading: a nearly transparent line is still there to read and to reach across with the mouse. As
+      with the medium, the pill carries the number it is hiding. A run carrying both trunk and access
+      stays visible under either filter, because it is true under both; one discovered over LLDP and
+      never documented has no declared mode, so it drops out of both and is counted separately —
+      calling it “access” would be an invention.</li>
+    <li><strong>ENDPOINT</strong> — hides the last segment towards terminals: the view stops at
+      wall sockets and the backbone (useful for reading the structure without the noise of PCs).
+      Terminal means <em>it has an IP address</em>, so a VoIP phone counts too, even though it carries
+      the PC downstream. Sockets, patch panels and media converters do not — they have no IP, they
+      are copper, and they stay to mark the edge of the filtered view.</li>
+    <li><strong>WIRED + WLAN</strong> — cycles through three states on each click: <em>cable and waves
+      together</em>, <em>wired only</em>, <em>WLAN only</em>. It is there so you can look at one medium at
+      a time: an access point with twelve wireless clients is unreadable among the forty cables running
+      beneath it. While a filter is on, the pill carries the number of links it is hiding.</li>
+  </ul>
+  <div class="note"><span class="nt">When the port is unknown</span>
+  Two devices that announce each other <strong>are attached</strong>, even when the port name they
+  exchange matches no port in the document. The line is drawn all the same, with a <strong>?</strong>
+  where the port would be: that is the honest shape of what was measured, rather than picking a port at
+  random for the sake of drawing something. Where a cable of yours already joins the two, the pair reads
+  as confirmed and the precise link wins.</div>
+  <div class="note"><span class="nt">Why a neighbour did not become a cable</span>
+  At the end of a Sync the summary line counts the announced neighbours that produced no link,
+  <strong>split by reason</strong>, because they ask for different things: &#8220;device not in the
+  document&#8221; is closed by scanning it or adding it; &#8220;local port unresolved&#8221; means the
+  protocol named a port that matches none of its own.</div>
+  <div class="note"><span class="nt">A neighbour heard through an unmanaged switch</span>
+  An unmanaged switch <strong>forwards</strong> LLDP frames (a conforming bridge does not): the switch upstream «hears» a PC two hops away on its
+  uplink port and would draw it as a direct cable, with the full trust of a protocol that declares the neighbour. The proof it is not one is on the
+  <em>same port's</em> MAC table: more than four physical MACs, or the MAC of a documented network device (a cable has two ends). Such a neighbour
+  does not become a cable and is reported as <strong>«behind a shared segment»</strong>; a network device announced on a crowded port (a real
+  uplink) is left alone. At the next Sync the wrong cable deduced by an earlier read is removed — only a deduced one: a cable you drew or
+  confirmed, or one you chose in «Shared L2 segment», is never touched. The unmanaged switch's own port cannot be read: the cable to it stays
+  yours to draw.</div>
+    <div class="note"><span class="nt">Create cable from suggestion</span>
+  Let LLDP find the neighbours, then click "Create cable" on the dashed line: cable the network on
+  the map without drawing every connection by hand.</div>

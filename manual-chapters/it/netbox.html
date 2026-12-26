@@ -1,0 +1,108 @@
+<!-- stamp:96090bbb54 -->
+<p class="lead">Se la rete è già in <strong>NetBox</strong>, InfraNet la <strong>importa</strong> in un progetto
+  pronto: rack, apparati, VLAN e cablaggio. L'import è <strong>gratuito</strong> e <strong>in sola lettura</strong>:
+  non scrive mai in NetBox.</p>
+  <div class="note"><span class="nt">Dove si trova</span>
+  Menu <strong>Importa/Esporta → Sincronizzazione DCIM/IPAM</strong>. L'export verso NetBox è un <strong>modulo a
+  pagamento</strong>: nella versione gratuita la scheda «Esporta» è bloccata.</div>
+  <h3>1 · Connessione</h3>
+  <p>Inserisci <strong>indirizzo</strong> e <strong>token API</strong>, poi premi <strong>Prova connessione</strong>:
+  <span style="color:var(--active-color);font-weight:800">verde</span> se risponde,
+  <span style="color:var(--fault-color);font-weight:800">rosso</span> (col motivo) se no. Il token resta <strong>solo sul
+  server</strong> (permessi 0o600): mai nel browser, mai nel salvataggio del progetto. Se cambi l'indirizzo senza dare un token nuovo, il vecchio si scarta: un token vale per quell'istanza e non parte verso un altro indirizzo.</p>
+  <h3>2 · L'importazione in tre passi</h3>
+  <p>Un assistente ti guida fino al nuovo progetto:</p>
+  <table>
+    <tr><th>Passo</th><th>Cosa scegli</th></tr>
+    <tr><td><strong>① Ambito</strong></td><td>Il <strong>sito</strong> da importare (coi conteggi accanto), <strong>uno alla volta</strong>.</td></tr>
+    <tr><td><strong>② Entità</strong></td><td><strong>Dispositivi + porte + cavi</strong>, <strong>IPAM</strong> (VLAN e prefissi), <strong>Rack</strong>.</td></tr>
+    <tr><td><strong>③ Anteprima</strong></td><td><strong>Preventivo</strong>, <strong>lista delle decisioni</strong>, deselezione riga per riga → <strong>Crea progetto</strong>.</td></tr>
+  </table>
+  <p>Alla conferma vedi l'<strong>avanzamento</strong>, poi il <strong>risultato</strong> coi conteggi e
+  <strong>Apri progetto</strong>.</p>
+  <div class="note green"><span class="nt">Un sito = un progetto</span>
+  Il sito dà il nome al progetto, i rack conservano i nomi di NetBox, la <em>Location</em> diventa una nota (niente
+  multipiano). «Avanti» resta spento finché non scegli un sito: così i nomi dei rack restano univoci e il progetto sa
+  da quale fetta di DCIM è nato — ciò che rende esatto il confronto. «<strong>Importa tutto il DCIM</strong>» esiste
+  ancora, ma con più siti i nomi si scontrano e il confronto riversa centinaia di «novità» inutili: il resto
+  dell'azienda.</div>
+  <h3>3 · Cosa ricostruisce, e come</h3>
+  <ul>
+    <li><strong>Stanze dalle ubicazioni</strong> — le <em>Location</em> di NetBox (il piano, la sala server, gli uffici) diventano <strong>stanze</strong> sulla planimetria, coi loro rack e apparati disegnati dentro. NetBox però non dice <em>dove</em> stanno né <em>quanto</em> sono grandi: quei numeri li scegliamo noi e te lo diciamo — la dimensione viene dal contenuto, due rack fanno una stanza piccola e dodici una grande, e da lì le sposti e le ridimensioni come vuoi. Un'ubicazione <strong>senza niente dentro</strong> non diventa una stanza, e un apparato <strong>senza ubicazione</strong> resta fuori, disegnato sotto le stanze: metterlo dentro un rettangolo direbbe un'appartenenza che il DCIM non ha mai dichiarato. Le <strong>ubicazioni annidate</strong> non vengono più appiattite in un nome: la madre diventa un <strong>piano</strong> e la figlia una <strong>stanza</strong> dentro di esso, che si tiene il proprio nome — dentro un riquadro già intitolato «Piano 1», una stanza chiamata «Piano 1 · Sala server» direbbe due volte la stessa cosa. I livelli disegnati sono <strong>due, non N</strong>: con Edificio → Piano → Stanza il piano è la madre <em>immediata</em>, e quello che sta più in su resta nel suo nome («Edificio A · Piano 1»), perché fingere tre livelli con due sarebbe la stessa bugia un piano più in alto. Un'ubicazione che ha apparati <strong>suoi</strong> e anche sotto-ubicazioni diventa un piano, e quegli apparati stanno dentro di esso accanto alle stanze, non in una stanza che NetBox non ha mai dichiarato. Una madre che la lettura non ha riportato — fuori ambito, troncata — non diventa un piano affatto: sarebbe un rettangolo con dentro un codice.</li>
+    <li><strong>Rack sulla planimetria</strong> — ogni rack è un'icona cliccabile sul pavimento: <strong>dentro la sua stanza</strong> se il DCIM ne dichiara una, altrimenti su una griglia senza sovrapposizioni. Il primo si apre popolato nella vista Rack.</li>
+    <li><strong>Split fronte/retro</strong> — un armadio con apparati su <em>entrambe</em> le facce diventa <strong>due</strong> rack (il retro come «<em>nome</em> · retro»), coi cavi fra le facce come collegamenti fra i due.</li>
+    <li><strong>Cablaggio patch-panel</strong> — le terminazioni fronte/retro dei pannelli diventano una <strong>catena passante nativa</strong> (switch → pannello-A → pannello-B → server). I circuiti WAN non entrano in topologia, e il cavo di corrente non è un collegamento di rete: la connessione della PDU vive nella <em>presa</em>, non in un cavo. Un <strong>pannello in fibra</strong> — tutte le porte frontali con un connettore da fibra — diventa un <strong>cassetto ottico</strong>, col connettore scritto quando NetBox ne nomina uno solo (SC, ST, FC; l'LC come un connettore per porta); con MPO (NetBox non dice se da 12 o 24 fibre) o connettori misti il connettore lo scegli tu, e un pannello con anche una sola porta in rame resta patch panel.</li>
+    <li><strong>PDU, UPS e alimentazione</strong> — di PDU e UPS entrano le <strong>prese</strong> (fino a 48) con stato e apparato alimentato, gli <strong>ingressi</strong> e le porte di <strong>gestione</strong>. Su ogni altro apparato la porta di alimentazione diventa un <strong>ingresso</strong> (nome, connettore, watt massimi; fino a 8) e un cavo di corrente da una presa importata a un ingresso importato si scrive sulla presa, così il retro del rack lo disegna; le prese di altri apparati e gli ingressi oltre l'ottavo restano fuori e sono detti. L'<strong>ATS</strong> resta fuori di proposito: senza i <em>due ingressi</em> direbbe la metà che conta meno. Dettagli nel capitolo <strong>«Catalogo hardware, PDU e porte combo»</strong>.</li>
+    <li><strong>Porte console</strong> — quelle degli apparati che non sono PDU entrano sul <strong>retro</strong> dell'apparato, con nome e connettore (le USB come USB), dove il retro le disegna; NetBox non dichiara una posizione, e non se ne inventa una. Restano fuori, dette, quelle di ATS, patch panel e cassetti ottici e quelle oltre il sedicesimo elemento del retro.</li>
+    <li><strong>Stack</strong> — un <em>virtual chassis</em> torna a essere uno <strong>stack</strong>: il chassis dà il nome, la posizione il numero di membro, il master resta master. I membri restano <strong>apparati distinti</strong> ma appartengono allo stesso stack: una porta del membro 2 non è orfana.</li>
+    <li><strong>Catalogo</strong> — il modello viene riconosciuto nel catalogo interno (porte e pannello frontale nativi); se manca, vale il numero di interfacce importate.</li>
+    <li><strong>Piattaforma e descrizione</strong> — la <em>platform</em> sceglie il sistema operativo di rete per l'<strong>inventario Ansible</strong>; la <em>description</em> va nelle <strong>note</strong>, con sito e ubicazione.</li>
+    <li><strong>Indirizzi sulle porte</strong> — ogni indirizzo su un'interfaccia arriva nel campo <strong>indirizzo della porta</strong>, non solo la gestione. La porta ne tiene <strong>uno</strong>, IPv4: secondi indirizzi, IPv6 e indirizzi su interfacce senza porta vengono <strong>contati e dichiarati</strong>, non persi.</li>
+    <li><strong>Indirizzi prenotati</strong> — gli indirizzi senza apparato (riservati, futuri) non diventano apparati ma <strong>liberi non sono</strong>: contano nell'occupazione della <em>rete</em> (il suggerimento sulla riga dice quanti sono), e «prossimo IP libero» non li propone.</li>
+    <li><strong>Ruoli delle VLAN</strong> — il <em>ruolo</em> delle VLAN alimenta le quattro dichiarazioni — <strong>gestione</strong>, <strong>voce</strong>, <strong>ospiti</strong>, <strong>nativa</strong> — ma il nome lo sceglie chi compila l'archivio: l'abbinamento lo fai tu nell'anteprima, <em>una volta per ruolo</em>. Ciò che abbini è scritto come tuo; il resto non scrive niente.</li>
+    <li><strong>Cavi</strong> — il tipo di cavo di NetBox diventa la <strong>categoria</strong> che il pannello Cavo offre (<span class="mono">cat6a</span> → Cat 6A, <span class="mono">mmf-om4</span> → OM4, <span class="mono">smf-os2</span> → OS2) e il <strong>mezzo</strong> che dichiara: rame, DAC o fibra. Dove NetBox dice di meno (<span class="mono">smf</span> senza grado) o di più (coassiale, AOC, DAC attivo o passivo) la categoria resta <strong>vuota</strong> e la parola di NetBox va in <em>Tipo di cavo</em>, così non si perde. La <strong>lunghezza</strong> si converte in metri da tutte le unità di NetBox (km, m, cm, mi, ft, in), l'<strong>etichetta</strong> diventa quella del cavo, la <strong>descrizione</strong> e i <strong>commenti</strong> vanno insieme in «Descrizione» e lo stato <em>connected</em> è un cavo attivo, <em>decommissioning</em> uno da sostituire; <em>planned</em> resta non dichiarato. Anche la <strong>velocità</strong> dell'interfaccia entra (da kbps a Mbps) come velocità <em>dichiarata</em> della porta: la Verifica la confronta con quella misurata, e una velocità che non è un numero intero di Mbps non si arrotonda — resta vuota e l'anteprima la conta. Lo stesso vale per il <strong>duplex</strong> dichiarato (la porta ha la sua tendina nel pannello Proprietà; se i due capi di un cavo dicono <em>full</em> e <em>half</em>, il cavo lo segnala) e per il <strong>PoE</strong>: la classe 802.3 (af, at, bt) del capo che eroga diventa il PoE del <em>cavo</em>, e le regole sul PoE che già c'erano (802.3bt su Cat 5e, PoE su fibra) cominciano a valere sui cavi importati. Il PoE passivo, una porta senza un cavo importato e due capi che dicono classi diverse restano fuori, e l'anteprima li conta.</li>
+    <li><strong>Pannelli passivi</strong> — un patch panel o un cassetto ottico ha, nel documento, solo il nome: l'indirizzo che NetBox gli assegna <strong>non entra</strong>, e il rapporto dice quanti ne ha lasciati fuori. Anche il connettore del cassetto resta da dichiarare: NetBox lo scrive sulle porte, ma un LC è un connettore singolo e un MPO non dice se da 12 o da 24 fibre.</li>
+    <li><strong>Wi-Fi</strong> — un'interfaccia 802.11 entra come <strong>radio</strong> con la sua banda, e sotto gli <strong>SSID</strong>, ognuno con VLAN, cifratura e <strong>cifrario</strong> (Auto, AES, TKIP). Entrano solo le WLAN <strong>in servizio</strong>: una <em>riservata</em>, <em>disattivata</em> o <em>deprecata</em> resta fuori e il rapporto la nomina. Il <strong>canale</strong> entra solo se confrontabile: un canale <em>largo</em> del DCIM copre quattro primari da 20 MHz senza dire quale, quindi entra la sola banda. Massimo otto radio per apparato (limite del modello): la nona viene dichiarata. I <strong>wireless link</strong> di NetBox diventano collegamenti radio fra le due radio, con la rete già scelta quando l'SSID del link è uno di quelli trasmessi dalla radio che serve; quelli <em>previsti</em>, o con un capo che non è entrato, restano fuori e il rapporto li conta. Dalla radio entrano anche la <strong>larghezza di canale</strong> (anche dove il canale primario non entra), la <strong>potenza</strong> e il <strong>ruolo RF</strong>; di ogni WLAN, <strong>descrizione, gruppo, ambito e tenant</strong> si leggono in sola lettura sotto l'SSID (<em>Dichiarato dal DCIM</em>), perché appartengono all'import e non sono campi da compilare; una rete <strong>WEP</strong> entra come WEP. Un wireless link porta con sé la <strong>distanza</strong> (in metri, da qualunque unità di NetBox), lo <strong>stato</strong>, la <strong>descrizione</strong> e l'<strong>autenticazione propria</strong> del collegamento; la chiave non entra mai.</li>
+    <li><strong>Macchine virtuali</strong> — ogni VM torna <strong>dentro il suo host</strong> con nome, ruolo, sistema operativo, stato, risorse, note (la <strong>descrizione e i commenti</strong> di NetBox, uniti) e schede di rete; l'indirizzo (IPv4 e IPv6) entra nell'audit e le VLAN della scheda — la nativa e, se la scheda è in modo <em>tagged</em>, le taggate — nel <em>trunk</em> derivato dell'uplink dell'host (una scheda <em>tagged-all</em> non ha un elenco da scrivere, e una riga lo dice). Le VM <strong>pianificate, in preparazione, guaste o in dismissione</strong> entrano con il loro <strong>ciclo di vita</strong> (campo del pannello della VM) oppure restano fuori se scegli «solo le VM in servizio»; la Verifica non le accusa di sparire dalla rete. Il resto sta in sola lettura nel riquadro <strong>Dichiarato dal DCIM</strong>: la parola di stato di NetBox, il responsabile, il cluster, i dischi virtuali uno per uno e, per ogni scheda, MTU, VRF, descrizione, interfaccia padre, bridge e «disabilitata»; ciò che InfraNet non tiene (numero di serie, tag, campi personalizzati…) è contato in una riga dell'anteprima. NetBox può nominare la <strong>macchina fisica</strong> o solo il <strong>cluster</strong>: con un solo apparato del cluster importato la VM ci finisce, dichiarandolo; con più d'uno <strong>resta fuori</strong>, con una riga che lo spiega. Un apparato con VM addosso <strong>tiene il tipo che il DCIM gli dà</strong>: uno storage con delle macchine virtuali resta uno storage. Il tipo cambia solo per chi non saprebbe ospitarle — uno switch, un firewall — dove altrimenti il dato non avrebbe dove stare; e in quel caso te lo dice in una riga.</li>
+    <li><strong>Tipologie</strong> — il ruolo NetBox sceglie il tipo InfraNet anche fuori dall'infrastruttura: telecamere, telefoni VoIP, PC, monitor, proiettori, controlli accessi, sensori, tablet e KVM. Un ruolo sconosciuto resta <strong>generico</strong>, ma segue <em>dove sta</em>: da pavimento se il rack non c'è.</li>
+  </ul>
+  <div class="note"><span class="nt">Memoria e disco delle VM cambiano unità</span>
+  NetBox li conta in <strong>megabyte</strong>, InfraNet li mostra in <strong>gigabyte</strong>: l'import divide per
+  1024 e <strong>te lo dice</strong>. Apri una VM e controlla che i valori tornino.</div>
+  <div class="note"><span class="nt">Se le macchine virtuali non compaiono</span>
+  Il pannello dell'host è vuoto se <strong>nessuna VM del DCIM è agganciata a un apparato importato</strong>: il campo
+  «device» in NetBox è facoltativo, molti archivi indicano solo il cluster. L'importazione dice sempre <em>quante VM
+  esistono e quante sono entrate</em>. Rimedi: compila «device» in NetBox o allarga l'ambito all'apparato del
+  cluster.</div>
+  <div class="note green"><span class="nt">Che cosa è cambiato nel DCIM da quando hai importato</span>
+  Nell'anteprima c'è <strong>«Confronta col progetto aperto»</strong>: non importa e <strong>non scrive
+  niente</strong>, affianca il valore del documento e quello del DCIM. Le correzioni le fai tu.
+  <br/><br/>Di proposito <strong>non ti accusa del tuo lavoro</strong> (un apparato aggiunto a mano non ha
+  identificativo DCIM e non risulta mai «sparito»: si conta a parte, per questo non c'è un «applica tutto»),
+  <strong>non confronta le misure</strong>, solo il dichiarato, e <strong>non dice di chi è la colpa</strong>: mostra i
+  due valori e tace, salvo dove sa che l'hai scritto tu.
+  <br/><br/>Il confronto <strong>si restringe da sé</strong> alla fetta di DCIM da cui il progetto è nato, e la riga
+  in cima lo dichiara. Un progetto importato prima della 2.9.2 quell'origine non ce l'ha: si ricade sull'ambito
+  scelto al passo 1, e anche questo viene detto invece di far finta di saperlo.</div>
+  <div class="note"><span class="nt">I ruoli delle VLAN li abbini tu, una volta sola</span>
+  Una riga per ogni <strong>ruolo</strong> del DCIM, con le sue VLAN e una tendina: <em>non dichiarare</em> (il
+  predefinito), gestione, voce, ospiti, nativa. Niente abbinamento automatico, <strong>di proposito</strong>: una
+  regola sulla parola «wireless» avrebbe dichiarato ospiti l'intera rete aziendale. Le liste prendono <em>tutte</em>
+  le VLAN del ruolo; la <strong>nativa</strong> è una sola, quindi un ruolo con più VLAN viene dichiarato anziché
+  risolto a caso. Un ruolo che sta solo sulle <em>reti</em> non ha VLAN a cui appendersi: te lo dice.</div>
+  <div class="note"><span class="nt">La cifratura Wi-Fi è una lettura, non un dato</span>
+  NetBox dice «personale» o «enterprise» senza la generazione: WPA2 e WPA3 sono la stessa voce. InfraNet scrive
+  <strong>WPA2</strong>, il caso più diffuso, e lo dichiara nella lista di decisioni; le reti WPA3 le correggi nel
+  pannello della radio: da lì il valore è tuo. Il <strong>WEP</strong>, invece, NetBox lo nomina
+  chiaramente ed entra come WEP: non c'è niente da indovinare. Il <strong>cifrario</strong>, invece, NetBox lo dice (<em>auto</em>, <em>aes</em>, <em>tkip</em>) ed entra com'è, tranne sulle reti aperte, dove non c'è niente da cifrare.</div>
+  <div class="note"><span class="nt">Che cosa si porta dietro l'importazione</span>
+  Dal DCIM entrano anche l'<strong>MTU</strong> di una porta (modificabile: un cavo avvisa se i suoi due capi differiscono), il <strong>gruppo</strong>
+  di una VLAN e l'<strong>ambito</strong> di una rete. Ogni VLAN che l'importazione dichiara ha la sua <strong>scheda</strong> e il suo colore anche se
+  nessuna porta la usa ancora, così nome e gruppo si vedono; nel progetto entrano solo le VLAN che l'importazione
+  dichiara. L'importazione conserva il progetto <strong>com'è arrivato</strong> in una fotografia con nome della Time Machine, e ti avvisa
+  prima se hai già un progetto da quelle sedi.</div>
+    <h3>4 · L'anteprima è una lista di decisioni</h3>
+  <p>L'anteprima dice anche <strong>quali VLAN perdono il nome</strong>: quando sedi o gruppi chiamano diversamente lo stesso numero, elenca ogni
+  numero col nome che entra e quelli che no.</p>
+  <p>Il terzo passo elenca <strong>decisioni</strong>, non avvisi: in cima il <strong>preventivo</strong> — «importerò
+  72 apparati · 50 cavi · 7 VLAN · 24 rack · 4 stack» — con accanto, a chip, <strong>ciò che non entra</strong>;
+  poi le righe, ordinate per quanto costano:</p>
+  <table>
+    <tr><th>Sezione</th><th>Cosa contiene</th></tr>
+    <tr><td><strong>Da decidere</strong></td><td>Le scelte vere, con alternativa, conseguenza e <strong>predefinito</strong> applicato. Una riga è <em>una decisione</em>: tredici switch con lo stesso caso sono una riga sola. Le righe il cui predefinito risponde già bene si ripiegano su una riga; solo quelle che <strong>bloccano la creazione</strong> portano il tag che lo dice.</td></tr>
+    <tr><td><strong>Cosa non entra</strong></td><td>Ciò che il modello lascia fuori: porte console e alimentazione dei non-PDU, cavi di corrente e circuiti WAN — con <strong>numero</strong> e <strong>nomi</strong> degli apparati.</td></tr>
+    <tr><td><strong>Non richiede scelte</strong></td><td>Limiti dichiarati che non perdono niente: VLAN che si fondono, modelli fuori catalogo.</td></tr>
+  </table>
+  <p>In <strong>Proprietà → Scheda</strong> di un apparato importato, il riquadro <strong>Dichiarato dal
+  DCIM</strong> mostra responsabile (<em>tenant</em>), stato dichiarato, ruolo e piattaforma: in <strong>sola
+  lettura</strong>, perché quella è la voce di NetBox, e <strong>solo</strong> ciò che il DCIM ha davvero
+  dichiarato.</p>
+  <p>Se non tocchi nulla, i predefiniti <strong>sono</strong> il comportamento storico. <strong>Ricalcola</strong> è
+  istantaneo perché riusa la lettura di NetBox: il pannello dice <strong>a che ora</strong> è stata letta, con accanto
+  <strong>Rileggi da NetBox</strong>.</p>
+  <div class="note"><span class="nt">Perché i nomi, e non solo i numeri</span>
+  «58 cavi non importati» lascia il dubbio su <em>quali</em>: ogni riga apre l'elenco degli apparati coinvolti.</div>
+  <div class="note"><span class="nt">Manual-first e non distruttiva</span>
+  L'importazione crea sempre un <strong>nuovo progetto</strong> e non tocca gli esistenti. Verso NetBox non scrive
+  nulla: l'export, a pagamento, è comunque solo additivo (crea o aggiorna per chiave naturale, <strong>mai
+  cancella</strong>).</div>

@@ -933,8 +933,8 @@ src/app-org-context.js "Where am I": answers whether the OPEN project is a site 
 src/app-viewer-lock.js `isViewer()` and the page lock for a viewer account: the properties panel and the automation popover
                        read-only, the shell's writing commands switched off, the library not draggable, and a MutationObserver
                        that applies it again after every redraw. The rule itself is lib/viewer-lock.js.
-src/app-guide.js       The "Guide" tab of the right panel: one topic per panel (`lib/guide-topics.js`), opened on the one of where you come from; "Open the chapter" (`/manual/<lang>#page=N`), "Open the full guide" and "Close the guide".
-server/routes/manual.js `GET /manual/it|en`: one of two fixed PDFs chosen by a whitelist, or a redirect to the public repository where the file is not shipped.
+src/app-guide.js       The "Guide" tab of the right panel: one topic per panel (`lib/guide-topics.js`), opened on the one of where you come from; "Open the chapter" and "All chapters" read the manual **inside the tab** (no PDF), "Back to the guide" and "Close the guide".
+server/routes/manual.js `GET /manual/chapter/<lang>/<id>`: the text of one chapter (`manual-chapters/<lang>/<id>.html`), lang and id from fixed lists; `GET /manual/it|en`: one of two fixed PDFs chosen by a whitelist, or a redirect to the public repository where the file is not shipped (the Guide no longer links it).
 src/app-floor-tip.js   The card on a floor-plan device: reads the project, draws `#floor-tip`, places it. Read-only — it never
                        touches the selection or the document.
 src/app-declarations.js  The work on the Dashboard → Recoverability → Location row, with no window: the three-step «Label the devices» panel (hooked into the row's detail through
@@ -3505,14 +3505,18 @@ port → Port, cable → Cable, nothing → General; Rack → Rack, Assistant �
 `aria-pressed` on the one in view) moves to the others; after the redraw the keyboard focus stays on the clicked button (⚠️ the selector is
 `.guide-chip[data-topic]`: the container carries the same attribute and caught the focus once). The page shows a kicker, the topic title, the project and how
 many devices, the topic's lead, its numbered points (3 to 6; keys `guide.<topic>.<n>.t` and `.b`, both languages) and the buttons *Open the chapter “…”*,
-*Open the full guide* and *Close the guide* ("Close" goes back to the tab you came from, to Rack if that one is no longer there).
+*All chapters* and *Close the guide* ("Close" goes back to the tab you came from, to Rack if that one is no longer there).
+
+**The manual is read in the Guide, not as a PDF.** The tab has three views: the topic, the list of all chapters (`data-act="guide-full"`, built from `manual-index.json`) and one chapter being read (`guide-chapter`; *Back to the guide* returns to the topic, and opening the tab always starts from the topic). The chapter text is fetched from `GET /manual/chapter/<lang>/<id>` — a fragment of HTML that the manuals' build writes to `manual-chapters/<lang>/<id>.html` (`_local/tools/manuali/chapters.js`, run after `index.js`, from the same sources as the PDFs). ⚠️ The fragment goes into `innerHTML`, so the gate is in the generator: a whitelist of tags, classes and attributes (anything else **fails** the build instead of being cleaned silently), no script/`on…`/`javascript:`, `href` only `https`, text colours translated to the app's tokens (the sources use colours chosen for white paper) and the ids inside the figures prefixed with the chapter (ids are global in the page). The first line of each file carries the chapter's stamp; `test/guide.test.js` fails if a file is missing, has an unsafe construct, or is older than `manual-index.json`. The route takes lang and id from fixed lists (the two languages; the ids of the index) and never builds a path from the URL.
+
+**Points that lead to a section.** `GUIDE_MORE` in `lib/guide-topics.js` maps a point of a topic to the section of the manual that talks about it: `[chapter, n in Italian, start of the Italian title, n in English, start of the English title]`, where *n* is the position of the `<h3>` in the chapter (the two manuals do not always order or count sections alike — in *rack* the shelf and the chassis sit elsewhere, in *cavi* English lacks one — hence one number per language). A point without an entry has no button; a section must be in a chapter of the topic itself, so the chapter's stamp covers the button too. The title prefix is the **guard**: `test/guide.test.js` fails if a chapter changes and the number no longer points to that title (rewrite the entry after re-reading the topic). In the tab, the button carries the **point number**, not the section: the section is resolved at click time in the language of that moment. When a chapter arrives `_prepare` gives each `<h3>` the id `guide-sec-<n>` and puts the list of sections on top (titles inserted as text); `_goSection` scrolls to it, moves the focus there and flashes it (no animation with reduced motion).
 
 **The Guide follows the manual** (rule of the user, 02/12/2026: whenever the PDFs are regenerated the Guide is updated too). Every topic lists the manual
 chapters it rests on (`chapters`: the fixed names `id="cap-…"` of the two HTML sources) and `reviewed`, the stamp of each chapter's text when the topic was
 last re-read. The manuals' build (`_local/tools/manuali/index.js`, run after the last render) rewrites `manual-index.json` next to the PDFs: for each chapter its
 fixed id, number, title and one-line description in both languages, the **real page** (found in the PDF by the unique description, as `toc.js` does) and the
 **stamp** (a hash of the Italian and English text, without the chapter number). Three consumers: the server serves it at `GET /manual/index.json` (before
-`/manual/:lang`; a fixed file, 404 if absent) and the tab fetches it once to put the chapter's name and page on its button (`/manual/<lang>#page=N`; without the
+`/manual/:lang`; a fixed file, 404 if absent) and the tab fetches it once to put the chapter's name on its button (without the
 index the button is simply not there); `test/guide-manual.test.js` goes **red when a chapter changed and its topic did not**, naming both; and
 `node tools/guide-stamp.js --list` / `<topic>` shows what to re-read and confirms a re-read. ⚠️ Changing a stamp without re-reading the topic is a false
 signature: the command exists to confirm a reading, not to silence the test.
@@ -3520,7 +3524,7 @@ signature: the command exists to confirm a reading, not to silence the test.
 The texts are `guide.*` in the dictionary, and `test/guide.test.js` pins that every topic is translated, that the commands the points name exist with that name
 in the dictionary (a guide that names a changed button is a guide that lies) and the rule that picks the topic. The route of the manual
 (`server/routes/manual.js`) chooses between `MANUALE_TECNICO_IT.pdf` and `TECHNICAL_MANUAL_EN.pdf` — never a path from the URL — and where the PDF is not
-shipped (the Docker image ignores `*.pdf`) it redirects to the same file in the public repository instead of answering 404.
+shipped (the Docker image ignores `*.pdf`) it redirects to the same file in the public repository instead of answering 404. The chapter texts are plain files and travel in the Docker image.
 
 ### Touch input (tablet)
 

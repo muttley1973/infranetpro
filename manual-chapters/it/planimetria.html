@@ -1,0 +1,116 @@
+<!-- stamp:51c1b84d09 -->
+<p class="lead">La planimetria è il tuo foglio fisico: carichi la piantina come sfondo, la scali sulla
+  misura reale e ci appoggi dispositivi e stanze.</p>
+  <h3>Importare e scalare lo sfondo</h3>
+  <ul>
+    <li>Carichi un'immagine (<strong>PNG, JPG, GIF, WebP, SVG</strong>) dalla barra strumenti; il PDF non è
+      supportato, convertilo prima in immagine.</li>
+    <li>Regoli <strong>scala</strong> e <strong>opacità</strong> dal pannello proprietà, poi premi
+      <strong>Blocca scala</strong> per non spostare la mappa per errore.</li>
+    <li>La <strong>griglia</strong> aiuta l'allineamento: gli oggetti si fermano <strong>sulla linea che vedi</strong> — il passo disegnato e quello di aggancio sono lo stesso numero. Nascondendola, il posizionamento diventa <strong>libero al pixel</strong>, stanze comprese.</li>
+  </ul>
+  <h3>Posizionare e collegare</h3>
+  <p>Trascini i dispositivi dalla libreria sulla piantina. Un <strong>click</strong> seleziona, un
+  <strong>doppio click</strong> apre le proprietà complete; su una presa o un AP, il doppio click porta al
+  rack del cavo collegato, con il percorso evidenziato.</p>
+  <div class="note"><span class="nt">La scheda sull'apparato</span> Fermando il puntatore su un apparato della planimetria compare una scheda: davanti al nome il logo del sistema operativo che hai dichiarato; sotto, tipo, marca e modello, l'utente assegnato, indirizzo, MAC, VLAN e <strong>dove finisce il cavo</strong> — l'apparato o la porta dello switch a cui è collegato, trovato attraverso prese a muro e patch panel (non la presa nel mezzo). La riga di stato compare <strong>solo se qualcuno l'ha misurato</strong> (la Verifica o la lettura SNMP), con la parola e il perché, mai il solo colore; un dato assente non compare. È solo lettura: non cambia la selezione né il progetto. Su un apparato con più porte, il puntatore su una porta lascia il suggerimento di quella porta.</div>
+  <div class="note"><span class="nt">Chi può ospitare macchine virtuali</span>
+  Non serve un <em>hypervisor</em>: la sezione <strong>Macchine virtuali</strong> c'è anche sugli
+  <strong>storage e sui NAS</strong> — da rack e da tavolo — e sui <strong>server</strong>. Ospitare VM è
+  una cosa che un apparato <em>fa</em>, non una cosa che <em>è</em>: un Synology o un QNAP le fa girare con
+  un pacchetto (Virtual Machine Manager, Virtualization Station) e resta uno storage, con la sua capacità,
+  il suo RAID e i suoi protocolli al loro posto. Il tipo di un apparato <strong>non cambia mai</strong> per
+  far posto alle sue macchine virtuali.</div>
+  <div class="note"><span class="nt">Importare una VM nel suo host</span>
+  Se una macchina virtuale compare in rete come dispositivo a sé: nelle proprietà di un host — <em>hypervisor</em>, <em>mini&#8209;server</em>, storage, NAS o server — il riquadro <strong>Macchine virtuali</strong>, e l'area che apre, sono il bersaglio
+  (l'invito tratteggiato è scritto lì). Ci <strong>trascini sopra</strong> il dispositivo e la VM
+  viene assorbita nell'host, di cui eredita nome, IP e MAC (se noto &mdash; basta il MAC <em>oppure</em>
+  l'IP, quindi va bene anche via SNMP da un'altra subnet), sparendo dai non documentati. Scatta
+  <strong>solo se rilasci dentro la sezione</strong>: altrove il dispositivo resta dov'era. Si annulla con
+  <span class="kbd">Ctrl+Z</span>, in un passo solo: il dispositivo torna dov'era partito.
+  <br/><br/>Una macchina si documenta <strong>una volta sola</strong>. Se quel MAC (o quell'IP, quando nessun MAC lo
+  smentisce) è già una VM di un host — questo o un altro — l'assorbimento viene <strong>rifiutato</strong>: il
+  dispositivo torna dov'era e un avviso dice dove sta già l'altra. Se l'hai spostata davvero, elimina prima l'altra.
+  Anche <strong>Scopri</strong> la riconosce: la riga porta «Già presente», con la VM e il suo host nel
+  suggerimento, e l'importazione non crea un doppione accanto alla VM. Un altro apparato che ha preso lo stesso IP,
+  ma con un MAC diverso, resta «Nuovo»: è proprio il conflitto che il controllo dei duplicati deve poter segnalare.
+  <br/><br/>Il contrario: un pulsante sulla riga di ogni VM la <strong>riporta in planimetria</strong> come PC accanto all'host (nome, hostname, indirizzo e MAC della prima scheda, note), con <span class="kbd">Ctrl+Z</span>. Non la elimina — quello lo fa il cestino — e il messaggio dice se altre schede di rete o le risorse dichiarate non hanno posto nel tile.</div>
+  <div class="note"><span class="nt">La scheda di una macchina virtuale</span>
+  Nel pannello dell'host le VM sono <strong>un elenco</strong>: pallino di stato, nome, ruolo,
+  <strong>risorse</strong> e indirizzo, con le risorse <em>misurate</em> via SNMP o, in mancanza, quelle
+  dichiarate; una VM pianificata, guasta o in dismissione lo dice nella riga. La riga apre la <strong>scheda completa</strong>: identità (nome, ruolo, sistema operativo e <strong>ciclo di vita</strong> — pianificata, in preparazione, guasta, in dismissione; vuoto vuol dire in servizio, e l'accensione sta nell'interruttore, non qui),
+  <strong>stato nell'icona accanto al titolo</strong> (verde acceso, rossa spento, gialla attenzione, grigia non specificato) con il selettore <strong>Auto · On · Off</strong> per dire chi decide lo stato, <strong>risorse allocate</strong>,
+  <strong>schede di rete</strong> e dati di <strong>consegna</strong> — responsabile, criticità, backup,
+  note. Sono informazioni che <strong>dichiari tu</strong>: quello che lasci vuoto resta vuoto anche nei
+  documenti. In &laquo;Rete &amp; accesso&raquo; ci sono il nome con cui la macchina si presenta e la riga
+  <strong>Management</strong>, identica a quella di un PC.
+  <br/><br/>Come nel pannello dell'host, in testata ci sono le frecce <strong>espandi tutto</strong> e
+  <strong>comprimi tutto</strong>, e la scheda <strong>ricorda quali sezioni hai chiuso</strong> anche mentre scrivi.
+  A sezione chiusa l'intestazione riassume a destra cosa contiene — ruolo e sistema operativo, risorse, hostname,
+  indirizzo e MAC, esito SNMP, responsabile e criticità — e dove non hai dichiarato niente scrive «vuoto» in
+  grigio, senza inventare un valore.</div>
+  <div class="note"><span class="nt">Porte vNIC: quando una VM ha più schede di rete</span>
+  Nel riquadro <strong>Porte vNIC</strong> aggiungi quante schede servono — un firewall virtuale ha
+  Internet, LAN e magari una DMZ — e per ognuna dichiari nome, IP, VLAN, MAC, IPv6 e <strong>port-group /
+  vSwitch</strong>. L'ultima non si elimina, si svuota: una VM deve sempre avere dove scrivere un indirizzo.
+  <br/><br/>Conviene compilarle tutte: <strong>ogni VLAN</strong> entra nel trunk dell'uplink dell'host,
+  <strong>ogni MAC</strong> rende la gamba riconoscibile alla Verifica, <strong>ogni IP</strong> entra nel
+  controllo dei duplicati. Nel dossier la macchina resta una riga sola.
+  <br/><br/>Il cavo invece non c'è: una scheda virtuale si innesta su un port-group del vSwitch e viaggia
+  sull'uplink fisico dell'host, già documentato. Non ti viene chiesta nemmeno la porta d'uscita: con due
+  uplink in teaming la sceglie la politica di bilanciamento, e InfraNet non scrive ciò che non può
+  verificare.</div>
+  <div class="note green"><span class="nt">Leggere una VM via SNMP</span>
+  Molte VM espongono un <strong>agente SNMP sul proprio indirizzo</strong>: dalla sezione
+  <em>Integrazione</em> le interroghi con gli <strong>stessi campi di un device</strong> e il pulsante
+  <strong>Leggi via SNMP</strong> (con host override vuoto si usa l'IP della VM). Ciò che torna — nome di
+  sistema, MAC, uptime, core, RAM, dischi — compare in un <strong>riquadro &laquo;misurato&raquo; con data e
+  ora</strong>, separato dal dichiarato: non sovrascrive i tuoi campi, li travasa un bottone apposito.
+  <br/><br/>Il <strong>MAC</strong> rende la VM &laquo;documentata&raquo; per la Verifica, e serve soprattutto
+  alle macchine importate da un'altra subnet che un MAC non ce l'hanno. Viene scritto da solo <strong>solo
+  nel caso senza ambiguità</strong>: una scheda misurata e una sola dichiarata. Con più schede l'app
+  <em>elenca</em> i MAC ma non li assegna — le interfacce SNMP non portano l'IP — quindi l'abbinamento lo
+  fai tu. Un MAC già scritto non viene mai sovrascritto.
+  <br/><br/>Due regole di onestà, le stesse dei colori di presenza: se la VM <strong>risponde</strong>,
+  &laquo;accesa&raquo; è registrato come misura; se <strong>non risponde</strong> l'esito va in ambra con la
+  spiegazione, ma la VM non viene mai dichiarata spenta — potrebbe non avere l'agente o essere
+  filtrata.</div>
+  <div class="note green"><span class="nt">La rete dice se la VM c'è: accanto al tuo stato, mai sopra</span>
+  Lo stato di una VM — accesa o spenta — è quello che <strong>dichiari tu</strong>. La <strong>Verifica</strong> gli
+  affianca ciò che la rete dice adesso: interroga gli indirizzi IPv4 delle schede della VM e legge gli stessi segnali
+  che usa per i dispositivi (ARP, tabelle ARP e ND dei router, tabelle MAC degli switch). Nella scheda compare una
+  riga: <strong>«Si vede in rete»</strong>, con quando e come (ping, ARP, TCP); oppure <strong>«Nessuna risposta»</strong>,
+  in ambra, che <em>non prova</em> che sia spenta — il firewall del guest o una macchina sospesa tacciono allo stesso
+  modo; oppure <strong>«Non è più sulla rete locale»</strong>, l'unica assenza provata: sulla stessa rete del server,
+  l'indirizzo non risponde nemmeno all'ARP.
+  <br/><br/>Se la rete <strong>contraddice</strong> ciò che hai dichiarato — spenta ma risponde, accesa ma non più sulla
+  rete locale — l'icona diventa <strong>gialla</strong>, un anello giallo circonda il selettore e nell'elenco
+  dell'host compare un triangolo ambra accanto al pallino. Le VM <em>non</em> finiscono fra le categorie rosse della
+  Verifica: una macchina spenta non è un'anomalia.
+  <br/><br/><strong>Auto · On · Off</strong>: in <strong>Auto</strong> (di partenza) lo stato lo scrive la Verifica — accesa se risponde, spenta solo se non è più sulla rete
+  locale; <strong>On</strong> e <strong>Off</strong> sono dichiarazioni tue e la Verifica non le tocca, al massimo segnala che la rete non concorda. Il
+  lotto è un solo passo di <strong>Annulla</strong> e finisce nella Storia. Il controllo gira con la Verifica (anche
+  quella della verifica live «Completo»), non con il solo Sync.</div>
+  <div class="note"><span class="nt">Piani e stanze: due livelli di contenimento</span>
+  La <em>Stanza</em> è un rettangolo colorato ridimensionabile (con lucchetto anti-spostamento) per
+  uffici, sale server, reparti. Il <em>Piano</em> è la stessa figura a scala più grande — stesso
+  trascinamento, stesso ridimensionamento, stesso lucchetto, stesso colore e stessa opacità — per il
+  livello che le contiene: «Piano terra», «Piano 1». La sua etichetta sta in alto a sinistra, dove le
+  stanze dentro di lui non la coprono.
+  <br/><br/>L'ordine è <strong>dichiarato</strong>, non lasciato al caso: il piano sta sotto la stanza, la
+  stanza sotto agli apparati. Un contenitore che copre quello che contiene non è un dettaglio estetico —
+  rende il contenuto <strong>non selezionabile</strong>. Un piano sta sempre al livello più alto: un piano
+  dentro un piano vorrebbe un terzo livello che il disegno non ha. Né i piani né le stanze entrano
+  nell'inventario degli apparati: sono la scena, non il contenuto.</div>
+  <table>
+    <tr><th>Navigazione</th><th>Come</th></tr>
+    <tr><td>Spostare la vista (pan)</td><td>Click+drag su area vuota, oppure <span class="kbd">Spazio</span>+drag ovunque</td></tr>
+    <tr><td>Zoom</td><td>Rotella (centrata sul cursore) o pulsanti <span class="kbd">−</span>/<span class="kbd">+</span> · range 5%–500%</td></tr>
+    <tr><td>Deselezionare / togliere filtro VLAN</td><td>Click su area vuota</td></tr>
+  </table>
+  <div class="note"><span class="nt">Sul tablet</span> Mappa e rack si usano anche col dito. <strong>Due dita</strong> ingrandiscono e spostano insieme (il punto sotto le dita resta fermo); <strong>un dito</strong> sul vuoto sposta la vista; un tocco seleziona, due tocchi in fila aprono le proprietà, un tocco sul vuoto deseleziona. Un apparato, una stanza o l'icona di un rack si <strong>afferrano tenendoli premuti</strong> un istante: si sollevano e solo allora seguono il dito — così ingrandire non sposta mai niente, e un dito che scivola prima fa soltanto scorrere la vista. Le barre sottili fra le colonne si trascinano. <strong>Per ora col mouse</strong>: tirare un cavo (click destro) e aggiungere un apparato dalla libreria (trascinamento). Il suggerimento di un bottone compare dopo il tocco e svanisce da solo, così non copre la barra che dice dove sei. In un account <strong>visualizzatore</strong> nessun gesto sposta niente: un dito che parte da un apparato fa solo scorrere la vista.</div>
+  <div class="note"><span class="nt">Vedere tutto il piano</span>
+  Un pulsante accanto allo zoom — o la percentuale stessa — <strong>inquadra l'intera planimetria</strong>. Un'importazione da NetBox dispone
+  piani e stanze per riempire lo schermo invece che in una lunga fila, così la vista inquadrata viene circa due volte più grande.</div>
+  <div class="note"><span class="nt">Gli apparati sul ripiano di un armadio</span>
+  Ciò che sta su un <strong>ripiano</strong> (cap.&nbsp;6) è dentro l'armadio, quindi in planimetria <strong>non si disegna accanto al rack</strong>: sotto il totale dell'icona compare un <strong>«+N» verde</strong>, e un click apre il rack sul ripiano. I cavi di quegli apparati arrivano sull'armadio. Vale anche in <strong>Topologia</strong>: le linee verso gli altri apparati partono dall'armadio, e i collegamenti con gli apparati dello stesso rack si leggono nel rack. Tolto dal ripiano, l'apparato torna in planimetria con i suoi cavi. La planimetria esportata (SVG e dossier PDF) segue la stessa regola.</div>

@@ -1,0 +1,72 @@
+<!-- stamp:8b36bcdfbb -->
+<p class="lead">InfraNet può diventare una <strong>fonte di verità programmabile</strong>: dashboard, wiki e
+  automazione leggono l'inventario tramite una <strong>API REST in sola lettura</strong>. Resta
+  <em>manual-first</em>: la verità la scrivi tu, le macchine la consumano.</p>
+  <h3>Token di accesso</h3>
+  <p>Uno strumento esterno si autentica con un <strong>token</strong>, che crei dal menu utente →
+  <span class="kbd">Utenti e accessi</span> → <span class="kbd">Token API</span>:</p>
+  <ul>
+    <li>dai un'<strong>etichetta</strong> (es. <span class="mono">ansible</span>) e premi <span class="kbd">Genera token</span>;</li>
+    <li>compare <strong>una sola volta</strong>: copialo subito;</li>
+    <li>nella lista restano <strong>prefisso</strong> e data d'uso; puoi <strong>revocarlo</strong> quando vuoi.</li>
+  </ul>
+  <div class="note"><span class="nt">Solo amministratori, solo lettura</span> I token li gestiscono gli admin
+  e danno accesso in <strong>sola lettura</strong>.</div>
+  <h3>Cosa espone l'API</h3>
+  <p>Le risposte sono <strong>sanitizzate</strong>: tipo, IP, MAC, VLAN, rack e marca, ma <strong>mai</strong>
+  segreti come le community SNMP.</p>
+  <table>
+    <tr><th>Endpoint</th><th>Cosa restituisce</th></tr>
+    <tr><td><span class="mono">/api/v1/projects</span></td><td>l'elenco dei progetti</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}</span></td><td>l'inventario completo: VLAN, rack, dispositivi</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/devices</span></td><td>solo l'elenco dei dispositivi</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/links</span></td><td>i cavi e i collegamenti radio, con i due capi, l'origine (dichiarato o dedotto), i dati del cavo e lo stato di prova dell'ultima Verifica; le note libere non escono</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/power-cables</span></td><td>i cavi di alimentazione: i due capi, tipo, lunghezza, colore e stato (senza la nota, che può contenere credenziali)</td></tr>
+    <tr><td><span class="mono">/api/v1/projects/{id}/ansible-inventory</span></td><td>l'inventario dinamico per Ansible</td></tr>
+    <tr><td><span class="mono">/api/v1/openapi.json</span></td><td>la descrizione completa dell'API (OpenAPI)</td></tr>
+  </table>
+  <div class="term">
+    <span class="c"># inventario del progetto 8, passando il token nell'header</span><br/>
+    <span class="p">curl</span> -H "Authorization: Bearer inp_…" http://&lt;ip-host&gt;:8421/api/v1/projects/8
+  </div>
+  <h3>Inventario dinamico per Ansible</h3>
+  <p>È il caso d'uso principale: InfraNet fa da <strong>fonte di verità</strong>, Ansible da
+  <strong>esecutore</strong>. In <span class="kbd">integrations/ansible/</span> c'è uno script pronto che
+  trasforma un progetto in <strong>inventario dinamico</strong>: ogni dispositivo con IP diventa un host,
+  raggruppato per <span class="mono">type_*</span>, <span class="mono">vlan_*</span>,
+  <span class="mono">rack_*</span>, <span class="mono">brand_*</span> e
+  <span class="mono">backup_missing</span>.</p>
+  <div class="term">
+    <span class="c"># tre variabili e sei operativo</span><br/>
+    <span class="p">export</span> INFRANET_URL=http://&lt;ip-host&gt;:8421<br/>
+    <span class="p">export</span> INFRANET_TOKEN=inp_…<br/>
+    <span class="p">export</span> INFRANET_PROJECT=8<br/><br/>
+    <span class="c"># guarda i gruppi, poi colpisci un gruppo</span><br/>
+    <span class="p">ansible-inventory</span> -i infranet_inventory.py --graph<br/>
+    <span class="p">ansible</span> type_switch -i infranet_inventory.py -m ping
+  </div>
+  <div class="note green"><span class="nt">Niente inventario a mano</span> Aggiornando la documentazione in
+  InfraNet cambia anche l'inventario di Ansible: una sola fonte da tenere aggiornata, non due.</div>
+  <div class="note"><span class="nt">Backup della configurazione — il puntatore, non il file</span>
+  In Proprietà → Gestione → <span class="kbd">Backup configurazione</span> annoti <strong>dove vive</strong> il backup, con quale <strong>metodo</strong> (Ansible, RANCID, Oxidized, Git, manuale),
+  <strong>ogni quanti giorni</strong> va rifatto (vuoto = 30), quand'è stato fatto (<strong>Fatto ora</strong>) e quando qualcuno ha <strong>provato davvero a rimetterlo</strong> su un apparato (<strong>Provato ora</strong>):
+  InfraNet registra il <em>dove</em>, <strong>mai il file</strong>, che contiene segreti. Dallo stato nascono quattro bollini: <strong>Aggiornato</strong>, <strong>In ritardo · N gg</strong>,
+  <strong>Mai fatto</strong> (c'è un posto o uno strumento ma nessuna data) e <strong>Nessun backup</strong>. Dal menu utente, <strong>Backup degli apparati</strong> apre la pagina del progetto, stampabile:
+  una riga per ogni apparato di rete (e per ogni altro con un backup dichiarato), i più scoperti in cima, con l'ultimo backup e la prova di ripristino — <em>un apparato di cui nessuno ha mai provato il ripristino non è davvero coperto</em>.
+  Quando un backup va in ritardo parte <strong>un avviso</strong> con le altre scadenze (posta, Telegram…), senza nomi di apparati; un altro solo se lo rifai e va di nuovo in ritardo.
+  L'inventario porta per ogni host il <strong>sistema di rete</strong> e quel puntatore, e raccoglie in
+  <span class="mono">backup_missing</span> gli apparati <strong>senza</strong> backup: un playbook li trova da
+  solo. Il percorso non accetta credenziali.</div>
+  <h3>Backup con Semaphore: la guida in sei passi</h3>
+  <p>Il giro intero con <strong>Semaphore</strong>, l'interfaccia web di Ansible: Semaphore entra negli apparati e salva le configurazioni in una cartella; InfraNet legge <em>solo nome, data e dimensione</em> dei file e ne mostra lo stato. <strong>Cosa è provato:</strong> il backup su Cisco IOS XE, ArubaOS-CX, Arista EOS, Juniper Junos e MikroTik RouterOS; il ripristino con una modifica vera solo su Cisco IOS XE. Gli altri ripristini sono scritti ma da provare sul tuo apparato.</p>
+  <ol>
+    <li><strong>La cartella.</strong> Serve una cartella che Semaphore <em>scrive</em> e InfraNet <em>legge</em> (in Docker, montata in sola lettura). Un file è di un apparato se il nome comincia con il suo «nome in Semaphore» e poi ha una data, per esempio <span class="mono">sw-core_2026-12-24_1352.cfg</span>. In <em>Impostazioni → Backup → Backup degli apparati</em> scrivi il percorso, <strong>Salva</strong> e <strong>Prova</strong>: dice quanti file e quanti apparati riconosce.</li>
+    <li><strong>In Semaphore.</strong> Per ogni apparato: una <em>chiave</em> (tipo «login con password»: utente e password dell'apparato), un <em>inventario</em> con l'apparato e quella chiave, e due <em>modelli</em>, «Backup» e «Ripristino», ciascuno con il suo playbook. In ogni modello accendi <strong>Prompts: Limit</strong>: senza, Semaphore ignora il limite e lancerebbe l'intero inventario; InfraNet se ne accorge e ferma il lavoro. Playbook d'esempio per marca, con lo stato di prova, in <span class="mono">integrations/ansible/semaphore/</span>.</li>
+    <li><strong>Il token.</strong> Nel tuo utente di Semaphore, <em>Chiavi API</em>, crea un token. In <em>Impostazioni → Backup → Ansible (Semaphore)</em> scrivi indirizzo e token, premi <strong>Prova</strong>, scegli il <em>Progetto</em> e <strong>Salva</strong>. Il token resta sul server: non torna mai al browser e non entra né nei progetti né nelle esportazioni.</li>
+    <li><strong>Quale modello per quale apparato.</strong> La tabella <em>Per sistema operativo</em> dà a ogni sistema operativo il suo modello di backup e di ripristino; la prima riga vale per gli apparati senza sistema operativo indicato. Un sistema operativo indicato ma senza riga <em>non ha modello</em>: usare quello di un'altra marca potrebbe finire «riuscito» senza fare niente, cioè un backup finto. Per un solo apparato, <strong>Cambia…</strong> in <em>Proprietà → Gestione → Backup</em> sceglie i suoi due modelli.</li>
+    <li><strong>L'apparato.</strong> In <em>Proprietà → Gestione → Backup configurazione</em> scegli il metodo <strong>Ansible</strong> e scrivi in <strong>Nome in Semaphore</strong> il nome dell'apparato nell'inventario (solo lettere, cifre, punto e trattino; le maiuscole contano). <strong>Salva il progetto</strong>, perché il server legge quello salvato, e premi <strong>Esegui backup</strong>: lo stato passa a «in esecuzione» e poi ad <strong>Aggiornato</strong>, e il file compare nella cartella.</li>
+    <li><strong>Il ripristino.</strong> È <strong>spento di serie</strong>: l'amministratore lo accende con <strong>Consenti il ripristino da InfraNet</strong>, in <em>Impostazioni → Backup → Ansible (Semaphore)</em>. Poi <strong>Ripristina…</strong> nella scheda dell'apparato chiede la versione (uno dei file della cartella), una <strong>prova a secco</strong> riuscita (vale per un solo ripristino, 15 minuti), il nome dell'apparato per conferma, e prima di scrivere fa un <strong>backup di sicurezza</strong> che deve riuscire. Se spunti «È una prova» e riesce, InfraNet scrive da solo «Ultima prova di ripristino». Provalo prima su un apparato di laboratorio.</li>
+  </ol>
+  <div class="note"><span class="nt">Se qualcosa non va</span>
+  Lo stato <strong>Non riuscito</strong> dice che il lavoro è fallito, non perché: il testo è in Semaphore (InfraNet non lo legge mai, può contenere segreti) e molti playbook lo nascondono con <span class="mono">no_log</span>.
+  Le cause incontrate nelle prove: <strong>nome sbagliato</strong> in «Nome in Semaphore» (un nome che non è nell'inventario fa fallire il lavoro); <strong>progetto non salvato</strong> prima di «Esegui backup»; <strong>SSH troppo vecchio</strong> (il client di Semaphore rifiuta gli algoritmi del 2010: serve un'immagine o un firmware più recente, oppure abilitare algoritmi moderni sull'apparato); su <strong>Arista</strong> l'utente entra in modalità utente, e nell'inventario servono <span class="mono">ansible_become=yes</span> e <span class="mono">ansible_become_method=enable</span>; <strong>comandi lenti</strong> su macchine virtuali cariche: alza <span class="mono">ANSIBLE_PERSISTENT_COMMAND_TIMEOUT</span> nell'ambiente del modello.</div>

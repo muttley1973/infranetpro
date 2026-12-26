@@ -1,0 +1,321 @@
+<!-- stamp:dbdd5aefea -->
+<p class="lead">InfraNet Pro parla <strong>SNMP v1, v2c e v3</strong> in modo nativo: con driver e
+  indirizzo, l'app legge da sola interfacce, VLAN, stato porte, MAC e — dove esposti — toner, CPU/RAM,
+  stato di UPS.</p>
+  <h3>Tre azioni che sembrano simili ma rispondono a domande diverse</h3>
+  <table>
+    <tr><th></th><th>🔍 Scopri</th><th>⟳ Sync</th><th>✓ Verifica</th></tr>
+    <tr><td><strong>Domanda</strong></td><td>“Cosa c'è in rete che non ho ancora disegnato?”</td><td>“I device che ho disegnato, come stanno ora?”</td><td>“Il mio disegno corrisponde alla realtà?”</td></tr>
+    <tr><td><strong>Parte da</strong></td><td>un range/subnet</td><td>gli IP già configurati</td><td>gli IP già configurati</td></tr>
+    <tr><td><strong>Trova device nuovi?</strong></td><td><strong>Sì</strong></td><td>No (al più aggiunge cavi)</td><td>No (li segnala, non li crea)</td></tr>
+    <tr><td><strong>Quando</strong></td><td>prima mappatura / apparati nuovi</td><td>refresh rapido di stato e topologia</td><td>audit “la doc è ancora vera?”</td></tr>
+  </table>
+  <div class="note amber"><span class="nt">Sulla barra non sono tre pulsanti pari</span>
+  Nella toolbar l'azione primaria è <strong>Verifica</strong>: rilegge i dati SNMP (<strong>include il
+  Sync</strong>), ricostruisce la topologia e <em>poi</em> confronta con la realtà. Il <strong>Sync
+  “nudo”</strong>, senza confronto, vive nel menu <span class="kbd">Automazioni</span>;
+  <strong>Scopri</strong> resta il suo pulsante. L'età dell'ultima lettura sta nella barra di stato,
+  accanto al contatore <strong>SNMP</strong> («4/18 SNMP · 3 gg», con l'età colorata: verde, ambra, rossa); un clic apre la Dashboard.</div>
+  <div class="note"><span class="nt">La confusione più comune: Scopri ≠ Sync</span>
+  <strong>Scopri</strong> parte da un <em>range</em> e cerca host nuovi. <strong>Sync</strong> parte
+  dagli <em>IP che hai già</em> e li rinfresca, ricavando i cavi da FDB e LLDP/CDP: per i collegamenti
+  basta il Sync.</div>
+  <h3>Discovery: scansione di una subnet</h3>
+  <ol class="steps">
+    <li>Indichi una o più subnet (es. <span class="mono">192.168.1.0/24, 10.0.5.0/24</span>) e le credenziali SNMP.</li>
+    <li>L'app scansiona, <strong>classifica vendor e tipo</strong> dal profilo dell'apparato (comprese le tabelle standard di stampa e di batteria UPS, quando le pubblica) e propone
+      i candidati.</li>
+    <li>Selezioni quali importare: entrano nel rack coi dati di base compilati.</li>
+  </ol>
+  <p><strong>Cosa si può indicare.</strong> Una <strong>lista</strong> di voci, separate da virgola, punto e
+  virgola, spazio o a capo (<span class="mono">192.168.1.0/24, 10.0.5.0/24, 10.0.9.1-50</span>). Ogni voce è
+  una subnet (<span class="mono">192.168.1.0/24</span>, da <span class="mono">/22</span> a
+  <span class="mono">/30</span>: al massimo 1024 host per voce), un intervallo
+  (<span class="mono">192.168.1.1-254</span>) o un indirizzo solo. Un indirizzo scritto con zeri davanti
+  (<span class="mono">010.0.0.5</span>) è letto come <span class="mono">10.0.0.5</span>, e l'app sonda
+  proprio quello. Multicast, broadcast e <span class="mono">0.0.0.0/8</span> non sono host: vengono
+  rifiutati, e il messaggio dice perché.</p>
+  <p><strong>Reti conosciute.</strong> Sotto il campo c'è l'elenco delle reti che l'app già conosce: quelle a
+  cui il server è collegato (con la netmask vera, mai data per /24) e le subnet <em>dichiarate nel
+  progetto</em> (prefissi e VLAN). Una casella <strong>aggiunge o toglie</strong> la voce dal testo, che
+  resta l'unica fonte: una voce scritta a mano che coincide spunta la casella da sola, e nessuna parte
+  spuntata. Una rete troppo grande per una scansione (una <span class="mono">/16</span>) si vede ma non si
+  spunta, e il suggerimento dice perché.</p>
+  <p><strong>Una rete dopo l'altra.</strong> Le reti si scansionano <strong>una dopo l'altra, mai
+  insieme</strong>: lo sweep è la fase che per un IDS somiglia a una scansione, e il pulsante con la rotella dice
+  a che punto è («Rete 2 di 3»), con l'indirizzo della rete in corso sulla riga. Prima di mandare un solo pacchetto l'app controlla l'elenco: una voce sbagliata
+  <strong>ferma tutta la scansione</strong> e dice quale (con il motivo di sempre), un doppione o una voce già
+  compresa in un'altra si dice e non si rifà, e il totale non supera 4096 indirizzi e 32 voci. I risultati si
+  fondono (un indirizzo compare una volta); una rete che fallisce viene nominata, col motivo, e le altre
+  proseguono. L'<strong>associazione a una VLAN</strong> vale per una rete sola, quindi con più reti
+  nell'elenco è spenta.</p>
+  <p><strong>Community per rete.</strong> Con più reti (o con una sola, quando c'è qualcosa da proporre) compare
+  il blocco <strong>«Community per rete»</strong>: un campo mascherato per ogni rete, <em>vuoto = quella del
+  campo «Community SNMP»</em>. Dove in quella rete ci sono apparati <strong>già documentati</strong> con una
+  community, la riga dice «Documentati qui: N» e offre <strong>«Usa la loro community»</strong>: il
+  suggerimento viene da un dato che il progetto ha già, è fatto <em>per rete</em> (la community di un apparato
+  non si propone mai per un'altra rete) e <strong>non è mai usato da solo</strong> — un clic la mette nel
+  campo mascherato. Se gli apparati di una rete ne usano di <em>diverse</em>, l'app non ne sceglie una e lo
+  dice. Nulla di questo si salva: il valore resta in memoria e sparisce alla chiusura del dialogo. Il campo
+  «Community SNMP» non si precompila più dal primo apparato del progetto.</p>
+  <p><strong>Opzioni di scansione.</strong> Sotto i campi: la <strong>Velocità</strong> e il riquadro
+  <strong>«Cerca più a fondo»</strong>, quattro opzioni che trovano di più al costo di
+  tempo e «rumore»: <em>Segui i collegamenti tra gli switch</em> è già accesa, le altre si accendono a mano.</p>
+  <ul>
+    <li><strong>Velocità</strong> — il ritmo dei probe verso gli host <em>sconosciuti</em>:
+      <strong>Veloce</strong> (in parallelo), <strong>Bilanciata</strong> (il default) o
+      <strong>Prudente (reti monitorate)</strong> — sweep serializzato con ordine e pause casuali:
+      <strong>non fa scattare l'IDS/IPS</strong>, ma è più lenta. Il polling dei device già noti resta
+      parallelo. <strong>Veloce e Bilanciata</strong> risolvono anche i <strong>nomi NetBIOS</strong>
+      dei PC Windows; la <strong>Prudente</strong> no.</li>
+    <li><strong>Riconosci meglio i dispositivi</strong> — prova le porte TCP più comuni (banner HTTP,
+      Google Cast, RTSP) per affinare tipo e vendor.</li>
+    <li><strong>Trova anche i dispositivi silenziosi</strong> — ascolta mDNS/Bonjour e SSDP/UPnP:
+      riconosce telefoni, TV, stampanti e IP-cam (ONVIF) che <strong>ignorano ping/SNMP</strong>.
+      Solo <strong>stessa sottorete</strong> (multicast link-local).</li>
+    <li><strong>Solo ping (senza SNMP)</strong> — è una voce della tendina <em>Velocità</em>, col ritmo gentile della <em>Bilanciata</em>: salta la fase SNMP, la più rumorosa per un IDS, e vede chi risponde e basta. Esclude le due opzioni che vivono di SNMP (<em>Includi chi non risponde al ping</em> e <em>Segui i collegamenti tra gli switch</em>): sceglierla le toglie, e spuntarne una riporta la velocità a <em>Bilanciata</em>; nessuna voce resta grigia. Non resta memorizzata: ogni scansione la sceglie.</li>
+    <li><strong>Includi chi non risponde al ping</strong> — interroga via SNMP <em>ogni</em> indirizzo
+      del range, utile dietro firewall o CoPP; un responder SNMP è marcato vivo. Più lento.</li>
+    <li><strong>Segui i collegamenti tra gli switch</strong> — segue i <em>vicini</em> annunciati
+      (LLDP/CDP) oltre l'intervallo indicato; il filtro dei vicini vale per tutte le reti scansionate, e con
+      community diverse il giro parte una volta per community, con gli apparati di quelle reti.</li>
+  </ul>
+  <p><strong>Quando il ping tace.</strong> Un router o un firewall che limita il ritmo dell'ICMP lascia passare i
+  primi ping di un giro e scarta gli altri. Per questo chi non risponde al ping viene cercato anche sulle porte TCP
+  80, 443, 22 e 23, le stesse della <strong>Verifica</strong>. Non succede sul segmento del server (lì basta
+  l'ARP), né in <em>Prudente</em> né in <em>Solo ping</em>. Sugli intervalli grandi e vuoti la scansione dura di
+  più. Un apparato dietro un limite simile, senza nessuna di quelle porte aperta, può ancora mancare: se risponde in
+  SNMP lo trovi con <em>Includi chi non risponde al ping</em>.</p>
+  <p>A scansione finita resta la <strong>tabella</strong> dei dispositivi trovati; il pulsante
+  <strong>«‹ Nuova ricerca»</strong> riporta al form con l'intervallo già compilato.</p>
+  <h4>Un apparato con più indirizzi</h4>
+  <p>Un core con un gateway per VLAN risponde a ogni indirizzo, ma è un apparato solo: la tabella ne fa una riga
+  sola, col segno <strong>«+N NIC»</strong>, che con un clic la divide di nuovo. Le righe si uniscono quando è
+  l'apparato a provarlo: gli indirizzi della sua tabella IP, la stessa matricola, lo stesso identificativo mDNS,
+  oppure lo stesso motore SNMPv3 (identificativo, numero di riavvii e ora di accensione), che si legge
+  <strong>senza credenziali</strong>. Con valori vuoti o diversi, o con nomi diversi, restano righe separate: nome e
+  MAC da soli non uniscono mai.</p>
+  <p>L'apparato importato <strong>ricorda i suoi indirizzi</strong>: una scansione successiva di una sola rete lo
+  dà «Già presente» e non gli cambia l'indirizzo principale. Quando nessuna lettura può deciderlo, spunta le righe e
+  premi <strong>«Sono lo stesso apparato»</strong>: l'app chiede conferma, avvisa se le matricole sono diverse, e la
+  scelta resta nel progetto. Gli indirizzi ricordati non hanno ancora una riga propria nella scheda
+  dell'apparato.</p>
+  <p>Quando un apparato <strong>nuovo</strong> risponde in SNMP su più indirizzi, InfraNet gli dà quello della rete di
+  gestione: la VLAN di gestione se l'hai dichiarata, poi un indirizzo che non stia su un collegamento punto-punto
+  dichiarato, poi la rete dove rispondono più altri apparati. Un apparato già nel progetto non cambia indirizzo.
+  A un PC di un'altra rete, che il ping trova senza MAC, il MAC arriva dalla tabella ARP del router.</p>
+  <p>Il rilevamento SNMP v3 funziona anche <strong>senza credenziali</strong> al primo giro (segnala
+  che serve l'autenticazione) e gestisce scan multi-versione.</p>
+  <p><strong>Credenziali v3 e protocolli.</strong> Si inseriscono in <em>Proprietà → Gestione → Integrazione</em>:
+  utente, protocollo e passphrase di autenticazione, protocollo e passphrase di cifratura, livello di
+  sicurezza. L'autenticazione può essere <span class="mono">MD5</span>, <span class="mono">SHA-1</span> o
+  la famiglia <span class="mono">SHA-2</span> (224, 256, 384, 512); la cifratura <span class="mono">DES</span>,
+  <span class="mono">AES-128</span> o <span class="mono">AES-256</span>. AES-256 non è standardizzato e ha
+  <strong>due varianti</strong>, <em>Blumenthal</em> e <em>Reeder</em>, che derivano la chiave in modo
+  diverso: l'apparato ne parla una sola. Con autenticazione MD5, SHA-1 o SHA-224 quella sbagliata non dà un
+  errore ma un <strong>timeout</strong> — cioè un apparato che sembra spento — mentre con SHA-256 o più le
+  due coincidono. Un protocollo che l'app non conosce non viene sostituito da un altro: la lettura si
+  ferma con un errore che dice quale campo e quali valori sono ammessi.</p>
+  <p><strong>Riconoscimento del vendor.</strong> Il produttore è ricavato da due archivi locali
+  aggiornabili — <strong>IEEE OUI</strong> (dal MAC) e <strong>IANA PEN</strong> (dal
+  <span class="mono">sysObjectID</span>) — così un modello nuovo è riconosciuto senza aggiornare l'app.
+  Per rinfrescarli: <span class="mono">npm run update-oui</span> e
+  <span class="mono">npm run update-pen</span>.</p>
+  <div class="note"><span class="nt">Il segno accanto alla percentuale: dai segnali, non dal punteggio</span>
+  Nella tabella dei risultati la confidenza resta una <strong>percentuale</strong>, ma il <strong>segno</strong>
+  che le sta accanto (cap. 3) non viene da lì. È <strong>Misurato</strong> solo se qualcosa di autorevole ha
+  parlato — l'apparato ha risposto a SNMP, oppure un vicino l'ha dichiarato via LLDP/CDP — e
+  <strong>Dedotto</strong> in tutti gli altri casi. Il punteggio è un voto che <em>somma</em> segnali eterogenei
+  (NetBIOS, SMB, porte aperte, nome, MAC, ping) e arriva in alto anche senza SNMP né LLDP: chiamarlo
+  «misurato» spaccerebbe per lettura un mucchio di indizi ben sommati. Il suggerimento dice sempre tutti e due.
+  E una riga poco riconosciuta <strong>non è più dipinta di rosso</strong>: non essere sicuri non è un guasto.</div>
+  <h3>Verifica live (due profondità)</h3>
+  <p>Dal popover <strong>Automazioni</strong> l'interruttore della scheda <strong>Verifica live</strong> la attiva in
+  background, con profondità e intervallo adattivo. <strong>Leggero</strong> rinfresca <em>solo</em> i
+  dati SNMP (porte, VLAN, stato) a intervalli brevi (5–30&nbsp;min), <strong>senza</strong> toccare la
+  topologia. <strong>Completo</strong> lancia a intervalli da orari a giornalieri
+  (1h&nbsp;/&nbsp;6h&nbsp;/&nbsp;12h&nbsp;/&nbsp;24h) una <strong>Verifica</strong> silenziosa: refresh SNMP più confronto e
+  storico. Le due non girano insieme (la Verifica ingloba il poll) e una guardia impedisce giri
+  sovrapposti; il <em>Sync</em> manuale resta nel menu <span class="kbd">Automazioni</span>. Limite
+  onesto: gira finché la scheda del browser resta <strong>aperta</strong> — anche se è in secondo piano o
+  dietro un'altra finestra. Chrome, però, può congelare o scartare una scheda lasciata a lungo in
+  background (il risparmio di memoria): in quel caso la verifica live si ferma, e da qui non si può
+  evitare.</p>
+  <p><strong>Un giro in corso si vede.</strong> Il giro programmato è silenzioso — non apre niente — ma nel
+  badge <span class="kbd">Auto</span> in testata, al posto del conto alla rovescia, compare un'icona che gira
+  finché il giro dura (da qualche decina di secondi a qualche minuto, secondo il numero di apparati).
+  Mentre il giro legge gli apparati — la parte più lunga — <strong>Salva</strong> è spento, e un clic su
+  <strong>Verifica</strong>, su <span class="kbd">Aggiorna ora</span> o col tasto destro su
+  <strong>Topologia</strong> risponde con un avviso (<em>la verifica live sta leggendo la
+  rete</em>) invece di tornare muto; la Topologia si disegna con gli ultimi dati letti. Un giro già
+  avviato non si rifà: si aspetta la fine.</p>
+  <p><strong>Un apparato che non risponde non ferma il giro.</strong> Ogni lettura SNMP ha una scadenza, più
+  larga del tempo massimo che il programma concede a quell'apparato (con le impostazioni di fabbrica, da 70
+  secondi a circa due minuti; cresce se alzi il timeout SNMP). Oltre quel tempo la lettura viene
+  abbandonata: l'apparato risulta <em>in errore</em>, con il motivo, e il giro prosegue con gli altri. Lo
+  stesso vale per la verifica di raggiungibilità (ping e porte TCP) della <strong>Verifica</strong>: se non
+  risponde entro un tempo proporzionale al numero di indirizzi, la Verifica va avanti <em>senza</em> la
+  presenza multi-segnale e non dichiara assente nessuno per il solo fatto di non aver potuto guardare.</p>
+  <div class="note green"><span class="nt">UPS e gruppi di continuità</span>
+  Il Sync interroga UPS e ATS su parametri dedicati e popola “Stato live”: rete/batteria, percentuale e
+  autonomia, carico, tensioni. Gli OID UPS sono standard (RFC 1628); un UPS che non dà nessuno di quei valori — diversi produttori li tengono in tabelle proprie — non lascia la scheda vuota: dice «Non leggibile con questo profilo».<br/>
+  <strong>Per gli ATS uno standard equivalente non esiste</strong>: si usa il profilo <em>APC
+  PowerNet</em>; un ATS di altra marca non risponde a quegli OID e la scheda dice «Non leggibile con
+  questo profilo» — quei campi si compilano a mano.</div>
+  <div class="note"><span class="nt">Il Sync trova anche i client wireless</span>
+  Il Sync riconosce anche le <strong>associazioni wireless</strong> e le disegna come
+  <strong>onde</strong> (radio↔radio). Le ricava da due segnali SNMP <em>vendor-neutral</em>: la
+  <strong>FDB</strong> (MAC appreso su interfaccia radio) e la <strong>tabella dei vicini L3</strong>
+  (ARP/ND), che copre anche chi non espone la FDB. Funziona anche sull'apparato
+  <strong>tutt'uno</strong> (router+AP+switch) <em>purché esponga la radio come interfaccia sua</em>
+  — vedi la nota qui sotto. Il client si aggancia alla radio dell'AP; il
+  <strong>BSS/SSID</strong> è scelto per <em>match VLAN</em> (se ambiguo, lo scegli tu). Il segnale L3
+  vale solo per chi <strong>trasmette un SSID</strong>, così una stazione non è mai scambiata per un
+  AP. <em>Manual-first</em>: un'onda disegnata a mano non si tocca; il client dev'essere già un nodo
+  (da «Scopri»), il Sync <em>collega</em>, non inventa.
+  <br/><br/><strong>Le tabelle dei client dei produttori.</strong> SNMP non ha una tabella standard dei client: un lettore a parte usa quelle
+  <em>pubblicate</em> dai produttori (controller wireless Cisco, Aruba Instant, MikroTik, Ubiquiti airOS; una riga di dati per produttore) e disegna
+  l'onda sull'access point che il controller indica. La tabella si chiede solo a un apparato che dichiara quel produttore.
+  <br/><br/><strong>Nota onesta.</strong> Serve SNMP esposto sulla LAN: gli <strong>all-in-one degli
+  operatori</strong> restano fuori portata. Rende su AP/WLC enterprise, MikroTik, UniFi, OpenWrt e
+  hotspot PC.</div>
+  <h3>Salvataggio automatico</h3>
+  <p>Dalle <strong>Proprietà del progetto</strong> (nessuna selezione) → <strong>Regole del progetto</strong>, il <strong>Salvataggio automatico</strong> (opt-in,
+  spento di default) persiste da solo i dati dopo ogni modifica reale (edit, Sync, Verifica), pochi
+  secondi dopo la quiete; navigare non salva. La Verifica periodica vive nella <strong>Verifica
+  live</strong>, profondità <em>Completo</em>: registra storico e può tenere «snapshot»
+  ripristinabili — vedi il cap.&nbsp;17.</p>
+  <div class="note"><span class="nt">Due cose che il salvataggio adesso dice</span>
+  Se <strong>modifichi mentre il salvataggio è in corso</strong>, il bottone «Salva» resta nello stato
+  «da salvare»: quella modifica non poteva essere dentro la richiesta già partita, e spegnere il segnale
+  avrebbe detto il contrario. Con il salvataggio automatico attivo la differenza si sentiva parecchio — l'ultima modifica della
+  giornata poteva restare in memoria e non arrivare mai su disco.
+  <br/><br/>E se <strong>un'altra sessione ha scritto nel frattempo</strong>, il salvataggio si ferma invece di
+  passare sopra: ti mostra <strong>chi ha scritto e quando</strong>, e ti offre di sovrascrivere. Prima
+  vincevano gli ultimi arrivati, in silenzio, e a chi perdeva il lavoro veniva detto che era andato tutto bene. Il salvataggio automatico che trova la stessa cosa si ferma e lo dice negli Avvisi. Se il <strong>server non risponde</strong> o la sessione è scaduta, Verifica e Sync <strong>non scrivono nulla</strong> nel documento. Un file di dati del server illeggibile, senza copia di riserva, viene messo da parte e non sovrascritto.
+  Due persone che documentano due rack diversi lo stesso pomeriggio non sono un caso di laboratorio; con le
+  <em>sedi</em>, che sono una per installazione, bastano due sessioni qualsiasi.</div>
+  <div class="note amber"><span class="nt">Se un progetto viene riaperto dalla sua copia di sicurezza</span>
+  Ogni salvataggio conserva accanto al file la versione precedente. Se un giorno il file del progetto non si
+  riesce a leggere — è troncato, oppure su Windows un antivirus lo tiene occupato per un istante — InfraNet
+  apre <strong>quella copia</strong> invece di dirti che il progetto non c'è. È un contenuto <strong>più
+  vecchio</strong>, e adesso te lo dice all'apertura, <em>prima</em> che tu ci salvi sopra: da lì in avanti
+  sarebbe quella la versione buona, e di quella precedente non parlerebbe più nessuno. L'avviso distingue i due
+  casi — il file <em>manca</em>, oppure c'è e <em>non si apre</em> — e non blocca niente: decidi tu.</div>
+  <h3>Muto a questa chiave</h3>
+  <p>Con <strong>SNMPv2c una community sbagliata non dà errore</strong>: l'apparato scarta la
+  richiesta in silenzio e l'interrogazione va in timeout. Dal di fuori è indistinguibile da un
+  apparato che SNMP non ce l'ha — ed è il modo più comune di archiviare un parco intero come
+  “non gestito” avendo solo bussato con la chiave sbagliata. Scopri ora lo dice: la riga porta
+  l'etichetta grigia <strong>«SNMP»</strong> con l'altoparlante barrato (il suggerimento dice perché e che fare),
+  e in cima alla tabella, nel filtro <strong>«Muti a questa chiave»</strong>, c'è il loro numero, che è quello
+  che fa ripetere la scansione con l'altra community.</p>
+  <div class="note"><span class="nt">Quando compare, e quando no</span>
+  Solo dove qualcosa di <strong>autorevole</strong> ci autorizzava ad aspettarci una risposta: un
+  apparato vicino l'ha <strong>dichiarato via LLDP/CDP</strong>, oppure il progetto lo
+  <strong>documenta già con un driver SNMP</strong> e l'host è vivo. Su un PC o una stampante senza
+  SNMP non compare: sarebbero corretti così, e un'etichetta su ogni host muto sarebbe rumore — e il
+  rumore su un segnale lo cancella. Un apparato documentato e <em>spento</em> resta assente, non
+  muto: sono due posti diversi dove mandare una persona. ⚠️ Un vicino annunciato da uno switch che
+  non risponde alla nostra chiave <strong>prima non compariva affatto</strong> — non una riga
+  sbagliata, un'assenza, che si legge come “non c'è”. Ora si vede, con scritto chi l'ha annunciato,
+  da che porta e con che nome.</div>
+  <h3>Quando la colonna VLAN resta vuota</h3>
+  <p>Dopo un Sync può capitare di trovare la <strong>VLAN vuota</strong> su porte che evidentemente
+  ne hanno una. Non è un errore della lettura: è la lettura che dice <em>«questo apparato non me
+  l'ha dichiarata»</em>. Lo standard la espone in <span class="mono">dot1qPvid</span>, ma non tutti
+  gli switch la pubblicano — su alcuni resta a&nbsp;1 qualunque sia la VLAN vera della porta. Dove
+  esiste, l'app prova anche la via del produttore; dove non c'è nemmeno quella, <strong>il campo
+  resta assente</strong>.</p>
+  <p>La scelta è deliberata, e cambia quel che vedi: prima in quel caso usciva <span class="mono">1</span>,
+  che è indistinguibile da un&nbsp;1 <em>misurato</em>. Da lì in poi ogni lettore lo trattava come un
+  dato letto dall'apparato, e la VLAN che avevi <strong>dichiarato</strong> tu — o che l'app aveva
+  propagato lungo il cavo — non riusciva più a prevalere su una misura che non era mai esistita. Una
+  cella vuota è un'informazione; un&nbsp;1 inventato è un danno.</p>
+  <div class="note"><span class="nt">Un «1» non è sempre una misura</span>
+  Un apparato che conosce <strong>soltanto</strong> la VLAN&nbsp;1 non sta commutando VLAN: la sua
+  interfaccia è semplicemente <em>untagged</em>, e quel che dice non vale come autorità su una VLAN
+  che non conosce. Uno che ne conosce anche altre, quando dice&nbsp;1, la sta <em>scegliendo</em> —
+  e allora conta. È il motivo per cui un controller o uno switch che vive in VLAN&nbsp;99 non
+  riesce più a tingere di VLAN&nbsp;1 il cavo di una rete che dichiara 99.
+  ⚠️ <strong>Che fare, in pratica:</strong> la VLAN di quella porta <strong>dichiarala</strong> nel
+  pannello del cavo (cap.&nbsp;8). La tua parola non viene sovrascritta dal Sync, e se un giorno
+  l'apparato comincia a dichiarare qualcosa che non torna, il pannello te lo dice invece di
+  scegliere al tuo posto.</div>
+  <h3>Quali righe sono porte</h3>
+  <p>Lo standard (RFC 2863) vuole una riga per <em>ogni</em> sottolivello — una VLAN, un bridge, un aggregato, la scheda della CPU — e non dice
+  quali righe siano porte. Uno switch con firmware Linux risponde così con la scheda di rete della sua CPU (<span class="mono">eth0</span>), il
+  ponte (<span class="mono">switch</span>) e la VLAN di gestione (<span class="mono">switch.1</span>) accanto alle porte vere: tutte ethernet,
+  tutte col MAC di base. Lette alla lettera, la CPU diventava la «porta 1» e ogni porta vera scalava di uno. Nessuna regola per marca, sistema o
+  nome (salvo la forma <span class="mono">padre.N</span>): il lettore separa ciò che l'apparato <em>prova</em> da ciò che resta ambiguo.</p>
+  <ul>
+    <li><strong>Figlie provate.</strong> <span class="mono">lan1.10</span> con il padre presente e lo stesso MAC non è una porta: esce come
+    interfaccia <strong>logica</strong> (porta l'IP e la VLAN di gestione). La VLAN non si ricava dal numero nel nome.</li>
+    <li><strong>Interfacce di servizio.</strong> Non è una porta del bridge, ha il MAC di una che lo è, non è di un LAG: può essere la CPU o una
+    porta di gestione fuori banda vera, e da fuori sono identiche. Non si cancella e non si numera: nel pannello dell'apparato compare
+    <strong>Interfacce di servizio</strong> e, per ogni nome, scegli <em>Di servizio</em>, <em>È una porta</em> (entra in coda, nessun'altra
+    porta si sposta) oppure <em>Ignora</em>. La scelta è tua, sta nel progetto e vale per ogni lettura dopo.</li>
+  </ul>
+  <div class="note"><span class="nt">Letture difficili</span> Alcuni agenti sono costruiti male e il lettore li affronta senza regole per marca.
+  Un agente che <strong>ammutolisce</strong> sotto richieste parallele (un firewall Juniper, per esempio) viene riletto una tabella alla volta, senza
+  ripetere, finché risponde. Un apparato che dà a tutte le porte la <strong>stessa descrizione</strong> (cinque schede virtio) prende i nomi veri da
+  <span class="mono">ifName</span>. Un vicino LLDP che annuncia la porta come numero («509») e il nome nella descrizione («ge-0/0/0.0») si aggancia alla
+  porta giusta, e uno che non dà la porta locale (porta&nbsp;0) si legge sull'unica porta LLDP dell'apparato. Dopo un failover HA il secondo cavo sulla
+  stessa porta dello switch non torna, e un router che annuncia due chassis non è più un «apparato sconosciuto».</div>
+  <div class="note"><span class="nt">Il prezzo, detto</span> Su 468 letture catturate ne cambiano 13 e nessuna viene riordinata. Porte di gestione
+  fuori banda vere (Eltex <span class="mono">oob</span>, Huawei <span class="mono">MEth0/0/1</span>, Comware, Zyxel
+  <span class="mono">enet0</span>), un uplink 10G e qualche aggregato finiscono in quell'elenco finché non li promuovi.</div>
+  <div class="note"><span class="nt">Una lettura incompleta non decide</span> Se la tabella del bridge arriva <em>tagliata</em> — un timeout, o il
+  tetto di tempo della lettura che salta il fondo dell'elenco — non c'è prova in nessun senso. Il lettore non classifica e segnala la lettura come
+  incompleta; su un apparato che ha già le sue porte l'applicazione non ne aggiunge e non alza il conteggio, così la CPU non rientra fra le porte e
+  non ci resta dopo la lettura completa. Una tabella semplicemente vuota (l'agente non la pubblica) resta silenzio, non allarme.</div>
+    <h3>Salute degli apparati: interfacce, sensori e vicini</h3>
+  <p>A ogni <strong>Sync</strong>, dopo la lettura principale, un passo a parte chiede a ogni switch, router, firewall
+  e apparato SD-WAN che ha risposto di raccontare come sta. Ciò che l'apparato non dice resta <em>non letto</em>:
+  mai zero, e mai «tutto a posto».</p>
+  <ul>
+    <li><strong>Interfacce.</strong> Stato e contatori di errori, scarti e FCS delle <strong>porte</strong>: il loopback (per tipo), le interfacce di servizio — anche ignorate — e le logiche non entrano, così uno switch da 26 porte dice 26. Due letture
+    danno una <strong>differenza</strong> — «N errori fra la lettura A e la lettura B» — mai un tasso al secondo; un
+    riavvio, un azzeramento dei contatori o un contatore che l'apparato non pubblica non producono una differenza
+    inventata. La scheda <strong>Salute interfacce</strong>, in <em>Proprietà → Porte</em>, elenca solo le
+    interfacce che sono salite; nel pannello di una porta due righe corte (<strong>Errori</strong>,
+    <strong>Dall'avvio</strong>) dicono quanto, e come lo si sa compare passandoci sopra.</li>
+    <li><strong>Sensori.</strong> Temperatura, ventole, alimentatori e tensioni, dallo standard ENTITY-SENSOR-MIB (la
+    MIB di un fornitore solo dove lo standard non arriva). La scheda <strong>Sensori ambientali</strong> mostra un
+    sensore per riga: <strong>CRITICO</strong> in rosso o <strong>ATTENZIONE</strong> in ambra davanti al valore,
+    <strong>OK</strong> in verde solo quando è l'apparato a dirlo. La gravità è quella dell'apparato; solo dove tace
+    vale una soglia scritta da te, e il suggerimento della riga dice chi ha deciso. Un sensore che l'apparato non ha
+    non lascia righe: la scheda dice <em>non pubblicati</em> (succede sulle macchine virtuali).</li>
+    <li><strong>Vicini.</strong> I vicini LLDP/CDP che un apparato riferiva e non riferisce più compaiono nella
+    <strong>Verifica</strong> (cap.&nbsp;14), mai nel pannello: dopo tre letture sane senza vederlo un vicino è
+    «silenzioso», e questo non vuol dire che il cavo sia stato tolto.</li>
+  </ul>
+  <div class="note"><span class="nt">Una misura, non una dichiarazione</span> Tutto questo sta accanto allo storico e
+  <strong>non entra nel progetto</strong>, nell'export, negli snapshot né nell'<strong>Annulla</strong>. L'unica cosa
+  che il progetto salva, di tutta la salute, sono le soglie che scrivi tu.</div>
+  <h3>Tolleranze: dove si regolano</h3>
+  <p>Il pannello del progetto ha una sezione <strong>Tolleranze</strong> con tre numeri di partenza: avviso e critica
+  della temperatura, e da quanti errori in più un'interfaccia viene segnalata (vuoto = ogni aumento). Un apparato può
+  fare l'eccezione <em>campo per campo</em>: un campo vuoto vale «come il progetto», e un numero uguale a quello del
+  progetto non è un'eccezione.</p>
+  <ul>
+    <li><strong>Dove vedi l'avviso.</strong> Sulla riga di una temperatura, di un'interfaccia o dell'<em>Errori</em> di
+    una porta c'è un piccolo bottone: apre sotto la riga un pannello con la lettura (per la temperatura, su una
+    scala), i campi, la portata — <em>Solo questo apparato</em> (predefinita) o <em>Tutto il progetto</em> — e
+    <strong>l'effetto scritto prima di applicare</strong> («SW-CORE cambia: era in avviso, diventa a posto»).</li>
+    <li><strong>La tabella.</strong> <span class="kbd">Tabella delle tolleranze</span> apre una finestra con una riga
+    per apparato, la lettura accanto ai numeri, la riga del progetto in cima e due gruppi:
+    <strong>Con tolleranza propria</strong> e <strong>Come il progetto</strong>. Un numero proprio ha il bordo azzurro e
+    un ↺ dentro il campo per tornare al progetto; uno che segue il progetto è grigio. Scrivi un numero in un apparato
+    del secondo gruppo e passa nel primo. Nell'intestazione di ogni gruppo <strong>Imposta per tutti</strong> scrive solo
+    i campi che riempi, e <strong>Tutti tornano al progetto</strong> vale per le righe che i filtri mostrano. In alto:
+    ricerca per nome o IP, filtri (tutti, con eccezione, in avviso, senza lettura) e tipo.</li>
+  </ul>
+  <div class="note"><span class="nt">Un passo di Annulla</span> Ogni modifica è un solo passo di
+  <strong>Annulla</strong>, e riscrivere lo stesso valore non segna il progetto come modificato. Le eccezioni di un
+  apparato cancellato spariscono alla scrittura successiva.</div>
+  <h3>La posizione letta dall'apparato</h3>
+  <p>Nella scheda dell'apparato il campo <strong>posizione</strong> (<code>sysLocation</code>) letto via SNMP, se è scritto nel formato breve
+  (<code>s=…; r=…; u=…</code>), si mostra <strong>a pezzi</strong> — Stanza · Rack · Unità — con il testo libero sotto; una chiave che InfraNet non conosce si vede
+  tratteggiata, e un testo fuori formato resta com'è. Se la planimetria dice una stanza diversa, la scheda lo nota (la stanza non si cambia da lì: si sposta il rack); se il
+  progetto dice un altro posto, <strong>Righe CLI</strong> copia le righe per riscrivere l'apparato. Il lavoro per tutti gli apparati è nel cap. 15.</p>

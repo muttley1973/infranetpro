@@ -1,0 +1,114 @@
+<!-- stamp:77bf143235 -->
+<p class="lead">The <strong>AI assistant</strong> is an <em>advisory</em> chat — a copilot, not an autopilot —
+  that answers questions about <strong>your documented network</strong> in plain language: presence, VLANs, free
+  IPs, <strong>ports</strong>, <strong>SNMP health</strong> and <strong>topology</strong>. It lives as a
+  <strong>third «Assistant» tab</strong> in the right panel (shortcut <span class="kbd">A</span>) and a toolbar
+  button.</p>
+  <div class="note"><span class="nt">The principle</span>
+  <strong>"InfraNet computes, the AI narrates."</strong> The numbers are computed by InfraNet and passed
+  ready-made; the AI puts them into words and <strong>cites the data</strong>. We never ask the LLM to do network
+  arithmetic — it would get it wrong.</div>
+  <h3>Bring your own key, your choice of provider</h3>
+  <p>A single hook to an <strong>OpenAI-compatible</strong> endpoint: <strong>local by default</strong> (Ollama,
+  no key, data never leaves the machine) <em>or</em> any cloud model you choose. Configure it under
+  <span class="kbd">Settings</span> → <span class="kbd">AI assistant</span>. InfraNet <strong>neither
+  hosts nor pays for</strong> inference and <strong>bundles no model</strong>.</p>
+  <h3>How to configure — local or cloud</h3>
+  <p>Turn on <strong>Enable</strong>, paste <strong>endpoint</strong>, <strong>model</strong> and
+  <strong>key</strong> (write-only: after saving you only ever see "configured"), then <strong>Save</strong>. The
+  header chip shows where inference runs: <strong>🔒 Local</strong> (green) or <strong>☁ Cloud</strong>
+  (amber).</p>
+  <table>
+    <thead><tr><th>Provider</th><th>Endpoint</th><th>Model (example)</th><th>Key</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Local — Ollama</strong> (default, privacy)</td><td><code>http://localhost:11434/v1</code></td><td><code>llama3.2:3b</code></td><td><em>empty</em></td></tr>
+      <tr><td><strong>Cloud — OpenAI</strong></td><td><code>https://api.openai.com/v1</code></td><td><code>gpt-4o-mini</code></td><td><code>sk-…</code></td></tr>
+      <tr><td><strong>Cloud — Anthropic</strong> (OpenAI-compatible endpoint)</td><td><code>https://api.anthropic.com/v1</code></td><td><code>claude-haiku-4-5</code></td><td><code>sk-ant-…</code></td></tr>
+    </tbody>
+  </table>
+  <p><strong>Local:</strong> install <strong>Ollama</strong> and pull a model — no key, nothing leaves the
+  machine. <strong>Cloud:</strong> create the key in your provider's console; quality goes up but <strong>the
+  sanitized data leaves toward the provider</strong>, so use <span class="kbd">Show what leaves</span> first. Any
+  OpenAI-compatible endpoint works (Azure OpenAI, OpenRouter, vLLM, LM Studio): only URL, model and key
+  change.</p>
+  <div class="note amber"><span class="nt">🔒 Data security — by construction</span>
+  Two guarantees, not promises: <strong>(1) the key lives only on the server</strong> and <strong>never returns
+  to the browser</strong>; <strong>(2) only the allow list leaves</strong> — the context is built from the same
+  <em>allowlist</em> as the REST API, and the <strong>SNMP community and credentials are not in it</strong>, so
+  they <em>physically</em> cannot leave. <span class="kbd">Show what leaves</span> shows the <strong>exact
+  sanitized JSON</strong> <em>before</em> you enable anything, and a guard test <strong>fails the build</strong>
+  if a secret ever reached the context.</div>
+  <div class="note green"><span class="nt">No hallucination</span>
+  A hard rule in the prompt: <strong>never invent</strong> names, IPs, MACs, VLANs or ports. If a fact isn't
+  there, the assistant answers <em>"not in the documentation"</em> and suggests how to find it. It is
+  <strong>advisory</strong>: it proposes, <strong>you confirm</strong>; any Ansible playbook is a
+  <strong>draft</strong> to review, never applied.</div>
+  <h3>Choose what leaves and what it does</h3>
+  <ul>
+    <li><strong>Data scope</strong> — what leaves the machine: <span class="kbd">Inventory</span> ·
+      <span class="kbd">Ports</span> · <span class="kbd">SNMP health</span> · <span class="kbd">Topology</span> ·
+      <span class="kbd">Drift</span>. Turn some off for <strong>privacy</strong> and to cut
+      <strong>cost</strong>.</li>
+    <li><strong>Capabilities</strong> — what it may do: <span class="kbd">Q&amp;A</span> ·
+      <span class="kbd">Diagnostics</span> · <span class="kbd">Find gaps</span> ·
+      <span class="kbd">Suggestions</span> · <span class="kbd">Ansible draft</span>.</li>
+  </ul>
+  <h3>Clickable citations and anti-invention check</h3>
+  <p>Below each answer you see the <strong>sources it used</strong>: cited devices and VLANs become
+  <strong>clickable chips that jump to the node on the map</strong>. A downstream check compares the IPs and MACs
+  the model names against the real data: an address that <strong>isn't in your data</strong> earns a warning chip
+  <strong>⚠ "reference not found"</strong> — a possible hallucination is <em>flagged</em>, not let through. The
+  assistant is also fed <strong>live facts</strong> (the Verify result and IPAM occupancy), so it reasons over
+  current reality, not just the saved file.</p>
+  <h3>Find gaps, suggest, draft Ansible</h3>
+  <p>For <em>"what's missing"</em> the assistant uses the <strong>gaps InfraNet already computed</strong>, and
+  for <em>"which IP do I use"</em> the <strong>next free address</strong>. Ask for automation and the playbook
+  arrives as a <strong>draft card</strong> with a <strong>"DRAFT — not applied"</strong> banner and a
+  <strong>Copy</strong> button: InfraNet executes nothing.</p>
+  <p>Every <span class="kbd">Verify</span> row also has an <strong>"Explain"</strong> button that opens the
+  assistant and <strong>seeds a question about that case</strong>, so the <em>Verify → understand → act</em> loop
+  stays inside the app.</p>
+  <h3>Onboarding: the «next step» and the spotlight</h3>
+  <p>On first run the Assistant doesn't start from a blank page: a <strong>«next step» chip</strong> tells you
+  what to do <em>now</em> based on your project state — empty network → <span class="kbd">Discover</span>;
+  documented but unverified → <span class="kbd">Verify</span>; VLANs without a subnet or gateway; undocumented or
+  absent devices. <strong>«Show me»</strong> lights a <strong>blinking spotlight</strong> on the <em>real</em>
+  toolbar button until you click it; <strong>«Ask»</strong> seeds a how-to question. The chip appears
+  <strong>even before a model is configured</strong>, so it can guide Discover and Verify at zero cost.</p>
+  <p>For <em>«how do I X in InfraNet»</em> questions the assistant is grounded on the <strong>real command
+  surface</strong> — the buttons with their tooltips, <strong>derived from the UI itself</strong> — so it cites
+  the <strong>real button label</strong> and never invents menus.</p>
+  <div class="note"><span class="nt">Try it</span>
+  "Who's on VLAN 20?" · "Which IPs are free?" · "What's on port 5 of the switch?" · "Why is this device absent?"
+  · "What's the printer's toner level?". Local default: install <strong>Ollama</strong>, pull a model, endpoint
+  <code>http://localhost:11434/v1</code>, leave the key empty.</div>
+  <div class="note"><strong>Administrators only, by choice.</strong> The chat spends the administrator's API key
+  and sends the project's topology to an external provider. Opening it to viewers would take a rate limit and a
+  spending budget first: it is a decision, not a setting left behind.</div>
+  <h3>Cables: proven or only drawn</h3>
+  <p>The assistant knows whether a cable is <strong>proven</strong>: every link carries the state of the last Verify, so an answer about a
+  cable's path does not present it as a fact when it is only drawn. The sites, WAN lines and links between sites enter the context <strong>only if
+  you switch it on</strong> (off by default) and never with addresses, circuit ids, public IPs or keys; «Show what leaves» previews it before
+  anything is sent.</p>
+    <h3>What the assistant cannot see, it says</h3>
+  <p>The context sent to the model has caps. When what gets cut is a
+  <strong>relation</strong> — the topology, a device's ports, a PDU's outlets, a host's VMs, an
+  access point's SSIDs — the data is accompanied by <strong>how much was shown and how much there
+  was</strong>, and the assistant is told not to answer about what lies beyond. Cutting a
+  <em>list</em> is honest: the reader knows less, and everything they know is true. Cutting a
+  <em>relation</em> is not: one missing link is enough to make two connected halves look separate,
+  and from the inside you cannot tell.</p>
+  <div class="note"><span class="nt">Passive cabling</span>
+  In a well documented network, wall ports and patch panels are <strong>half the devices</strong>,
+  and their record is near-empty by design: no IP, no MAC, no VLAN. Above a threshold they come out
+  <strong>summarised</strong> — how many and of what type — while their <strong>names stay in the
+  topology</strong>, which is where a path reads hop by hop. Measured on the reference network: the
+  context drops by <strong>56%</strong> and of twenty exercise questions it loses
+  <strong>one</strong> — which patch panel position a given cable uses. The assistant knows that and
+  says so, instead of guessing.</div>
+  <h3>The line for a vendor InfraNet cannot write for</h3>
+  <p>In “Label the devices” (ch. 15) every vendor without a line has <strong>Ask the assistant</strong> (administrator only, with the assistant configured). Before sending you see
+  <strong>exactly what goes out</strong>: brand, model, platform and system description, stripped of the device's name, addresses, MAC, serial number, location and contact, and nothing
+  else. The assistant answers with a draft of one or more lines with a <code>{testo}</code> placeholder where the location goes; the draft is <strong>not valid</strong> until you read it,
+  correct it and save it as the line for that vendor, and it stays marked “proposed by the assistant, not tested”. A draft with commands that do anything besides writing the location is
+  refused.</p>

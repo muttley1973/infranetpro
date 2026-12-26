@@ -1,0 +1,131 @@
+<!-- stamp:4975bfeae9 -->
+<p class="lead">Status is read from colours everywhere: port LEDs in the rack, device borders in the floor
+  plan and in exports — the same colours as the app.</p>
+  <div class="note"><span class="nt">A port either passes traffic or it does not</span>
+  There are <b>three</b> states — active, inactive, error. There is no "idle" any more: the word
+  promised "up but quiet" while devices wrote quite different things into it, and nothing read
+  it to decide anything. What a device actually says about a port carrying no traffic
+  (<i>testing</i>, <i>dormant</i>) stays a <b>measurement</b>: it appears in words in the panel's
+  SNMP bar, in the device's own wording rather than translated, and it expires like every other
+  measurement. <b>No link across three Verifies</b> is a different thing: an ambiguous symptom (device off? dead
+  NIC? SFP unseated?) that somebody has to go and look at. The LED stays <b>grey</b>, like an empty port's; the warning sits on the
+  <b>cable</b>, dashed and faded.</div>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 150">
+      <rect x="0" y="0" width="760" height="150" fill="#fff"/>
+      <g font-family="sans-serif">
+        <g><rect x="51" y="31" width="18" height="18" rx="2" fill="#39d353"/><text x="80" y="37" font-size="10" font-weight="700" fill="#0d1117">Active</text><text x="80" y="51" font-size="8.5" fill="#566069">traffic in transit</text></g>
+        <g><rect x="251" y="31" width="18" height="18" rx="2" fill="#6e7681"/><text x="280" y="37" font-size="10" font-weight="700" fill="#0d1117">No link</text><text x="280" y="51" font-size="8.5" fill="#566069">grey: the cable carries the warning</text></g>
+        <g><rect x="491" y="31" width="18" height="18" rx="2" fill="#6e7681"/><text x="520" y="37" font-size="10" font-weight="700" fill="#0d1117">Inactive</text><text x="520" y="51" font-size="8.5" fill="#566069">off or never measured</text></g>
+        <g><rect x="51" y="83" width="18" height="18" rx="2" fill="#f85149"/><text x="80" y="89" font-size="10" font-weight="700" fill="#0d1117">Error</text><text x="80" y="103" font-size="8.5" fill="#566069">anomaly detected</text></g>
+        <g><rect x="251" y="83" width="18" height="18" rx="2" fill="#00d4ff"/><text x="280" y="89" font-size="10" font-weight="700" fill="#0d1117">LAG</text><text x="280" y="103" font-size="8.5" fill="#566069">port in aggregation</text></g>
+      </g>
+      <line x1="40" y1="124" x2="720" y2="124" stroke="#e1e7ee"/>
+      <text x="40" y="142" font-size="8.5" fill="#566069" font-family="sans-serif">Port LEDs are squares (as in the app). Status is detected via SNMP and can always be forced manually (manual-first).</text>
+    </svg></div>
+    <figcaption><b>Fig. 7</b> — Port colour legend, identical in rack, floor plan and export.</figcaption>
+  </figure>
+  <div class="note"><span class="nt">On a passive hop, "active" means occupied</span>
+  A patch panel or a wall outlet never sees traffic go by: there green says <strong>there is a patch cord in
+  it</strong>. The state sets itself with the cable; the <em>Status</em> field stays editable so you can state
+  what the app cannot see. Speed and VLAN are not offered: those are decided upstream.</div>
+  <h3>The address belongs to the port, not to the device</h3>
+  <p>A port's card carries an <strong>Interface address</strong>, for the devices that hold <strong>one address
+  per port</strong> — routers, L3 switches, firewalls; the address you <em>administer</em> the device on stays
+  on the device card. It also stops you seeing double: a router announcing itself over LLDP with another
+  interface's address looks like a second device.</p>
+  <div class="note"><span class="nt">Not offered on passive ports</span>
+  A patch panel or a wall outlet has no address: it is copper passing through, not an interface terminating
+  traffic, so the field does not appear. ⚠️ What you type is stored <strong>as typed</strong>: if it does not
+  look like an IPv4 address the panel says so but does not refuse it — this is your statement, not a form.</div>
+  <h3>The SNMP stripe ≠ presence</h3>
+  <div class="note amber"><span class="nt">Two different signals</span>
+  The <strong>vertical stripe</strong> on the left of a device says whether the last SNMP poll succeeded (green)
+  or not (red/grey). That is different from <em>network presence</em>: an endpoint that does not speak SNMP is
+  always grey on the SNMP side, even while powered on and working.</div>
+  <div class="note amber"><span class="nt">On the floor plan: orange ring ≠ red halo</span>
+  A device that <strong>will not answer the SNMP query</strong> wears an <strong>orange ring</strong>; one the
+  Verify has <strong>proven absent</strong> wears a <strong>red halo</strong> — “it is there but will not answer
+  me” is not “it is gone”. The orange has three usual causes (wrong credentials, an ACL excluding the server, a
+  stopped agent) and hovering reminds you of them. ⚠️ It does <strong>not</strong> appear on a device the Verify
+  could not reach: there SNMP fails for that very reason.</div>
+  <h3>Absent devices, dimmed on the map</h3>
+  <p>When <strong>Verify documentation</strong> finds <strong>no signal</strong> — no SNMP, ping, ARP or trace in
+  switch tables — the device is <strong>greyed out</strong> on the floor plan and in the rack: still clickable,
+  but at a glance “it is on paper, not on the network”. It lights up again when it comes back. Devices that are
+  <strong>Not verifiable</strong>, on a subnet the check could not reach, are <strong>not</strong> greyed: their
+  absence was never confirmed. The same goes for a device whose IP is not written validly (an octet above 255,
+  say): nobody probed it, so it stays <strong>not verified</strong>, never “tried and absent”. The dimming
+  rests on the full multi-signal sweep, so a plain Sync never dims anything.</p>
+  <div class="note"><span class="nt">And now the dimming has a word</span>
+  A coloured halo with no text forces you to ask what it means. Hovering a dimmed device — on the floor plan or
+  in its rack slot — the tooltip says <em>which</em> of the situations it is, in the words of ch. 3:
+  <strong>Contradicted</strong> if the probe looked at its subnet and did not find it, or if it answers while
+  you declared it out of service; <strong>Declared</strong> if it does not answer but you expected that, because
+  the silence is the one you declared; <strong>No reading</strong> if the probe never reached that far — which
+  is not news about the device.</div>
+  <h3>Shut by hand, or merely without link?</h3>
+  <p>A switch exposes <em>two</em> states per port: whether there is link (<code>ifOperStatus</code>) and
+  whether someone turned it off (<code>ifAdminStatus</code>). The first is a symptom — device off, dead NIC,
+  SFP pulled; the second is a <strong>decision</strong>, written on the device by a person. On a real switch
+  eight ports read “down” with no way to tell the two someone had shut from the six simply empty. From 2.9.2
+  the two are separated, and from 2.10.1 they are separated by <strong>colour</strong> too, because they
+  are not the same kind of fact:</p>
+  <ul>
+    <li><strong>Near-black</strong> — the port is in <code>admin shutdown</code>. A decision, and whoever
+    made it knows: it stays a quiet hole in the chassis.</li>
+    <li><strong>Grey, and the cable warns</strong> — no link across three consecutive Verifies: measured but ambiguous
+    (device off? dead NIC? SFP pulled?), with the threshold there so a reboot does not raise an alarm. Somebody has to walk over and look. A
+    colour of its own made a port whose cable had merely been moved look like a defect of the drawing: now the LED says only the physical state
+    (green, red, grey, near-black) and a declared cable on a port without link is drawn <strong>dashed and faded</strong> (a deduced one is
+    already a “ghost”). The word stays in the port's tooltip and panel, and the Verify lists it.</li>
+    <li><strong>Light grey</strong> — the port has been down for fewer than three Verifies, or nothing is known.
+    Neither means “shut by hand”.</li>
+  </ul>
+  <p>The same colours reach the <strong>PDF dossier</strong> and the <strong>draw.io</strong> export: paper has
+  no tooltip to ask, and that is where a wrong colour lasts longest. In the port's <strong>Properties</strong>
+  the “SNMP” line says it in words.</p>
+  <div class="note"><strong>Your word stays yours.</strong> If you declared the port's status yourself, the LED
+  shows what you chose: the measurement does not overwrite it. Where a declaration and a measurement disagree is
+  the Verify, not a 7-pixel square. And the reading <strong>expires</strong>: if the switch stops answering the
+  port goes back to grey — an assertion this strong must not outlive its evidence.</div>
+  <p>On cabling: a <strong>cable you declared yourself</strong> running to a shut port reads <strong>Contradicted</strong> (ch. 3) — two declarations in conflict — with a row of its own in the Verify, counted in the Dashboard's «Cables» tile — your word
+  and the word written on the device contradict each other, which usually means the kit was decommissioned and
+  the document has not caught up. An <em>inferred</em> cable on that port does <strong>not</strong> become a
+  ghost: through a shut port the link never forms, but that “no link” is the consequence of a decision, not an
+  observation about the cabling.</p>
+  <h3>What counts as a measurement</h3>
+  <p>“No link” is earned over three Verifies, and none of them may be a pretend one:</p>
+  <ul>
+    <li><strong>Verifies run while the port was shut</strong> do not count: we are looking at a choice, not at a
+    cable. Reopening it puts the port back to <strong>light grey</strong> and “no link” has to be earned
+    again.</li>
+    <li><strong>A port whose cable is gone.</strong> If the cable was removed (moved, or cleaned up because it was wrong) the “no link” reading
+    is cleared at the next Verify: an empty port does not keep asking to be looked at.</li>
+    <li><strong>Readings that never arrived</strong> do not count either: if the device answers “I cannot tell”,
+    or the port does not appear in the answer at all, the previous measurement is <strong>forgotten</strong>
+    instead of standing in for it. A port we know nothing about does not age towards “no link”.</li>
+  </ul>
+  <div class="note"><span class="nt">If you open a project saved earlier</span>
+  The link measurement is a new field: a document saved by an earlier version does not carry it, and until you
+  run a <strong>Sync</strong> no port accumulates. That is deliberate — about those ports we know nothing
+  yet.</div>
+  <h3>A port's traffic, errors and state, live</h3>
+  <p>Click a switch port: the panel has three tiles — <strong>Port</strong> (<em>Add to LAG</em>, description, interface address, status,
+  speed, duplex), <strong>VLAN</strong> and <strong>Live reading</strong>. The last one asks the device over SNMP how the port
+  is <em>right now</em>: the reading starts by itself when you open the tile and runs again with <strong>Refresh</strong>.</p>
+  <ul>
+    <li><strong>Traffic.</strong> Bytes and packets received and sent — totals since the device started — and
+    the <strong>current rate</strong>, with the share of the link it takes. It comes from two readings three
+    seconds apart, timed by the device's own clock and not the browser's.</li>
+    <li><strong>Errors.</strong> Errors and discards in and out; the detail (CRC, alignment, late collisions…)
+    shows only where it is not zero, so a healthy network does not fill your screen with zeros. A row turns
+    <strong>amber</strong> only if a counter <em>rose</em> between the two readings: no invented threshold, and
+    old counters that have stopped are shown without raising an alarm.</li>
+    <li><strong>Status.</strong> Up or down and for how long, speed, duplex and MTU.</li>
+  </ul>
+  <div class="note"><span class="nt">A reading, not a declaration</span> The result is not saved in the
+  project, does not leave in the export and never writes over what you declared: counters change every second,
+  and a saved number would look current without being so. What the device does not publish is <em>not read</em>,
+  never zero. It needs an administrator account, like every SNMP reading, and a port already matched to an
+  interface of the device: if it is not, the panel tells you to run a Sync.</div>

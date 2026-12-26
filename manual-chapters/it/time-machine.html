@@ -1,0 +1,63 @@
+<!-- stamp:630684e43c -->
+<p class="lead">La <strong>Storia</strong> (cap. 17) dice <em>chi</em> ha cambiato <em>cosa</em>. La <strong>Time Machine</strong>
+  fa un passo in più: ti mostra il progetto <strong>com'era</strong> — la stessa planimetria, lo stesso rack, gli stessi cavi di un
+  giorno passato — in sola lettura, e dice che cosa è diverso da allora, campo per campo.</p>
+  <div class="note"><span class="nt">In una frase</span>
+  Una barra sotto la mappa con una fotografia a ogni Salva: ne tocchi una e vedi la rete com'era; «Elenco» ti dice cosa è
+  cambiato da allora; «LIVE» ti riporta all'adesso.</div>
+  <h3>La barra</h3>
+  <p>Sotto la mappa c'è la linguetta <strong>Time Machine</strong>: un clic apre la barra; per nasconderla trascini in giù la
+  maniglia o fai doppio clic su di essa. A sinistra c'è l'<strong>orologio</strong>: all'adesso dice «la rete com'è adesso»,
+  guardando il passato dice ora e data e chi ha fatto la fotografia. Al centro l'<strong>asse del tempo</strong>, con cinque corsie:</p>
+  <table>
+    <tr><th>Corsia</th><th>Cosa mostra</th></tr>
+    <tr><td><strong>Device</strong></td><td>quanti apparati c'erano, fotografia dopo fotografia</td></tr>
+    <tr><td><strong>Cavi</strong></td><td>quanti collegamenti c'erano</td></tr>
+    <tr><td><strong>Fotografie</strong></td><td>un punto per ogni fotografia; quelle troppo vicine si raggruppano (ingrandisci per vederle una a una)</td></tr>
+    <tr><td><strong>Modifiche</strong></td><td>le voci del giornale della Storia, nello stesso tempo</td></tr>
+    <tr><td><strong>Verifiche</strong></td><td>l'esito delle Verifiche, per leggere la salute della rete nel tempo</td></tr>
+  </table>
+  <p>In alto, i comandi: <strong>−</strong> e <strong>+</strong> (o la rotella del mouse sull'asse) cambiano la finestra di tempo,
+  da <em>1 anno</em> a <em>15 minuti</em>, e l'etichetta in mezzo dice quale; l'icona etichetta, «Dai un nome a questo momento»,
+  crea un punto con un nome, che resta per sempre; l'icona elenco, «Apri la Storia», apre la finestra Storia col numero delle
+  fotografie; <strong>LIVE</strong> torna all'adesso.</p>
+  <h3>Da dove vengono le fotografie</h3>
+  <p>Una fotografia è lo stato completo del progetto in un momento. Nasce <strong>a ogni Salva</strong> (non più di una ogni dieci
+  minuti), prima delle operazioni rischiose (import, adozione in blocco) e quando dai un nome a un momento. Non restano tutte:
+  <strong>la storia si dirada, non finisce</strong>. Le ultime 48 ore le tieni tutte; poi ne resta una per ora fino a 7 giorni, una per
+  giorno fino a 90 giorni, una per settimana fino a un anno, una per mese oltre. I punti con un nome non si diradano mai. Le
+  fotografie vivono <strong>fuori dal file di progetto</strong>, nello storico: il progetto non si appesantisce.</p>
+  <div class="note"><span class="nt">Un Salva su un altro progetto non ti toglie la fotografia</span> Il freno «una fotografia ogni dieci minuti» conta
+  <strong>per progetto</strong>: salvare un altro progetto non fa perdere la fotografia di questo, e l'etichetta di una fotografia appena scattata
+  non copre più «in diretta».</div>
+    <h3>Guardare il passato</h3>
+  <p>Tocca una fotografia sull'asse: il progetto torna com'era. Il cartello in alto dice <strong>«Com'era il … · sola lettura»</strong>, e
+  planimetria, rack e cavi sono quelli di allora — anche i vicini che la topologia aveva visto, non quelli che la rete dice oggi.</p>
+  <ul>
+    <li><strong>È una vista, non una modifica.</strong> Niente si salva e i comandi che scriverebbero sono spenti; la rete non viene riletta.</li>
+    <li><strong>Il tuo lavoro non salvato resta intatto.</strong> «Torna al live» (o <span class="kbd">Esc</span>) ti riporta esattamente dove eri.</li>
+    <li>Cambiare progetto mentre guardi il passato congeda il passato. Un utente <strong>visualizzatore</strong> non vede la barra.</li>
+  </ul>
+  <h3>Solo cambiamenti, e i colori</h3>
+  <p>«<strong>Solo cambiamenti</strong>» evidenzia ciò che è cambiato <em>da allora</em> e attenua tutto il resto — sulla pianta, sul
+  rack e sui cavi. La legenda sta nell'intestazione della barra:</p>
+  <ul>
+    <li><strong>com'era</strong> — com'è nella fotografia, senza differenze;</li>
+    <li><strong>aggiunto dopo</strong> (verde) — non c'era, è arrivato dopo;</li>
+    <li><strong>tolto dopo</strong> (rosso) — c'era, poi è stato tolto: nel passato lo vedi ancora;</li>
+    <li><strong>modificato dopo</strong> (ambra) — c'era e c'è ancora, ma con qualcosa di diverso.</li>
+  </ul>
+  <h3>L'elenco dei cambiamenti</h3>
+  <p>«<strong>Elenco</strong>» apre la scheda <strong>Cambiamenti</strong> del pannello destro (compare solo mentre guardi il passato):
+  tutto ciò che è diverso da allora, in tre gruppi — <em>Device</em>, <em>Cavi</em> e <em>Parametri del progetto</em>. Ogni voce si apre e
+  mostra, campo per campo, il valore di allora e quello di adesso. Un clic su un campo ti porta al pannello <strong>Proprietà</strong>
+  di quell'elemento, sul campo stesso, che lampeggia: è il modo di passare da «cosa è cambiato» a «dove lo correggo».</p>
+  <div class="note"><span class="nt">Cosa conta come cambiamento</span> Solo i campi che sono <strong>documento</strong> — nome, IP,
+  modello, VLAN, collocazione… I valori che l'app <em>misura</em> (stato SNMP, contatori, letture dal vivo) non sono cambiamenti, e le
+  <strong>credenziali non compaiono mai</strong>, né nell'elenco né nel dettaglio. Un campo che era vuoto e che il Sync ha riempito dopo non
+  è un cambiamento della rete ma un dato che l'app ha <em>imparato</em>: per questo non evidenzia il device. Con la spunta «Mostra anche
+  i device completati dal Sync» compaiono, con l'etichetta «letto dal Sync».</div>
+  <h3>Ripristinare</h3>
+  <p>Dal cartello del passato, «<strong>Ripristina…</strong>» riporta il progetto a quella versione. Chiede conferma e, prima di
+  sovrascrivere, salva un <strong>punto di sicurezza</strong> dello stato attuale (lo stesso meccanismo della scheda Ripristino della
+  Storia, cap. 17): se ti accorgi di aver sbagliato, torni indietro dalla Storia.</p>

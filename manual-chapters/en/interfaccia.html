@@ -1,0 +1,192 @@
+<!-- stamp:eea578e036 -->
+<p class="lead">The screen has three areas: on the left the element <strong>library</strong> to drag from, in
+  the centre the <strong>floor plan</strong> and <strong>rack</strong> views, on the right the
+  <strong>properties</strong> panel for whatever you select.</p>
+  <p>The library starts as a <strong>narrow strip</strong>: it keeps the group names, a click opens that one list over
+  the map (you drag from there) and a click outside or <span class="kbd">Esc</span> closes it. The two
+  <strong>arrows</strong> on its edge set its width: <span class="kbd">›</span> widens it to the full library,
+  <span class="kbd">‹</span> narrows it and, one step further, makes it <strong>disappear</strong>: the whole width goes
+  to the map and only <span class="kbd">›</span> stays, to bring it back. The choice is remembered in the browser.</p>
+  <p>The app's <strong>notices</strong> are collected in the bar under the header, in a box next to the Auto-link one: it
+  shows the latest message and how many have arrived (the number is red if there is an error, amber if there is a
+  warning). A click opens the list downwards, newest on top. They do not expire: remove one with its
+  <span class="kbd">×</span>, or all with <em>Clear</em>. They appear <em>only</em> there: nothing floats over the map or
+  over a window.</p>
+  <p>The <strong>result</strong> of what you ask for (saved, failed, read, imported, applied) goes to the notices too: no window to close any more. A refusal that explains why still asks for an <em>OK</em>, and so does a result that arrives while another window covers the bar. The same place says that <strong>the server is not answering</strong> or that <strong>the session has expired</strong>, and what to do. <span class="kbd">Esc</span> closes the toolbar menus too; in a confirmation window the focus starts on <em>Cancel</em>.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 400">
+      <rect x="0" y="0" width="760" height="400" fill="#fff"/>
+      <rect x="14" y="14" width="732" height="34" rx="7" fill="#161b22"/>
+      <g font-family="-apple-system,Segoe UI,sans-serif" font-size="8.4" fill="#cdd8e3">
+        <circle cx="26" cy="27" r="2" fill="#00d4ff"/><circle cx="26" cy="35" r="2" fill="#00d4ff"/><circle cx="34" cy="31" r="2" fill="#00d4ff"/><path d="M26 27 L34 31 L26 35" stroke="#00d4ff" stroke-width="1" fill="none"/>
+        <text x="40" y="34.5" font-size="9" font-weight="700" fill="#e6edf3">Infra<tspan fill="#00d4ff">Net</tspan> Pro</text>
+        <rect x="100" y="22" width="52" height="18" rx="5" fill="#1e2733"/><text x="107" y="35">Projects ▾</text>
+        <rect x="158" y="22" width="44" height="18" rx="5" fill="#1f6f37"/><text x="165" y="35" fill="#dafbe1">💾 Save</text>
+        <rect x="208" y="22" width="76" height="18" rx="5" fill="#1e2733"/><text x="215" y="35">🏢 Organization</text>
+        <rect x="290" y="22" width="22" height="18" rx="5" fill="#1e2733"/><text x="297" y="35">⇄</text>
+        <rect x="318" y="22" width="30" height="18" rx="5" fill="#1e2733"/><text x="325" y="35">↩ ↪</text>
+        <rect x="354" y="22" width="72" height="18" rx="5" fill="#0d1117" stroke="#2b3540"/><text x="361" y="35" fill="#8b949e">🔍 Search…</text>
+        <rect x="466" y="22" width="60" height="18" rx="5" fill="#1e2733"/><text x="473" y="35">ⓘ Dashboard</text>
+        <rect x="530" y="22" width="52" height="18" rx="5" fill="#1e2733"/><text x="537" y="35">📡 Discover</text>
+        <rect x="586" y="22" width="44" height="18" rx="5" fill="#0e3a44" stroke="#00d4ff"/><text x="593" y="35" fill="#7fe6ff">✓ Verify</text>
+        <rect x="634" y="22" width="24" height="18" rx="5" fill="#1e2733"/><text x="640" y="35" fill="#8b949e">🕒</text>
+        <rect x="662" y="22" width="50" height="18" rx="5" fill="#1e2733"/><text x="669" y="35">🕘 History</text>
+      </g>
+      <rect x="14" y="56" width="150" height="330" rx="8" fill="#f4f7fa" stroke="#d8dee6"/>
+      <text x="26" y="76" fill="#0d1117" font-size="9.5" font-weight="700" font-family="-apple-system,sans-serif">Element library</text>
+      <g font-family="-apple-system,sans-serif" font-size="8.6" fill="#3a424b">
+        <rect x="26" y="86" width="126" height="22" rx="5" fill="#fff" stroke="#e1e7ee"/><text x="36" y="100">🖥  Switch · Router</text>
+        <rect x="26" y="112" width="126" height="22" rx="5" fill="#fff" stroke="#e1e7ee"/><text x="36" y="126">🔌  Patch panel</text>
+        <rect x="26" y="138" width="126" height="22" rx="5" fill="#fff" stroke="#e1e7ee"/><text x="36" y="152">📶  Access Point</text>
+        <rect x="26" y="164" width="126" height="22" rx="5" fill="#fff" stroke="#e1e7ee"/><text x="36" y="178">🖧  Wall socket</text>
+      </g>
+      <text x="26" y="214" fill="#0d1117" font-size="9.5" font-weight="700" font-family="sans-serif">VLAN</text>
+      <g><rect x="26" y="222" width="20" height="13" rx="3" fill="#00d4ff"/><rect x="50" y="222" width="20" height="13" rx="3" fill="#ff00d4"/><rect x="74" y="222" width="20" height="13" rx="3" fill="#39d353"/><rect x="98" y="222" width="20" height="13" rx="3" fill="#f1e05a"/><rect x="122" y="222" width="20" height="13" rx="3" fill="#f85149"/></g>
+      <rect x="172" y="56" width="396" height="178" rx="8" fill="#0d1117"/>
+      <g stroke="#1b2430" stroke-width="1"><path d="M172 92 H568 M172 128 H568 M172 164 H568 M172 200 H568 M232 56 V234 M292 56 V234 M352 56 V234 M412 56 V234 M472 56 V234 M532 56 V234"/></g>
+      <text x="184" y="72" fill="#5b6675" font-size="8" font-family="sans-serif">FLOOR PLAN</text>
+      <rect x="250" y="120" width="40" height="26" rx="4" fill="#1e2733" stroke="#00d4ff"/><text x="258" y="137" fill="#7fe6ff" font-size="8">RACK</text>
+      <circle cx="430" cy="110" r="9" fill="#1e2733" stroke="#39d353"/><text x="423" y="125" fill="#8b949e" font-size="7" font-family="sans-serif">AP-01</text>
+      <line x1="290" y1="133" x2="421" y2="112" stroke="#39d353" stroke-width="1.5"/>
+      <rect x="172" y="242" width="396" height="144" rx="8" fill="#ffffff" stroke="#d8dee6"/>
+      <text x="184" y="258" fill="#566069" font-size="8" font-family="sans-serif">RACK VIEW</text>
+      <rect x="196" y="266" width="348" height="22" rx="3" fill="#969696"/>
+      <rect x="196" y="266" width="4" height="22" fill="#39d353"/>
+      <g><rect x="212" y="273" width="7" height="7" rx="1" fill="#39d353"/><rect x="224" y="273" width="7" height="7" rx="1" fill="#39d353"/><rect x="236" y="273" width="7" height="7" rx="1" fill="#f5a623"/><rect x="248" y="273" width="7" height="7" rx="1" fill="#6e7681"/><rect x="260" y="273" width="7" height="7" rx="1" fill="#00d4ff"/><rect x="272" y="273" width="7" height="7" rx="1" fill="#00d4ff"/><rect x="284" y="273" width="7" height="7" rx="1" fill="#39d353"/><rect x="296" y="273" width="7" height="7" rx="1" fill="#6e7681"/></g>
+      <rect x="500" y="271" width="38" height="12" rx="2" fill="#111" stroke="#333"/><text x="519" y="280" fill="#ddd" font-size="6.5" font-family="monospace" text-anchor="middle">SW-01</text>
+      <rect x="196" y="294" width="348" height="22" rx="3" fill="#969696"/><rect x="196" y="294" width="4" height="22" fill="#f85149"/>
+      <g><rect x="212" y="301" width="7" height="7" rx="1" fill="#f5a623"/><rect x="224" y="301" width="7" height="7" rx="1" fill="#39d353"/><rect x="236" y="301" width="7" height="7" rx="1" fill="#6e7681"/></g>
+      <rect x="500" y="299" width="38" height="12" rx="2" fill="#111" stroke="#333"/><text x="519" y="308" fill="#ddd" font-size="6.5" font-family="monospace" text-anchor="middle">FW</text>
+      <rect x="196" y="322" width="348" height="22" rx="3" fill="#8a8a8a"/><rect x="196" y="322" width="4" height="22" fill="#6e7681"/>
+      <g fill="#cfd3d6"><rect x="212" y="329" width="7" height="7" rx="1"/><rect x="224" y="329" width="7" height="7" rx="1"/><rect x="236" y="329" width="7" height="7" rx="1"/><rect x="248" y="329" width="7" height="7" rx="1"/><rect x="260" y="329" width="7" height="7" rx="1"/></g>
+      <rect x="500" y="327" width="38" height="12" rx="2" fill="#111" stroke="#333"/><text x="519" y="336" fill="#ddd" font-size="6.5" font-family="monospace" text-anchor="middle">PP-A</text>
+      <rect x="576" y="56" width="170" height="330" rx="8" fill="#f4f7fa" stroke="#d8dee6"/>
+      <rect x="586" y="64" width="74" height="20" rx="5" fill="#fff" stroke="#d8dee6"/><text x="600" y="78" fill="#566069" font-size="8.5" font-family="sans-serif">Rack</text>
+      <rect x="662" y="64" width="74" height="20" rx="5" fill="#00d4ff"/><text x="674" y="78" fill="#04222a" font-size="8.5" font-weight="700" font-family="sans-serif">Properties</text>
+      <g font-family="sans-serif"><text x="586" y="104" fill="#0d1117" font-size="9" font-weight="700">Switch · Core-01</text>
+        <rect x="586" y="112" width="150" height="1" fill="#e1e7ee"/>
+        <text x="586" y="130" fill="#566069" font-size="8">IP · 192.168.1.1</text>
+        <text x="586" y="146" fill="#566069" font-size="8">Ports · 48</text>
+        <text x="586" y="162" fill="#566069" font-size="8">SNMP · v2c ●</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 2</b> — The three areas: library (left), dark floor plan + rack on white (centre),
+      properties panel (right). In the toolbar <b>Verify</b> is the single primary action, the <b>🕒</b>
+      icon after <b>Verify</b> is the single automation control (when on, it shows the kind of round and the time to the next one); in the status bar the <b>SNMP</b> counter says how many devices answered and <b>how recent</b> the last read is («4/18 SNMP · 3 d», the age coloured green, amber or red),
+      and <b>ⓘ Dashboard</b> opens the summary view. The old <em>Sync</em> button now lives in the
+      menu of the automation control (the clock). <b>Organization</b> is a switch: on (it turns cyan), the map of the sites takes the place of the floor plan, with the tables of sites, links and WAN lines under it; the
+      <b>⇄</b> icon holds import and export; <b>History</b> opens the change log, the Verify history and the restore points.</figcaption>
+  </figure>
+  <h3>The status bar</h3>
+  <p>Under the toolbar runs a thin <strong>status bar</strong> in three parts: where you are, what you are looking at,
+  and how the network is doing.</p>
+  <ul>
+    <li><strong>Left: the path.</strong> A trail like <em>InfraNet Pro / Project / Floor plan</em>. When the open project is the site of an
+      organisation declared in Organization, the organisation's name sits between the two and is a button: with the up arrow it climbs to the
+      sites and lands on the one you came from; with the Organization view on, the arrow points down and takes you back to that site's floor plan.</li>
+    <li><strong>Centre: the active filter and the last auto-link.</strong> When you filter the topology by VLAN, a chip with that VLAN's
+      name appears here (× clears it); after a Sync it also says how many cables auto-link added and how long ago. Most of the time the
+      centre is empty. The recommended next step is no longer pinned to the screen: it lives in the Assistant panel, where advice is
+      asked for rather than imposed (see <em>Onboarding</em>).</li>
+    <li><strong>Right: three health numbers.</strong> <em>Docs</em> (the share of addressable devices with an
+      IP), <em>Devices</em> (the devices that have, or can have, an IP address: wall jacks, patch panels and rooms don't count, and a device with several network cards counts once) and <em>SNMP</em> (a dot: green
+      if all respond, amber if some are missing or not polled yet, red only when something is genuinely
+      down).</li>
+  </ul>
+  <div class="note"><span class="nt">Numbers are computed, never estimated</span> The three stats come from the
+  same data you see in the Properties panel: a count, not a forecast. A project just opened and not yet synced
+  shows the SNMP dot <strong>amber</strong>, not red: “not verified yet” is not “broken”.</div>
+  <h3>The Properties panel</h3>
+  <p>The right-hand column holds <strong>everything you know</strong> about the selected element, and it is
+  <strong>contextual</strong>: an appliance gives you IP, model, ports and SNMP; a port gives state, speed and
+  VLAN; a cable gives type, length and label; empty floor gives the background's scale, opacity and grid.</p>
+  <p>The reason is the heart of InfraNet: objects on the map and in the rack stay <strong>clean and
+  readable</strong> while the <strong>data</strong> is gathered here. Separating the scene from the data is what
+  turns a drawing into documentation: what you type in the panel is your <strong>documentary truth</strong>
+  (<em>manual-first</em>).</p>
+  <ul>
+    <li><strong>Tiles.</strong> A device first shows a <strong>summary</strong>: one tile per area, always in the same order — <em>Record, Specifications, Virtual machines, Network, Ports, Power, Management, Notes and look</em> (only the areas that device has) — each with its main values. A click opens the area at full height; the large <strong>back</strong> button next to the device icon returns to the summary. When an area holds more than one group, the groups are rows that open and already say what is inside. Under the name, small pills say how the device was recognised (SNMP, LAG, trunk, services, confidence, MAC vendor): they are clickable.</li>
+    <li><strong>The device record.</strong> <em>Name/ID</em> takes a whole line. For a rack device one line follows with <em>Size U</em>, <em>Pos. U</em>, the rack and, at the end, the colour with <em>Reset</em>. Below sits the <strong>Tags</strong> field (ch. 8): the chosen tags also show at the top, next to the name.</li>
+    <li><strong>The other panels work the same way:</strong> project and floor plan (<em>Networks and VLANs, Health thresholds, Floor plan and look</em>), cable, port, virtual machine, PDU outlet, rooms and floors.</li>
+    <li><strong>Deleting.</strong> Whatever deletes something shows a <strong>red bin</strong>; a × only closes or clears a filter.</li>
+    <li><strong>Manual checks.</strong> Next to the IP there is <strong>Ping</strong>: does it answer right now, and in how many ms (<em>via ping</em>, or <em>via port 443</em> or <em>ARP only</em> when ping does not get through). Next to the Hostname there is <strong>DNS</strong>: the name of the address and the address of the hostname, compared with what you declared. Next to the MAC there is <strong>Who answers</strong>: it pings, reads the ARP and compares the MAC that answers with the declared one (duplicate IP? replaced device?). With a <strong>right-click</strong> on the device, in the rack and on the floor plan, you also get <strong>Ping</strong>, <strong>Ping ×10</strong> (loss, minimum / average / maximum, jitter) and <strong>Traceroute</strong>, hop by hop: hops that are devices of the project carry their name and one click selects them. Every check opens in the <strong>same card</strong>, beside the device being tested. They are measurements of that moment: they are not saved in the project and need an administrator account.</li>
+    <li><strong>It works with automation.</strong> <em>Discovery</em> and <em>SNMP Sync</em> fill these same
+      fields and add read-only <em>live cards</em>, but they <strong>do not overwrite</strong> what you typed:
+      automation enriches, it doesn't command.</li>
+    <li><strong>It's what the check compares.</strong> <em>Documentation check</em> compares exactly these
+      fields against the network; the VLAN filter and colours read them too.</li>
+  </ul>
+  <div class="note"><span class="nt">The tabs of the right-hand panel</span> Top-right you switch between <strong>Properties</strong> and <strong>Rack</strong>
+  with the <span class="kbd">P</span> and <span class="kbd">R</span> keys, open the <strong>Assistant</strong> with <span class="kbd">A</span> and the
+  <strong>Guide</strong> with its tab: different faces of the same column. While you look at the past the <strong>Changes</strong> tab appears too
+  (ch. 18). The <strong>Guide</strong> opens on the topic of the panel you come from — Rack, Device, Port, Cable, Assistant, Time Machine —
+  with a row of topics to move to the others and, for each, an “Open this chapter” button that opens this manual at the right page.</div>
+  <h3>How certainty reads: six signs</h3>
+  <p>In front of any row you ask <strong>one</strong> question: <em>how much do I trust this?</em> InfraNet
+  always answers with the same six words — on a cable, on a panel field, on a Discovery row, on a floor-plan
+  tile and in the Dashboard. Learn them once and they hold everywhere.</p>
+  <table>
+    <tr><th>Sign</th><th>What it means</th><th>Who has to move</th></tr>
+    <tr><td><span class="swatch" style="background:#1a7f37"></span><strong>Measured</strong></td>
+        <td>Read from a device.</td><td>Nobody: it is a fact.</td></tr>
+    <tr><td><span class="swatch" style="background:#0d83a8"></span><strong>Declared</strong></td>
+        <td>Written by a person. <strong>It does not age</strong>: a decision does not expire.</td><td>Nobody.</td></tr>
+    <tr><td><span class="swatch" style="background:#a371f7"></span><strong>Derived</strong></td>
+        <td>Computed by the app from something else: to be confirmed.</td><td>You, if you need it certain.</td></tr>
+    <tr><td><span class="swatch" style="background:#cf222e"></span><strong>Contradicted</strong></td>
+        <td>Reality says the opposite of the document.</td><td>You: something here needs fixing.</td></tr>
+    <tr><td><span class="swatch" style="background:#fff;box-shadow:inset 0 0 0 2px #6e7681"></span><strong>Not declared</strong></td>
+        <td>Nobody wrote it.</td><td><strong>You</strong>: a declaration of yours is missing.</td></tr>
+    <tr><td><span class="swatch" style="background:#fff;box-shadow:inset 0 0 0 2px #6e7681"></span><strong>No reading</strong></td>
+        <td>No measurement at all.</td><td><strong>A probe</strong>: what is missing is a reading, not your data.</td></tr>
+  </table>
+  <div class="note"><span class="nt">The sign looks at where the value comes from, not at which field it sits in</span>
+  Brand, model, serial number, firmware, MAC, and a port's description and address are copied by <strong>the
+  Sync</strong> (or the Discovery) when they are empty: as long as you do not touch them, the sign says
+  <strong>Measured</strong>, because a device read them. If you write them, or the device later says something
+  else, the sign goes back to <strong>Declared</strong>. A hand-written value that <em>matches</em> what the device
+  says reads as Measured: the device confirms it.</div>
+  <div class="note"><span class="nt">The two absences look identical, and that is deliberate</span>
+  <em>Not declared</em> and <em>No reading</em> carry the same <strong>empty ring</strong>, because both are
+  absences: what tells them apart is the <strong>word</strong>, not one more colour. But telling them apart
+  matters, because they call on two different people — the first asks <em>you</em> to write something, the
+  second asks <em>a probe</em> to go and look. And neither is a fault: the fault has a name of its own,
+  <strong>Contradicted</strong>.</div>
+  <div class="note amber"><span class="nt">A high score is not a reading</span>
+  Wherever a number appears — Discovery's confidence, the strength of an adjacency — it is the
+  <strong>detail</strong> behind the sign next to it, never a second opinion. A device is
+  <strong>Measured</strong> only when something authoritative spoke: it answered SNMP, or a neighbour declared
+  it over LLDP/CDP. Everything else — NetBIOS, SMB, open ports, hostname, MAC, ping — are observations
+  <em>about</em> it, not statements <em>by</em> it: summed well they make a high number, not a reading. They
+  stay <strong>Derived</strong>.</div>
+  <div class="note green"><span class="nt">Six words, four engines — and none of them changed</span>
+  Behind the signs, separate engines keep working with deliberately different half-lives: a declaration never
+  expires, a measurement does — faster or slower depending on what it measures. What was unified is the
+  <strong>alphabet</strong>, not the arithmetic: the numbers are the ones you had before.</div>
+  <h3>Settings and notifications</h3>
+  <p>From the user menu, <strong>Settings</strong> (administrators only) gathers the installation's parameters in seven tabs: <strong>Notifications</strong>, <strong>Expiry dates</strong>, <strong>Catalogues</strong>, <strong>Tags</strong> (ch. 8), <strong>Backup</strong>, <strong>AI assistant</strong> (the assistant's configuration, formerly under «Users and access», now lives here; the gear beside the title of the «Assistant» panel opens this tab) and <strong>Test and log</strong>. Under <strong>Users and access</strong> sit the table of who may do what and the <strong>Sign-in (SSO)</strong> tab (the two-factor code and sign-in through the company provider), between Permissions and API tokens.</p>
+  <p><strong>Notifications.</strong> The «When to notify» card decides <em>whether</em>, <em>when</em> and <em>how many</em>: Verify notices (when new differences between the document and the network appear, or more than before, and when the network clears), those of <strong>Network presence</strong> (when it prepares new proposals, and when it fails, only half completes or does not start: one notice while the fault lasts, with numbers, the project name and a reason in words, never addresses), the frequency (right away, at most one an hour, one a day after a chosen time), the most messages in 24 hours and quiet hours, also across midnight. A notice is never lost: outside the hours or over the maximum it waits and goes out as soon as it can, in <em>one</em> message. The <strong>«N waiting»</strong> chip is a button: a click opens the <strong>list of notices that are waiting</strong> (when, severity, title, project and detail, newest first), and <strong>Clear</strong>, after a confirmation, removes them; they stay there until a channel is on. The outside services (mail, Telegram, webhook and, in the Sign-in tab of Users and access, the company provider) are <em>rows that open</em>: each has its icon, title, a summary line (for instance «smtp.example.com · 2 recipients»), its state and an arrow; they start closed. A channel is <strong>mail</strong> (SMTP server: STARTTLS, TLS, or no encryption on this computer only), <strong>Telegram</strong> (bot token and chat) or a <strong>webhook</strong> (address and format: generic JSON, Slack/Mattermost, Discord, Teams). Each channel has its own state (off · to complete · ready · not saved) and its own <strong>Test</strong> button: it sends one message with the values in the form, even unsaved, and saves nothing; when it fails it says why in words.</p>
+  <p><strong>Expiry dates.</strong> The company's certificates, licences and warranties, with name, type, <em>used by</em>, expiry date, owner and notes; <strong>Read from a certificate</strong> (PEM or DER) fills in name and date, and a private key is refused. Notices go out with the notifications at 30 and 7 days and on the day, plus the «extra notices» you write on each entry (the <strong>Expiry dates</strong> box in Notifications turns them on): they carry numbers only, never names. At the bottom of the tab, read-only, the warranty and end-of-support (EOL) written on the devices of every project, with the same notices. The data live in <span class="mono">data/deadlines.json</span>, next to the settings (in Docker, on the volume).</p>
+  <p><strong>Catalogues.</strong> The tab has three blocks: the hardware models, the OUI and the PEN. <em>Hardware models.</em> The CC0 catalogue of models — what suggests brand and model in a device's panel — belongs to the <em>installation</em>, not to the project. Here you see the version and the counts, one button <strong>checks</strong> for a new revision and, if there is one, also says what would change (models added, removed, changed); then you <strong>update</strong>. Below, <strong>Where it is downloaded from</strong>: a <em>repository</em> (written in the field, the public NetBox community catalogue unless you change it; a company can point to an internal copy, with a branch or tag to pin a version) or a <em>folder on this computer</em>, for installations without a network. It is saved and applies to every project and to the next updates. The address must be <span class="mono">https://</span> with no user name and password inside (they are not saved); the log says which fields changed, never the values. From the NetBox window and from the model picker a <strong>Manage</strong> link leads here; devices already documented do not change by themselves.</p>
+  <p><strong>OUI and PEN.</strong> Under <em>Vendor recognition</em> there are two lists: the IEEE <strong>OUI</strong> (from the first bytes of a MAC to the vendor) and the IANA <strong>PEN</strong> (from the enterprise number a device reports over SNMP to the vendor). Each shows its date and number of entries and has three buttons: <strong>Update from the internet</strong>; <strong>Load from file…</strong>, for installations without a network (one or more IEEE CSV files, or the IANA «enterprise-numbers» text; a single CSV replaces only its own registry); <strong>Back to the previous one</strong>. The safeguards: if any of the four IEEE registries fails to download nothing is written; a list with more than 10% fewer entries than the one in use is refused until you confirm <strong>Replace anyway</strong>; one below a plausible minimum is never accepted; a copy is kept before every replacement, and the write is atomic; the lists are reloaded without a restart. Updated files live in a data folder (<span class="mono">data/catalogs/</span>, or <span class="mono">INFRANET_CATALOGS_DIR</span>; in Docker <span class="mono">/data/catalogs</span>, inside the volume, so an update survives a new container): the factory ones in <span class="mono">data/</span> are never touched and stay the fallback. The hardware catalogue writes there too. The log says what changed (which list, from the internet or a file, how many entries), never the data.</p>
+  <p><strong>Backup.</strong> Downloads the <em>installation</em> as <strong>one file</strong> and restores it, also on another installation. Five parts: <strong>Projects</strong> (with photos, history and tags), <strong>Organization</strong>, <strong>Settings</strong> (notifications, expiry dates, permissions, SSO, AI assistant, NetBox), <strong>Access</strong> (users and API tokens) and <strong>Library</strong> (skins and updated catalogues), and three ready choices: <strong>Full</strong>, <strong>LAN only</strong> (the projects) and <strong>WAN only</strong> (the organization); you can also tick the parts by hand and choose <em>which</em> projects. A file with credentials is protected by a <strong>password</strong> of at least 8 characters (AES-256-GCM encryption): <strong>a lost password cannot be recovered</strong>. Without a password you choose <strong>Without credentials</strong>: Settings and Access stay out and the SNMP credentials in the projects are blanked. The session secret (<span class="mono">.session-secret</span>) is never included. To <strong>restore</strong> you choose the file and <strong>read</strong> it: the preview says what it holds, which projects are new and which would be replaced, without writing anything. Then you tick the parts and projects and confirm: InfraNet <strong>sets the current state aside</strong> in the backups folder (<span class="mono">data/backups</span>, in Docker <span class="mono">/data/backups</span>; the last 5 copies), writes <em>only</em> what you ticked, <strong>never deletes</strong> what the file does not have, and refuses a file made by a newer version. The tag list is restored only when all the projects are taken; after restoring Access, sign in again if the page asks. Restoring a backup <em>without credentials</em> over existing projects blanks their SNMP credentials: the preview says so, and the copy set aside lets you go back. Downloads and restores go in the <em>Test and log</em> log.</p>
+  <p><strong>Sign-in (SSO)</strong> (user menu › <strong>Users and access</strong> › <strong>Sign-in (SSO)</strong> tab, between Permissions and API tokens). Optional; local sign-in with user name and password always stays. <em>Sign-in with a provider</em>: under one <strong>public address</strong> for InfraNet (with the <strong>return address</strong> to register with each provider) there is one provider per row — <strong>Microsoft</strong> (the directory ID), <strong>Google</strong> (it wants a public host name with a valid certificate as the return address), <strong>AWS</strong> (Cognito: region and pool), and the OpenID ones <strong>Authentik</strong>, <strong>Keycloak</strong>, <strong>Okta</strong> or a generic one. Each row has its client, secret and <strong>Test</strong> (reads the provider's discovery document and keys without saving). Then the rules: for each role (administrator, technician, viewer) the group names that give it, one per line — the highest role wins —; the <strong>allowed e-mail domains</strong> (an e-mail counts only if the provider says it is verified); a fallback role. Anyone matching nothing <strong>does not get in</strong>. The login page shows one button per provider that is on. An account is recognised by the provider and its subject, never by name, and has no password; if the provider changes someone's role, their old sessions are closed.</p>
+  <p><strong>My account</strong> (user menu › <strong>My account</strong>, for every role — not just the administrator). Two cards: the <em>password</em> (<strong>Change password</strong>) and the <em>two-factor code</em> of your own account: <strong>Turn on</strong> asks for your password and shows a secret (and the <code>otpauth://</code> address) to type into any authenticator app; a 6-digit code confirms it and <strong>10 recovery codes</strong> appear, shown <em>once</em> — save them at once. From then on sign-in asks for the password and then the code (or a recovery code, which works once). A used code is never accepted twice, five wrong ones end the attempt, and turning the factor off takes the password and a code. An administrator can <strong>remove the factor</strong> from another account whose phone is lost (its sessions are closed). Someone who signs in with the company account has neither a password nor a local code, and the window says so. In <strong>Users and access › Sign-in (SSO)</strong> the administrator sees the other accounts and can remove the factor from someone whose phone is lost.</p>
+  <p><strong>Permissions</strong> (user menu › <strong>Users and access</strong> › the <strong>Permissions</strong> tab). A table with a row for each protected action and a switch per role. The actions are those of Network presence (view, configure, «Check now», approve proposals) and the basic functions that used to be administrator-only: <em>Project</em> (create, copy, delete, save and rename, edit the inventory), <em>History</em> (view, write, delete), <em>Network</em> (discover and verify; ping, traceroute and DNS; import from NetBox), <em>Export PDF and labels</em> and <em>Sites</em> (the organization). So a <strong>trusted technician</strong> gets the powers needed, row by row. The administrator column is fixed. For a technician, a switch that is on only applies to the projects assigned to them; entries without a project (create, network, export, sites) only need one project assigned, and whoever creates or copies a project becomes assigned to it. <strong>SNMP credentials stay with the administrator</strong>: the technician's page does not see them, and even when they save the whole project the server puts the document's own back. The viewer column is locked for the new functions (a viewer never writes). Users, Settings, SSO sign-in and tokens cannot be given away. A choice different from the starting value is marked; <strong>Restore starting values</strong> clears them all. What is not on is forbidden, and the server follows the table at once, without a restart.</p>
+  <div class="note green"><span class="nt">Secrets never come back</span>
+  The mail password, the Telegram token and a webhook's address (which often holds the key) live only in a file on the server: they do not return to the browser — the card says «already set» with <strong>Replace</strong> and <strong>Remove</strong> — they do not enter the project or the exports, and they never appear in an error message. <strong>Test and log</strong> lists who changed what and the result of every test and every send, never the value of a secret. A notice carries counts and the project name, never device names or addresses. The same goes for the company provider's client secret and the two-factor secret; recovery codes sit on the server only as hashes.</div>
+  <h3>Essential shortcuts</h3>
+  <table>
+    <tr><th>Key</th><th>Action</th><th>Key</th><th>Action</th></tr>
+    <tr><td><span class="kbd">1</span> / <span class="kbd">2</span></td><td>Map / Topology view</td><td><span class="kbd">Ctrl+S</span></td><td>Save project</td></tr>
+    <tr><td><span class="kbd">R</span> / <span class="kbd">P</span></td><td>Rack / Properties panel</td><td><span class="kbd">Ctrl+Z</span> / <span class="kbd">Ctrl+Y</span></td><td>Undo / Redo (also <span class="kbd">Ctrl+Shift+Z</span>); inside a text field it undoes the typing</td></tr>
+    <tr><td><span class="kbd">Space</span>+drag</td><td>Pan the map</td><td><span class="kbd">Del</span></td><td>Delete selected element</td></tr>
+    <tr><td><span class="kbd">right-click</span></td><td>Start / finish a port connection</td><td><span class="kbd">Esc</span></td><td>Cancel connection / close panel</td></tr>
+  </table>
+  <div class="note"><span class="nt">Connecting two ports — use the right mouse button</span>
+  Right-click the source port, then the destination one, and the cable is created;
+  <span class="kbd">Esc</span> cancels. For a <em>cross-rack</em> connection a banner advises you: navigate to
+  the other rack and right-click the destination port.</div>
+  <div class="note"><span class="nt">Tip</span> <span class="kbd">R</span> brings up the Rack tab and <span class="kbd">P</span> the Properties,
+  without touching the mouse; <span class="kbd">Space</span>+drag is the quickest way to
+  navigate large floor plans.</div>

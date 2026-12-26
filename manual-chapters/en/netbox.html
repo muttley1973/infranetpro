@@ -1,0 +1,113 @@
+<!-- stamp:96090bbb54 -->
+<p class="lead">If your network is already described in <strong>NetBox</strong>, you don't have to redraw it:
+  InfraNet <strong>imports</strong> it and creates a ready-made project with racks, devices, VLANs and cabling.
+  The import is <strong>free</strong> and <strong>read-only</strong> — it reads, and never writes back.</p>
+  <div class="note"><span class="nt">Where to find it</span>
+  Menu <strong>Import/Export → DCIM/IPAM sync</strong>. Write-back to NetBox is a <strong>paid module</strong>:
+  in the free build the "Export" tab stays locked.</div>
+  <h3>1 · Connection</h3>
+  <p>Enter your NetBox <strong>base URL</strong> and an <strong>API token</strong>, then press <strong>Test
+  connection</strong>: the button turns <span style="color:var(--active-color);font-weight:800">green</span> if it answers,
+  <span style="color:var(--fault-color);font-weight:800">red</span> if it doesn't, with the reason. The token is kept
+  <strong>server-side only</strong>, never comes back to the browser and never lands in the saved project — the
+  same handling as the SNMP community. If you change the address without giving a new token, the old one is dropped: a token belongs to that instance and does not travel to another address.</p>
+  <h3>2 · Import in three steps</h3>
+  <table>
+    <tr><th>Step</th><th>What you choose</th></tr>
+    <tr><td><strong>① Scope</strong></td><td>The <strong>site</strong> to import, with counts next to it. You import <strong>one site at a time</strong>.</td></tr>
+    <tr><td><strong>② Entities</strong></td><td>What to bring in: <strong>Devices + ports + cables</strong>, <strong>IPAM</strong> (VLANs and prefixes), <strong>Racks</strong>.</td></tr>
+    <tr><td><strong>③ Preview</strong></td><td>The <strong>estimate</strong>, the <strong>list of decisions</strong> and per-row deselect → <strong>Create project</strong>.</td></tr>
+  </table>
+  <p>On confirm a <strong>progress</strong> screen appears, then a <strong>result</strong> with the counts and an
+  <strong>Open project</strong> button.</p>
+  <div class="note green"><span class="nt">One site = one project</span>
+  The site names the project, racks keep their NetBox names, and a device's <em>Location</em> becomes a note.
+  <strong>Step one opens on choosing the site</strong> and "Next" stays disabled until you pick one: a site at a
+  time keeps rack names unambiguous and lets the project record which slice of the DCIM it came from, which is
+  what makes the later comparison exact.
+  <br/><br/>"<strong>Import the whole DCIM</strong>" is still there but it is a detour: beyond one site the rack
+  names collide and the comparison loses its target.</div>
+  <h3>3 · What it rebuilds, and how</h3>
+  <ul>
+    <li><strong>Rooms from locations</strong> — NetBox <em>locations</em> (the floor, the server room, the offices) become <strong>rooms</strong> on the plan, with their racks and devices drawn inside them. NetBox does not say <em>where</em> they are or <em>how big</em>, though: those numbers are our choice and the import says so — the size comes from the contents, two racks make a small room and twelve a large one, and from there you move and resize them as you like. A location with <strong>nothing in it</strong> does not become a room, and a device <strong>with no location</strong> stays out, drawn below the rooms: dropping it inside a rectangle would claim a membership the DCIM never declared. <strong>Nested locations</strong> are no longer flattened into a name: the parent becomes a <strong>storey</strong> and the child a <strong>room</strong> inside it, keeping its own name — inside a box already labelled “Floor 1”, a room called “Floor 1 · Server room” says the same thing twice. <strong>Two levels are drawn, not N</strong>: with Building → Floor → Room the storey is the <em>immediate</em> parent, and whatever sits above stays in its name (“Building A · Floor 1”), because faking three levels with two is the same lie one storey higher. A location holding devices of <strong>its own</strong> as well as sub-locations becomes a storey, and those devices sit inside it next to the rooms rather than in a room NetBox never declared. A parent the read did not bring back — out of scope, truncated — does not become a storey at all: that would be a rectangle with an id inside it.</li>
+    <li><strong>Racks on the floor plan</strong> — each imported rack is a clickable floor icon: <strong>inside its room</strong> when the DCIM declares one, otherwise on a non-overlapping grid. The first one opens already populated.</li>
+    <li><strong>Front/rear split</strong> — a cabinet with devices on <em>both</em> faces becomes <strong>two</strong> InfraNet racks (the rear as "<em>name</em> · retro"); cables crossing the faces become links between them.</li>
+    <li><strong>Patch-panel cabling</strong> — front/rear-port terminations are rebuilt as a <strong>native pass-through chain</strong> (switch → panel-A → panel-B → server). Power cables and WAN circuits don't become topology links: a PDU's connection lives in the <em>outlet</em>.</li>
+    <li><strong>PDUs, UPSs and power</strong> — InfraNet imports their <strong>outlets</strong> (up to 48) with <strong>status</strong> and <strong>powered device</strong>, the power <strong>inlets</strong> and the <strong>management</strong> ports. A UPS's outlets are the only thing that says <strong>who stays on when the power goes</strong>. The <strong>ATS</strong> is deliberately left out — its point is its <em>two inputs</em>. The power ports of any other device become its <strong>power inlets</strong> (the Rear card), and a power cable from a PDU or UPS outlet to a device connects them, on the rear of the rack.</li>
+    <li><strong>Console ports</strong> — outside PDUs they land on the <strong>rear</strong> of the device, with their name and connector (USB ones as USB), where the Rear view draws them. NetBox declares no position, so none is invented. Those of an ATS, a patch panel or a fibre drawer, and any past the sixteenth rear element, stay out and are reported.</li>
+    <li><strong>Stacks</strong> — a <em>virtual chassis</em> becomes a <strong>stack</strong> again: chassis name, member position, master. Members stay <strong>separate devices</strong> but now know they belong to the same stack.</li>
+    <li><strong>Catalogue</strong> — the model is matched against the built-in catalogue (native port count and front panel); if it isn't there, the imported interface count is used.</li>
+    <li><strong>Platform and description</strong> — the declared <em>platform</em> picks the network OS for the <strong>Ansible inventory</strong>; the <em>description</em> lands in the <strong>notes</strong>.</li>
+    <li><strong>Addresses on ports</strong> — an address belongs to the <em>socket</em>, not the device: every address declared on an interface now reaches the <strong>port address</strong> field. A port holds <strong>one</strong> and wants it IPv4; what does not fit is <strong>counted and declared</strong> rather than dropped.</li>
+    <li><strong>Reserved addresses</strong> — an addressing plan also declares addresses on no device at all. They don't become devices, but <strong>free they are not</strong>: they land on the <em>network</em> and count towards its occupancy, so "next free IP" stops offering an address someone already booked.</li>
+    <li><strong>VLAN roles</strong> — a DCIM gives its VLANs a <em>role</em>, and InfraNet has four declarations you fill in by hand: <strong>management</strong>, <strong>voice</strong>, <strong>guest</strong> and <strong>native</strong>. The role's name is chosen by whoever fills the archive in, so the import <strong>does not guess</strong>: you match it <em>once per role</em> in the preview.</li>
+    <li><strong>Cables</strong> — the NetBox cable type becomes the <strong>category</strong> the Cable panel offers (<span class="mono">cat6a</span> → Cat 6A, <span class="mono">mmf-om4</span> → OM4, <span class="mono">smf-os2</span> → OS2) and the <strong>medium</strong> it declares: copper, DAC or fibre. Where NetBox says less (<span class="mono">smf</span> with no grade) or more (coaxial, AOC, active or passive DAC) the category stays <strong>empty</strong> and NetBox's own word goes into <em>Cable type</em>, so nothing is lost. The <strong>length</strong> is converted to metres from every NetBox unit (km, m, cm, mi, ft, in), the <strong>label</strong> becomes the cable's, the <strong>description</strong> and <strong>comments</strong> go together into “Description”, and the status <em>connected</em> is an active cable, <em>decommissioning</em> one to replace; <em>planned</em> stays undeclared. The interface's <strong>speed</strong> also comes in (kbps to Mbps) as the port's <em>declared</em> speed: the Verify run compares it with the measured one, and a speed that is not a whole number of Mbps is not rounded — it stays empty and the preview counts it. The same goes for the declared <strong>duplex</strong> (the port has its own list in the Properties panel; if the two ends of a cable say <em>full</em> and <em>half</em>, the cable flags it) and for <strong>PoE</strong>: the 802.3 class (af, at, bt) of the end that supplies power becomes the <em>cable's</em> PoE, and the PoE rules that were already there (802.3bt over Cat 5e, PoE over fibre) start to apply to imported cables. Passive PoE, a port without an imported cable and two ends that name different classes stay out, and the preview counts them.</li>
+    <li><strong>Passive panels</strong> — a patch panel or a fiber drawer has, in the document, only a name: the address NetBox gives it <strong>does not come in</strong>, and the report says how many it left out. A panel whose front ports <strong>all</strong> have a fibre connector comes in as a <strong>fibre drawer</strong> instead of a copper patch panel, with the connector written when NetBox names exactly one (SC, ST, FC; an LC as one connector per port). An MPO, which does not say whether it carries 12 or 24 fibres, and a panel with mixed connectors become a drawer with the connector left for you to declare; a panel with any copper port stays a patch panel.</li>
+    <li><strong>Wi-Fi</strong> — an 802.11 interface is an <strong>antenna</strong>, not a port: it comes in as a <strong>radio</strong> with its band, and underneath the <strong>SSIDs</strong> it broadcasts, each with its VLAN, encryption and <strong>cipher</strong> (Auto, AES, TKIP). Only the WLANs <strong>in service</strong> come in: a <em>reserved</em>, <em>disabled</em> or <em>deprecated</em> one stays out and the report names it. The <strong>channel</strong> comes in only when comparable: a DCIM declares a <em>wide</em> channel while InfraNet asks for the primary 20 MHz one, and that block covers four without saying which — so the band comes in and the channel is left for you. The cap is eight radios per device, and the ninth is declared. NetBox's <strong>wireless links</strong> become radio links between the two radios, with the network already chosen when the link's SSID is one the serving radio broadcasts; <em>planned</em> ones, or ones with an end that did not come in, stay out and the report counts them. From the radio come also the <strong>channel width</strong> (even where the primary channel does not), the <strong>power</strong> and the <strong>RF role</strong>; of each WLAN, <strong>description, group, scope and tenant</strong> are read-only under the SSID (<em>Declared by the DCIM</em>), because they belong to the import and are not fields to fill in; a <strong>WEP</strong> network comes in as WEP. A wireless link brings its <strong>distance</strong> (in metres, from any NetBox unit), its <strong>status</strong>, its <strong>description</strong> and the link's <strong>own authentication</strong>; the key never comes in.</li>
+    <li><strong>Virtual machines</strong> — every VM lands <strong>inside its host</strong> with name, role, operating system, state, resources, notes (NetBox's <strong>description and comments</strong>, joined) and network adapters; its addresses (IPv4 and IPv6) join the address audit like a device's, and the adapter's VLANs — the native one and, for an adapter in <em>tagged</em> mode, the tagged ones — feed the derived <em>trunk</em> on the host's uplink (an adapter in <em>tagged-all</em> mode has no list to write, and a row says so). A VM that is <strong>planned, staged, failed or decommissioning</strong> comes in with its <strong>life cycle</strong> (a field of the VM panel), or stays out if you choose “only the VMs in service”; the Verify run does not accuse it of vanishing from the network. The rest is read-only in the <strong>Declared by the DCIM</strong> block: NetBox's own status word, the owner, the cluster, the virtual disks one by one and, for each adapter, MTU, VRF, description, parent interface, bridge and “disabled”; what InfraNet does not keep (serial number, tags, custom fields…) is counted in a preview row. NetBox can name the <strong>physical machine</strong> or only the <strong>cluster</strong>: with a single imported device of that cluster the host is unambiguous and the VM lands there; with two or more it <strong>stays out</strong> with a row explaining why — picking one at random is not documenting. A device the DCIM puts VMs on <strong>keeps the type the DCIM gives it</strong>: a storage box with virtual machines stays a storage box. The type only changes for something that could not host them at all — a switch, a firewall — where the data would otherwise have nowhere to live, and then a row says so.</li>
+    <li><strong>Device kinds</strong> — the NetBox role picks the InfraNet type, and not only for infrastructure: cameras, VoIP phones, PCs, displays, projectors, door controllers, sensors, tablets and KVMs each have their own. An unknown role stays <strong>generic</strong>, but follows <em>where it sits</em>: the floor generic when there is no rack.</li>
+  </ul>
+  <div class="note"><span class="nt">VM memory and disk change units</span>
+  NetBox counts memory and disk in <strong>megabytes</strong>, InfraNet shows <strong>gigabytes</strong>: the
+  import divides by 1024 and <strong>says so</strong> in a row, rather than hiding the conversion inside a
+  number. Worth opening one VM to check the values add up.</div>
+  <div class="note"><span class="nt">If the virtual machines do not show up</span>
+  The host panel is empty when <strong>no VM in the DCIM is attached to a device you imported</strong> — in
+  NetBox the VM's "device" field is optional and many archives only record the cluster. The panel always says
+  how many exist and how many came in, because an empty list with no explanation reads as a defect in the
+  application.</div>
+  <div class="note green"><span class="nt">What changed in the DCIM since you imported</span>
+  The preview carries a <strong>"Compare with the open project"</strong> button. It imports nothing and
+  <strong>writes nothing</strong>: it lines up the differences — this device has another name, this network is
+  new, this VLAN is gone — with the document's value and the DCIM's side by side.
+  <br/><br/>Three things it deliberately does not do. It <strong>does not accuse you of your own work</strong>: a
+  device you added by hand has no DCIM id, so it never shows up as "gone" — hence no "apply all". It <strong>does
+  not compare measurements</strong>, only declarations. And it <strong>does not assign blame</strong>: with no
+  timestamp per field nobody knows whether you corrected the name or NetBox did.
+  <br/><br/>The comparison <strong>narrows itself</strong> to the slice of DCIM the project was born from, and the
+  line at the top declares it. A project imported before 2.9.2 has no such origin: it falls back on the scope you
+  pick in step 1, and that is stated too.</div>
+  <div class="note"><span class="nt">You match the VLAN roles yourself, once</span>
+  One row per <strong>role</strong>, with the VLANs it touches and a dropdown: <em>do not declare</em> (the
+  default), management, voice, guest, native. There is <strong>deliberately</strong> no automatic match:
+  "Access - Wireless" is not the guest network, and a rule looking for the word "wireless" would have declared
+  the whole corporate network a guest network without asking. The three lists take <em>every</em> VLAN of the
+  role; the <strong>native</strong> VLAN is a single value, so a role touching more than one is declared rather
+  than resolved at random. A role that sits only on <em>networks</em> is declared too.</div>
+  <div class="note"><span class="nt">Wi-Fi encryption is a reading, not a fact</span>
+  NetBox says "personal" or "enterprise" and <strong>never says the generation</strong>. Something had to be
+  written: <strong>WPA2</strong> goes in as the common case, and a row says so. If those networks run WPA3,
+  correct them in the radio panel — from that moment the value is yours. <strong>WEP</strong>, by contrast, NetBox
+  names outright and it comes in as WEP: there is nothing to guess. The <strong>cipher</strong>, by contrast, NetBox does state (<em>auto</em>, <em>aes</em>, <em>tkip</em>) and it comes in as it is, except on open networks, where there is nothing to encrypt.</div>
+  <div class="note"><span class="nt">What an import brings with it</span>
+  From the DCIM also come a port's <strong>MTU</strong> (editable: a cable warns if its two ends differ), a VLAN's <strong>group</strong> and a
+  network's <strong>scope</strong>. Every VLAN an import declares has its <strong>card</strong> and colour even when no port uses it yet, so its name
+  and group can be seen; the project gets only the VLANs the import declares. The import keeps the project
+  <strong>as it arrived</strong> in a named Time Machine snapshot, and warns first if you already have a project from those sites.</div>
+    <h3>4 · The preview is a list of decisions</h3>
+  <p>The preview also says <strong>which VLANs lose a name</strong>: when sites or groups name the same VLAN number differently, it lists each number
+  with the name that comes in and the ones that do not.</p>
+  <p>The third step does not list warnings, it lists <strong>decisions</strong>. At the top sits the
+  <strong>estimate</strong> — "I will import 72 devices · 50 cables · 7 VLANs · 24 racks · 4 stacks" — with
+  <strong>what will not come in</strong> as chips beside it; then the rows, ordered by what they cost you.</p>
+  <table>
+    <tr><th>Section</th><th>What it holds</th></tr>
+    <tr><td><strong>To decide</strong></td><td>The real choices, with the alternative and its consequence, and the <strong>default</strong> already applied. One row is <em>one decision</em>, never one device: thirteen switches with the same case are a single row. Rows whose default already answers well fold to one line; only the ones that <strong>block creation</strong> carry a tag saying so.</td></tr>
+    <tr><td><strong>What will not come in</strong></td><td>What stays out <em>because of how the model is built</em>: power feeds, power cables that do not start at a PDU or UPS outlet, WAN circuits, and the console ports of an ATS, a patch panel or a fibre drawer. With the <strong>count</strong> and the <strong>names</strong>, not just a number.</td></tr>
+    <tr><td><strong>No choice needed</strong></td><td>Declared limits that lose nothing: VLANs that merge, models outside the catalogue.</td></tr>
+  </table>
+  <p><strong>What the DCIM declares is on screen.</strong> At the bottom of an imported device's
+  <strong>Properties → Record</strong> sits the <strong>Declared by the DCIM</strong> block: owner (<em>tenant</em>),
+  status, role, platform. It is <strong>read-only</strong> on purpose — that is NetBox speaking — and shows
+  <strong>only</strong> what the DCIM actually declared: a printed blank would read as data.</p>
+  <p>Touch nothing and you get what you would have got before: the defaults <strong>are</strong> the historic
+  behaviour. Changing a decision and pressing <strong>Recalculate</strong> is instant, because the NetBox read is
+  reused instead of repeated — which is why the panel says <strong>what time</strong> it was read, with
+  <strong>Read NetBox again</strong> next to it.</p>
+  <div class="note"><span class="nt">Why names, not just numbers</span>
+  A preview that says "58 cables not imported" leaves you wondering <em>which</em>. Every row opens the list of
+  the devices involved: the decision is yours, but on data with a name on it.</div>
+  <div class="note"><span class="nt">Manual-first and non-destructive</span>
+  The import always creates a <strong>new project</strong>: it never touches or overwrites an existing one. It
+  writes nothing to NetBox — write-back is a separate operation, in the paid module, and even then additive only
+  (create or update by natural key, <strong>never delete</strong>).</div>

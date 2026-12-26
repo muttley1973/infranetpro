@@ -1,0 +1,117 @@
+<!-- stamp:77bf143235 -->
+<p class="lead">L'<strong>Assistente AI</strong> è una chat <em>advisory</em> (copilota, non
+  autopilota): risponde in linguaggio naturale su presenze, VLAN, IP liberi, <strong>porte</strong>,
+  <strong>salute SNMP</strong> e <strong>topologia</strong> della rete documentata. È la
+  <strong>terza scheda «Assistente»</strong> del pannello destro (scorciatoia
+  <span class="kbd">A</span>) e un pulsante della barra strumenti.</p>
+  <div class="note"><span class="nt">Il principio</span>
+  <strong>«InfraNet calcola, l'AI racconta.»</strong> I numeri li calcola InfraNet; l'AI li mette in
+  parole e <strong>cita i dati</strong> — all'LLM non si chiede l'aritmetica di rete.</div>
+  <h3>Porti tu la chiave (BYO key), provider a scelta</h3>
+  <p>Un solo aggancio a un endpoint <strong>OpenAI-compatibile</strong>: di default
+  <strong>locale</strong> (Ollama, nessuna chiave, i dati non lasciano la macchina) <em>oppure</em> un
+  modello cloud a tua scelta. InfraNet <strong>non ospita né paga</strong> l'inferenza.</p>
+  <h3>Come si configura — locale o cloud</h3>
+  <p>Vai su <span class="kbd">Impostazioni</span> → <span class="kbd">Assistente AI</span>, attiva
+  <strong>Abilita</strong>, incolla <strong>endpoint</strong>, <strong>modello</strong> e
+  <strong>chiave</strong> (write-only: dopo il salvataggio vedi solo «configurata») e premi
+  <strong>Salva</strong>. Il chip in testata dice dove gira l'inferenza: <strong>🔒 Locale</strong>
+  (verde) o <strong>☁ Cloud</strong> (ambra).</p>
+  <table>
+    <thead><tr><th>Provider</th><th>Endpoint</th><th>Modello (esempio)</th><th>Chiave</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Locale — Ollama</strong> (default, privacy)</td><td><code>http://localhost:11434/v1</code></td><td><code>llama3.2:3b</code></td><td><em>vuota</em></td></tr>
+      <tr><td><strong>Cloud — OpenAI</strong></td><td><code>https://api.openai.com/v1</code></td><td><code>gpt-4o-mini</code></td><td><code>sk-…</code></td></tr>
+      <tr><td><strong>Cloud — Anthropic</strong> (endpoint OpenAI-compatibile)</td><td><code>https://api.anthropic.com/v1</code></td><td><code>claude-haiku-4-5</code></td><td><code>sk-ant-…</code></td></tr>
+    </tbody>
+  </table>
+  <p><strong>Locale:</strong> installa <strong>Ollama</strong> e scarica un modello
+  (<code>ollama pull llama3.2:3b</code>). <strong>Cloud:</strong> crea la chiave nel pannello del
+  provider; i dati sanitizzati escono verso il provider → prima di accendere usa
+  <span class="kbd">Mostra cosa esce</span>. Qualsiasi endpoint <strong>OpenAI-compatibile</strong> va
+  bene (Azure OpenAI, OpenRouter, vLLM, LM Studio, …).</p>
+  <div class="note amber"><span class="nt">🔒 Sicurezza dei dati — per costruzione</span>
+  Due garanzie: <strong>(1) la chiave vive solo sul server</strong> (<code>data/ai-config.json</code>
+  fuori dal repo, o la variabile <code>INFRANET_AI_KEY</code>) e <strong>non torna mai al
+  browser</strong>; <strong>(2) esce solo la «lista permessi»</strong>: il contesto usa la stessa
+  <em>allowlist</em> della REST API — <strong>community SNMP e credenziali non sono
+  nell'elenco</strong> (più una <em>denylist</em> sui nomi-segreto). <span class="kbd">Mostra cosa
+  esce</span> fa vedere l'<strong>esatto JSON sanitizzato</strong> <em>prima</em> di accendere; un test
+  di guardia fa <strong>fallire la build</strong> se un segreto finisse nel contesto. Col
+  <strong>locale</strong> non esce nulla.</div>
+  <div class="note green"><span class="nt">Niente invenzioni</span>
+  Regola dura nel prompt: <strong>mai inventare</strong> nomi, IP, MAC, VLAN o porte. Se un dato non
+  c'è, risponde <em>«non risulta dalla documentazione»</em> e suggerisce come scoprirlo
+  (Scopri / Verifica); l'eventuale playbook Ansible è una <strong>bozza</strong>, mai applicata.</div>
+  <h3>Scegli cosa esce e cosa fa</h3>
+  <p>Nella scheda di configurazione due gruppi di interruttori (accesi di default):</p>
+  <ul>
+    <li><strong>Ambito dati</strong> — cosa lascia la macchina: <span class="kbd">Inventario</span> ·
+      <span class="kbd">Porte</span> · <span class="kbd">Salute SNMP</span> · <span class="kbd">Topologia</span> ·
+      <span class="kbd">Drift</span>; spegnine alcuni per privacy e costo.</li>
+    <li><strong>Capacità</strong> — cosa può fare: <span class="kbd">Q&amp;A</span> ·
+      <span class="kbd">Diagnostica</span> · <span class="kbd">Trova lacune</span> ·
+      <span class="kbd">Suggerimenti</span> · <span class="kbd">Bozza Ansible</span> (spegnila per un
+      assistente puramente consultivo).</li>
+  </ul>
+  <h3>Citazioni cliccabili e controllo anti-invenzione</h3>
+  <p>Sotto ogni risposta i device e le VLAN citati diventano <strong>chip cliccabili</strong> che
+  <strong>saltano al nodo sulla mappa</strong>; un controllo a valle confronta IP e MAC nominati con i
+  dati reali e marca un indirizzo che <strong>non risulta</strong> col chip
+  <strong>⚠ «riferimento non trovato»</strong>. L'assistente vede anche i <strong>fatti vivi</strong>
+  (esito della Verifica e occupazione IPAM, ri-sanitizzati dal server): ragiona sulla realtà
+  attuale.</p>
+  <h3>Trova le lacune, suggerisce, abbozza Ansible</h3>
+  <p>Per <em>«cosa manca»</em> usa le <strong>lacune già calcolate</strong> da InfraNet (VLAN senza
+  gateway o subnet, IPAM quasi pieno); per <em>«quale IP uso»</em>, il <strong>prossimo indirizzo
+  libero</strong> della VLAN. Il playbook arriva come <strong>card-bozza</strong> con banner
+  <strong>«BOZZA — non applicata»</strong> e bottone <strong>Copia</strong>: lo rivedi e lo applichi
+  tu.</p>
+  <p>Ogni riga della <span class="kbd">Verifica</span> ha il pulsante <strong>«Spiega»</strong> (icona
+  robot): apre l'Assistente e <strong>semina la domanda sul caso</strong> — il ciclo
+  <em>Verifica → capisci → agisci</em> resta nell'app.</p>
+  <h3>Onboarding: il «prossimo passo» e il faro</h3>
+  <p>Al primo avvio un <strong>chip «prossimo passo»</strong> dice, dallo stato del progetto, cosa
+  conviene fare <em>ora</em>: rete vuota → <span class="kbd">Scopri</span>; documentata ma non
+  verificata → <span class="kbd">Verifica</span>; VLAN senza subnet o gateway; device non documentati o
+  assenti; cambi IP. <strong>«Mostrami»</strong> accende un <strong>faro lampeggiante</strong> sul
+  pulsante <em>vero</em> della barra, acceso <strong>finché non ci clicchi sopra</strong>;
+  <strong>«Chiedi»</strong> semina una domanda di aiuto. Il chip compare <strong>anche prima di
+  configurare un modello</strong>. Indica e spiega, non applica mai nulla.</p>
+  <p>Per <em>«come si fa X in InfraNet»</em> è ancorato alla <strong>superficie comandi reale</strong>
+  (pulsanti e tooltip <strong>derivati dalla UI stessa</strong>): cita l'<strong>etichetta vera</strong>
+  del pulsante e non inventa menu inesistenti.</p>
+  <div class="note"><span class="nt">Da provare</span>
+  «Chi è sulla VLAN 20?» · «Quali IP sono liberi?» · «Perché questo device è assente?». Default locale:
+  <strong>Ollama</strong> con un modello (es. <code>llama3.2:3b</code>), endpoint
+  <code>http://localhost:11434/v1</code>, chiave vuota.</div>
+  <div class="note"><strong>Solo amministratori, per scelta.</strong> La chat spende la chiave API
+  dell'amministratore e manda la topologia a un fornitore esterno; aprirla ai soli lettori
+  richiederebbe prima un limite di frequenza e un tetto di spesa.</div>
+  <h3>I cavi: provati o solo disegnati</h3>
+  <p>L'assistente sa se un cavo è <strong>provato</strong>: ogni collegamento porta con sé lo stato dell'ultima Verifica, così una risposta sul
+  percorso di un cavo non lo presenta come un fatto quando è soltanto disegnato. Le sedi, le linee WAN e i collegamenti fra sedi entrano nel
+  contesto <strong>solo se lo accendi</strong> (spento di default) e mai con indirizzi, id dei circuiti, IP pubblici o chiavi; «Mostra cosa esce»
+  ne fa vedere l'anteprima prima di mandare niente.</p>
+    <h3>Quello che l'assistente non vede, lo dice</h3>
+  <p>Il contesto che parte verso il modello ha dei tetti. Quando a essere tagliata è una
+  <strong>relazione</strong> — la topologia, le porte di un apparato, le prese di una PDU, le VM di
+  un host, gli SSID di un access point — accanto al dato esce <strong>quanto se n'è mostrato e
+  quanto ce n'era</strong>, e l'assistente ha l'ordine di non rispondere su ciò che sta oltre.
+  Tagliare un <em>elenco</em> è onesto: chi legge sa di meno, e ogni cosa che sa è vera. Tagliare
+  una <em>relazione</em> no: basta un collegamento mancante perché due metà connesse sembrino
+  separate, e da dentro non si vede.</p>
+  <div class="note"><span class="nt">Il cablaggio passivo</span>
+  In una rete documentata bene, prese a muro e patch panel sono <strong>metà degli apparati</strong>,
+  e la loro scheda è quasi vuota per disegno: niente IP, niente MAC, niente VLAN. Sopra una soglia
+  escono <strong>riassunti</strong> — quanti sono e di che tipo — mentre i loro <strong>nomi restano
+  nella topologia</strong>, che è dove un percorso si legge tappa per tappa. Misurato sulla rete di
+  prova: il contesto cala del <strong>56%</strong> e delle venti domande d'esercizio se ne perde
+  <strong>una</strong> — su quale bandella del patch panel passa un certo cavo. L'assistente lo sa e
+  lo dice, invece di rispondere a caso.</div>
+  <h3>La riga per un costruttore che InfraNet non sa scrivere</h3>
+  <p>Nel lavoro «Etichetta gli apparati» (cap. 15) ogni costruttore senza riga ha <strong>Chiedi all'assistente</strong> (solo amministratore, con l'assistente configurato).
+  Prima di inviare vedi <strong>esattamente cosa esce</strong>: marca, modello, piattaforma e descrizione di sistema, ripuliti di nome dell'apparato, indirizzi, MAC,
+  matricola, posizione e contatto, e niente altro. L'assistente risponde con la bozza di una o più righe con un segnaposto <code>{testo}</code> dove va la posizione; la
+  bozza <strong>non vale</strong> finché non la leggi, la correggi e la salvi come riga per quel costruttore, e resta segnata «proposta dall'assistente, non collaudata».
+  Una bozza con comandi che fanno altro oltre a scrivere la posizione è rifiutata.</p>

@@ -1,0 +1,156 @@
+<!-- stamp:550055bd4d -->
+<p class="lead">Assegni a ogni VLAN un numero, un nome e un colore: i cavi si colorano da soli in base alla
+  VLAN che trasportano, e la rete si legge in un colpo d'occhio.</p>
+  <h3>Palette predefinita</h3>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 96">
+      <rect x="0" y="0" width="760" height="96" fill="#fff"/>
+      <g font-family="sans-serif" text-anchor="middle">
+        <g><rect x="40" y="24" width="120" height="34" rx="8" fill="#00d4ff"/><text x="100" y="46" fill="#04222a" font-size="11" font-weight="700">VLAN 10</text><text x="100" y="78" fill="#566069" font-size="8.5">Dati · ciano</text></g>
+        <g><rect x="180" y="24" width="120" height="34" rx="8" fill="#ff00d4"/><text x="240" y="46" fill="#2a0024" font-size="11" font-weight="700">VLAN 20</text><text x="240" y="78" fill="#566069" font-size="8.5">Voce · magenta</text></g>
+        <g><rect x="320" y="24" width="120" height="34" rx="8" fill="#39d353"/><text x="380" y="46" fill="#06320f" font-size="11" font-weight="700">VLAN 30</text><text x="380" y="78" fill="#566069" font-size="8.5">Produzione · verde</text></g>
+        <g><rect x="460" y="24" width="120" height="34" rx="8" fill="#f1e05a"/><text x="520" y="46" fill="#3a3300" font-size="11" font-weight="700">VLAN 40</text><text x="520" y="78" fill="#566069" font-size="8.5">Gestione · giallo</text></g>
+        <g><rect x="600" y="24" width="120" height="34" rx="8" fill="#f85149"/><text x="660" y="46" fill="#3a0a08" font-size="11" font-weight="700">VLAN 99</text><text x="660" y="78" fill="#566069" font-size="8.5">Sicurezza · rosso</text></g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 6</b> — I cinque colori VLAN predefiniti. Le VLAN che la lettura SNMP porta nel progetto ricevono un colore distinto
+      in automatico; quella che aggiungi dal pannello ha il colore che scegli tu; ogni colore resta modificabile.</figcaption>
+  </figure>
+  <h3>Access, Trunk e L3</h3>
+  <table>
+    <tr><th>Modalità</th><th>Significato</th></tr>
+    <tr><td><strong>Access</strong></td><td>La porta appartiene a una sola VLAN (traffico untagged): il caso di un PC.</td></tr>
+    <tr><td><strong>Trunk</strong></td><td>La porta trasporta più VLAN taggate 802.1Q, es. <span class="mono">10,20,100-200</span>: il caso degli uplink tra switch.</td></tr>
+    <tr><td><strong>L3</strong></td><td>La porta <em>instrada</em>: non commuta, e quindi non sta in nessuna VLAN — nemmeno nella 1. Il caso di un punto-punto fra due router, o di un'interfaccia con un indirizzo suo.</td></tr>
+  </table>
+  <p>L'app <strong>propaga</strong> le VLAN lungo i cavi e attraverso gli elementi passanti (patch panel,
+  prese, media converter), così una tratta <em>switch → patch → presa → device</em> riflette lo stesso trunk.
+  La modalità è una proprietà dell'interfaccia attiva (lo switchport).</p>
+  <p>La terza, <strong>L3</strong>, è quella che <em>dichiari</em> tu quando una porta non commuta. Serve perché
+  altrimenti un cavo fra due router, in un progetto disegnato a mano, uscirebbe colorato come <span class="mono">VLAN 1</span>:
+  non una risposta mancante, ma una sbagliata. Scegliendola, il campo VLAN lascia il posto alla <strong>rete
+  instradata</strong> — facoltativa, da scegliere fra quelle che hai già dichiarato in «Reti e VLAN» — e la tabella delle
+  porte scrive <span class="mono">L3</span> al posto del numero. La tua parola vale più della misura: se l'apparato
+  interrogato dice che quella porta commuta, la dichiarazione resta e il pannello ti avvisa che le due non tornano.
+  Sceglierla cancella la VLAN e le VLAN trasportate di quella porta, perché un'interfaccia che instrada non le ha.</p>
+  <h3>Il filtro della mappa: VLAN, tag o tipo</h3>
+  <p>In alto sulla mappa, in planimetria e in Topologia, ci sono due menu. Il primo sceglie <em>che cosa</em>
+  filtrare — <strong>Filtra VLAN</strong>, <strong>Filtra Tag</strong> o <strong>Filtra Tipo</strong> —, il
+  secondo elenca i valori, con in cima «Tutte le VLAN», «Tutti i tag» o «Tutti i tipi». Si filtra una cosa per volta,
+  e la barra sotto l'intestazione dice quale: un clic sull'avviso toglie il filtro.</p>
+  <ul>
+    <li><strong>VLAN.</strong> La VLAN scelta resta accesa e il resto si attenua. Accanto a ogni voce un'icona
+      dice il ruolo che hai dichiarato (ospiti, management, voce) e il pulsante a destra apre le <strong>porte e i
+      collegamenti</strong> di quella VLAN.</li>
+    <li><strong>Tag e Tipo.</strong> In planimetria gli apparati scelti restano pieni, con un alone, e gli altri si
+      attenuano; restano accesi i cavi delle catene che toccano un apparato scelto. Un rack che ne contiene uno si
+      accende e dice «qui dentro: …»; nella vista del rack gli altri apparati si smorzano. Accanto a ogni voce c'è
+      il numero di apparati.</li>
+  </ul>
+  <p>Nel menu delle VLAN può comparire la voce <strong>L3</strong>, che si comporta allo stesso modo: isola i
+  collegamenti <em>instradati</em>, quelli che non stanno in nessuna VLAN — nemmeno nella 1 — perché a quel capo
+  non c'è commutazione. Compare solo se in pianta ce n'è davvero uno, e passandoci sopra trovi la spiegazione
+  per esteso. Vale sia per i collegamenti che l'app ha <em>misurato</em> come instradati sia per quelli che hai
+  <em>dichiarato</em> tali con la modalità L3, così serve anche in un progetto che non hai mai interrogato.</p>
+  <h3>I tag: etichette tue</h3>
+  <p>Un <strong>tag</strong> è un'etichetta che scegli tu per gli apparati: a che cosa servono, quanto contano,
+  che cosa va sostituito. Nessuna lettura li scrive e nessuna li tocca.</p>
+  <ul>
+    <li><strong>Assegnare.</strong> Nella scheda dell'apparato, campo <strong>Tag</strong>: scrivi o scegli un
+      nome. La × sull'etichetta lo toglie da quell'apparato.</li>
+    <li><strong>Gestire.</strong> In <em>Impostazioni</em> → <em>Tag</em> l'amministratore li crea, rinomina,
+      ricolora ed elimina; eliminare un tag lo toglie dagli apparati, che restano. Un clic sul nome nella scheda
+      porta lì.</li>
+    <li><strong>Un solo elenco</strong> per tutta l'installazione, uguale in ogni progetto. Chi non è
+      amministratore assegna i tag che esistono già.</li>
+  </ul>
+  <h3>Le reti dichiarate</h3>
+  <p>L'app tiene separate VLAN e rete: la <strong>VLAN</strong> è un numero, un nome e un colore; la
+  <strong>rete</strong> è un prefisso (es. <span class="mono">10.0.10.0/24</span> oppure
+  <span class="mono">2001:db8:0:14::/64</span>), un gateway, un DNS. Una VLAN può portare più reti, e una rete
+  può non avere nessuna VLAN.</p>
+  <ul>
+    <li><strong>Dual-stack.</strong> La stessa VLAN può avere il suo IPv4 <em>e</em> il suo IPv6, ciascuno col
+    proprio gateway.</li>
+    <li><strong>Indirizzo secondario.</strong> Due prefissi sulla stessa interfaccia: legittimo finché non si
+    sovrappongono.</li>
+    <li><strong>Reti senza VLAN.</strong> Un punto-punto fra router, una rete di transito o una gestione fuori
+    banda hanno indirizzi veri senza nessuna VLAN.</li>
+  </ul>
+  <h3>Reti e VLAN: un elenco solo, per rete</h3>
+  <p>«Reti e VLAN» è <strong>un riquadro solo</strong> del contesto progetto, e <strong>un elenco solo</strong>: una riga per rete, con VLAN o senza,
+  <strong>ordinate per indirizzo</strong>. Una rete ha <strong>al massimo una VLAN</strong> e quel campo vive sulla rete: c'è un posto solo dove si scrive.</p>
+  <ul>
+    <li><strong>La riga.</strong> Indirizzo, <strong>pillola della VLAN</strong> col suo colore (con <strong>prima</strong> le icone dei tipi attivi: endpoint, gestione, nativa, voce), occupazione; sotto l'indirizzo, in piccolo, il nome. Due reti della stessa VLAN, una dopo l'altra, stanno nello <strong>stesso blocco</strong>: la pillola è sulla prima e fra le righe non c'è linea. Una rete senza VLAN ha la pillola <em>senza</em>.</li>
+  <li><strong>Cerca e filtra.</strong> Sopra l'elenco, una casella trova una rete per indirizzo o nome e una VLAN per numero o nome; tre pillole con il conteggio — <em>Tutte</em>, <em>VLAN senza rete</em>, <em>Reti senza VLAN</em> — restringono l'elenco (una pillola a zero non compare). Cambia solo ciò che vedi, nel progetto non si scrive nulla.</li>
+    <li><strong>In fondo, le VLAN senza reti</strong> (solo L2), con il loro cestino. Poi i due campi per aggiungere: <strong>+ Rete</strong> (anche più reti separate da virgola) e <strong>+ VLAN</strong> (numero e colore).</li>
+    <li><strong>La scheda.</strong> Un clic su una rete apre prima <strong>la rete</strong> (indirizzo, VLAN, nome, contenitore, gateway, DNS, suggerimenti del DCIM) e sotto <strong>la sua VLAN</strong>, che dice «vale per le sue N reti»: nome, colore, tipi, assegnazione ai telefoni e <em>Instradata da</em>. Il cestino rosso dell'elenco cancella la <strong>rete</strong>; quello della scheda VLAN cancella la <strong>VLAN</strong>, e le sue reti <strong>restano, senza VLAN</strong>. Anche <strong>Cancella tutte le VLAN</strong> lascia tutte le reti; <strong>Cancella tutte le reti</strong> lascia le VLAN.</li>
+  </ul>
+  <p>Nel campo puoi scrivere <strong>più reti separate da virgola</strong>: entrano in un colpo solo, con un
+  solo «Annulla» a disfarle. Ciò che non viene riconosciuto <strong>resta scritto in rosso</strong>: non
+  sparisce e non viene indovinato.</p>
+  <h3>L'elenco: il piano di indirizzamento</h3>
+  <p>«Reti e VLAN» è <strong>il primo riquadro</strong> del contesto progetto, perché il piano di indirizzamento è il
+  documento. Le colonne sono <span class="mono">RETE</span>,
+  <span class="mono">VLAN</span>, <span class="mono">OCCUPAZIONE</span>; le coppie che si sovrappongono sono
+  in rosso, con la spiegazione sotto. Ogni riga apre la sua scheda.</p>
+  <div class="note"><span class="nt">La barra accanto alla frazione</span>
+  Ogni riga porta una <strong>barra dell'occupazione in miniatura</strong>, ambra quando la subnet è quasi piena. È l'unico posto dove l'occupazione si legge: la scheda non la ripete, e il suggerimento sulla riga dice percentuale e indirizzi prenotati. Frazioni con denominatori diversi non si confrontano a colpo d'occhio, le
+  barre sì: la domanda dell'elenco è «dove sto stretto». Su IPv6 la barra <strong>non c'è</strong>.</div>
+  <div class="note"><span class="nt">Perché per indirizzo e non per VLAN</span>
+  Due reti che si pestano i piedi sono vicine nello <em>spazio degli indirizzi</em>: ordinare per VLAN
+  nasconde proprio quello che devi vedere.</div>
+  <p>L'<strong>indirizzo del gateway</strong> trova la sua rete per <strong>contenimento</strong>: se non cade
+  dentro il prefisso l'app non indovina — lo segnala in rosso e dice in quale rete cade davvero. Il
+  <strong>DNS</strong> resta un campo normale.</p>
+  <h3>Due gateway che non sono la stessa cosa</h3>
+  <p>Nel pannello compaiono due campi imparentati, e ognuno risponde a una domanda diversa.</p>
+  <ul>
+    <li><strong>Indirizzo del gateway</strong> (nel dettaglio della rete) è
+    <span class="mono">192.168.20.1</span>: quello che i client si mettono come default gateway. È
+    <em>per rete</em> — una VLAN dual-stack ne ha due.</li>
+    <li><strong>Instradata da</strong> (nella scheda della VLAN, sotto la rete) è <em>quale apparato</em> la instrada: la scatola su
+    cui fai login quando quella VLAN non passa più. È <em>per VLAN</em> — l'SVI è una sola, anche con due
+    indirizzi.</li>
+  </ul>
+  <p>L'app prova a collegarli da sola: se un apparato documentato ha quell'indirizzo, «Instradata da» lo dice
+  e ti chiede di confermarlo. Dopo una Verifica (o un Sync) conta <strong>ogni indirizzo</strong> che l'apparato ha sulle sue
+  interfacce, SVI comprese: uno switch L3 risulta così il gateway delle sue reti, purché quell'indirizzo sia di
+  <em>un solo</em> apparato. Dove non basta, lo scegli a mano, e quella scelta vince e non viene mai sovrascritta.</p>
+  <div class="note"><span class="nt">Dove appare l'avviso</span>
+  «Nessun apparato documentato ha questo IP» si legge <strong>accanto all'indirizzo</strong>, nel
+  dettaglio della rete: è lì che si corregge, non nella scheda della VLAN. La parola <em>documentato</em> non è
+  di riempimento: l'avviso guarda il progetto, non la rete — non sta dicendo che nessuno ha risposto.
+  Passandoci sopra col mouse compaiono le due sole cose che possono essere successe: o l'apparato manca
+  dal progetto, o l'indirizzo è da correggere.</div>
+  <div class="note"><span class="nt">Chi importa da NetBox</span>
+  In NetBox la VLAN di un prefisso è <strong>facoltativa</strong> e la maggioranza dei prefissi non ne ha.
+  Ora entrano tutti, e l'anteprima dell'import dice quanti sono e quali VLAN portano più di una rete.</div>
+  <h3>Occupazione indirizzi (IPAM)</h3>
+  <p>La <strong>riga</strong> di ogni rete dice l'<strong>occupazione</strong>: indirizzi usati sulla capacità totale, con una barra che distingue
+  i <strong>documentati</strong> da quelli visti <strong>solo nei lease DHCP</strong> (vedi <em>Verifica documentazione</em>) e diventa
+  <span style="color:var(--idle-color);font-weight:700">ambra</span> quando la subnet è quasi piena.</p>
+  <div class="note"><span class="nt">Su IPv6 non c'è una percentuale</span>
+  Una <span class="mono">/64</span> contiene 2<sup>64</sup> indirizzi: l'app conta quelli
+  <strong>visti</strong> e si ferma lì. Due scritture dello stesso indirizzo
+  (<span class="mono">2001:DB8:0:20:0:0:0:1</span> e <span class="mono">2001:db8:0:20::1</span>) sono
+  <em>un</em> indirizzo: il confronto è sulla forma canonica, non sul testo.</div>
+  <div class="note"><span class="nt">Dai lease alla mappa in un click</span>
+  Quando ci sono indirizzi <em>visti dal DHCP ma non documentati</em>, la scheda mostra
+  <strong>«N non documentati &#8594; Adotta»</strong>: un click porta quei dispositivi (MAC, IP e nome host)
+  nella finestra di adozione, così entrano nella mappa già documentati.</div>
+  <h3>La rete è un oggetto, non un campo della VLAN</h3>
+  <p>Fino alla 2.8 la subnet era un attributo della VLAN: una VLAN, un indirizzo. Dalla 2.9 la <strong>rete è
+  di primo livello</strong> e la VLAN è un'etichetta che può portare — perché una VLAN può reggere due reti e
+  moltissime reti non hanno VLAN affatto. Puoi aggiungerne diverse in un colpo solo, correggere un indirizzo
+  sul posto, cancellare una riga (con Annulla) o azzerare il piano, che chiede conferma.</p>
+  <div class="note"><strong>Formato progetto.</strong> Il file passa a <em>schema 2</em> e viene migrato da sé
+  all'apertura: i progetti vecchi continuano ad aprirsi.</div>
+  <p>La mappa L3 è quindi una riga per rete, non per VLAN. <strong>IPv6 si dichiara</strong>, non solo si
+  misura: un indirizzo nudo si normalizza al suo /64. Nell'inventario REST le reti escono come
+  <code>prefixes</code>, con VLAN (<code>null</code> se non ne hanno), nome, gateway, DNS e provenienza.</p>
+  <div class="note"><strong>Una rete dichiarata è riconosciuta per la sua forma vera.</strong>
+  Verifica e Dashboard leggevano il CIDR ognuna a modo suo, e solo IPv4: una rete IPv6 dichiarata non prendeva
+  mai il suo distintivo, e la soglia «dichiarata se sta in una /24 o più larga» giudicava una /22 contro 24
+  invece che contro la propria dimensione. Ora risponde un lettore solo, e una riga è dichiarata quando una
+  rete dichiarata la contiene e non è più stretta di lei.</div>

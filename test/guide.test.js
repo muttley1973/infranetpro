@@ -15,7 +15,7 @@ const http = require('node:http');
 const ROOT = path.join(__dirname, '..');
 const leggi = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const { _i18nDict } = require('../lib/i18n.js');
-const { GUIDE_TOPICS, guideTopic, guideKey, guideTopicFor } = require('../lib/guide-topics.js');
+const { GUIDE_TOPICS, GUIDE_MORE, guideTopic, guideKey, guideTopicFor, guideMore } = require('../lib/guide-topics.js');
 
 test('la scheda c e: quinta nella barra, COMPLETA (icona + scritta sempre), col suo pannello; switchRightTab la conosce; main.js carica il modulo', () => {
   const html = leggi('netmapper.html');
@@ -213,19 +213,71 @@ test('«Mostrami»: ogni tasto punta a un comando dichiarato, con un nome che il
   assert.ok(!/pushHistory|markDirty|takeSnapshot|saveProject|state\.nodes\.push/.test(src.replace(/\/\/.*$/gm, '')), 'solo lettura sul progetto');
 });
 
-test('i pulsanti: «Apri il capitolo» apre il manuale alla PAGINA del capitolo, «Apri la guida completa» dall inizio, «Chiudi la guida» torna alla scheda di prima', () => {
+test('i pulsanti: «Apri il capitolo» e «Tutti i capitoli» si leggono QUI (niente PDF), «Torna alla guida» riporta all argomento, «Chiudi la guida» torna alla scheda di prima', () => {
   const g = leggi('src/app-guide.js');
-  assert.ok(g.includes("const _manualUrl = (page) => '/manual/' + _lang() + (page ? '#page=' + page : '');"), 'l indirizzo: /manual/<lingua>, e #page=N solo se la pagina c e');
-  assert.ok(/'guide-full':\s*\(\) => \{ window\.open\(_manualUrl\(0\), '_blank', 'noopener'\); \}/.test(g), 'la guida completa si apre dall inizio, in una scheda nuova, senza opener');
-  assert.ok(/'guide-chapter': \(\) => \{[\s\S]{0,160}window\.open\(_manualUrl\(c\.page\), '_blank', 'noopener'\)/.test(g), 'il capitolo si apre alla sua pagina');
+  const codice = g.replace(/\/\/.*$/gm, '');
+  assert.ok(!/window\.open|_manualUrl|#page=|\/manual\/' \+ _lang/.test(codice), 'la Guida non apre piu il PDF: ne un indirizzo del manuale, ne una finestra nuova');
+  assert.ok(/fetch\('\/manual\/chapter\/' \+ lang \+ '\/' \+ encodeURIComponent\(id\)/.test(g), 'il capitolo arriva dalla rotta dei capitoli, lingua della pagina, id codificato');
+  assert.ok(/'guide-chapter': \(el\) => \{[\s\S]{0,200}_chapterInfo\(id\)\) _openChapter\(id\)/.test(g), 'si apre solo un capitolo che l indice conosce');
+  assert.ok(/'guide-full':\s*\(\) => \{ _view = 'list'/.test(g) && /'guide-back':\s*\(\) => \{ _view = 'topic'/.test(g), 'elenco e ritorno all argomento');
   assert.ok(/'guide-close':\s*\(\) => _back\(\)/.test(g));
   assert.ok(/switchRightTab\(tab && !tab\.hidden \? _prev : 'rack'\)/.test(g), 'torna a dove si era; se quella scheda non c e piu (le Cambiamenti), al Rack');
+  assert.ok(/_view = 'topic'; _read = null;\s*\n\s*_loadIndex\(\)/.test(g), 'aprire la scheda riparte sempre dall argomento, mai da un capitolo rimasto a meta');
   assert.ok(/fetch\('\/manual\/index\.json'/.test(g) && g.includes('typeof fetch !== \'function\''), 'l indice dei capitoli si chiede UNA volta, e il DOM finto dei test non ha fetch');
   assert.ok(g.includes("(ch ? _chapterBtnHtml(ch) : '')"), 'senza indice niente pulsante del capitolo (la guida funziona lo stesso)');
   // quando l indice ARRIVA la guida e gia in vista: si aggiunge il pulsante, NON si ridisegna il pannello (staccava dal DOM i pulsanti su cui si stava gia agendo)
   const arrivo = g.slice(g.indexOf('.then((j) =>'), g.indexOf('.catch(() =>'));
   assert.ok(arrivo.includes('_addChapterBtn()') && !arrivo.includes('_draw('), 'l arrivo dell indice non ridisegna');
   assert.ok(/acts\.insertAdjacentHTML\('afterbegin', _chapterBtnHtml\(ch\)\)/.test(g) && g.includes("acts.querySelector('[data-act=\"guide-chapter\"]')"), 'aggiunge in testa, una volta sola');
+  assert.ok(/if \(_view !== 'topic'\) return;/.test(g), 'l arrivo dell indice non aggiunge il pulsante dentro l elenco o la lettura');
+  // il testo del capitolo arriva mentre si legge: si riempie SOLO il riquadro del testo, e solo se si legge ancora quel capitolo
+  const arrivato = g.slice(g.indexOf('function _readArrived'), g.indexOf('registerClickActions({'));
+  assert.ok(/_view !== 'read' \|\| !_read \|\| _read\.id !== id/.test(arrivato) && arrivato.includes('.guide-doc') && !arrivato.includes('_draw('), 'una risposta in ritardo non scavalca un altro capitolo ne ridisegna il pannello');
+  for (const lang of ['it', 'en']) for (const k of ['guide.openFull', 'guide.back', 'guide.chapterKicker', 'guide.tocTitle', 'guide.tocLead', 'guide.noIndex', 'guide.loading', 'guide.readError']) assert.ok(_i18nDict[lang][k], lang + ' ' + k);
+});
+
+test('«Dettagli nel manuale»: ogni punto con una voce punta a una sezione che ESISTE nei due manuali, col titolo che la voce dice (se il capitolo cambia, il numero non puo restare muto)', () => {
+  const titoli = (lang, id) => [...fs.readFileSync(path.join(ROOT, 'manual-chapters', lang, id + '.html'), 'utf8').matchAll(/<h3>([\s\S]*?)<\/h3>/g)].map((m) => m[1].replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim());
+  let voci = 0;
+  assert.deepStrictEqual(Object.keys(GUIDE_MORE).sort(), GUIDE_TOPICS.map((x) => x.id).sort(), 'una riga per argomento (anche vuota)');
+  for (const [id, punti] of Object.entries(GUIDE_MORE)) {
+    const tp = guideTopic(id);
+    for (const [n, e] of Object.entries(punti)) {
+      voci++;
+      const q = id + ' punto ' + n;
+      assert.ok(Number.isInteger(+n) && +n >= 1 && +n <= tp.points, q + ': il punto esiste');
+      const [cap, nIt, inizioIt, nEn, inizioEn] = e;
+      assert.ok(tp.chapters.includes(cap), q + ': il capitolo «' + cap + '» e fra quelli dell argomento (' + tp.chapters.join(', ') + '): cosi il timbro del capitolo vale anche per il tasto');
+      const it = titoli('it', cap), en = titoli('en', cap);
+      assert.ok(it[nIt - 1] && it[nIt - 1].startsWith(inizioIt), q + ' IT: la sezione ' + nIt + ' di «' + cap + '» dovrebbe iniziare con «' + inizioIt + '», e invece e «' + it[nIt - 1] + '» (il capitolo e cambiato: rileggi l argomento e rifai la voce)');
+      assert.ok(en[nEn - 1] && en[nEn - 1].startsWith(inizioEn), q + ' EN: la sezione ' + nEn + ' di «' + cap + '» dovrebbe iniziare con «' + inizioEn + '», e invece e «' + en[nEn - 1] + '»');
+      assert.deepStrictEqual(guideMore(id, +n, 'it'), { chapter: cap, section: nIt }); assert.deepStrictEqual(guideMore(id, +n, 'en'), { chapter: cap, section: nEn });
+    }
+  }
+  assert.ok(voci >= 25, 'la maggior parte dei punti ha il suo rimando: ' + voci);
+  for (const x of ['constructor', '__proto__', 'nope', undefined, null]) assert.strictEqual(guideMore(x, 1, 'it'), null, String(x));
+  assert.strictEqual(guideMore('rack', 99, 'it'), null); assert.strictEqual(guideMore('rack', '__proto__', 'it'), null); assert.strictEqual(guideMore('cable', 1, 'it'), null, 'un punto senza voce non ha il tasto');
+});
+
+test('«Dettagli nel manuale» e l indice delle sezioni: il tasto risolve la sezione al clic nella lingua di allora, i titoli dell indice entrano come TESTO, e salta alla sezione col fuoco', () => {
+  const g = leggi('src/app-guide.js');
+  const codice = g.replace(/\/\/.*$/gm, '');
+  assert.ok(/data-act="guide-more" data-point="' \+ i \+ '"/.test(g) && !/data-section="' \+ m/.test(g), 'il tasto porta il NUMERO DEL PUNTO, non la sezione (la sezione dipende dalla lingua e si risolve al clic)');
+  assert.ok(/'guide-more':\s*\(el\) => \{[\s\S]{0,240}guideMore\(_topic, i, _lang\(\)\)[\s\S]{0,80}_openChapter\(m\.chapter, m\.section\)/.test(g), 'al clic: guideMore(argomento, punto, lingua) e si apre il capitolo a quella sezione');
+  assert.ok(g.includes("_moreRow(tp, i)") && /if \(!guideMore\(tp\.id, i, _lang\(\)\)\) return '';/.test(g), 'senza voce niente tasto');
+  const prep = g.slice(g.indexOf('function _prepare'), g.indexOf('function _goSection'));
+  assert.ok(prep.includes('b.textContent = h.textContent') && !/innerHTML\s*=\s*[^;]*h\.textContent/.test(prep) && !prep.includes('insertAdjacentHTML'), 'i titoli dell elenco sono testo');
+  assert.ok(prep.includes("h.id = 'guide-sec-' + (i + 1)") && prep.includes('hs.length > 1'), 'ogni sezione ha il suo id; l elenco solo se sono piu d una');
+  assert.ok(/Number\.isInteger\(k\) && k > 0/.test(g) && /scrollIntoView\(\{ block: 'start' \}\)/.test(g) && /h\.focus\(\{ preventScroll: true \}\)/.test(g), 'numero validato, sezione in cima, fuoco li');
+  assert.ok(/_docs\[key\] = _prepare\(html\)/.test(g), 'il capitolo si prepara una volta e si tiene preparato');
+  assert.ok(/if \(state === 'ok' && _read\.section\) _goSection\(_read\.section\)/.test(g) && /if \(_read\.section\) _goSection\(_read\.section\)/.test(g), 'sia dal capitolo gia scaricato sia da quello che arriva');
+  assert.ok(!/eval\(|new Function/.test(codice));
+  for (const lang of ['it', 'en']) {
+    for (const k of ['guide.more', 'guide.moreAria', 'guide.sections']) assert.ok(_i18nDict[lang][k], lang + ' ' + k);
+    assert.match(_i18nDict[lang]['guide.moreAria'], /\{title\}/);
+  }
+  const css = leggi('styles/06-panels.css');
+  assert.ok(css.includes('.guide-secs') && css.includes('.guide-sec-flash') && /prefers-reduced-motion:reduce\) \{ \.guide-sec-flash \{ animation:none; \} \}/.test(css), 'stili, e con «meno movimento» il lampo non si anima');
 });
 
 // ── il manuale: una whitelist di due PDF, mai un percorso preso dall URL ─────────────────────────────────────────────────────────────
@@ -268,6 +320,52 @@ test('manuale: l INDICE dei capitoli si serve (JSON, senza cache) se c e, e non 
   assert.strictEqual(JSON.parse(r.body).chapters.rack.num, 6);
   const src = leggi('server/routes/manual.js');
   assert.ok(src.indexOf("'/manual/index.json'") < src.indexOf("'/manual/:lang'"), 'l indice sta PRIMA della rotta delle lingue');
+});
+
+test('manuale: il TESTO di un capitolo si serve solo per lingua e capitolo da liste fisse (le due lingue, gli id dell indice), mai da un percorso', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inp-man-cap-'));
+  fs.mkdirSync(path.join(dir, 'manual-chapters', 'it'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'manual-chapters', 'it', 'rack.html'), '<p>il rack</p>');
+  fs.writeFileSync(path.join(dir, 'manual-chapters', 'it', 'orfano.html'), '<p>non nell indice</p>');
+  fs.writeFileSync(path.join(dir, 'manual-chapters', 'it', 'api.html'), '<p>api</p>');
+  fs.writeFileSync(path.join(dir, 'secret.html'), '<p>fuori</p>');
+  let r = await prova(dir, '/manual/chapter/it/rack');
+  assert.strictEqual(r.status, 404, 'senza manual-index.json nessun capitolo e noto');
+  fs.writeFileSync(path.join(dir, 'manual-index.json'), JSON.stringify({ version: 1, chapters: { rack: { num: 6 }, api: { num: 16 }, 'solo-en': { num: 99 } } }));
+  r = await prova(dir, '/manual/chapter/it/rack');
+  assert.strictEqual(r.status, 200); assert.match(r.type, /text\/html/); assert.strictEqual(r.cache, 'no-cache'); assert.strictEqual(r.body, '<p>il rack</p>');
+  for (const p of ['/manual/chapter/it/orfano', '/manual/chapter/en/rack', '/manual/chapter/fr/rack', '/manual/chapter/IT/rack', '/manual/chapter/it/solo-en',
+    '/manual/chapter/it/constructor', '/manual/chapter/it/__proto__', '/manual/chapter/it/..%2F..%2Fsecret', '/manual/chapter/it/%2E%2E%2Fsecret', '/manual/chapter/constructor/rack',
+    '/manual/chapter/it/rack.html', '/manual/chapter/it/', '/manual/chapter/it', '/manual/chapter/it/rack/x', '/manual/chapter/it/RACK']) {
+    r = await prova(dir, p);
+    assert.strictEqual(r.status, 404, p + ' → ' + r.status);
+  }
+  const src = leggi('server/routes/manual.js');
+  assert.ok(src.indexOf("'/manual/chapter/:lang/:id'") < src.indexOf("'/manual/:lang'"), 'prima della rotta delle lingue');
+  assert.ok(src.includes('Object.prototype.hasOwnProperty.call(chs, id)') && src.includes('/^[a-z0-9-]{1,40}$/.test(id)'), 'l id e valido E conosciuto dall indice (hasOwnProperty)');
+});
+
+test('manuale: ogni capitolo dell indice ha il suo testo in italiano e in inglese, e quel testo e ripulito (niente script, niente on…, niente id che si scontrano con la pagina)', () => {
+  const idx = JSON.parse(leggi('manual-index.json'));
+  const ids = Object.keys(idx.chapters);
+  assert.ok(ids.length >= 20, 'capitoli nell indice');
+  for (const lang of ['it', 'en']) {
+    const dir = path.join(ROOT, 'manual-chapters', lang);
+    assert.deepStrictEqual(fs.readdirSync(dir).sort(), ids.map((i) => i + '.html').sort(), lang + ': un file per capitolo, e nessuno in piu (rigenera con _local/tools/manuali/chapters.js)');
+    for (const id of ids) {
+      const h = fs.readFileSync(path.join(dir, id + '.html'), 'utf8');
+      const doveva = lang + '/' + id;
+      assert.ok(h.length > 400 && /<h3>|<p class="lead">/.test(h), doveva + ': ha del testo');
+      assert.ok(h.startsWith('<!-- stamp:' + idx.chapters[id].stamp + ' -->\n'), doveva + ': il testo e quello del manuale di adesso (timbro ' + idx.chapters[id].stamp + '): dopo index.js si lancia anche chapters.js');
+      assert.ok(!/<\/?(script|style|iframe|object|embed|link|meta|form|input|img|video|audio)\b/i.test(h), doveva + ': niente tag attivi');
+      assert.ok(!/\son[a-z]+\s*=/i.test(h) && !/javascript:|data:text|expression\(/i.test(h), doveva + ': niente gestori ne indirizzi attivi');
+      assert.ok(!/class="chead"|class="cn"|id="cap-/.test(h), doveva + ': l intestazione e dell indice, non del frammento');
+      for (const m of h.matchAll(/href="([^"]*)"/g)) assert.match(m[1], /^https:\/\/[A-Za-z0-9./_-]+$/, doveva + ': solo indirizzi https');
+      for (const m of h.matchAll(/\sid="([^"]*)"/g)) assert.ok(m[1].startsWith('m-' + id + '-'), doveva + ': gli id interni sono prefissati col capitolo (' + m[1] + ')');
+      for (const m of h.matchAll(/url\(([^)]*)\)/g)) assert.ok(m[1].startsWith('#m-' + id + '-'), doveva + ': i riferimenti agli id sono prefissati (' + m[1] + ')');
+      for (const m of h.matchAll(/ style="([^"]*)"/g)) assert.ok(!/[<>&\\]|url|expression|import/i.test(m[1]), doveva + ': stile pulito (' + m[1] + ')');
+    }
+  }
 });
 
 test('manuale: ogni altra lingua o percorso e 404 (niente path traversal: il nome del file non viene mai dall URL)', async () => {

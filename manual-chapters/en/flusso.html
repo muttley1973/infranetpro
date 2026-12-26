@@ -1,0 +1,59 @@
+<!-- stamp:3608fd22a7 -->
+<p class="lead">You import the floor plan once. Then the <em>discover → document → verify</em> cycle
+  runs over time: that is what keeps the documentation alive instead of letting it age.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 240">
+      <rect x="0" y="0" width="760" height="240" fill="#fff"/>
+      <defs>
+        <marker id="m-flusso-ar2" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#00d4ff"/></marker>
+        <marker id="m-flusso-ar2g" markerWidth="9" markerHeight="9" refX="6" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#39d353"/></marker>
+      </defs>
+      <g font-family="sans-serif" text-anchor="middle">
+        <g><rect x="40" y="40" width="120" height="46" rx="9" fill="#eef6f9" stroke="#00d4ff"/><text x="100" y="60" font-size="9.5" font-weight="700" fill="#0d1117">1 · Import</text><text x="100" y="75" font-size="8" fill="#566069">the floor plan</text></g>
+        <g><rect x="200" y="40" width="120" height="46" rx="9" fill="#eef6f9" stroke="#00d4ff"/><text x="260" y="60" font-size="9.5" font-weight="700" fill="#0d1117">2 · Discover</text><text x="260" y="75" font-size="8" fill="#566069">the network via SNMP</text></g>
+        <g><rect x="360" y="40" width="120" height="46" rx="9" fill="#eef6f9" stroke="#00d4ff"/><text x="420" y="60" font-size="9.5" font-weight="700" fill="#0d1117">3 · Document</text><text x="420" y="75" font-size="8" fill="#566069">racks · endpoints · cables</text></g>
+        <g><rect x="520" y="40" width="120" height="46" rx="9" fill="#eef6f9" stroke="#00d4ff"/><text x="580" y="60" font-size="9.5" font-weight="700" fill="#0d1117">4 · Topology</text><text x="580" y="75" font-size="8" fill="#566069">L1/L2 cross-check</text></g>
+        <g><rect x="360" y="140" width="120" height="46" rx="9" fill="#fff6e6" stroke="#f5a623"/><text x="420" y="160" font-size="9.5" font-weight="700" fill="#0d1117">5 · Verify doc</text><text x="420" y="175" font-size="8" fill="#566069">doc vs reality</text></g>
+        <g><rect x="520" y="140" width="120" height="46" rx="9" fill="#ecfbef" stroke="#39d353"/><text x="580" y="160" font-size="9.5" font-weight="700" fill="#0d1117">6 · History</text><text x="580" y="175" font-size="8" fill="#566069">+ Dossier</text></g>
+      </g>
+      <g stroke="#00d4ff" stroke-width="2" fill="none">
+        <line x1="160" y1="63" x2="196" y2="63" marker-end="url(#m-flusso-ar2)"/>
+        <line x1="320" y1="63" x2="356" y2="63" marker-end="url(#m-flusso-ar2)"/>
+        <line x1="480" y1="63" x2="516" y2="63" marker-end="url(#m-flusso-ar2)"/>
+        <path d="M580 86 L580 112 L420 112 L420 136" marker-end="url(#m-flusso-ar2)"/>
+        <line x1="480" y1="163" x2="516" y2="163" marker-end="url(#m-flusso-ar2)"/>
+      </g>
+      <path d="M580 186 L580 212 L260 212 L260 90" stroke="#39d353" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#m-flusso-ar2g)"/>
+      <text x="420" y="230" font-size="8.5" fill="#566069" font-family="sans-serif" text-anchor="middle">the 2 → 4 → 5 → 6 cycle repeats over time (maintenance)</text>
+    </svg></div>
+    <figcaption><b>Fig. 9</b> — The maintenance loop. Phases 1–3 are the initial setup; <b>2 → 4 → 5 → 6</b>
+      is the recurring cycle: after History/Dossier you return to <b>Discover</b> for the next round.</figcaption>
+  </figure>
+  <h3>Two ways to start — and a principle that ties them together</h3>
+  <p>The cycle above is the <strong>maintenance</strong> one. At the very start, though, there are <strong>two
+  paths</strong>, both valid, depending on how the project is born:</p>
+  <ul>
+    <li><strong>Planned network (<em>declare-first</em>)</strong> — you know your addressing plan. Then:
+      <em>new project → import the floor plan → <strong>declare all the networks</strong> (VLANs and subnets in the
+      panel) → scan the assigned subnets.</em> The plan first, then the check against reality. This is the clean path.</li>
+    <li><strong>Inherited network (<em>discover-first</em>)</strong> — you don't know the subnets up front: discover
+      what's on the network first, and <strong>declare afterwards</strong> based on what you find.</li>
+  </ul>
+  <div class="note green"><span class="nt">The principle: what's declared is law</span>
+  What you write in the <strong>VLAN/subnet</strong> panel is the <strong>project truth</strong>. If you declare a
+  <span class="mono">/16</span> or a <span class="mono">/28</span>, the app measures capacity and compares reality
+  <strong>against that prefix</strong> — the scan <em>confirms</em> it, it does not redefine it (it's <em>manual-first</em>
+  applied to the addressing plan). And whatever it finds <strong>outside</strong> any declared subnet it doesn't hide:
+  it flags it as <strong>“undeclared”</strong>, so you know what's missing from the plan. Declare-first is
+  <strong>recommended, not mandatory</strong>: with no declarations the app still works (it assumes a
+  <span class="mono">/24</span>), but tells you clearly. See the Dashboard (chapter 15).</div>
+  <h3>Where manual-first lives</h3>
+  <ul>
+    <li><strong>In discovery</strong> — fields you fill in manually stay yours: SNMP fills the gaps, it does not overwrite them.</li>
+    <li><strong>In topology</strong> — it is a mirror: it shows where cabling and reality agree or diverge, but it does not touch your cables.</li>
+    <li><strong>In verification</strong> — "Update doc" is an explicit action you take; the tool flags, it does not destroy.</li>
+  </ul>
+  <div class="note"><span class="nt">Where Verify lands</span>
+  The outcome of a <strong>Verify</strong> is no longer a flash that vanishes: it <strong>lands in the Dashboard</strong>,
+  in the <strong>“Verify”</strong> column, and stays there as state — with the differences ready to decide (see
+  chapter 14 and chapter 15). The <em>loop</em> never really “ends”: the Dashboard tells you when it is worth starting again.</div>

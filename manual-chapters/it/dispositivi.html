@@ -1,0 +1,71 @@
+<!-- stamp:796f2927a7 -->
+<p class="lead">Ogni elemento si trascina dalla libreria di sinistra. I tipi sono già configurati con
+  icona, numero di porte e attributi sensati: un patch panel nasce con 24 porte, uno switch con 24, un
+  server con 2U di altezza. Tutto resta personalizzabile.</p>
+  <h3>Apparati da rack</h3>
+  <table>
+    <tr><th>Tipo</th><th>Default</th><th>Tipo</th><th>Default</th></tr>
+    <tr><td>Switch</td><td>1U · 24 porte</td><td>Server</td><td>2U · 4 porte</td></tr>
+    <tr><td>Router</td><td>1U · 8 porte</td><td>Storage / NAS (SAN/RAID)</td><td>2U · 4 porte</td></tr>
+    <tr><td>Firewall</td><td>1U · 4 porte</td><td>UPS · PDU</td><td>gruppo continuità / alimentazione</td></tr>
+    <tr><td>Patch panel · Cassetto ottico</td><td>passivi · 24 porte (2U · 1U)</td><td>KVM · Console server</td><td>accesso fuori-banda</td></tr>
+    <tr><td>WLAN Controller</td><td>governo degli AP</td><td>PBX / centralino</td><td>fonia</td></tr>
+    <tr><td>Pannello vuoto · Passacavo</td><td>elementi strutturali</td><td>Media converter</td><td>rame ↔ fibra</td></tr>
+  </table>
+  <div class="note"><span class="nt">Ripiano</span> Accanto a Passacavo c'è il <strong>Ripiano</strong>, un elemento passivo da 1U in su: ci si appoggiano
+  gli apparati della planimetria che stanno nell'armadio senza unità (cap.&nbsp;6).</div>
+  <div class="note"><span class="nt">Elemento passivo generico</span> Per ciò che sta nell'armadio senza corrente né indirizzo e non ha un tipo suo (una griglia di ventilazione, uno splitter, un organizzatore, un pannello su misura) c'è l'<strong>Elemento passivo generico</strong> (Rack · Passivi, 1U): nome, altezza in U, categoria, marca, modello e inventario, senza IP né MAC. Al rilascio nasce come <span class="mono">PAS-01</span>, <span class="mono">PAS-02</span>…</div>
+  <div class="note"><span class="nt">Il cassetto ottico, slot per slot</span>
+  È un pannello passivo come il patch panel: ha solo l'hostname, nessun IP, e ogni porta è una tappa del cavo.
+  In <em>Proprietà → Caratteristiche</em> scegli il connettore — LC duplex, LC quad, SC, SC duplex, ST, FC,
+  MTP/MPO — e nel rack gli slot verticali mostrano i fori di quel connettore; per i moduli con più connettori
+  decidi se una porta è un duplex o un connettore singolo. Con <strong>Componi slot…</strong> ogni slot può avere
+  un modulo diverso, o essere una lastra cieca: trascini un modulo sullo slot, oppure lo tocchi (resta attivo)
+  e passi sugli slot per dipingere un tratto — è il gesto da tablet — o scegli «Tutti uguali a…». Lavori su una
+  bozza: non cambia niente finché non premi <em>Applica</em>. Le porte vengono dai moduli e si numerano di
+  seguito, quindi cambiare un modulo con più o meno porte rinumera quelle dopo e i cavi restano sul
+  <em>numero</em> di porta: la finestra ti dice, prima di applicare, quanti cavi stanno su porte che cambiano
+  posto. Il PDF del dossier e l'export draw.io disegnano gli stessi slot, coi fori del connettore e le lastre; in draw.io ogni porta resta una cella a cui si agganciano i cavi.</div>
+  <div class="note"><span class="nt">Le schede di un apparato da rack che stanno nel capitolo del rack</span>
+  <strong>Ingressi e connessioni</strong> (alimentazione, console, USB, rete, ventole, moduli), <strong>Slot del telaio</strong> e il campo <strong>Modulo inserito</strong> di
+  una porta con alloggiamento si dichiarano dalle Proprietà dell'apparato; come si disegnano e che cosa fanno è nel capitolo 6.</div>
+  <h3>Endpoint da planimetria</h3>
+  <table>
+    <tr><th>Tipo</th><th>Uso</th><th>Tipo</th><th>Uso</th></tr>
+    <tr><td>Presa a muro</td><td>punto di terminazione (auto-nome WA-01…)</td><td>PC / Workstation</td><td>postazione utente</td></tr>
+    <tr><td>Access Point</td><td>copertura Wi-Fi (auto-nome AP-01…)</td><td>Telefono VoIP</td><td>fonia, spesso con PC in cascata</td></tr>
+    <tr><td>Stampante di rete</td><td>endpoint con IP</td><td>Smartphone / Tablet</td><td>endpoint mobile (Wi-Fi / cellulare, BYOD/MDM)</td></tr>
+    <tr><td>Webcam / CCTV</td><td>videosorveglianza (auto-nome CAM-01…)</td><td>NAS da scrivania</td><td>Synology/QNAP, SMB/NFS/iSCSI</td></tr>
+    <tr><td>Dispositivo IoT</td><td>sensori, controller embedded</td><td>Smart TV / Media player</td><td>AV / signage</td></tr>
+    <tr><td>Proiettore</td><td>sala riunioni</td><td>Lettore badge</td><td>controllo accessi</td></tr>
+    <tr><td>Stanza / Area</td><td>elemento strutturale ridimensionabile</td><td>Endpoint personalizzato</td><td>casi non coperti</td></tr>
+  </table>
+  <div class="note"><span class="nt">Auto-denominazione</span>
+  Prese a muro, access point e webcam si numerano da soli man mano che li trascini: niente fatica a
+  rinominare cinquanta prese una per una.</div>
+  <div class="note"><span class="nt">Un campo vuoto vuol dire «non lo so»</span>
+  I campi delle schede dispositivo — lumen di un proiettore, canali di un NVR, VA di un UPS —
+  nascono <b>vuoti</b>, con un valore grigio di suggerimento che serve solo a farti capire
+  l'unità e l'ordine di grandezza. Finché non ci scrivi dentro, per InfraNet quel dato
+  <b>non è dichiarato</b>: non finisce nel dossier di consegna, non entra nei report e
+  l'assistente AI risponde «non risulta». Le tendine si aprono su
+  «— non dichiarato —» per la stessa ragione. Se cancelli un valore che avevi scritto, la
+  dichiarazione sparisce davvero, invece di tornare al suggerimento.</div>
+  <div class="note"><span class="nt">«Identità rilevata» e i suoi badge</span>
+  In cima al pannello di un apparato il riquadro <strong>Identità rilevata</strong> dice con che cosa l'ha riconosciuto l'ultima scansione e con quanta fiducia:
+  la fonte (SNMP, LLDP, servizi, MAC/OUI…), il livello, e i <strong>servizi di rete</strong> trovati (per esempio <em>http&nbsp;80</em>, <em>ssh&nbsp;22</em>; sugli apparati
+  già nel progetto compaiono alla prossima scansione). Accanto stanno i badge di ciò che l'apparato <em>ha</em>, e sono cliccabili:
+  <strong>SNMP</strong> (verde, rosso o grigio secondo l'ultima lettura) apre <em>Integrazione</em>; <strong>LAG&nbsp;n</strong> apre i gruppi LAG;
+  <strong>Trunk&nbsp;n</strong> apre la prima porta trunk. Un badge compare solo se la cosa c'è.</div>
+  <div class="note"><span class="nt">Sistema operativo e firmware: due campi</span>
+  In <em>Proprietà</em>, subito dopo <strong>Modello</strong>, il <strong>Sistema operativo</strong> si sceglie da un <strong>elenco chiuso</strong> — l'elenco cambia con il tipo di apparato: per un
+  PC Windows, macOS, Linux, per uno switch o un firewall RouterOS, Cisco IOS, Junos, FortiOS e gli altri sistemi di rete (gruppo «Apparati di rete»), per un server anche le sue distribuzioni (gruppo «Linux»).
+  <strong>Firmware / versione</strong> è invece <strong>testo libero</strong> (per esempio «7.14.2»). Ognuno ha il suo lucchetto, con lo stesso significato di sempre: chiuso = la Verifica non lo sovrascrive.
+  Dal sistema operativo viene il <strong>logo a colori</strong> che compare accanto al nome nell'intestazione del pannello, nella scheda che si apre passando sul dispositivo in planimetria e nelle righe delle VM;
+  <strong>l'icona del dispositivo in planimetria non cambia</strong>. Aprendo per la prima volta un progetto vecchio, dove il testo di «Firmware / OS» nomina un sistema noto il sistema operativo viene dichiarato da solo e <em>il testo resta</em>
+  nel firmware; ciò che non si riconosce non si tocca. Il sistema operativo entra anche nell'esportazione, nell'API e nel contesto dell'assistente.</div>
+  <div class="note"><span class="nt">Chi chiamare</span>
+  L'ultimo riquadro del pannello di un apparato (non lo hanno pannelli, prese, stanze e gli altri passivi) tiene <strong>il fornitore</strong>, il <strong>numero di contratto</strong> e la <strong>scadenza</strong>.
+  I fornitori si scrivono <strong>una volta</strong> per progetto — nome, telefono, orari — e un apparato li sceglie da un elenco: il telefono è un fatto solo, in un posto solo (un nome già scritto non crea un doppione; togliere un fornitore lo toglie dagli apparati che lo avevano, dopo conferma).
+  La scadenza è la <strong>garanzia che l'apparato ha già</strong>: niente date nuove, niente avvisi nuovi. Dal menu utente, <strong>Chi chiamare</strong> apre una pagina da stampare e appendere vicino all'armadio: i fornitori con il loro numero grande e i loro apparati
+  (contratto, scadenza, «scade tra N giorni» in ambra), le linee internet della sede con fornitore e circuito, e in fondo <strong>chi non ha nessuno da chiamare</strong>. È tutto dichiarato da te: nessuna lettura riempie questi campi.</div>

@@ -1,0 +1,117 @@
+<!-- stamp:f7103e1775 -->
+<p class="lead">Documentation ages: a port moved during a fault, a VLAN changed on the fly, a cable unplugged
+  and never updated. That divergence is called <strong>drift</strong>. The <strong>Verify</strong> button queries
+  the real devices and <strong>compares what is documented with what is there</strong>, showing only the
+  differences.</p>
+  <div class="note"><span class="nt">In one sentence</span>
+  It stops asking you <em>"I hope the doc is right"</em> and starts telling you <em>"here are the 4 points where
+  it does not match reality"</em>.</div>
+  <div class="note green"><span class="nt">The result is STATE, not a flash</span>
+  Verify used to open an overlay that vanished at the first click. Now the outcome <strong>lands in the
+  Dashboard</strong>, in the <strong>“Verify”</strong> column (chapter 15), and <strong>stays there as
+  state</strong>: it survives save/reopen, and every category of difference becomes a <strong>navigable
+  row</strong> with its own actions. This chapter explains <em>what</em> Verify measures; chapter 15,
+  <em>where</em> you read it.</div>
+  <div class="note"><span class="nt">What about virtual machines?</span>
+  Verify looks at <strong>VMs</strong> too, but does not count them among the red categories: it writes what the
+  network says on their card, beside the state you declared (chapter 5).</div>
+  <h3>The report categories</h3>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 250">
+      <rect x="0" y="0" width="760" height="250" fill="#fff"/>
+      <g font-family="sans-serif" font-size="9.6">
+        <text x="24" y="26" font-size="11" font-weight="800" fill="#0d1117">Documentation check — 3 differences to review</text>
+        <line x1="24" y1="34" x2="736" y2="34" stroke="#e1e7ee"/>
+        <g><rect x="28" y="52" width="12" height="12" rx="2" fill="#39d353"/><text x="50" y="62" fill="#0d1117" font-weight="700">Consistent ports</text><text x="700" y="62" text-anchor="end" fill="#566069">22</text></g>
+        <g><rect x="28" y="82" width="12" height="12" rx="2" fill="#f5a623"/><text x="50" y="92" fill="#0d1117" font-weight="700">State drift</text><text x="700" y="92" text-anchor="end" fill="#566069">1</text>
+           <text x="60" y="108" fill="#3a424b" font-size="8.8" font-family="monospace">Core-01 / P12   vlan: 10 → 20</text><text x="700" y="108" text-anchor="end" fill="#0d83a8" font-size="8.5">[⟳] [🚫] [🔍]</text></g>
+        <g><rect x="28" y="126" width="12" height="12" rx="2" fill="#00d4ff"/><text x="50" y="136" fill="#0d1117" font-weight="700">IP change (same MAC)</text><text x="700" y="136" text-anchor="end" fill="#566069">0</text></g>
+        <g><rect x="28" y="154" width="12" height="12" rx="2" fill="#6e7681"/><text x="50" y="164" fill="#0d1117" font-weight="700">Documented, absent from network</text><text x="700" y="164" text-anchor="end" fill="#566069">0</text></g>
+        <g><rect x="28" y="182" width="12" height="12" rx="2" fill="#4aa3ff"/><text x="50" y="192" fill="#0d1117" font-weight="700">On network, undocumented</text><text x="700" y="192" text-anchor="end" fill="#566069">1</text>
+           <text x="60" y="208" fill="#3a424b" font-size="8.8" font-family="monospace">00:1A:2B:…  seen on Core-01 · Gi0/24</text></g>
+        <g><rect x="28" y="226" width="12" height="12" rx="2" fill="#f85149"/><text x="50" y="236" fill="#0d1117" font-weight="700">Ghost cables</text><text x="700" y="236" text-anchor="end" fill="#566069">1</text></g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 10</b> — The differences, ordered by category. Each row carries its three actions —
+      <b>⟳ Update doc</b>, <b>🚫 Ignore</b>, <b>🔍 Investigate</b> — and now lives as a <b>navigable row</b> in the
+      Dashboard's “Verify” column (chapter 15).</figcaption>
+  </figure>
+  <table>
+    <tr><th>Category</th><th>Meaning</th></tr>
+    <tr><td><span class="swatch" style="background:#39d353"></span><strong>Consistent ports</strong></td><td>Doc and reality match (count only).</td></tr>
+    <tr><td><span class="swatch" style="background:#f5a623"></span><strong>State drift</strong></td><td>Documented port active but down, or different VLAN/speed.</td></tr>
+    <tr><td><span class="swatch" style="background:#db61a2"></span><strong>Hardware identity</strong></td><td>The serial or model reported over SNMP doesn't match the documented one, or <strong>not one port address</strong> is the same as before (this also covers devices with no serial number): the device may have been <strong>replaced</strong> (a different firmware is informational only). Accept the new identity in one click, or ignore. A field you wrote by hand is <strong>locked</strong> (closed padlock) and is not contested.</td></tr>
+    <tr><td><span class="swatch" style="background:#00d4ff"></span><strong>IP change (same MAC)</strong></td><td>Device alive at a different IP (DHCP lease changed) → update in one click.</td></tr>
+    <tr><td><span class="swatch" style="background:#6e7681"></span><strong>Documented, absent</strong></td><td>No response to any signal (SNMP, ping, ARP, TCP) <em>and</em> its subnet was reached → greyed out on the map.</td></tr>
+    <tr><td><span class="swatch" style="background:#4aa3ff"></span><strong>On network, undocumented</strong></td><td>A MAC appears on the switch but is not on the map → you can "add to map".</td></tr>
+    <tr><td><span class="swatch" style="background:#f85149"></span><strong>Ghost cables</strong></td><td>Documented cable with port down across several consecutive checks (threshold: 3).</td></tr>
+    <tr><td><span class="swatch" style="background:#d29922"></span><strong>Connectors and cable chain</strong></td><td>A device the drawing puts on an outlet is learned behind another port. <strong>⟳</strong> moves the cable to where the device is now (it stays yours; two devices that swapped outlets are swapped together), <strong>Ignore</strong> leaves it. When the port description and the drawing name different outlets it is only reported, as is a <span class="mono">p=…; w=…</span> line that the drawing contradicts or that names something missing. The same when the room written with <span class="mono">s=</span> is not the one the socket is drawn in. The row goes away by itself when the device is back.</td></tr>
+  </table>
+  <div class="note"><span class="nt">LAN networks — coverage and presence per subnet</span>
+  Among the rows of the <strong>“Verify”</strong> column is <strong>"LAN networks"</strong>: from the
+  documented devices <strong>and the DHCP leases</strong> it derives every <strong>/24</strong> and classifies it
+  — <strong>🟢 covered</strong> (a reachable SNMP switch), <strong>🟠 blocked</strong> (the switch is there but
+  does not answer) or <strong>⚪ open</strong> — each with a <strong>"Discover network"</strong> button that
+  opens <em>Discover</em> pre-filled. <strong>After a check</strong> each /24 also shows a <strong>presence
+  badge</strong>, and the <strong>non-verifiable devices</strong> are <strong>nested under their own
+  network</strong> rather than in a separate category: they are two readings of the <em>same fact</em>. Each /24
+  carries a <strong>plan-provenance</strong> tag: <strong>“declared /N”</strong> if it falls inside a subnet you
+  declared, or <strong>“undeclared”</strong> if it is just the assumed <span class="mono">/24</span>.</div>
+  <div class="note amber"><span class="nt">Multi-signal presence + BYOD noise</span>
+  Presence is not judged by SNMP alone: every documented IP is also queried with <strong>ping, ARP and
+  TCP</strong>, so PCs, IoT devices and UPS units do not end up among the "absent". Phones and laptops on the
+  guest Wi-Fi are <strong>collected in a collapsed grey row</strong>; expanding it, each says <strong>why it is
+  hidden</strong> in plain words, and a «Show user/BYOD» toggle brings them back. Finally, <strong>red «absent»
+  requires proof a live host cannot suppress</strong> — a <strong>local ARP-miss</strong> or a <strong>switch
+  access port down for several syncs</strong>: mere silence or an unreached subnet yields <strong>grey «not
+  verifiable»</strong>, never a false absent, and a plain <strong>Sync</strong> never paints anything red. A
+  device behind a router with SNMP stays <strong>green even across subnets</strong>, because the router's ARP or
+  <strong>IPv6 Neighbor Discovery</strong> cache proves it alive on its VLAN.</div>
+  <div class="note"><span class="nt">Presence colours on the floor plan (floor nodes)</span>
+  After a Sync or a Verify, <strong>floor nodes</strong> are coloured to convey presence; <strong>rack
+  devices</strong> are not, because there the status is already the <strong>SNMP LED</strong>. <strong>🟢
+  Green</strong> = present, from any positive signal, a router's ARP or ND cache included, so green works
+  <strong>across subnets</strong>. <strong>🔴 Red</strong> = <em>proven</em> absent, from signals a live host
+  cannot fake. <strong>⚪ Grey</strong> = not verifiable: ambiguous silence, the honest "don't know". With
+  <strong>«Released lease = likely disconnected»</strong> on, a grey device whose lease is released is annotated
+  as such but <strong>stays grey</strong>: a hint, not a proof.</div>
+  <div class="note"><span class="nt">Management VLAN: the opposite of a guest VLAN</span>
+  You can mark a VLAN as <strong>"management"</strong>. An <em>unknown</em> device showing up there is never
+  hidden as BYOD but treated as <strong>infrastructure</strong> and flagged with a red <strong>"On management
+  VLAN"</strong> badge — an intruder on the management network is exactly what you want to spot at once.</div>
+  <div class="note green"><span class="nt">Automatic IP renewal (opt-in)</span>
+  It is switched on from the <strong>project properties</strong> → <strong>Project rules</strong>, next to autosave, <strong>Log each verify in History</strong> and the loading of DHCP leases. You can enable automatic IP renewal from DHCP: a device's identity is its <strong>MAC</strong>, the IP is an
+  attribute that rotates. IPs set manually are <em>never</em> touched, and every renewal is logged in
+  History.</div>
+  <h3>Network presence: the server checks by itself</h3>
+  <p>With the page closed, the <strong>server</strong> checks that every <em>documented</em> IP address still answers (ping, then ARP, then a TCP port) and prepares <strong>proposals</strong>: a device whose address changed is <em>proposed</em>, never changed on its own — nothing reaches the document until someone approves. It is turned on <strong>per project</strong> from the <span class="kbd">Automations</span> popover (off by default): every 1, 6, 12 or 24 hours, in a <strong>time window</strong> on the <em>server's</em> clock (the popover shows it, with a preview of the next checks), or <strong>Check now</strong>. One check at a time in the whole server, never over manual work in progress; a round cut short by a shutdown is recorded as such.</p>
+  <p>In the page: a <strong>sub-header indicator</strong> says how the last check went and how many proposals wait (amber, with the reason, if the check failed, was interrupted, partial or skipped for a problem); the <strong>box in the Overview</strong> lists the proposals to decide and the last five checks. <strong>Apply</strong> first takes the (mandatory) «before» snapshot, then changes the open document with an undo point and a History line: it does not save by itself. Proposals already authorised («follow the device») are applied when the page opens, once. The <strong>History</strong> gets a «Network presence» line only for checks that went wrong or were skipped for a problem, never for successful ones. Access is the administrator's until the <strong>Permissions</strong> table (Users and access) says otherwise.</p>
+  <h3>DHCP leases as a source (cross-VLAN)</h3>
+  <p>Behind a firewall that routes between VLANs the local ARP table is blind, while <strong>DHCP leases</strong>
+  cover <em>every</em> VLAN. From <span class="kbd">Automations</span> → <span class="kbd">DHCP</span> →
+  <span class="kbd">DHCP leases</span> → <span class="kbd">Load</span> you <strong>paste or load</strong> the
+  lease table (format auto-detected: ISC dhcpd, dnsmasq, Kea CSV, generic CSV). Leases feed the same engine:
+  <strong>cross-VLAN IP change</strong>, per-MAC presence and <strong>undocumented devices</strong> with their
+  hostname. Multiple servers <strong>accumulate as persisted sources</strong> (merged per MAC, newest lease
+  wins).</p>
+  <div class="note"><span class="nt">An identity map, not a liveness probe</span> A lease table says <em>who has
+  which IP</em>, not <em>who is powered on</em>: a documented device <strong>missing</strong> from the leases
+  lands in <strong>Not verifiable</strong>, never among the absent — it may have a static IP.
+  <strong>Expired</strong> leases are ignored, and a <strong>manually-pinned</strong> IP is never silently
+  overwritten: the row asks for confirmation. Loading from file or paste is built-in; <strong>live</strong> pull
+  via vendor APIs is an optional driver pack.</div>
+    <h3>Health, as information only</h3>
+  <p>Besides the comparison with the document, the Verification reports three things read from the device
+  (ch.&nbsp;10): <strong>Interfaces with rising errors</strong>, <strong>Sensors in warning</strong> and
+  <strong>Neighbours no longer reported</strong>. They are <em>informational</em> rows: there is no document to correct
+  and no threshold crossed, and they say from which OID and when the device said it. The exception is a
+  <strong>sensor in critical alarm</strong>: it enters the to-do count and the banner stops reading «aligned».</p>
+<h3>The result does not wait for Save</h3>
+  <p>Who is there and who is not is <strong>stored the moment it is measured</strong>, without pressing Save:
+  that reading is not an edit you made, it is a <strong>measurement of the network</strong>. Reopen the project
+  and devices that are switched off are still red — even with autosave off, and even when the check was run by
+  the <strong>automatic monitor</strong> while you were away.</p>
+  <div class="note"><span class="nt">The document stays yours</span>
+  <em>Your</em> unsaved edits stay unsaved and the project file is not rewritten behind your back: presence lives
+  beside the history, not inside the document. If a fresher measurement exists, that one wins — old data never
+  drags newer data backwards.</div>

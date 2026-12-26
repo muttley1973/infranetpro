@@ -1,0 +1,133 @@
+<!-- stamp:4975bfeae9 -->
+<p class="lead">Lo stato si legge dagli stessi colori ovunque: LED delle porte nel rack,
+  bordo dei device in planimetria, export.</p>
+  <div class="note"><span class="nt">Una porta o passa traffico o no</span>
+  Gli stati sono <b>tre</b> — attiva, inattiva, errore. Non c'è più un «idle»: la parola
+  prometteva «su ma ferma» mentre l'apparato ci scriveva dentro cose diverse, e nessuno la
+  leggeva per decidere. Quello che l'apparato dice davvero di una porta che non passa
+  traffico (<i>testing</i>, <i>dormant</i>) resta una <b>misura</b> e compare a parole nella
+  barra SNMP del pannello, con la parola sua, non tradotta — e scade come le altre misure.
+  Il <b>senza link da tre Verifiche</b> è un'altra cosa: un sintomo ambiguo (apparato spento? scheda morta? SFP
+  sfilato?) che qualcuno deve andare a guardare. Il LED resta <b>grigio</b>, come quello di una porta vuota; l'avviso sta sul <b>cavo</b>,
+  tratteggiato e sbiadito.</div>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 150">
+      <rect x="0" y="0" width="760" height="150" fill="#fff"/>
+      <g font-family="sans-serif">
+        <g><rect x="51" y="31" width="18" height="18" rx="2" fill="#39d353"/><text x="80" y="37" font-size="10" font-weight="700" fill="#0d1117">Attiva</text><text x="80" y="51" font-size="8.5" fill="#566069">traffico in transito</text></g>
+        <g><rect x="251" y="31" width="18" height="18" rx="2" fill="#6e7681"/><text x="280" y="37" font-size="10" font-weight="700" fill="#0d1117">Senza link</text><text x="280" y="51" font-size="8.5" fill="#566069">grigio: l'avviso è sul cavo</text></g>
+        <g><rect x="491" y="31" width="18" height="18" rx="2" fill="#6e7681"/><text x="520" y="37" font-size="10" font-weight="700" fill="#0d1117">Inattiva</text><text x="520" y="51" font-size="8.5" fill="#566069">spenta o mai rilevata</text></g>
+        <g><rect x="51" y="83" width="18" height="18" rx="2" fill="#f85149"/><text x="80" y="89" font-size="10" font-weight="700" fill="#0d1117">Errore</text><text x="80" y="103" font-size="8.5" fill="#566069">anomalia rilevata</text></g>
+        <g><rect x="251" y="83" width="18" height="18" rx="2" fill="#00d4ff"/><text x="280" y="89" font-size="10" font-weight="700" fill="#0d1117">LAG</text><text x="280" y="103" font-size="8.5" fill="#566069">porta in aggregazione</text></g>
+      </g>
+      <line x1="40" y1="124" x2="720" y2="124" stroke="#e1e7ee"/>
+      <text x="40" y="142" font-size="8.5" fill="#566069" font-family="sans-serif">I LED porta sono quadrati (come nell'app). Lo stato è rilevato via SNMP e può sempre essere forzato a mano (manual-first).</text>
+    </svg></div>
+    <figcaption><b>Fig. 7</b> — Legenda colori delle porte, identica in rack, planimetria ed export.</figcaption>
+  </figure>
+  <div class="note"><span class="nt">Su una tappa passiva «attiva» vuol dire occupata</span>
+  Su patch panel, prese a muro e media converter il verde dice <strong>c'è una bretella dentro</strong>,
+  non “traffico in transito”. Si imposta da sé quando colleghi o togli il cavo; il campo <em>Stato</em>
+  resta modificabile per dichiarare ciò che l'app non vede — una bretella non documentata, una porta
+  guasta. Velocità e VLAN non compaiono: le decide l'apparato a monte.</div>
+  <h3>L'indirizzo è della presa, non dell'apparato</h3>
+  <p>La scheda di una porta ha <strong>Indirizzo dell'interfaccia</strong>: serve agli apparati con
+  <strong>un indirizzo per porta</strong> — router, switch L3, firewall. L'indirizzo con cui
+  <em>amministri</em> l'apparato resta nella scheda del dispositivo.</p>
+  <p>Serve anche a non vedere doppio: un router che si annuncia via LLDP con l'indirizzo dell'altra
+  interfaccia sembra un secondo apparato; dichiarato sulla presa giusta, resta un apparato, più reti.</p>
+  <div class="note"><span class="nt">Sulle tappe passive non c'è</span>
+  Sulle tappe passive il campo non compare: non hanno un indirizzo.
+  ⚠️ Quello che scrivi si salva <strong>com'è</strong>: se non ha la forma di un IPv4 il pannello lo
+  segnala ma non lo rifiuta — è una tua dichiarazione.</div>
+  <h3>La tacca SNMP ≠ presenza</h3>
+  <div class="note amber"><span class="nt">Due segnali diversi</span>
+  La <strong>tacca verticale</strong> a sinistra dell'apparato dice se l'ultimo poll SNMP è riuscito
+  (verde) o no (rosso/grigio). Non è la <em>presenza in rete</em>: un endpoint senza SNMP (un PC)
+  resta “grigio” anche se acceso.</div>
+  <div class="note amber"><span class="nt">In planimetria: anello arancione ≠ alone rosso</span>
+  Un apparato che <strong>non risponde all'SNMP</strong> porta un <strong>anello arancione</strong>;
+  uno di cui la Verifica ha provato l'<strong>assenza</strong> porta un <strong>alone rosso</strong>:
+  «c'è ma non mi risponde» non è «non c'è». Cause tipiche dell'arancione (le ricorda il passaggio del
+  mouse): comunità o credenziali v3 sbagliate, ACL che esclude il server, agent SNMP fermo.
+  ⚠️ L'anello <strong>non</strong> compare su un apparato che la Verifica non ha raggiunto.</div>
+  <h3>Device assenti, attenuati sulla mappa</h3>
+  <p>Quando la <strong>Verifica documentazione</strong> non trova <strong>nessun segnale</strong> di un
+  device (SNMP, ping, ARP, tabelle degli switch), lo <strong>ingrigisce</strong> in planimetria e nel
+  rack: resta cliccabile, ma si vede che “sulla carta c'è, in rete no”; quando risponde di nuovo si
+  riaccende da solo. I device <strong>Non verificabili</strong> (subnet non raggiunta)
+  <strong>non</strong> vengono ingrigiti. Lo stesso vale per un device il cui IP non è scritto in modo
+  valido (per esempio un ottetto oltre 255): nessuno lo ha sondato, quindi resta <strong>non
+  verificato</strong>, mai «provato e assente».</p>
+  <div class="note amber"><span class="nt">È una funzione della Verifica documentazione</span>
+  L'attenuazione nasce dallo <strong>sweep a più segnali</strong> (ping/ARP/TCP oltre a SNMP e
+  forwarding) della <strong>Verifica documentazione</strong>: è lei ad applicare il grigio.</div>
+  <div class="note"><span class="nt">E ora l'attenuazione ha una parola</span>
+  Un alone colorato senza testo obbliga a chiedere cosa vuol dire. Passando sopra un apparato attenuato — in
+  planimetria o al suo posto nel rack — il suggerimento dice <em>quale</em> delle situazioni è, con le parole
+  del cap. 3: <strong>Contraddetto</strong> se la sonda ha guardato la sua subnet e non l'ha trovato, o se
+  risponde mentre tu l'hai dichiarato fuori servizio; <strong>Dichiarato</strong> se non risponde ma te
+  l'aspettavi, perché il silenzio è quello che avevi previsto; <strong>Non risulta</strong> se la sonda non è
+  arrivata fin lì — che non è una notizia sull'apparato.</div>
+  <h3>Spenta a mano, o solo senza link?</h3>
+  <p>Lo switch espone <em>due</em> stati per porta: il link (<code>ifOperStatus</code>), sintomo dalle
+  molte cause, e lo spegnimento (<code>ifAdminStatus</code>), una <strong>decisione</strong> scritta
+  sull'apparato.</p>
+  <p>Dalla 2.9.2 i due si separano, e dalla 2.10.1 si separano anche di <strong>colore</strong>,
+  perché non sono lo stesso genere di fatto:</p>
+  <ul>
+    <li><strong>Quasi nero</strong> — la porta è in <code>admin shutdown</code>. È una decisione, e
+    chi l'ha presa lo sa: resta un buco silenzioso nel telaio.</li>
+    <li><strong>Grigio, e il cavo avvisa</strong> — nessun link da tre Verifiche consecutive; la soglia evita
+    l'allarme per un riavvio. È un sintomo ambiguo — apparato spento? NIC morta? SFP sfilato? — e qualcuno deve andare a guardare. Un colore
+    suo per il LED faceva sembrare un difetto del disegno una porta il cui cavo era stato solo spostato: ora il LED dice soltanto lo stato
+    fisico (verde, rosso, grigio, quasi nero) e un cavo dichiarato su una porta senza link si disegna <strong>tratteggiato e sbiadito</strong>
+    (uno dedotto è già un «fantasma»). La parola resta nel suggerimento e nel pannello della porta, e la Verifica la elenca.</li>
+    <li><strong>Grigio chiaro</strong> — porta giù da meno di tre Verifiche o nessun dato: non vuol
+    dire «spenta a mano».</li>
+  </ul>
+  <p>Gli stessi colori finiscono nel <strong>dossier PDF</strong> e nell'export
+  <strong>draw.io</strong>, dove non c'è tooltip; nel pannello <strong>Proprietà</strong> della porta
+  la riga «SNMP» lo dice a parole.</p>
+  <div class="note"><strong>La tua parola resta tua.</strong> Se hai dichiarato lo stato, il LED resta
+  quello scelto; le contraddizioni le segnala la Verifica. E la lettura <strong>scade</strong>: se lo
+  switch smette di rispondere, la porta torna grigia.</div>
+  <p>Un <strong>cavo dichiarato da te</strong> su una porta chiusa è <strong>Contraddetto</strong> (cap. 3) — due dichiarazioni in conflitto — con una riga nella Verifica e il conteggio nella tessera «Cavi» della
+  Dashboard (con fantasma, dedotti e dichiarati): di solito l'apparato è stato dismesso e il documento
+  non lo sa. Un cavo <em>dedotto</em> <strong>non</strong> diventa fantasma: quel «senza link» è
+  conseguenza di una decisione, non un'osservazione sul cablaggio.</p>
+  <h3>Che cosa conta come misura</h3>
+  <p>Il «senza link» si guadagna in tre Verifiche vere. Non contano:</p>
+  <ul>
+    <li><strong>Le Verifiche a porta chiusa.</strong> In <code>shutdown</code> non si osserva il cavo;
+    alla riaccensione la porta torna <strong>grigio chiaro</strong> e il «senza link» va
+    ri-guadagnato.</li>
+    <li><strong>Una porta il cui cavo non c'è più.</strong> Se il cavo è stato tolto (spostato, o ripulito perché sbagliato) la lettura del
+    «senza link» si azzera alla Verifica dopo: una porta vuota non resta a chiedere di essere guardata.</li>
+    <li><strong>Le letture non arrivate.</strong> Se l'apparato risponde «non lo so»
+    (l'<code>ifOperStatus</code> ha un valore apposta) o la porta manca nella risposta (tabelle
+    troncate, modulo sfilato), la misura precedente <strong>si dimentica</strong>: una porta ignota
+    non invecchia verso il «senza link».</li>
+  </ul>
+  <div class="note"><span class="nt">Se apri un progetto salvato prima</span>
+  La misura del link è un campo nuovo: un documento salvato con una versione precedente non ce l'ha e,
+  finché non lanci un <strong>Sync</strong>, nessuna porta accumula. È voluto.</div>
+  <h3>Traffico, errori e stato di una porta, dal vivo</h3>
+  <p>Clicca la porta di uno switch: il pannello ha tre riquadri — <strong>Porta</strong> (<em>Aggiungi a LAG</em>, descrizione, indirizzo dell'interfaccia, stato,
+  velocità, duplex), <strong>VLAN</strong> e <strong>Lettura dal vivo</strong>. Quest'ultimo chiede all'apparato, via SNMP, come sta la porta
+  <em>adesso</em>: la lettura parte da sola quando apri il riquadro e si rifà col pulsante <strong>Aggiorna</strong>.</p>
+  <ul>
+    <li><strong>Traffico.</strong> Byte e pacchetti ricevuti e inviati — totali dall'avvio dell'apparato — e la
+    <strong>velocità attuale</strong>, con la quota del collegamento che occupa. Viene da due letture a tre
+    secondi di distanza, calcolate sul tempo dell'apparato e non su quello del browser.</li>
+    <li><strong>Errori.</strong> Errori e scarti in ingresso e in uscita; il dettaglio (CRC, allineamento,
+    collisioni tardive…) compare solo dove non è zero, così una rete sana non ti riempie lo schermo di zeri.
+    Una riga diventa <strong>ambra</strong> solo se un contatore è <em>salito</em> fra le due letture: nessuna
+    soglia inventata, e i contatori già fermi si vedono senza allarmare.</li>
+    <li><strong>Stato.</strong> Su o giù e da quanto tempo, velocità, duplex e MTU.</li>
+  </ul>
+  <div class="note"><span class="nt">Una lettura, non una dichiarazione</span> Il risultato non si salva nel
+  progetto, non esce nell'export e non scrive mai sopra ciò che hai dichiarato: i contatori cambiano ogni
+  secondo, e un numero salvato sembrerebbe attuale senza esserlo. Quello che l'apparato non pubblica è
+  <em>non letto</em>, mai zero. Serve un account amministratore, come per ogni lettura SNMP, e una porta già
+  associata a un'interfaccia dell'apparato: se non lo è, il pannello ti dice di fare un Sync.</div>

@@ -1,0 +1,112 @@
+<!-- stamp:51c1b84d09 -->
+<p class="lead">The floor plan is your physical canvas: you load the building plan as a background, scale it to
+  the real dimensions and place devices and rooms on top.</p>
+  <h3>Importing and scaling the background</h3>
+  <ul>
+    <li>You load an image (<strong>PNG, JPG, GIF, WebP, SVG</strong>) from the toolbar; PDF is not supported,
+      convert it first.</li>
+    <li>You adjust <strong>scale</strong> and <strong>opacity</strong> from the properties panel, then press
+      <strong>Lock scale</strong> so you cannot move it by accident.</li>
+    <li>The <strong>grid</strong> aids alignment: things stop on <strong>the line you see</strong> — the step drawn and the step snapped to are the same number. Hide it and placement is <strong>free to the pixel</strong>, rooms included.</li>
+  </ul>
+  <h3>Positioning and connecting</h3>
+  <p>Drag devices from the library onto the plan. A <strong>click</strong> selects, a <strong>double-click</strong>
+  opens the full properties; on a wall socket or an AP it takes you to the rack of the connected cable, with the
+  path highlighted.</p>
+  <div class="note"><span class="nt">The card on a device</span> Rest the pointer on a device of the floor plan and a card appears: the logo of the operating system you declared before the name; below it, type, brand and model, the assigned user, address, MAC, VLAN and <strong>where the cable ends</strong> — the device or switch port it is plugged into, found through wall sockets and patch panels (not the socket in the middle). The state line appears <strong>only if somebody measured it</strong> (the Verification or the SNMP reading), with the word and the reason, never the colour alone; a missing fact does not appear. It is read-only: it changes neither the selection nor the project. On a device with several ports, the pointer on a port leaves that port's own hint.</div>
+  <div class="note"><span class="nt">What can host virtual machines</span>
+  A <em>hypervisor</em> is not required: the <strong>Virtual machines</strong> section is there on
+  <strong>storage arrays and NAS boxes</strong> — rack and desktop — and on <strong>servers</strong> too.
+  Hosting VMs is something a device <em>does</em>, not something it <em>is</em>: a Synology or a QNAP runs
+  them from a package (Virtual Machine Manager, Virtualization Station) and is still a storage box, with its
+  capacity, RAID level and protocols where they belong. A device <strong>never changes type</strong> to make
+  room for its virtual machines.</div>
+  <div class="note"><span class="nt">Import a VM into its host</span>
+  When a virtual machine shows up on the network as its own device: in the properties of a host — <em>hypervisor</em>, <em>home&#8209;lab</em>, storage, NAS or server — the <strong>Virtual machines</strong> tile, and the area it opens, are the drop target.
+  <strong>Drag the device onto it</strong> and the VM is absorbed into the host, inheriting name, IP and MAC
+  (a MAC <em>or</em> an IP is enough, so it works via SNMP from another subnet too) and leaving the undocumented
+  list. It fires <strong>only if you release inside the section</strong>, and it is undoable with
+  <span class="kbd">Ctrl+Z</span> in a single step: the device goes back to where the drag started.
+  <br/><br/>A machine is documented <strong>once</strong>. If that MAC (or that IP, when no MAC contradicts it) is
+  already a VM of a host — this one or another — the absorption is <strong>refused</strong>: the device goes back
+  where it was and a notice says where the other one already is. If you really moved it, delete the other one first.
+  <strong>Discover</strong> recognises it too: the row reads “Already present”, with the VM and its host in the
+  tooltip, and the import does not create a duplicate next to the VM. Another device that took the same IP with a
+  different MAC stays “New”: that is exactly the conflict the duplicate check has to be able to report.
+  <br/><br/>The opposite: a button on each VM row <strong>puts it back on the floor plan</strong> as a PC next to the host (name, hostname, address and MAC of its first network card, notes), with <span class="kbd">Ctrl+Z</span>. It does not delete it — the bin does — and the message says when other network cards or the declared resources have no place in the tile.</div>
+  <div class="note"><span class="nt">The virtual machine card</span>
+  In the host panel the VMs are <strong>a list</strong>: state dot, name, role, <strong>resources</strong> and
+  address, with the resources <em>measured</em> over SNMP or, failing that, the ones you declared; a planned, failed or decommissioning VM says so in its row. The row opens
+  the <strong>full VM card</strong>: identity (name, role, guest OS and <strong>life cycle</strong> — planned, staged, failed, decommissioning; empty means in service, and power lives in the Auto · On · Off selector, not here), <strong>state in the icon next to the title</strong>
+  (green running, red stopped, yellow attention, grey not specified) with the <strong>Auto · On · Off</strong> selector saying who decides the state, <strong>allocated resources</strong>, <strong>network cards</strong> and
+  <strong>handover</strong> data — owner, criticality, backup, notes. All of this you <strong>declare</strong>:
+  what you leave empty stays empty in the documents too. &laquo;Network &amp; access&raquo; holds the name the
+  machine answers to and the <strong>Management</strong> row, exactly like a PC.
+  <br/><br/>As in the host panel, the header has the <strong>expand all</strong> and <strong>collapse all</strong>
+  arrows, and the card <strong>remembers which sections you closed</strong> even while you type. A closed section
+  summarises what it holds on the right — role and guest OS, resources, hostname, address and MAC, SNMP outcome,
+  owner and criticality — and where you declared nothing it says “empty” in grey, never an invented value.</div>
+  <div class="note"><span class="nt">vNIC ports: when a VM has more than one network card</span>
+  In the <strong>vNIC ports</strong> tile you add as many cards as you need — a virtual firewall has the
+  Internet leg, the LAN and maybe a DMZ — declaring name, IP, VLAN, MAC, IPv6 and <strong>port group /
+  vSwitch</strong> for each. The last one cannot be deleted, only emptied: a VM must always have somewhere to
+  write an address.
+  <br/><br/>It pays to fill them all in: <strong>each VLAN</strong> joins the trunk on the host's uplink,
+  <strong>each MAC</strong> makes that leg recognisable to the Verify pass, <strong>each IP</strong> joins the
+  duplicate audit. In the dossier the machine stays a single row.
+  <br/><br/>One thing you will <em>not</em> find: the cable. A virtual card plugs into a vSwitch port group and
+  rides the host's physical uplink, already documented. You are not asked which physical port it leaves from
+  either: with two uplinks in teaming that is decided by the balancing policy, and InfraNet never writes down
+  what it cannot verify.</div>
+  <div class="note green"><span class="nt">Reading a VM over SNMP</span>
+  Many VMs expose an <strong>SNMP agent on their own address</strong>: from the <em>Integration</em> section you
+  query them with the <strong>very same fields as a device</strong> and the <strong>Read over SNMP</strong>
+  button (leave the host override empty and the VM's IP is used). What comes back — system name, MACs, uptime,
+  cores, RAM, disks — appears in a <strong>&laquo;measured&raquo; box stamped with date and time</strong>, kept
+  separate from what you declared: it does not overwrite your fields, a dedicated button copies it across.
+  <br/><br/>The <strong>MAC</strong> is what makes the VM &laquo;documented&raquo; for the Verify pass, and it
+  matters most for machines imported from another subnet, which never carry one. It is written in automatically
+  <strong>only in the case with no ambiguity</strong>: one card measured, one declared. With several cards the
+  query <em>lists</em> the MACs but does not assign them — interfaces read over SNMP do not carry their IP — so
+  the pairing is yours. A MAC you already typed is never overwritten.
+  <br/><br/>Two honesty rules, the same as the presence colours: if the VM <strong>answers</strong>, that is
+  recorded as a measurement; if it <strong>does not answer</strong> the outcome is noted in amber and explained,
+  but the VM is <em>never</em> declared stopped — it may have no agent, or be filtered.</div>
+  <div class="note green"><span class="nt">The network says whether the VM is there: beside your state, never over it</span>
+  A VM's state — running or stopped — is the one <strong>you declare</strong>. The <strong>Verify</strong> run sets
+  beside it what the network says right now: it asks the IPv4 addresses of the VM's cards and reads the same signals it
+  uses for devices (ARP, the routers' ARP and ND tables, the switches' MAC tables). The card shows one line:
+  <strong>“Seen on the network”</strong>, with when and how (ping, ARP, TCP); or <strong>“No answer”</strong>, in
+  amber, which <em>does not prove</em> it is off — a guest firewall or a suspended machine are just as silent; or
+  <strong>“No longer on the local network”</strong>, the only proven absence: on the server's own network the address
+  does not even answer ARP.
+  <br/><br/>When the network <strong>contradicts</strong> what you declared — stopped but it answers, running but gone
+  from the local network — the icon turns <strong>yellow</strong>, a yellow ring surrounds the selector and the host's
+  list shows an amber triangle beside the dot. VMs do <em>not</em> fall into the red categories of the Verify: a
+  stopped machine is not an anomaly.
+  <br/><br/><strong>Auto · On · Off</strong>: in <strong>Auto</strong> (the default) the Verify run writes the state — running if it answers, stopped only if it has left the local
+  network; <strong>On</strong> and <strong>Off</strong> are your own declarations and the run never touches them, at most it shows that the network disagrees. The
+  whole batch is a single <strong>Undo</strong> step and it lands in the History. It runs with the Verify
+  (also the one of the “Full” live check), not with the Sync alone.</div>
+  <div class="note"><span class="nt">Storeys and rooms: two levels of containment</span>
+  A <em>Room/Area</em> is a resizable coloured rectangle, with an anti-move lock, for offices, server rooms
+  and departments. A <em>Storey</em> is the same shape at a larger scale — same drag, same resize, same lock,
+  same colour and opacity — for the level that contains them: «Ground floor», «Floor 1». Its label sits
+  top-left, where the rooms inside it do not cover it.
+  <br/><br/>The stacking is <strong>declared</strong>, not left to chance: the storey sits below the room, the
+  room below the devices. A container covering what it contains is not an aesthetic detail — it makes the
+  contents <strong>unselectable</strong>. A storey is always top-level: a storey inside a storey would need a
+  third level the drawing does not have. Neither storeys nor rooms enter the device inventory: they are the
+  scene, not the contents.</div>
+  <table>
+    <tr><th>Navigation</th><th>How</th></tr>
+    <tr><td>Pan the view</td><td>Click+drag on empty area, or <span class="kbd">Space</span>+drag anywhere</td></tr>
+    <tr><td>Zoom</td><td>Scroll wheel (centred on cursor) or <span class="kbd">−</span>/<span class="kbd">+</span> buttons · range 5%–500%</td></tr>
+    <tr><td>Deselect / clear VLAN filter</td><td>Click on empty area</td></tr>
+  </table>
+  <div class="note"><span class="nt">On a tablet</span> The map and the rack work with a finger too. <strong>Two fingers</strong> zoom and pan together (the point under your fingers stays put); <strong>one finger</strong> on empty space pans the view; a tap selects, two taps in a row open the properties, a tap on empty space deselects. A device, a room or a rack icon is <strong>grabbed by pressing it for a moment</strong>: it lifts, and only then does it follow the finger — so zooming never moves anything, and a finger that slides first just scrolls the view. The thin bars between the columns can be dragged. <strong>For now with a mouse</strong>: drawing a cable (right-click) and adding a device from the library (drag and drop). A button's hint appears after a tap and fades by itself, so it does not cover the bar that tells you where you are. In a <strong>viewer</strong> account no gesture moves anything: a finger that starts on a device only scrolls the view.</div>
+  <div class="note"><span class="nt">See the whole plan</span>
+  A button next to the zoom — or the percentage itself — <strong>frames the whole floor plan</strong>. A NetBox import lays floors and rooms out
+  to fill the screen instead of in one long row, so the framed view comes out about twice as large.</div>
+  <div class="note"><span class="nt">The devices on a cabinet's shelf</span>
+  What sits on a <strong>shelf</strong> (ch.&nbsp;6) is inside the cabinet, so the floor plan <strong>does not draw it beside the rack</strong>: a green <strong>«+N»</strong> appears under the icon's total, and a click opens the rack on the shelf. The cables of those devices end on the cabinet. The <strong>Topology</strong> view does the same: lines to other devices start from the cabinet, and links with the devices of the same rack are read in the rack. Taken off the shelf, a device comes back to the floor plan with its cables. The exported floor plan (SVG and PDF dossier) follows the same rule.</div>

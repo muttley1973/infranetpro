@@ -1,0 +1,152 @@
+<!-- stamp:0e7c83c63d -->
+<p class="lead">Every project can have several racks (6 to 60U, default 42U), with the front drawn
+  realistically, like a photo of the cabinet.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 250">
+      <rect x="0" y="0" width="760" height="250" fill="#fff"/>
+      <g font-family="sans-serif" font-size="8" fill="#8b949e" text-anchor="end">
+        <text x="40" y="44">42</text><text x="40" y="92">30</text><text x="40" y="140">20</text><text x="40" y="188">10</text><text x="40" y="220">1</text>
+      </g>
+      <line x1="48" y1="20" x2="48" y2="230" stroke="#d8dee6"/>
+      <rect x="58" y="34" width="640" height="40" rx="4" fill="#969696"/>
+      <rect x="58" y="34" width="6" height="40" fill="#39d353"/>
+      <rect x="636" y="42" width="56" height="24" rx="3" fill="#111" stroke="#333"/><text x="664" y="58" fill="#ddd" font-size="9" text-anchor="middle" font-family="monospace">SW-01</text>
+      <g>
+        <rect x="86" y="40" width="9" height="9" rx="1" fill="#39d353"/><rect x="110" y="40" width="9" height="9" rx="1" fill="#39d353"/><rect x="134" y="40" width="9" height="9" rx="1" fill="#6e7681"/><rect x="158" y="40" width="9" height="9" rx="1" fill="#f5a623"/><rect x="182" y="40" width="9" height="9" rx="1" fill="#6e7681"/><rect x="206" y="40" width="9" height="9" rx="1" fill="#39d353"/><rect x="230" y="40" width="9" height="9" rx="1" fill="#00d4ff"/><rect x="254" y="40" width="9" height="9" rx="1" fill="#00d4ff"/>
+        <rect x="86" y="58" width="9" height="9" rx="1" fill="#39d353"/><rect x="110" y="58" width="9" height="9" rx="1" fill="#6e7681"/><rect x="134" y="58" width="9" height="9" rx="1" fill="#6e7681"/><rect x="158" y="58" width="9" height="9" rx="1" fill="#39d353"/><rect x="182" y="58" width="9" height="9" rx="1" fill="#d29922"/><rect x="206" y="58" width="9" height="9" rx="1" fill="#f5a623"/><rect x="230" y="58" width="9" height="9" rx="1" fill="#0a0d11"/><rect x="254" y="58" width="9" height="9" rx="1" fill="#39d353"/>
+      </g>
+      <rect x="58" y="82" width="640" height="34" rx="4" fill="#8a8a8a"/>
+      <rect x="58" y="82" width="6" height="34" fill="#6e7681"/>
+      <rect x="636" y="88" width="56" height="22" rx="3" fill="#111" stroke="#333"/><text x="664" y="103" fill="#ddd" font-size="8.5" text-anchor="middle" font-family="monospace">PP-A</text>
+      <g fill="#cfd3d6"><rect x="86" y="90" width="9" height="9" rx="1"/><rect x="116" y="90" width="9" height="9" rx="1"/><rect x="146" y="90" width="9" height="9" rx="1"/><rect x="176" y="90" width="9" height="9" rx="1"/><rect x="206" y="90" width="9" height="9" rx="1"/><rect x="236" y="90" width="9" height="9" rx="1"/><rect x="266" y="90" width="9" height="9" rx="1"/><rect x="296" y="90" width="9" height="9" rx="1"/></g>
+      <g fill="#5b6675" font-size="5" font-family="monospace" text-anchor="middle"><text x="90" y="108">1</text><text x="120" y="108">2</text><text x="150" y="108">3</text><text x="180" y="108">4</text><text x="210" y="108">5</text><text x="240" y="108">6</text><text x="270" y="108">7</text><text x="300" y="108">8</text></g>
+      <rect x="58" y="124" width="640" height="34" rx="4" fill="#969696"/><rect x="58" y="124" width="6" height="34" fill="#f85149"/>
+      <rect x="636" y="130" width="56" height="22" rx="3" fill="#111" stroke="#333"/><text x="664" y="145" fill="#ddd" font-size="8.5" text-anchor="middle" font-family="monospace">FW</text>
+      <g><rect x="86" y="132" width="9" height="9" rx="1" fill="#f5a623"/><rect x="116" y="132" width="9" height="9" rx="1" fill="#39d353"/><rect x="146" y="132" width="9" height="9" rx="1" fill="#6e7681"/><rect x="176" y="132" width="9" height="9" rx="1" fill="#6e7681"/></g>
+      <g fill="#5b6675" font-size="5" font-family="monospace" text-anchor="middle"><text x="90" y="150">1</text><text x="120" y="150">2</text><text x="150" y="150">3</text><text x="180" y="150">4</text></g>
+      <rect x="58" y="166" width="640" height="56" rx="4" fill="#8f8f8f"/><rect x="58" y="166" width="6" height="56" fill="#6e7681"/>
+      <rect x="636" y="184" width="56" height="22" rx="3" fill="#111" stroke="#333"/><text x="664" y="199" fill="#ddd" font-size="8.5" text-anchor="middle" font-family="monospace">UPS</text>
+      <text x="80" y="197" fill="#4a4a4a" font-size="8.5" font-family="sans-serif" font-style="italic">live status (load, battery, runtime) → Properties panel</text>
+    </svg></div>
+    <figcaption><b>Fig. 3</b> — Rack front on white viewport. The <b>vertical stripe</b> on the left is the SNMP
+      status (green ok · <b style="color:var(--idle-color)">amber</b> not polled yet · red error · grey not configured);
+      ports, simplified here to small squares, have the <b>port number</b> below; on the real cabinet each one is its <b>connector</b> (see “Ports are the connector”) (green active · red error
+      · grey down, never measured or no link across three Verifies (the warning sits on the cable) ·
+      <b style="color:var(--text-main)">near-black</b> shut by hand · <span style="color:var(--accent)">blue LAG</span>).</figcaption>
+  </figure>
+  <h3>Ports are the connector</h3>
+  <p>On the front each port is drawn as what it is: the <strong>RJ-45</strong> socket with its contacts, the <strong>SFP/QSFP cage</strong> of the optical slots, the RJ-45
+  with a <strong>cyan</strong> edge for <strong>management</strong> (MGMT), and the <strong>LC, SC and MPO</strong> connectors of the fibre drawers. They sit in the same box as
+  before, so the rack density does not change, and take the <strong>biggest size that fits</strong> their device, the same for every port of that device. The colour tells the
+  <strong>state</strong>: <strong>frame and contacts are always light grey</strong> and the <strong>interior is dark grey</strong> when idle (inactive or no link); it lights up green,
+  red, blue (LAG) or cyan (management) according to what the port says, and “shut by hand” is black. A thin line from corner to corner marks a port blocked by spanning-tree,
+  and the glow follows the shape of the socket, not a rectangle.</p>
+  <h3>Creating a rack and placing it on the floor plan</h3>
+  <p>From the <strong>⋯</strong> menu of the rack panel (the <span class="kbd">R</span> key), <strong>New
+  rack</strong> asks for a name and starts at <strong>42U</strong>. With more than one, the dropdown at the top
+  switches between them: each rack is its own page.</p>
+  <ul>
+    <li><strong>Height in units</strong> from <strong>6 to 60U</strong>: shrink it and the app checks that the
+      appliances already mounted still fit, warning you instead of cutting them out.</li>
+    <li><strong>U numbering</strong> from top or bottom: it only changes the <strong>label</strong>, to match the
+      real cabinet.</li>
+    <li><strong>Rename</strong> and <strong>Delete rack</strong> are in the same menu; deleting a rack also
+      removes the appliances it contains.</li>
+  </ul>
+  <p><strong>“Place on floor plan”</strong> drops the cabinet on the map as a <strong>marker</strong> snapped to
+  the grid: drag it where it actually stands and a click opens the inside view. That way the map tells you
+  <em>where</em> the cabinets are, and cables running <strong>rack to rack</strong> become visible runs on the
+  floor. <strong>“Remove from floor plan”</strong> takes off only the marker.</p>
+  <h3>Populating and configuring</h3>
+  <ul>
+    <li>Drag appliances into the rack — they land in the lowest free unit — or <strong>import a CSV</strong>.</li>
+    <li>The <strong>port layout</strong> (count, rows, separate SFP block) is adjusted from the properties panel;
+      the front stays readable from 8 to 48 ports.</li>
+    <li><strong>Apply model</strong> searches a real model and sets <strong>ports, SFP/QSFP and MGMT
+      exactly</strong>, redrawn by the same renderer as native devices. The catalog comes from public (CC0)
+      device-model data; up to <strong>24 SFP per block</strong>.</li>
+    <li><strong>Click</strong> a port to configure it; <strong>right-click</strong> to start a cable to another
+      port, on any rack.</li>
+  </ul>
+  <div class="note"><span class="nt">Zoom in, and find the whole rack again</span>
+  The wheel zooms the rack <b>around the pointer</b> (the point you are looking at stays put, as on the floor plan) and the <b>−</b> / <b>+</b> buttons do it in 10% steps around the centre of the window; next to the <b>+</b> there is the <b>fit</b> button, the same as on the floor plan, which fits the whole rack to the width of the window. Zooming in is
+  necessary — on a 48-port switch the numbers are readable no other way — but past a certain point
+  the cabinet is wider than its window and its <b>sides stay outside it</b>, taking with them the
+  coloured outline of an absent device, which shrinks to a single line and stops reading as a
+  warning. So the <b>percentage is a button</b>: click it and the rack fits back inside the window.
+  And while you are seeing only part of it the percentage turns <b>amber with a ↔ arrow</b>, because
+  what is missing is precisely what you cannot see.</div>
+  <h3>Front and rear</h3>
+  <p>At the top-left of the rack two icons — <strong>Interfaces</strong> and <strong>Power</strong> — switch from the front to the
+  <strong>rear</strong> of the cabinet (their background is translucent: move the rack and it shows through). The rear draws only what you have
+  <em>declared</em> in the device's <strong>Inlets &amp; connections</strong> card (each element has a <strong>Face</strong> choice, <em>Rear</em> by default: some chassis serve their power supplies and fans from the <strong>front</strong>, and then the element is drawn, moved and cabled to a PDU outlet on the front): power inlets (C14, C20, C6, C8, NEMA plugs, DC terminals…), <strong>network ports</strong> (RJ-45, SFP, QSFP, QSFP-DD, OSFP, in the <em>Network</em> group of the library, with an <em>MGMT</em> flag for management), console and USB ports
+  (RJ-45, DE-9, USB A / B / mini-B / micro-B / C…) fans (40, 60 or 80&nbsp;mm) and, for what no family covers (VGA, HDMI, audio, serial…), <strong>other ports</strong> described in words, each <strong>at its real size</strong>: a C14 takes less than
+  half a 1U. Drag each element where it really is, inside its device; right-click from an inlet to a PDU outlet — or from the outlet to the device's inlet, whichever you prefer — to run the power cable (a device with no declared inlet has nowhere to receive it: add one in its «Rear» card), click a
+  cable to select it and press <strong>Delete</strong> to remove it. The connection is written on the PDU's <strong>outlet</strong> (an outlet
+  already in use is not taken over, and moving a cable frees the previous outlet): the device card and the PDU panel say the same thing, and one
+  colour per PDU tells an A feed from a B feed. A <strong>double-click</strong> on an element of the rear (inlet, power supply, console, USB, fan,
+  module) opens the device's <strong>Inlets &amp; connections</strong> card on its row.</p>
+  <p><strong>A power cable is an object.</strong> A click on the cable from a PDU (or UPS) outlet to a device's inlet selects it and opens its <strong>card</strong> in the right-hand panel: the two ends (a click on a name goes to that device) and the cable's own data — <strong>type</strong> (for example C13–C14), <strong>length</strong>, <strong>colour</strong>, <strong>note</strong> — which you write: they are never guessed, and a field left empty stays empty. The connection stays written on the <strong>outlet</strong>, as before: the card reads it from there, and an old project opens with a cable for every connected outlet already. If the outlet says something other than what the cable recorded (unplugged, moved, device removed), the card says so and <strong>Restore</strong> puts the recorded connection back in one step, undoable with <strong>Ctrl+Z</strong>. <strong>Print label</strong> prepares that cable's label (see <em>Export, labels and Dossier</em>). The cable record lives in the project, with stable ids on outlets and inlets: renumbering or re-importing the PDU does not lose it.</p>
+  <p><strong>A network port on the back can be one of the device's real ports.</strong> Under <em>Which port it is</em> pick a data or MGMT port the device already has (with its interface name and where it is cabled): the element lights with the port's state, carries its number, says where it goes on hover, and a click opens the port. It is not a second port: cables, Sync and exports stay those of the port, and the front panel does not change. Left unlinked, it is a drawing.</p>
+  <div class="note"><span class="nt">The «Inlets &amp; connections» card</span>
+  Every device that is not a PDU or a UPS has, under <em>Properties → Power</em>, the <strong>Inlets &amp; connections</strong> card, in the rack and on the floor plan: declare its inlets (name,
+  connector, maximum watts, and whether the inlet goes through an external power supply), connect them to a PDU or UPS outlet and read <strong>who
+  powers it</strong>: «Powered by» lists the connections of the moment, «Add a connection» adds another one. A sentence says whether every connection sits on the same PDU; PoE from a cable is read too. Nothing is assumed: a device
+  with nothing declared stays «not documented».</div>
+  <h3>Rear modules</h3>
+  <p>Next to «Devices» the left library has a <strong>Modules</strong> tab: power inlets, PDU and UPS outlets, console ports, USB ports, fans and — only what is mounted
+  and seen from outside the device, never internal parts such as PCIe cards — hot-swap power supplies, fan trays (1U and 2U), line cards,
+  supervisors and blank plates, each drawn at its own proportion (a CRPS power supply is 73.5&nbsp;×&nbsp;39&nbsp;mm). Drag one onto a device's
+  rear and it is created already declared, where you drop it; <strong>Delete</strong> removes it, <strong>Esc</strong> deselects it,
+  <strong>Ctrl+Z</strong> undoes. Every element has a <strong>Face</strong> choice (rear or front) and is born on the face you are looking at; a PDU, which has only outlets, refuses it with a reason. A power-supply module is the same inlet with the module
+  frame around it: the cable still attaches to the inlet and the power chain does not change.</p>
+  <h3>A two-layer cabinet: front and rear</h3>
+  <p>Devices mounted at the <strong>back</strong> of a cabinet (a shallow switch, a firewall, a rear PDU) live in a second rack
+  <strong>paired</strong> with the first: <strong>New front + rear rack</strong> creates both, <strong>Add the rear</strong> pairs an existing one,
+  and an <strong>F | R</strong> switch in the rack header moves between the two layers (it shows only when the open rack is one of the two, so an
+  empty layer can still be reached). The pair is <strong>one cabinet</strong> in the rack selector and on the floor plan (one marker); the two
+  layers share their height and U numbering, and each layer shows its own devices in full, front panel and rear panel. A power cable whose other
+  end is in the other layer (the usual case: a rear PDU feeding front servers) shows as an arrow at the edge of the rack and a list that jumps
+  there and opens the cable's card. A cable you unplugged can be reopened from that outlet's card. A NetBox import pairs the two racks of a two-faced rack on its own.</p>
+  <h3>Modular chassis: the slots</h3>
+  <p>A network device from 2U up (and any device that already has slots) has a <strong>Chassis slots</strong> card: declare what is in each slot —
+  a card with ports (free name, how many, RJ-45 / SFP / QSFP), a supervisor, or nothing (a blank plate) — and the front draws the cards with their
+  <strong>real ports</strong>, numbered one after the other: for cables, status, Sync and exports it is an ordinary device with N ports. Slots
+  stack top to bottom or sit side by side; ports go <em>odd over even</em> (stacked) or in odd|even pairs, in balanced banks when a tall card is
+  full (side by side); SFP and QSFP ports get the silver cage of every uplink, and a supervisor keeps its ports next to the handle, never on its
+  grille. Changing a card's port count or removing a slot would shift the ports after it: if any of them has a cable or data the change is
+  <strong>refused</strong> and the port is named. <strong>Apply model</strong> on a chassis keeps its declared ports. <strong>The rear reuses the same slots</strong>: seen from behind, the cards are the ones declared on the front, with the same graphics (ports, silver cage, supervisor grille), view-only and without cables; inlets, fans and other ports stay in the band below. A card is never declared twice. There is no card catalogue:
+  nothing is assumed.</p>
+  <h3>What is inside a slot: «Module inserted»</h3>
+  <p>Every port that has a slot — SFP / SFP+ / QSFP uplinks, the SFP and QSFP cards of a chassis, combo ports, a media converter's SFP — has a
+  <strong>Module inserted</strong> field saying what is in it: <em>nothing</em>, <em>fibre</em>, <em>copper</em> (an RJ-45 SFP) or <em>DAC /
+  AOC</em>. A slot is a hole, not a medium, so you declare it. The cable only <strong>suggests</strong> it («From the cable: fibre») and warns
+  when the two disagree (a copper module on a fibre cable, a cable on a slot declared empty), and never writes it. The module also shows on the
+  port's tooltip, in the REST API (<span class="mono">transceiver</span> on each end of a cable) and in the assistant's context, and comes back in
+  a portable export. Plain RJ-45 ports, passive devices (patch panels, UPS, PDU…) and endpoints never get it. The Overview counts <strong>free SFP
+  slots</strong>, not «fibre ports».</p>
+  <h3>The shelf: what sits in the cabinet without taking units</h3>
+  <p>A mini PC, a NAS or an operator's modem often stand on a shelf in the cabinet without being mounted in units. The <strong>Shelf</strong> (left
+  library, group <em>Rack · Passive</em>) is a passive element of 1U or more, up to the height of the rack, drawn as <strong>a plain dark line</strong>:
+  the units it takes stay empty above it, and its colour is the line's. Whatever is not mounted in a rack, and is not a room or a floor, can sit on it.
+  The device stays <strong>the same device</strong> — address, ports, cables and checks are untouched — and only records which shelf it is on.</p>
+  <ul>
+    <li><strong>Putting a device on it.</strong> From the shelf's Properties (<em>On this shelf</em> → <em>Add a device…</em>); by <strong>dragging the
+      device's floor-plan tile</strong> onto the shelf — in the rack or onto the list in its panel (the target lights up, as
+      for virtual machines; Ctrl+Z puts it back where it was); or by dragging an element from the library onto the shelf, which creates it on the
+      plan and puts it there.</li>
+    <li><strong>In the rack.</strong> Each device is a <strong>low card</strong> with icon, name, address, ports and the same alarms it would have on the floor plan: a 2U shelf takes two rows. The icon is the port (with more than one port, they sit on the right) and cables attach there. A click on the name selects the device, two clicks open its properties, a right-click opens the ping menu. If they do not all fit, a <strong>«+N»</strong> appears: make the shelf a few U higher. The shelf's panel lists the devices with type, address, brand and model, MAC and where
+      the cable ends. Each row has an <strong>arrow</strong> (take it off the shelf: it goes back to the floor plan beside the cabinet, with its cables) and a <strong>bin</strong> (delete the device, like Delete, with undo). The shelf's colour is the line's.</li>
+    <li><strong>On the floor plan.</strong> The devices are <strong>not drawn beside the rack</strong>: they are inside the cabinet. Only a green <strong>«+N»</strong> remains under the rack's total (a click opens the rack on the shelf), and their cables end on the cabinet. The <strong>Topology</strong> view does the same: lines to other devices start from the cabinet, and links with the devices of the same rack show here, on the cards. The exported floor plan (SVG and PDF dossier) follows the same rule.</li>
+  </ul>
+  <h3>Free ports and L3 gateway</h3>
+  <div class="grid2">
+    <div class="card"><div class="ch">🟢 Free ports</div>
+      <p>Answers <em>"where do I plug in the new device?"</em>: highlights free ports <strong>in the
+      rack</strong> (green = free, yellow = free on paper but seen active via SNMP) and produces a report
+      exportable as CSV.</p></div>
+    <div class="card"><div class="ch">🌐 L3 map / Gateway</div>
+      <p>Promotes the gateway from a mere IP to a <strong>"network → routing device" relationship</strong>: one
+      row per <strong>declared network</strong> — IPv4 and IPv6, VLAN or not — with the device answering that
+      address and the suspicious cases. An <strong>L3</strong> badge marks devices acting as gateways.</p></div>
+  </div>

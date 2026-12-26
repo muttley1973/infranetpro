@@ -1,0 +1,155 @@
+<!-- stamp:550055bd4d -->
+<p class="lead">You give each VLAN a number, a name and a colour: cables colour themselves based on the VLAN
+  they carry, and the network becomes readable at a glance.</p>
+  <h3>Default palette</h3>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 96">
+      <rect x="0" y="0" width="760" height="96" fill="#fff"/>
+      <g font-family="sans-serif" text-anchor="middle">
+        <g><rect x="40" y="24" width="120" height="34" rx="8" fill="#00d4ff"/><text x="100" y="46" fill="#04222a" font-size="11" font-weight="700">VLAN 10</text><text x="100" y="78" fill="#566069" font-size="8.5">Data · cyan</text></g>
+        <g><rect x="180" y="24" width="120" height="34" rx="8" fill="#ff00d4"/><text x="240" y="46" fill="#2a0024" font-size="11" font-weight="700">VLAN 20</text><text x="240" y="78" fill="#566069" font-size="8.5">Voice · magenta</text></g>
+        <g><rect x="320" y="24" width="120" height="34" rx="8" fill="#39d353"/><text x="380" y="46" fill="#06320f" font-size="11" font-weight="700">VLAN 30</text><text x="380" y="78" fill="#566069" font-size="8.5">Production · green</text></g>
+        <g><rect x="460" y="24" width="120" height="34" rx="8" fill="#f1e05a"/><text x="520" y="46" fill="#3a3300" font-size="11" font-weight="700">VLAN 40</text><text x="520" y="78" fill="#566069" font-size="8.5">Management · yellow</text></g>
+        <g><rect x="600" y="24" width="120" height="34" rx="8" fill="#f85149"/><text x="660" y="46" fill="#3a0a08" font-size="11" font-weight="700">VLAN 99</text><text x="660" y="78" fill="#566069" font-size="8.5">Security · red</text></g>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 6</b> — The five default VLAN colours. VLANs that the SNMP reading brings into the project receive a distinct colour
+      automatically; one you add from the panel has the colour you pick; every colour can be changed.</figcaption>
+  </figure>
+  <h3>Access, Trunk and L3</h3>
+  <table>
+    <tr><th>Mode</th><th>Meaning</th></tr>
+    <tr><td><strong>Access</strong></td><td>The port belongs to a single VLAN (untagged traffic): the case of a PC.</td></tr>
+    <tr><td><strong>Trunk</strong></td><td>The port carries several 802.1Q-tagged VLANs, e.g. <span class="mono">10,20,100-200</span>: the case of inter-switch uplinks.</td></tr>
+    <tr><td><strong>L3</strong></td><td>The port <em>routes</em>: it does not switch, so it is in no VLAN at all — not even 1. The case of a point-to-point between two routers, or of an interface with an address of its own.</td></tr>
+  </table>
+  <p>The app <strong>propagates</strong> VLANs along cables and through pass-through elements (patch panels,
+  wall sockets, media converters), so a run <em>switch → patch → socket → device</em> reflects the same trunk.
+  The mode is a property of the active interface (the switchport).</p>
+  <p>The third one, <strong>L3</strong>, is the one you <em>declare</em> when a port does not switch. It matters
+  because otherwise a cable between two routers, in a hand-drawn project, would come out coloured as
+  <span class="mono">VLAN 1</span>: not a missing answer, but a wrong one. Choosing it, the VLAN field gives way to the
+  <strong>routed network</strong> — optional, picked from the ones you have already declared under “Networks” — and the
+  port table writes <span class="mono">L3</span> instead of a number. Your word outranks the measurement: if the polled
+  device reports that the port switches, your declaration stands and the panel tells you the two disagree. Choosing it
+  clears that port's VLAN and carried VLANs, because an interface that routes has neither.</p>
+  <h3>The map filter: VLAN, tag or type</h3>
+  <p>At the top of the map, on the floor plan and in Topology, there are two menus. The first picks <em>what</em>
+  to filter — <strong>Filter VLAN</strong>, <strong>Filter tag</strong> or <strong>Filter type</strong> —, the
+  second lists the values, with “All VLANs”, “All tags” or “All types” on top. One thing is filtered at a time, and
+  the bar under the header says which: a click on that notice removes the filter.</p>
+  <ul>
+    <li><strong>VLAN.</strong> The chosen VLAN stays lit and everything else fades. Next to each entry an icon tells
+      the role you declared (guest, management, voice), and the button on the right opens the <strong>ports and
+      links</strong> of that VLAN.</li>
+    <li><strong>Tag and type.</strong> On the floor plan the chosen devices stay solid, with a glow, and the others
+      fade; the cables that stay lit are those of the chains touching a chosen device. A rack holding one lights up
+      and says “inside: …”; in the rack view the other devices are dimmed. Each entry shows how many devices it
+      has.</li>
+  </ul>
+  <p>The VLAN menu may also offer <strong>L3</strong>, which behaves the same way: it isolates the <em>routed</em>
+  links, the ones in no VLAN at all — not even 1 — because at that end nothing switches. It appears only when the
+  drawing actually contains one, and hovering it gives you the full explanation. It covers both the links the app
+  has <em>measured</em> as routed and those you have <em>declared</em> so with L3 mode, so it is useful in a
+  project you have never polled.</p>
+  <h3>Tags: your own labels</h3>
+  <p>A <strong>tag</strong> is a label you choose for your devices: what they are for, how much they matter, what
+  has to be replaced. No reading writes them and none touches them.</p>
+  <ul>
+    <li><strong>Assigning.</strong> In the device record, the <strong>Tags</strong> field: type or pick a name. The
+      × on a tag removes it from that device.</li>
+    <li><strong>Managing.</strong> In <em>Settings</em> → <em>Tags</em> an administrator creates, renames, recolours
+      and deletes them; deleting a tag takes it off the devices, which stay. A click on the name in the record takes
+      you there.</li>
+    <li><strong>One list</strong> for the whole installation, the same in every project. Those who are not
+      administrators assign the tags that already exist.</li>
+  </ul>
+  <h3>Declared networks</h3>
+  <p>The app keeps VLAN and network apart: a <strong>VLAN</strong> is a number, a name and a colour; a
+  <strong>network</strong> is a prefix (e.g. <span class="mono">10.0.10.0/24</span> or
+  <span class="mono">2001:db8:0:14::/64</span>), a gateway, a DNS. A VLAN can carry more than one network, and a
+  network need not have a VLAN at all.</p>
+  <ul>
+    <li><strong>Dual-stack.</strong> The same VLAN can hold its IPv4 <em>and</em> its IPv6, each with its own
+    gateway.</li>
+    <li><strong>Secondary address.</strong> Two prefixes on the same interface: legitimate as long as they do
+    not overlap.</li>
+    <li><strong>Networks with no VLAN.</strong> A point-to-point link between routers, a transit network or
+    out-of-band management have real addresses and no VLAN.</li>
+  </ul>
+  <h3>Networks and VLANs: one list, by network</h3>
+  <p>“Networks and VLANs” is <strong>one tile</strong> of the project context and <strong>one list</strong>: a row per network, with a VLAN or without,
+  <strong>sorted by address</strong>. A network has <strong>at most one VLAN</strong> and that field lives on the network: there is one place to write it.</p>
+  <ul>
+    <li><strong>The row.</strong> Address, the <strong>VLAN pill</strong> in its colour (with the icons of its active types <strong>before</strong> it: endpoint, management, native, voice), usage; under the address, small, the name. Two networks of the same VLAN one after the other sit in the <strong>same block</strong>: the pill is on the first and there is no line between the rows. A network with no VLAN shows the pill <em>none</em>.</li>
+  <li><strong>Search and filter.</strong> Above the list, a box finds a network by address or name and a VLAN by number or name; three pills with a count — <em>All</em>, <em>VLANs without network</em>, <em>Networks without VLAN</em> — narrow the list (a pill at zero is not shown). Only what you see changes; nothing is written to the project.</li>
+    <li><strong>At the foot, the VLANs with no network</strong> (L2 only), each with its bin. Then the two fields to add: <strong>+ Network</strong> (several networks separated by commas work too) and <strong>+ VLAN</strong> (number and colour).</li>
+    <li><strong>The card.</strong> A click on a network opens <strong>the network</strong> first (address, VLAN, name, container, gateway, DNS, DCIM hints) and, under it, <strong>its VLAN</strong>, which says “applies to its N networks”: name, colour, types, assignment to phones and <em>Routed by</em>. The red bin in the list deletes the <strong>network</strong>; the one in the VLAN card deletes the <strong>VLAN</strong>, and its networks <strong>stay, without a VLAN</strong>. <strong>Clear all VLANs</strong> keeps every network too; <strong>Clear all networks</strong> keeps the VLANs.</li>
+  </ul>
+  <p>You can type <strong>several networks separated by commas</strong>: they land in one step, with one Undo to
+  take them back. Anything not recognised <strong>stays in the field, in red</strong>: it does not vanish and it
+  is not guessed at.</p>
+  <h3>The list: the addressing plan</h3>
+  <p>“Networks and VLANs” is <strong>the first tile</strong> of the project context, because the addressing plan is the
+  document. The columns are <span class="mono">NETWORK</span>,
+  <span class="mono">VLAN</span>, <span class="mono">USAGE</span>; overlapping pairs are marked in red with the
+  conflict spelled out underneath. Each row opens its own card.</p>
+  <div class="note"><span class="nt">The bar next to the fraction</span>
+  Every row carries a <strong>miniature occupancy bar</strong>, amber when the subnet is nearly full. It is the only place where occupancy is read:
+  the card does not repeat it, and the row's tooltip gives the percentage and the reserved addresses. Six fractions with different denominators do not compare at a glance, six bars do: the question the
+  list answers is “where am I running out of room”. On IPv6 there is <strong>no bar</strong>.</div>
+  <div class="note"><span class="nt">Why by address and not by VLAN</span>
+  Two networks that tread on each other are neighbours in the <em>address space</em>: sorting by VLAN hides
+  exactly what you need to see.</div>
+  <p>The <strong>gateway address</strong> finds its network by <strong>containment</strong>: if it does not fall
+  inside the prefix the app does not guess — it flags it in red and says which network it actually falls in. The
+  <strong>DNS</strong> stays an ordinary field.</p>
+  <h3>Two gateways that are not the same thing</h3>
+  <p>Two related fields appear in the panel, each answering a different question.</p>
+  <ul>
+    <li><strong>Gateway address</strong> (in the network detail) is <span class="mono">192.168.20.1</span>: what
+    clients set as their default gateway. It is <em>per network</em> — a dual-stack VLAN has two.</li>
+    <li><strong>Routed by</strong> (on the VLAN card, under the network) is <em>which device</em> routes it: the box you log into
+    when that VLAN stops passing. It is <em>per VLAN</em> — there is one SVI, even with two addresses.</li>
+  </ul>
+  <p>The app tries to connect them by itself: if a documented device holds that address, “Routed by” says so and
+  asks you to confirm. After a Verify (or a Sync) <strong>every address</strong> the device has on its interfaces counts, SVIs
+  included: an L3 switch is then the gateway of its networks, as long as that address belongs to <em>one</em>
+  device only. Where that is not enough, you pick it by hand, and that choice wins and is never overwritten.</p>
+  <div class="note"><span class="nt">Where the warning appears</span>
+  “No documented device has this IP” reads <strong>next to the address</strong>, in the network detail:
+  that is where you fix it, not on the VLAN card. The word <em>documented</em> is not filler: the warning
+  looks at the project, not at the network — it is not saying that nobody answered. Hovering it shows the
+  only two things that can have happened: either the device is missing from the project, or the address
+  needs fixing.</div>
+  <div class="note"><span class="nt">If you import from NetBox</span>
+  In NetBox a prefix's VLAN is <strong>optional</strong> and most prefixes have none. They all come in now, and
+  the import preview says how many they are and which VLANs carry more than one network.</div>
+  <h3>Address occupancy (IPAM)</h3>
+  <p>Each network's <strong>row</strong> gives its <strong>occupancy</strong>: addresses used out of total capacity, with a bar that tells
+  the <strong>documented</strong> ones from those seen <strong>only in the DHCP leases</strong> (see <em>Documentation check</em>) and turns
+  <span style="color:var(--idle-color);font-weight:700">amber</span> when the subnet is nearly full.</p>
+  <div class="note"><span class="nt">On IPv6 there is no percentage</span>
+  A <span class="mono">/64</span> holds 2<sup>64</sup> addresses: the app counts the ones it has
+  <strong>seen</strong> and stops there. Two spellings of the same address
+  (<span class="mono">2001:DB8:0:20:0:0:0:1</span> and <span class="mono">2001:db8:0:20::1</span>) are
+  <em>one</em> address: the comparison is on the canonical form, not on the text.</div>
+  <div class="note"><span class="nt">From leases to the map in one click</span>
+  When there are addresses <em>seen by DHCP but not yet documented</em>, the card shows <strong>"N undocumented
+  &#8594; Adopt"</strong>: one click takes those devices (MAC, IP and hostname) into the Adopt window, so they
+  enter the map already documented.</div>
+  <h3>A network is a thing of its own, not a field of the VLAN</h3>
+  <p>Up to 2.8 the subnet was an attribute of the VLAN: one VLAN, one address. From 2.9 the <strong>network is
+  first-class</strong> and the VLAN is a label it may carry — because a VLAN can carry two networks and a great
+  many networks have no VLAN at all. You can add several at once, fix an address in place, delete a row or clear
+  the plan; deleting a row can be undone, and clearing the plan asks first.</p>
+  <div class="note"><strong>Project format.</strong> The file moves to <em>schema 2</em> and is migrated in
+  place on open: older projects still open.</div>
+  <p>The L3 map is therefore one row per network, not per VLAN. <strong>IPv6 can be declared</strong>, not only
+  measured: a bare address normalises to its /64. In the REST inventory networks come out as
+  <code>prefixes</code>, with VLAN (<code>null</code> when there is none), name, gateway, DNS and
+  provenance.</p>
+  <div class="note"><strong>A declared network is recognised by its real shape.</strong> Verify and the
+  Dashboard each read a CIDR their own way, and both IPv4-only: a declared IPv6 network never earned its badge,
+  and “declared if it sits in a /24 or wider” judged a /22 against 24 instead of its own size. One reader
+  answers now, and a row is declared when a declared network contains it and is no narrower.</div>

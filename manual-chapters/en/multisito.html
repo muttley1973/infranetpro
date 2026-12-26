@@ -1,0 +1,149 @@
+<!-- stamp:6a3d271a86 -->
+<p class="lead">A project documents <strong>one building</strong>. This is the floor <em>above</em> it: how the
+  buildings talk to each other. It is not a window of its own: it is a <strong>view of the workspace</strong>. The
+  <strong>Organization</strong> button beside the project picker is a switch — on, it turns cyan and
+  <strong>the geographic map takes the place of the floor plan</strong>; off, the floor plan comes back as it was. Under
+  the map sits a <strong>drawer</strong> with four tabs — <strong>Sites</strong>, <strong>Links</strong>,
+  <strong>WAN lines</strong>, <strong>Coherence</strong> — and the tile above it, the one that filters VLANs on the floor
+  plan, here filters the <strong>connection types</strong>.</p>
+  <p><strong>Your company in the reports.</strong> Beside the organisation's name, in the drawer's bar, the <strong>Logo</strong> button opens a panel with a <strong>logo</strong> (PNG, JPG or SVG, up to about 500 KB; an SVG stays vector in the PDF). It appears on the dossier cover, together with the company name and — if the project is linked to a site — the site (just the two names, no address). A project <strong>not linked to any site</strong> (your home, a test) gets a cover without the logo and the company name. They can be set even with no declared sites. The data belong to the installation, like the organisation, not to the project, and whoever may edit the organisation can write them.</p>
+  <div class="note"><span class="nt">Written by hand, and not as a fallback</span>
+  No device is queried here: this is where you <strong>declare</strong>. The two-to-five-site company this layer
+  is built for has no DCIM to draw from, and the day it does (the NetBox import, further on) it fills
+  <em>these very fields</em> rather than different ones. Reading is open to everyone; only the
+  <strong>administrator</strong> writes, because documenting is not administering.</div>
+  <div class="note amber"><span class="nt">One organisation per installation</span>
+  The view shows <strong>the same sites whichever project is open</strong>: the organisation belongs to the
+  InfraNet <em>installation</em>, not to a single project. That is the model, not an oversight — there is one
+  company, and a copy inside every project would be the same fact written in five places.</div>
+  <h3>1 · The sites</h3>
+  <p>Each site has a <strong>name</strong>, a <strong>role</strong> — <em>Hub</em>, <em>Spoke</em> or
+  <em>Standalone</em>, and it is the role that decides the shape of the map — an <strong>address</strong>, its
+  <strong>networks</strong> and, above all, the <strong>project</strong> that documents it. The project is
+  <strong>a reference, never a copy</strong>: the site points at the building's document, which stays the only
+  place where that building is described.</p>
+  <div class="note green"><span class="nt">«Take the networks from the project»</span>
+  Instead of retyping what the site's project already says, one button brings them up. It takes the
+  <strong>declared</strong> networks — the rows of the Networks panel — and <strong>never</strong> the /24s
+  inferred from device addresses: the first are a document, and copying a document into another one is honest;
+  the second are a derivation, and promoting them to a company-level declaration would be inventing with the face
+  of a choice. And it <strong>only adds</strong>, never replaces: a hand-typed row and one taken from the project
+  yesterday look too alike for a mis-click to be allowed to delete somebody's work. It reports two numbers — how
+  many it added and how many the project declares — because «added 0 of 4» and «added 0 of 0» are different
+  answers.</div>
+  <h3>2 · The WAN lines</h3>
+  <p>One row per line leaving a building, with what you need <strong>when it is down</strong>:
+  <strong>provider</strong> and <strong>circuit ID</strong> — the one you dictate on the phone — the
+  <strong>service type</strong> (FTTH, FTTC, FWA, xDSL, SDSL, dedicated fibre, dark fibre, carrier ethernet,
+  MPLS, mobile, satellite), the <strong>port bandwidth</strong>, the kind of <strong>addressing</strong> (static,
+  DHCP, PPPoE), the <strong>public addresses</strong> and the <strong>WAN interface</strong> it lands on.</p>
+  <div class="note amber"><span class="nt">The port bandwidth is not the contract's</span>
+  Two different things, alike enough to do damage: the port runs at 1 Gb/s, the contract guarantees 30 Mb/s. The
+  field says the <strong>port bandwidth</strong> (as the person who uses the app wanted it): the contract's rate is not
+  written there, because it would say something false under a label that says «of the port». If you do not know the
+  port bandwidth, the field stays <strong>empty</strong>.</div>
+  <div class="note"><span class="nt">Public addresses are a list</span>
+  Not a single one. A business line comes with a routed block, IPv6 rides the same line and an HA pair exposes
+  several: a single field would be false by the next day.</div>
+  <div class="note green"><span class="nt">«Read the WAN lines from the DCIM»</span>
+  If the site was born from a <strong>NetBox import</strong> (chapter 20), one button reads the circuits
+  terminating at that site and <strong>adds</strong> them — never replaces, for the same reason as the networks.
+  What comes across is what NetBox can answer for: provider, circuit ID, service type and port bandwidth (from <span class="mono">port_speed</span>; the contract's <span class="mono">commit_rate</span> is not used). Only
+  <strong>active circuits</strong> are offered: a planned or decommissioned line, once imported, would be
+  indistinguishable from one in service. Everything it could not place — a circuit going to a site this
+  organisation does not hold, a line already there, a truncated read — it <strong>tells you</strong>, instead of
+  dropping it.</div>
+  <h3>3 · Links: two questions, not one</h3>
+  <p>A link between two sites answers <strong>two</strong> different questions, and InfraNet keeps them in two
+  separate fields: <strong>Transport</strong> («what it travels on») and <strong>Tunnel</strong> («what runs on
+  top»).</p>
+  <table>
+    <tr><th>Field</th><th>What it says</th><th>Values</th></tr>
+    <tr><td><strong>Transport</strong></td><td>What it travels on</td><td>Internet · MPLS · VPLS · VPWS · VXLAN · EVPN · Direct link · Other</td></tr>
+    <tr><td><strong>Tunnel</strong></td><td>What runs on top</td><td>None · IPsec · GRE · WireGuard · OpenVPN · L2TP · SD-WAN · Other</td></tr>
+  </table>
+  <div class="note"><span class="nt">Why two fields and not one</span>
+  An <strong>IPsec inside an MPLS</strong> is one single link, and it happens often. With one field you had to
+  pick one of the two and the other disappeared from the document. With two axes you write down what is actually
+  there — and «Internet + IPsec», «MPLS + None», «MPLS + IPsec» become three rows you can tell apart at a glance.
+  Either axis may stay <strong>unstated</strong>: «I don't know» is already information, and with <em>Other</em>
+  you can write what you call it yourself.</div>
+  <p>The link then carries what it takes to bring it back up:</p>
+  <ul>
+    <li><strong>Networks reachable at each site</strong> — one declaration per end. On an IPsec link they
+      <em>are</em> the encryption domain: bring the tunnel back up without them and nothing passes through it.
+      Through a hub it is legitimate for a link to carry a third site's networks as well.</li>
+    <li><strong>WAN lines carrying it</strong> — true of every nature, and it is the recovery question: «the
+      Milan fibre is down, what falls with it?». The card only offers the lines of the two sites at the
+      ends.</li>
+    <li><strong>The device at each end</strong> — picked from the devices of that site's project, or typed by
+      hand: a carrier's CE is often not a documented node, and forcing a choice from a list would have made the
+      commonest case undocumentable. What you pick shows as linked and says when it stops resolving; what you
+      type stays a declaration.</li>
+    <li><strong>Provider, circuit ID and name</strong> — «GRE-LAB» is the name, «GRE» is the nature: different
+      questions, different fields.</li>
+    <li><strong>State</strong> — <em>Up</em> or <em>Down</em>, with <strong>who says so</strong>. Until somebody
+      says it, it stays «not stated», which is not the same thing as «it works».</li>
+  </ul>
+  <h3>4 · The map</h3>
+  <p>The map is <strong>geographic</strong>: each site is a circle placed where it really is, on an OpenStreetMap map,
+  and the links are the lines between the circles. The <strong>colour</strong> says the state — green up, red down (with
+  a <em>DOWN</em> tag on the line), grey not declared — and the <strong>stroke</strong> says the type: solid, long dash,
+  short dash, dots; so one colour never means two things. Two links between the same two sites — the real case: an MPLS
+  primary and an IPsec backup — <strong>fan apart</strong> instead of drawing one over the other.</p>
+  <p>Map and drawer move <strong>together</strong>: picking a row in the table lights it on the map, and a click on a
+  circle or a line picks the matching row, with its card on the left. A <strong>double-click on a site opens its
+  project</strong> (so does the <em>Open the floor plan</em> button on its card): from inside, the path at the top reads
+  <em>InfraNet Pro / organisation / project / view</em>, and the organisation's name is the way back up — landing on the
+  site you came from. The drawer drags to any height and folds down to its bar, handing the space back to the map; a
+  site without a position has no circle and is listed under the map, with a button to give it one.</p>
+  <div class="note"><span class="nt">The tile: connection types, not VLANs</span>
+  The tile at the top of the map has one pill for each <strong>link type</strong> that exists in the organisation (MPLS,
+  dedicated fibre, IPsec, WireGuard, SD-WAN, «not declared»), with its count. A click switches it off and the tile says
+  how many links that hides — looking is not documenting, so there is nothing «to save». A second row lists the
+  <strong>WAN access types</strong> written on the sites (FTTH, FWA, mobile…): picking one lights the sites that have it.
+  The VLAN colours stay on the floor plan.</div>
+  <div class="note"><span class="nt">The schematic view: the same organisation always draws the same map</span>
+  The two icon buttons on the map's left edge switch from <strong>Geographic</strong> to <strong>Schematic</strong>: the
+  sites become <strong>boxes</strong> holding their own WAN lines, and the links the lines between the boxes. The geometry
+  is <strong>deterministic</strong>: no physics simulation settling on its own. A map that rearranges itself on every open
+  cannot be compared with yesterday's or printed twice alike. The shape follows the <strong>declared role</strong>: a hub
+  goes to the centre, and with zero hubs or two it falls back to a ring rather than picking one for you. A site's box says
+  <strong>how much is inside it</strong> — «42 devices · 1 rack» — and a site whose project is not linked yet reads as such
+  at a glance.</div>
+  <div class="note"><span class="nt">The same map, on real streets</span>
+  In the Sites tab give each site a <em>Position on the map</em> — typed, proposed by <em>Find from the address</em> or read
+  from the DCIM, always chosen by you — and the sites appear as circles on an OpenStreetMap map, with their links. Your own
+  server fetches and keeps the map tiles, so the browser talks to nobody; the one thing sent out is the address you look up
+  with <em>Find</em>.</div>
+  <h3>5 · Coherence</h3>
+  <p>The last tab checks the document <strong>against itself</strong>, on the declared data alone, and keeps
+  apart two things that are not alike at all:</p>
+  <ul>
+    <li><strong>Incoherences</strong> — something is <em>wrong</em>: a link carrying a network no site claims,
+      the same subnet declared at two sites, an end pointing at a site that does not exist, a spoke touching no
+      hub, a link declaring a WAN line that belongs to neither of its two sites — a Turin line cannot carry a
+      Milan-to-Rome link —, an address declared public that is not one.</li>
+    <li><strong>Gaps</strong> — nothing is broken, but a question cannot be answered: a line with no public
+      address, a link that does not say which networks it reaches or which line it runs on.</li>
+  </ul>
+  <div class="note"><span class="nt">«Could not be checked» is a third answer</span>
+  Every check that could not run leaves <strong>its own name and its reason</strong>. An empty list must mean «I
+  looked and there is nothing», never also «I did not look»: same screen, opposite situations.</div>
+  <div class="note amber"><span class="nt">The link that does not say which line it runs on</span>
+  On the first real organisation, <strong>five links out of eight</strong> did not say — and nothing reported it.
+  It is the gap that costs most, because it is exactly the question you ask on the night of the outage. A
+  <em>direct link</em> between two of your own buildings is the one exception: there the emptiness is the right
+  answer, because that link <em>is</em> the line.</div>
+  <div class="note amber"><span class="nt">The «public» address that is not public</span>
+  A line's <em>Public addresses</em> field takes what you write, and there is one case where the wrong thing is
+  also the most natural to paste: behind <strong>CGNAT</strong> the address the router shows on its WAN port is
+  a <code>100.64.x.x</code>, and nobody reaches you there from outside. Same for a private address, a loopback,
+  a <code>0.0.0.0</code>. The row carries the address <em>as you wrote it</em> and what it is — «100.64.8.2 ·
+  CGNAT» — because «this is not public» and «this is the carrier's NAT» send you to two different fields.
+  <strong>Documentation</strong> addresses (203.0.113.x and friends) are not reported: they are exactly the ones
+  the hint under the field offers you as an example.</div>
+  <h3>6 · And on paper</h3>
+  <p>All of this goes into the <strong>WAN chapter</strong> of the handover dossier (chapter 19): the map
+  redrawn for print, and one <strong>recovery card</strong> per line and per link. In its header the chapter
+  <strong>counts its own holes</strong>, instead of hiding them.</p>

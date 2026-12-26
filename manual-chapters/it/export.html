@@ -1,0 +1,145 @@
+<!-- stamp:0dad5fcaf4 -->
+<h3>Planimetria e backup</h3>
+  <ul>
+    <li><strong>Planimetria</strong> — è disegnata in <strong>vettoriale</strong> (cavi colorati per VLAN e icone) e sta <strong>dentro il PDF del Dossier</strong>: è la voce <em>Planimetria</em> di <strong>Esporta PDF</strong>, accesa di base, e non un file a parte. Con un filtro VLAN attivo mostra solo quella VLAN.</li>
+    <li><strong>JSON</strong> — il progetto in <strong>formato versionato</strong> (col numero di schema) da trasferire tra installazioni, <strong>senza segreti</strong>: community/credenziali SNMP e riferimenti ai backup sono <strong>rimossi</strong>; l'import accetta anche i vecchi salvataggi.</li>
+    <li><strong>CSV</strong> — importi in blocco fino a decine di apparati da un foglio Excel/CMDB; le colonne <span class="mono">rack</span>, <span class="mono">rackU</span> e <span class="mono">sizeU</span> mettono l'apparato al suo posto nell'armadio.</li>
+  </ul>
+  <div class="note green"><span class="nt">La planimetria nel PDF resta vettoriale</span>
+  Dentro il PDF la mappa è <strong>vettoriale</strong>: si ingrandisce e si stampa a qualsiasi dimensione <strong>senza perdere
+  nitidezza</strong>, ed è il modo per archiviare e consegnare la mappa.</div>
+  <h3>Esporta il rack in draw.io</h3>
+  <p>Dal menu <strong>Importa/Esporta → Esporta per draw.io</strong> ottieni un file <code>.drawio</code>
+  (formato di diagrams.net) con <strong>una pagina per rack</strong>: telaio, dispositivi e porte sono
+  <strong>forme native e modificabili</strong> nel contenitore-rack, agganciate alla loro unità U, così in
+  diagrams.net sposti un server, rinomini una porta, aggiungi una nota.</p>
+  <ul>
+    <li>I <strong>nomi dei dispositivi</strong> stanno <strong>fuori dal rack</strong>, a lato: la facciata resta
+      alle interfacce.</li>
+    <li>La <strong>tacca di stato SNMP</strong> non si esporta: è un indicatore <em>dal vivo</em>, il file è una
+      <em>fotografia statica</em>.</li>
+    <li>La <strong>skin</strong> di un dispositivo (frontalino disegnato) diventa immagine vettoriale con le
+      porte reali sovrapposte.</li>
+  </ul>
+  <div class="note green"><span class="nt">Un livello di cavi per ogni VLAN</span>
+  I <strong>cavi interni al rack</strong> sono collegamenti nativi, <strong>colorati per VLAN</strong> e su
+  <strong>livelli separati — uno per VLAN</strong>, col suo nome — in corsie che non si sovrappongono. In draw.io
+  apri <strong>Modifica → Livelli</strong> e accendi la VLAN che ti interessa: coi suoi cavi compare una
+  <strong>tabella</strong> dei collegamenti, un cavo per riga (<em>Dispositivo/porta → Dispositivo/porta</em>).</div>
+  <div class="note"><span class="nt">Isolare un cavo</span>
+  In <strong>modalità Vista</strong> di diagrams.net il <strong>click su una riga</strong> della tabella
+  <strong>evidenzia il cavo</strong> (linea spessa, una alla volta, la vista ci salta sopra) e il <strong>click
+  sull'intestazione</strong> azzera; nell'editor il click apre invece la modifica del collegamento.</div>
+  <div class="note"><span class="nt">Formato A4, o A3 se non basta</span>
+  Ogni pagina esce in <strong>A4 verticale</strong>; se il contenuto non ci sta, passa automaticamente ad
+  <strong>A3</strong>.</div>
+  <div class="note"><span class="nt">E per Visio?</span>
+  Visio non apre i <code>.drawio</code>: da diagrams.net usa <strong>File → Esporta come → VSDX</strong>, con
+  resa “appiattita” (le forme rack non hanno equivalenti nativi).</div>
+  <h3>Stampa etichette per i cavi</h3>
+  <p>Dal menu <strong>Importa/Esporta → Esporta etichette</strong> generi le etichette dei cavi, su supporti
+  standard del mercato. La finestra ha <strong>due schede</strong>: <strong>Cavi di rete</strong> e <strong>Cavi di alimentazione</strong>, ciascuna col suo numero di cavi (una scheda senza cavi resta spenta); il formato, la griglia generica, l'anteprima e il suggerimento sono in comune, i campi cambiano con la scheda. Con la scheda di un cavo di alimentazione aperta la finestra si apre già sulla scheda giusta, con la scelta «solo questo cavo / tutti»: la scheda del cavo non mostra più l'anteprima dell'etichetta né un pulsante di stampa, le etichette si stampano da qui.</p>
+  <figure>
+    <div class="fig"><svg viewBox="0 0 760 170">
+      <rect x="0" y="0" width="760" height="170" fill="#fff"/>
+      <text x="24" y="24" font-size="9.5" font-weight="700" fill="#0d1117" font-family="sans-serif">Foglio Avery L7651 (A4 · 65/foglio)</text>
+      <rect x="24" y="32" width="300" height="120" rx="6" fill="#fafcfe" stroke="#d8dee6"/>
+      <g stroke="#cfd6df" fill="#ffffff">
+        <rect x="34" y="42" width="52" height="20" rx="2"/><rect x="92" y="42" width="52" height="20" rx="2"/><rect x="150" y="42" width="52" height="20" rx="2"/><rect x="208" y="42" width="52" height="20" rx="2"/><rect x="266" y="42" width="48" height="20" rx="2"/>
+        <rect x="34" y="66" width="52" height="20" rx="2"/><rect x="92" y="66" width="52" height="20" rx="2"/><rect x="150" y="66" width="52" height="20" rx="2"/><rect x="208" y="66" width="52" height="20" rx="2"/><rect x="266" y="66" width="48" height="20" rx="2"/>
+        <rect x="34" y="90" width="52" height="20" rx="2"/><rect x="92" y="90" width="52" height="20" rx="2"/><rect x="150" y="90" width="52" height="20" rx="2"/><rect x="208" y="90" width="52" height="20" rx="2"/><rect x="266" y="90" width="48" height="20" rx="2"/>
+        <rect x="34" y="114" width="52" height="20" rx="2"/><rect x="92" y="114" width="52" height="20" rx="2"/><rect x="150" y="114" width="52" height="20" rx="2"/><rect x="208" y="114" width="52" height="20" rx="2"/><rect x="266" y="114" width="48" height="20" rx="2"/>
+      </g>
+      <g font-family="monospace" font-size="6" fill="#0d1117" text-anchor="middle">
+        <text x="60" y="55">WA-01</text><text x="118" y="55">WA-02</text><text x="176" y="55">WA-03</text><text x="234" y="55">WA-04</text>
+        <text x="60" y="79">WA-05</text><text x="118" y="79">WA-06</text><text x="176" y="79">WA-07</text><text x="234" y="79">WA-08</text>
+      </g>
+      <text x="372" y="24" font-size="9.5" font-weight="700" fill="#0d1117" font-family="sans-serif">Rotolo Dymo LabelWriter</text>
+      <g stroke="#d8dee6" fill="#fafcfe">
+        <rect x="372" y="44" width="180" height="26" rx="4"/><rect x="372" y="78" width="180" height="26" rx="4"/><rect x="372" y="112" width="180" height="26" rx="4"/>
+      </g>
+      <g font-family="monospace" font-size="9" fill="#0d1117"><text x="386" y="61">SW01:Gi0/12 → WA-14</text><text x="386" y="95">SW01:Gi0/13 → WA-15</text><text x="386" y="129">SW01:Gi0/14 → WA-16</text></g>
+      <text x="586" y="24" font-size="9.5" font-weight="700" fill="#0d1117" font-family="sans-serif">Formati</text>
+      <g font-family="sans-serif" font-size="8.6" fill="#3a424b">
+        <text x="586" y="46">• Avery L7651 (A4)</text>
+        <text x="586" y="64">• Avery 22806 (Letter)</text>
+        <text x="586" y="82">• Dymo 99010 / 11353</text>
+        <text x="586" y="100">• Griglia generica (mm)</text>
+        <text x="586" y="118">• CSV (mail-merge)</text>
+        <text x="586" y="136" fill="#8b949e">+ wrap “a bandierina”</text>
+      </g>
+    </svg></div>
+    <figcaption><b>Fig. 14</b> — Fogli <b>Avery</b> (L7651 A4, 22806 Letter), rotoli <b>Dymo</b> (99010, 11353),
+      griglia generica in mm o CSV per il mail-merge; anteprima live.</figcaption>
+  </figure>
+  <ul>
+    <li>Scegli i <strong>campi</strong> da stampare (di default solo l'ID) e il <strong>wrap “a
+      bandierina”</strong>: l'ID ripetuto nelle due metà si legge da entrambi i lati del cavo.</li>
+    <li>Le geometrie sono nominali: fai una <strong>stampa di prova</strong> e correggi gli scostamenti con la
+      “griglia generica”.</li>
+  </ul>
+  <h3>Dossier di consegna</h3>
+  <div class="note green"><span class="nt">Il dossier sta dentro «Esporta PDF»</span>
+  Dal menu <strong>Importa/Esporta → Esporta PDF</strong> si apre un solo dialogo, e in cima c'è il
+  <strong>Dossier di consegna</strong>: la <strong>copertina</strong> coi numeri-chiave in testa e la
+  <strong>storia modifiche</strong> come ultimo capitolo, con la casella <strong>sempre accesa e bloccata</strong> — ogni PDF è
+  un dossier, non c'è un'altra voce da cercare nel menu. Sotto, le <strong>sezioni partono tutte accese</strong>:
+  togli la spunta a ciò che non serve a chi riceve la rete. Ci sono planimetria, <strong>Dashboard</strong>, fronti
+  <strong>e retri</strong> dei rack (la pagina del retro compare per i rack con qualcosa dietro: ingressi di alimentazione, console, schede del telaio, PDU e i loro cavi), inventario cavi, tracciato as-built, assegnazione porte, VLAN/IPAM, <strong>macchine virtuali</strong>,
+  <strong>alimentazione (PDU)</strong>, <strong>alimentazione (cavi)</strong>, registro asset, <strong>WAN (la mappa delle sedi)</strong> e le altre.
+  Senza toccare niente esce il dossier completo. Sotto «Dossier di consegna» una spunta, <strong>Logo e nome dell'azienda sulla copertina</strong>, dice cosa uscirà: c'è per i progetti collegati a una sede, e la togli per un solo PDF.</div>
+  <div class="note"><span class="nt">I cavi di alimentazione: dossier, CSV, JSON, API ed etichette</span>
+  Il capitolo <strong>Alimentazione: cavi</strong> del dossier ha una riga per cavo — da (chi fornisce), presa, a (chi è alimentato), ingresso, tipo, lunghezza, colore, nota e stato (<em>collegato</em>, <em>spostato</em>, <em>staccato</em>, <em>apparato assente</em>) — e somma i metri <em>solo</em> delle lunghezze che hai scritto; con zero cavi la pagina lo dice. La stessa tabella esce da <strong>Esporta etichette → Cavi di alimentazione → formato «CSV — registro completo dei cavi»</strong>, nell'esportazione JSON del progetto e dall'API (<span class="mono">/api/v1/projects/{id}/power-cables</span>, senza la nota). Le <strong>etichette</strong> (<strong>Esporta etichette → Cavi di alimentazione</strong>): una per cavo, su due righe — «PDU-A · presa 3» e «→ SRV-01 · ingresso 1» — in CSV per il mail-merge o in PDF su Avery L7651 / 22806, Dymo 99010 / 11353 o griglia generica, con il campo <strong>copie</strong>; tipo, lunghezza, colore e nota ci sono solo se li spunti e li hai scritti. Nei formati PDF c'è anche l'<strong>etichetta a bandierina</strong>: presa e destinazione ripetute nelle due metà. Esportare non scrive nel progetto.</div>
+  <div class="note amber"><span class="nt">Una scheda di ripristino per ogni PDU</span>
+  Il capitolo <strong>Alimentazione</strong> apre con i totali (unità · prese · attive · con carico · libere ·
+  guaste) e dà a <strong>ogni PDU una scheda</strong>: identità (marca, modello, matricola, firmware, asset tag,
+  garanzia), posizione (rack, unità, altezza, montaggio), dati elettrici (tipo, fasi, corrente nominale),
+  gestione (modalità, porte, IP e MAC), <strong>puntatore al backup</strong>, da <strong>cosa è
+  alimentata</strong>, e per ogni presa stato, apparato alimentato, porta di alimentazione, collegamento
+  <em>importato</em> o <em>a mano</em>. La scheda non si spezza mai fra due pagine; un campo non dichiarato
+  stampa un trattino, <em>mai</em> uno zero, e un PDU che dichiara prese senza elencarle lo dice.</div>
+  <div class="note"><span class="nt">Le note stanno accanto al loro apparato</span>
+  La <strong>nota</strong> scritta su un dispositivo è stampata <strong>sotto la sua riga</strong> nel
+  <strong>Registro asset</strong> (il sottotitolo dice quanti ne hanno una): identità, posizione e
+  raccomandazione si leggono insieme. Le note sul <em>cablaggio strutturale</em> (prese a muro, quadri elettrici)
+  non compaiono: il registro elenca asset IT, non impiantistica.</div>
+  <div class="note"><span class="nt">La Dashboard in testa al dossier</span>
+  Dopo la planimetria, una pagina con le <strong>tre domande</strong> e i loro verdetti, gli stessi dello schermo
+  col <strong>pallino di provenienza</strong> e la sua legenda: la <em>sintesi esecutiva</em>, in <strong>una
+  pagina</strong> (l'elenco dei dispositivi sta nel <strong>Registro asset</strong>). In fondo, la riga
+  <strong>«Cosa non sto guardando»</strong> mette nero su bianco ciò che <em>non</em> è stato valutato; è una
+  sezione come le altre, e si accende dalle opzioni di export.</div>
+  <div class="note"><span class="nt">Le macchine virtuali nel dossier</span>
+  Le VM hanno un <strong>capitolo dedicato</strong>: una riga per macchina, raggruppate per host, con ruolo o
+  servizio, stato, VLAN, IP, risorse allocate, responsabile e criticità. In copertina hanno un <strong>contatore
+  tutto loro</strong>, accanto a dispositivi, cavi e VLAN, e non si sommano <em>mai</em> ai dispositivi: un host
+  con dieci VM resta un solo apparato. Il non compilato stampa &laquo;-&raquo;.</div>
+  <div class="note amber"><span class="nt">La sezione «Ripristinabilità (DR)»</span>
+  Una pagina opzionale, <strong>una riga per apparato gestito</strong>, per il giorno del disastro:
+  <strong>dove vive</strong> il backup di configurazione (puntatore e metodo, <em>mai</em> file o credenziali),
+  <strong>data e ora</strong> dell'ultimo backup, <strong>seriale e firmware</strong> da procurare, il
+  <strong>ciclo di vita</strong> (garanzia e fine vita dichiarate, riassunte dallo stato più grave: <em>EOL</em> ·
+  <em>fuori garanzia</em> · <em>in scadenza</em>) e il <strong>rack</strong> in cui torna, sotto il verdetto
+  <strong>«X/Y ripristinabili · N senza backup · N senza posizione · N con identità da sciogliere ·
+  N fuori produzione»</strong> (gli ultimi quattro solo se maggiori di zero). Soglie uguali alla scheda ④
+  (backup fresco ≤30 giorni, scadenza entro 90); salvata <em>fuori</em> dall'infrastruttura fa ricostruire la LAN
+  anche a InfraNet spento, con la stessa allowlist anti-segreti del registro asset.</div>
+  <div class="note amber"><span class="nt">La WAN: la mappa delle sedi, e cosa serve a rifarla</span>
+  Il capitolo <strong>WAN</strong> è il piano <em>sopra</em> il progetto: le sedi dichiarate in
+  <strong>Organizzazione</strong> (capitolo 22), disegnate come nella vista <em>Schema</em> a schermo — <strong>vettoriali, su fondo bianco</strong>,
+  quindi leggibili stampate e ingrandite — e poi <strong>una scheda per ogni linea WAN e per ogni
+  collegamento</strong>. Sulla scheda c'è quello che serve alle tre di notte: <strong>operatore</strong> e
+  <strong>codice del circuito</strong> (quello che si detta al telefono), la <strong>banda della porta</strong>
+  (la velocità della porta, non quella del contratto), il riferimento <strong>SLA</strong>, l'<strong>interfaccia WAN</strong>
+  e gli <strong>indirizzi pubblici</strong>; per un collegamento la natura, lo stato con <em>chi lo afferma</em>,
+  VRF/servizio/overlay, la versione IKE, l'<strong>apparato a ogni capo</strong>, l'<strong>indirizzo del
+  peer</strong> (quello dell'<em>altro</em> capo, visto da qui) e le <strong>reti raggiungibili</strong> — che su
+  un IPsec <em>sono</em> l'encryption domain: rialzare il tunnel senza quelle non fa passare niente. A differenza
+  delle schede PDU, i quattro campi con cui si telefona all'operatore restano stampati <strong>anche vuoti, col
+  trattino</strong>: una linea senza codice circuito è una cosa da vedere <em>adesso</em>, non la notte in cui
+  serve. In testata il capitolo <strong>conta i propri buchi</strong> (linee senza codice o senza operatore,
+  collegamenti senza reti dichiarate, sedi senza linea). Senza nessuna sede dichiarata la pagina lo dice, invece
+  di sparire.</div>
+  <p>Per un dossier più snello togli la spunta alle sezioni che non servono — anche a tutte: copertina e storia
+  modifiche escono comunque; fai un <em>Sync</em> poco prima dell'export, così porte, VLAN e stato sono
+  aggiornati.</p>
