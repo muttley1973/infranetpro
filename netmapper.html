@@ -203,8 +203,8 @@
                 <span id="user-label" style="margin-left:5px;font-size:var(--fs-sm)">…</span>
                 <i class="fas fa-chevron-down" style="font-size:var(--fs-2xs);margin-left:4px;opacity:.6"></i>
             </button>
-            <div id="user-dropdown" style="display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--panel-bg);border:1px solid var(--panel-border);border-radius:8px;min-width:180px;z-index:500;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:6px 0;">
-                <div id="user-info-row" style="padding:8px 14px 6px;font-size:var(--fs-sm);color:var(--text-muted);border-bottom:1px solid var(--panel-border);margin-bottom:4px;"></div>
+            <div id="user-dropdown" class="header-menu-dropdown" style="display:none">
+                <div id="user-info-row" style="padding:4px 11px 8px;font-size:var(--fs-sm);color:var(--text-muted);border-bottom:1px solid var(--panel-border);margin-bottom:4px;"></div>
                 <button class="user-menu-item" data-act="account-open">
                     <i class="fas fa-user-gear"></i> <span data-i18n="acc.title">Il mio account</span>
                 </button>
@@ -220,7 +220,7 @@
                 <button class="user-menu-item" data-act="support-sheet-open">
                     <i class="fas fa-phone-volume"></i> <span data-i18n="support.title">Chi chiamare</span>
                 </button>
-                <div style="border-top:1px solid var(--panel-border);margin:4px 0"></div>
+                <div class="header-menu-divider"></div>
                 <div class="user-menu-lang">
                     <span style="font-size:var(--fs-sm);color:var(--text-muted)"><i class="fas fa-language" style="margin-right:6px;opacity:.8"></i><span data-i18n="user.language">Lingua</span></span>
                     <span class="lang-opts">
@@ -228,7 +228,7 @@
                         <button class="lang-opt" data-lang="en" data-act="lang-switch">EN</button>
                     </span>
                 </div>
-                <div style="border-top:1px solid var(--panel-border);margin:4px 0"></div>
+                <div class="header-menu-divider"></div>
                 <button class="user-menu-item" data-act="logout" style="color:#f85149">
                     <i class="fas fa-sign-out-alt"></i> <span data-i18n="user.logout">Esci</span>
                 </button>

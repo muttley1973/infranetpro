@@ -106,6 +106,11 @@
         .ai-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:10px; border-bottom:1px solid var(--panel-border); flex-shrink:0; }
         .ai-head-left { display:flex; align-items:center; gap:14px; min-width:0; }
         .ai-head-gear { font-size:var(--fs-md); padding:4px 7px; }
+        /* I suggerimenti della testata stanno a filo dei bordi del pannello: centrati sul tasto sporgevano fuori e il pannello si faceva scorrere di lato. */
+        .ai-head-left [data-tip]::after { left:0; transform:translateY(4px); }
+        .ai-head-actions [data-tip]::after, .ai-head > .ai-chip[data-tip]::after { left:auto; right:0; transform:translateY(4px); }
+        .ai-head-left [data-tip]:hover::after, .ai-head-left [data-tip]:focus-visible::after,
+        .ai-head-actions [data-tip]:hover::after, .ai-head-actions [data-tip]:focus-visible::after, .ai-head > .ai-chip[data-tip]:hover::after, .ai-head > .ai-chip[data-tip]:focus-visible::after { transform:translateY(0); }
         .ai-head-title { font-size:var(--fs-title); font-weight:700; color:var(--accent); display:flex; align-items:center; gap:7px; }
         .ai-chip { font-size:var(--fs-xs); font-weight:600; padding:2px 8px; border-radius:var(--radius-lg); display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
         .ai-chip-off { background:var(--surface-2); color:var(--text-muted); border:1px solid var(--panel-border); }

@@ -24,6 +24,7 @@
            compreso — sono fuori dalla finestra. Ambra, non rosso: e' una condizione
            della vista, non un guasto della rete. */
         button.zoom-label.over-fit { color:var(--idle-color); }
+        button.zoom-label.over-fit:hover { filter:brightness(1.3); }
         button.zoom-label.over-fit::after { content:"\2194"; margin-left:3px; font-size:.85em; }
         /* (Regole #floorplan-toolbar-wrap e #floorplan-toolbar-hint rimosse:
            il menu "Planimetria" in alto a sinistra non viene piu' renderizzato.
@@ -221,6 +222,7 @@
         .disc-net-cidr { font-family:var(--font-mono); color:var(--text-main); }
         .disc-net-meta { min-width:0; text-align:left; color:var(--text-muted); font-size:var(--fs-xs); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
         .disc-net.off { opacity:.5; cursor:not-allowed; }
+        .disc-net:not(.off):hover { background:var(--surface-hover); }
         /* «Community per rete»: una riga per rete, il campo e' mascherato; il suggerimento (se c'e') sta a destra e si usa con un clic. */
         .disc-comm { margin:-2px 0 10px; }
         .disc-comm[hidden] { display:none; }

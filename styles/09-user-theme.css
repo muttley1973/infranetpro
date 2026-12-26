@@ -4,8 +4,11 @@
    Generato dallo split di style.css (ordine cascata preservato).
    ============================================================ */
         /* ===== USER MENU ===== */
-        .user-menu-item { display:flex; align-items:center; gap:9px; width:100%; padding:8px 14px; background:none; border:none; color:var(--text-main); font-size:var(--fs-md); cursor:pointer; text-align:left; transition:background .14s; }
-        .user-menu-item:hover { background:var(--panel-border); }
+        /* Le voci del menu utente sono le STESSE di quelle di «Importa / Esporta» (.header-menu-item, 02-base): stessa altezza, stesso angolo, stesso
+           passaggio del mouse, una sola riga. Due menu a fianco con due aspetti diversi si leggevano come due programmi. */
+        .user-menu-item { display:flex; align-items:center; gap:8px; width:100%; padding:8px 10px; background:transparent; border:1px solid transparent; border-radius:var(--radius-md); color:var(--text-main); font-size:var(--fs-md); white-space:nowrap; cursor:pointer; text-align:left; transition:background .14s; }
+        .user-menu-item i { width:14px; text-align:center; }
+        .user-menu-item:hover { background:var(--surface-hover); border-color:var(--panel-border); }
         .role-badge { display:inline-block; font-size:9px; font-weight:700; padding:1px 6px; border-radius: var(--radius-sm); text-transform:uppercase; letter-spacing:.4px; }
         .role-badge.admin  { background:#00d4ff22; color:var(--accent); border:1px solid #00d4ff44; }
         .role-badge.viewer { background:#8b949e22; color:var(--text-muted); border:1px solid #8b949e44; }
@@ -56,6 +59,11 @@
         .um-btn:hover { opacity:.82; }
         .um-btn.primary { background:var(--accent); color:#000; }
         .um-btn.danger  { background:var(--fault-color); color:#fff; }
+        /* Il cestino di una RIGA (sede, linea, collegamento, utente, token) ha la faccia degli altri cestini dell'app: fondo tenue e icona rossa.
+           Il rosso PIENO resta ai tasti con la scritta (ripristina, disattiva): un'azione grave si legge per intero. */
+        .um-btn.danger.row-del { background:var(--btn-bg); border:1px solid var(--btn-border); color:var(--fault-color); }
+        .um-btn.danger.row-del:hover { background:var(--danger-soft); border-color:var(--fault-color); opacity:1; }
+        .um-btn.danger.row-del i { color:var(--fault-color) !important; }
         .um-btn.ghost   { background:var(--panel-border); color:var(--text-main); }
         /* Esito «Prova connessione»: verde se risponde, rosso se fallisce. */
         .um-btn.ok  { background:var(--active-color); color:#04140b; }
@@ -447,6 +455,17 @@
     transform: translateX(-50%) translateY(0);
     transition-delay: 0.3s;
 }
+/* Il suggerimento VERO (src/app-tooltip.js): un riquadro solo, fisso, che non si taglia; qui sopra resta la regola CSS, di riserva. */
+.ui-tip {
+    position: fixed; z-index: 2147483000; left: 0; top: 0; pointer-events: none;
+    background: var(--popup-bg, #1a232c); color: var(--popup-fg, #f0f6fc);
+    border: 1px solid var(--popup-border, var(--panel-border)); border-radius: var(--radius-sm);
+    padding: 6px 10px; font-size: var(--fs-sm); line-height: 1.35; text-align: left;
+    white-space: normal; overflow-wrap: break-word; width: max-content; max-width: 280px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); opacity: 0; transition: opacity .15s ease;
+}
+.ui-tip.show { opacity: 1; }
+[data-tip][data-tip-js]::after { visibility: hidden !important; }
 /* Varianti posizione */
 [data-tip][data-tip-pos="bottom"]::after {
     bottom: auto;
@@ -748,6 +767,7 @@ body.spare-mode .port-led.spare-suspect {
 .audit-view { display: inline-flex; flex: none; border: 1px solid var(--panel-border); border-radius: var(--radius-md); overflow: hidden; }
 .audit-view button { padding: 6px 14px; background: none; border: 0; color: var(--text-muted); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
 .audit-view button.active { background: var(--surface-hover); color: var(--accent); font-weight: 700; }
+.audit-view button:not(.active):hover { background: var(--surface-hover); color: var(--text-main); }
 .audit-gone { color: var(--text-muted); text-decoration: line-through; }
 
 /* ── Tag: barra della mappa, campo nella scheda, Impostazioni. Il colore di ogni tag arriva in --chip. ── */
@@ -757,6 +777,7 @@ body.spare-mode .port-led.spare-suspect {
 #topo-legend .topo-leg-value { min-width: 190px; justify-content: space-between; font-weight: 600; }
 #topo-legend .topo-leg-value span:not(.vlan-dot) { flex: 1; text-align: left; }
 #topo-legend .topo-leg-value.active { border-color: var(--accent); }
+#topo-legend .topo-leg-mode:hover, #topo-legend .topo-leg-value:hover { border-color: var(--accent); background: var(--surface-hover); }
 .topo-leg-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 60; min-width: 160px; padding: 5px; display: flex; flex-direction: column; gap: 2px; background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-lg); }
 #topo-legend .topo-leg-menu-values { min-width: 240px; max-height: 60vh; overflow-y: auto; }
 .topo-leg-menu[hidden] { display: none !important; }

@@ -2194,7 +2194,7 @@ function _siteRowHtml(s, i) {
         ${(() => { const h = _siteHealth(s.id); return `<i class="fas ${escapeHTML(ROLE_ICON[s.role] || 'fa-building')} org-site-state${h ? ' ' + h.cls : ''}"${h ? ` title="${escapeHTML(h.title)}"` : ''}></i>`; })()}
         <input class="org-row-title" type="text" value="${escapeHTML(s.name)}" ${ro ? 'disabled' : ''}
                data-input="org-field" data-scope="site" data-idx="${i}" data-field="name" aria-label="${escapeHTML(t('org.siteName'))}">
-        ${ro ? '' : `<button class="um-btn danger org-del" data-act="org-del-site" data-idx="${i}" title="${escapeHTML(t('org.removeSite'))}"><i class="fas fa-trash"></i></button>`}
+        ${ro ? '' : `<button class="um-btn danger row-del org-del" data-act="org-del-site" data-idx="${i}" title="${escapeHTML(t('org.removeSite'))}"><i class="fas fa-trash"></i></button>`}
       </header>
       <div class="org-grid">
         <label class="org-f"><span>${escapeHTML(t('org.role'))}</span>
@@ -2464,7 +2464,7 @@ function _uplinkRowHtml(u, i) {
         <input class="org-row-title" type="text" list="org-providers" title="${escapeHTML(t('org.providerTip'))}"
                value="${escapeHTML(u.provider || '')}" placeholder="${escapeHTML(t('org.providerPh'))}" ${ro ? 'disabled' : ''}
                data-input="org-field" data-scope="uplink" data-idx="${i}" data-field="provider" aria-label="${escapeHTML(t('org.provider'))}">
-        ${ro ? '' : `<button class="um-btn danger org-del" data-act="org-del-uplink" data-idx="${i}" title="${escapeHTML(t('org.removeUplink'))}"><i class="fas fa-trash"></i></button>`}
+        ${ro ? '' : `<button class="um-btn danger row-del org-del" data-act="org-del-uplink" data-idx="${i}" title="${escapeHTML(t('org.removeUplink'))}"><i class="fas fa-trash"></i></button>`}
       </header>
       <div class="org-grid">
         <label class="org-f"><span>${escapeHTML(t('org.site'))}</span>
@@ -2535,7 +2535,7 @@ function _linkRowHtml(l, i) {
         <i class="fas ${escapeHTML(_natureIcon(l))}"></i>
         <span class="org-row-title org-row-static">${escapeHTML(_siteName(l.aSiteId) || '?')} ↔ ${escapeHTML(_siteName(l.bSiteId) || '?')}${l.name ? ' · ' + escapeHTML(l.name) : ''}
           <span class="org-row-kind">${escapeHTML(_natureText(l))}</span></span>
-        ${ro ? '' : `<button class="um-btn danger org-del" data-act="org-del-link" data-idx="${i}" title="${escapeHTML(t('org.removeLink'))}"><i class="fas fa-trash"></i></button>`}
+        ${ro ? '' : `<button class="um-btn danger row-del org-del" data-act="org-del-link" data-idx="${i}" title="${escapeHTML(t('org.removeLink'))}"><i class="fas fa-trash"></i></button>`}
       </header>
       <div class="org-grid">
         <label class="org-f"><span>${escapeHTML(t('org.siteA'))}</span>

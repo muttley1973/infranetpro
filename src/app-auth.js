@@ -135,6 +135,18 @@ function closeUserMenu(){
     if(d) d.style.display='none';
 }
 
+// Scegliere una voce chiude il menu (la lingua no: si sceglie guardando la pagina cambiare). In fase di CATTURA, prima che la voce apra la sua
+// finestra: il fuoco passa al pulsante del menu, cosi' la finestra, chiudendosi, lo restituisce a un pulsante che si vede.
+if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', (e) => {
+        const item = e.target && e.target.closest && e.target.closest('#user-dropdown .user-menu-item');
+        if (!item) return;
+        closeUserMenu();
+        const btn = document.getElementById('btn-user');
+        if (btn && btn.focus) btn.focus({ preventScroll: true });
+    }, true);
+}
+
 function toggleImpExpMenu(){
     const d=document.getElementById('impexp-dropdown');
     if(d) d.style.display=d.style.display==='none'?'block':'none';
@@ -225,7 +237,7 @@ async function umLoadUsers(){
                   </fieldset>
                   <button class="um-btn primary" data-act="um-toggle-role" data-id="${u.id}">${escapeHTML(t('save.label'))}</button>
                 </details>
-                <button class="um-btn danger" style="padding:3px 8px;font-size:var(--fs-xs)"
+                <button class="um-btn danger row-del" style="padding:3px 8px;font-size:var(--fs-xs)"
                     data-act="um-del-user" data-id="${u.id}">
                     <i class="fas fa-trash"></i>
                 </button>`:'<span style="width:100px"></span>'}
@@ -351,7 +363,7 @@ async function tkLoadTokens(){
                             ? `<div>${t('tk.expires')} ${escapeHTML(tk.expiresAt.substring(0,10))}</div>`
                             : ''}
                 </div>
-                <button class="um-btn danger" style="padding:5px 9px;font-size:var(--fs-xs)"
+                <button class="um-btn danger row-del" style="padding:5px 9px;font-size:var(--fs-xs)"
                     data-act="tk-revoke" data-id="${tk.id}" title="${escapeHTML(t('tk.revoke'))}">
                     <i class="fas fa-trash"></i>
                 </button>

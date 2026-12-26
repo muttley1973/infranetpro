@@ -14,6 +14,7 @@
 import './app-types.js';   // FOUNDATION: definisce TYPES (export const + expose) — per PRIMO
 import './store.js';   // FOUNDATION: store dello stato condiviso (proxy window) — early
 import './app-delegation.js';   // ASSE B: harness event delegation (data-act) — infra
+import './app-tooltip.js';   // i suggerimenti (data-tip) in un riquadro unico che non si taglia
 import './app-modal-a11y.js';   // M9: a11y tool-modal (focus-trap + Esc) — infra, prima del nucleo
 import './app-pw-reveal.js';   // occhio "mostra password" sui campi mascherati — infra, dopo la delegation
 import './app-util.js';    // FOGLIA: helper puri (escapeHTML/uid) — importati da app.js

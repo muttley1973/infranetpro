@@ -364,7 +364,10 @@ function _buildRackIconEl(rack, fI){
     // Badge connessioni verso floor node (visibile solo con overlay topologia attivo)
     const floorLinkCount = store._topoVisible ? _getRackFloorLinks(rack.id).length : 0;
     const floorBadge = floorLinkCount>0
-        ? `<span class="floor-rack-floor-badge" data-tip="${t('pnl.gen.floorLinksTip',{n:floorLinkCount})}">${floorLinkCount}</span>` : '';
+        ? `<span class="floor-rack-floor-badge" title="" data-tip="${t('pnl.gen.floorLinksTip',{n:floorLinkCount})}">${floorLinkCount}</span>` : '';
+    // La riga dei nomi e' tagliata (tre nomi, una riga): l'elenco intero sta nel suggerimento del riquadro. `title=""` sul bollo qui sopra lo tiene
+    // fuori dal suo (altrimenti i due suggerimenti si sovrapporrebbero).
+    if (devCount > 1) el.title = devs.map(n => n.name||n.hostname||n.type).join(' · ');
     el.innerHTML = `<div class="floor-rack-icon"><i class="fas fa-server"></i>${devCount>0?`<span class="floor-rack-badge">${devCount}</span>`:''}</div>`
         + `<div class="floor-rack-name">${escapeHTML(rack.name)}${floorBadge}</div>`
         + (devNames ? `<div class="floor-rack-devs">${devNames}</div>` : '')
