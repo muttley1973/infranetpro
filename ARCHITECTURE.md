@@ -955,6 +955,7 @@ src/store.js           Shared mutable view-state behind a proxy (state/selId/…
 src/app-tooltip.js     The tooltips (`data-tip`) drawn ONCE, as one fixed box on top of the page (`#ui-tip`): a CSS pseudo-element inside the control was
                        cut by any container that clips or scrolls (the map, the right panel) and ran off the window at its edges. It keeps the CSS look and delay,
                        honours `data-tip-pos`, flips and shifts to stay inside; the CSS rules remain as the fallback (hidden with `[data-tip-js]`).
+server/data-writable.js  Can the server write its data folders? (`access` only, nothing is created) — a start-up warning and `unwritable` in `/api/auth/me` for the administrator (the red strip `#storage-notice`): a Docker volume created by a root-running image stays owned by root
 src/app-delegation.js  Delegated click/change/input listeners: data-act/change/input="key" → imported fn. Also one capture `wheel` listener: a wheel
                        over a FOCUSED number field blurs it first, so the browser cannot change its value (a «number of ports» went 26 → 30 and
                        locked itself when the field lost focus on a click elsewhere); the keyboard arrows stay.

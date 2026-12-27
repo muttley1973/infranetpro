@@ -363,6 +363,7 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 - The container runs as the non-root `node` user, and every secret lives on the volume, never in an image layer.
 - **Vendor lists and hardware models updated from the app** (Settings › Catalogues) are written to `/data/catalogs`, on the volume, so they survive a new container; the copies inside the image are the fallback and are never modified.
 - **Upgrading:** `git pull`, then `docker compose up -d --build`; the volume is kept. Back it up first (see [Backup and upgrade](#backup-and-upgrade)). **If your container was created before 2.20.0, copy the organization out before you upgrade** — it used to live inside the container, not on the volume: `docker cp infranetpro:/app/data/organization.json .`, then, after the upgrade, `docker cp organization.json infranetpro:/data/organization.json`.
+- **If the data cannot be written after an upgrade** (a volume created before 2.11.10, when the container ran as `root`): Docker sets the owner only when a volume is created, so the files stay owned by `root` and nothing is saved. The app says so (a red strip for the administrator, and a line in the log). Fix, on the host: `docker exec -u root infranetpro chown -R node:node /data` — it changes only who owns the files. No restart needed.
 - **Time zone:** the container runs in UTC unless you set `TZ` (for example `TZ=Europe/Rome`); quiet hours and the time of the automatic round follow it.
 
 | Volume path | Holds |
@@ -611,7 +612,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **1044** of them.
+- `npm run check` parses every JS source of the product — **1046** of them.
 - `npm test` runs the full regression suite (currently **7,060 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **194 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 

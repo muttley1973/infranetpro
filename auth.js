@@ -510,8 +510,11 @@ function meApi(req, res) {
   if (user.role === 'technician') user.editProjects = editableProjects(user);
   // I valori EFFETTIVI dei permessi (le scelte dell'amministratore sopra quelli iniziali): la pagina li usa per mostrare solo cio' che il server accetta.
   const permissions = require('./server/settings-store').effectiveRegistry();
+  // Solo all'amministratore, e solo se serve: le cartelle dei dati in cui il server non puo' scrivere (server/data-writable.js).
+  const dw = require('./server/data-writable');
+  const unwritable = user.role === 'admin' ? dw.unwritableDirs(dw.dataDirs(USERS_FILE)) : [];
   res.json({ ok: true, user, permissions, version: APP_VERSION,
-             passwordGenerated: _hasGeneratedPassword(req.session.user.id) });
+             passwordGenerated: _hasGeneratedPassword(req.session.user.id), ...(unwritable.length ? { unwritable } : {}) });
 }
 
 const DASHBOARD_SECTIONS = Object.freeze(['complete', 'truth', 'margin', 'recovery', 'security', 'health']);

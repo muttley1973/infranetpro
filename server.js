@@ -313,6 +313,10 @@ if (require.main === module) {
     // HOST fuori dal loopback = il server e' raggiungibile dalla rete: lo si dice, una volta (server/bind-warning.js).
     const esposto = bindWarning(HOST, process.env);
     if (esposto) { console.warn(esposto); console.log(''); }
+    // Il volume dei dati si puo' scrivere? Se no si dice qui e nella pagina, non al primo salvataggio fallito (server/data-writable.js).
+    const dw = require('./server/data-writable');
+    const nonScrivibili = dw.writableWarning(dw.unwritableDirs(dw.dataDirs(auth.USERS_FILE)));
+    if (nonScrivibili) { console.warn(nonScrivibili); console.log(''); }
     require('./server/notify-scheduler').start();   // la coda delle notifiche: ogni minuto vede se è ora di mandare
     // Il giro automatico (spento di default per progetto; INFRANET_AUTOMATION=0 lo spegne del tutto). Parte SOLO da qui: mai a `require`.
     require('./server/automation').instance().start().catch(e => console.warn('  [AUTOMAZIONE] avvio non riuscito: ' + (e && e.message)));

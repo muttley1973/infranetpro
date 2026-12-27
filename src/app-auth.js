@@ -63,6 +63,7 @@ async function initAuth(){
         _applyRoleUI();
         _showVersion(d.version);
         _showPasswordNotice(d.passwordGenerated === true);
+        _showStorageNotice(d.unwritable);
     } catch(_){
         window.location.href='/login';
     }
@@ -85,6 +86,17 @@ function _showVersion(version){
 function _showPasswordNotice(on){
     const el = document.getElementById('pwd-notice');
     if(el) el.classList.toggle('show', !!on);
+}
+
+// L'avviso «il server non puo' scrivere» (#storage-notice): lo accende solo il server, con l'elenco `unwritable` in /api/auth/me. Le cartelle
+// entrano come TESTO. La X lo chiude fino al prossimo caricamento.
+function _showStorageNotice(dirs){
+    const el = document.getElementById('storage-notice');
+    if(!el) return;
+    const list = Array.isArray(dirs) ? dirs.filter(d => typeof d === 'string') : [];
+    const where = document.getElementById('storage-notice-dirs');
+    if(where) where.textContent = list.join(' · ');
+    el.classList.toggle('show', list.length > 0);
 }
 
 function _applyRoleUI(){
@@ -479,6 +491,7 @@ registerClickActions({
     'user-manager-open': () => { openUserManager(); closeUserMenu(); },
     'change-password':   () => { openChangePassword(); closeUserMenu(); },
     'pwd-notice-dismiss':() => _showPasswordNotice(false),
+    'storage-notice-dismiss':() => _showStorageNotice([]),
     'lang-switch':      (el) => switchLang(el.dataset.lang),
     'logout':            () => doLogout(),
     // Menu Import/Export (header): toggle + la voce «Importa JSON» (owned qui). La voce

@@ -66,6 +66,14 @@
         #pwd-notice .pwd-notice-x:hover { opacity:1; background:rgba(227,179,65,.15); }
         #pwd-notice .pwd-notice-x:focus-visible { outline:2px solid var(--accent); outline-offset:1px; opacity:1; }
         @media (max-width: 700px) { #pwd-notice { flex-wrap:wrap; } }
+        /* Il server non puo' scrivere nei suoi dati: la stessa striscia, in rosso (si sta perdendo lavoro). */
+        #storage-notice { display:none; align-items:flex-start; gap:10px; flex-shrink:0; min-height:34px; padding:7px 16px; font-size:var(--fs-sm); line-height:1.5; color:var(--text-main); background:var(--danger-soft); border-bottom:1px solid var(--fault-color); }
+        #storage-notice.show { display:flex; }
+        #storage-notice > i { flex:none; margin-top:3px; color:var(--fault-color); }
+        #storage-notice .storage-notice-msg { flex:1 1 auto; min-width:0; overflow-wrap:anywhere; }
+        #storage-notice code { font-family:var(--font-mono); user-select:all; }
+        #storage-notice .pwd-notice-x { flex:none; background:none; border:0; cursor:pointer; color:inherit; opacity:.75; }
+        #storage-notice .pwd-notice-x:hover, #storage-notice .pwd-notice-x:focus-visible { opacity:1; }
 
         input[type="file"] { display:none; }
 
