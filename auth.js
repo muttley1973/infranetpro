@@ -18,6 +18,7 @@ const { atomicWriteFile, readJsonWithBak, PRIVATE_MODE, hardenBackup, listProjec
 const { createGate } = require('./lib/concurrency-gate.js');
 const { createMfa } = require('./server/mfa');
 const { createOidc } = require('./server/oidc');   // l'accesso con il provider aziendale (OIDC): server/oidc.js   // il secondo fattore (codice a tempo): server/mfa.js
+const { safeNextPath } = require('./lib/next-path.js');   // dove tornare dopo l'accesso: solo pagine di questa installazione
 const permissions = require('./lib/permissions.js');   // il registro delle capacita' (default-deny); qui solo il cancello per le rotte
 
 // Override via INFRANET_USERS_FILE: tiene gli account su un volume dati persistente
@@ -336,6 +337,12 @@ const loginIpLimiter = rateLimit({
 
 // ---- Middleware autenticazione ----------------------------------------------
 
+// Chi chiedeva una pagina ci torna dopo l'accesso: l'indirizzo viaggia in `next`. La radice non ha bisogno di dirlo.
+function _loginUrl(req) {
+  const wanted = safeNextPath(req.originalUrl);
+  return wanted === '/' ? '/login' : '/login?next=' + encodeURIComponent(wanted);
+}
+
 function requireAuth(req, res, next) {
   if (DEV_NO_AUTH) {                       // bypass dev: sessione admin fittizia
     if (req.session && !req.session.user) req.session.user = DEV_USER;
@@ -347,13 +354,13 @@ function requireAuth(req, res, next) {
     if ((req.session.user.epoch || 0) !== _epochOf(req.session.user.id)) {
       req.session.destroy(() => {});
       if (req.method === 'GET' && !req.path.startsWith('/api/'))
-        return res.redirect('/login');
+        return res.redirect(_loginUrl(req));
       return res.status(401).json({ ok: false, error: 'Sessione scaduta — rieffettua il login' });
     }
     return next();
   }
   if (req.method === 'GET' && !req.path.startsWith('/api/')) {
-    return res.redirect('/login');
+    return res.redirect(_loginUrl(req));
   }
   return res.status(401).json({ ok: false, error: 'Non autenticato' });
 }
@@ -394,7 +401,7 @@ function requireCap(cap) {
 // ---- Route handlers ---------------------------------------------------------
 
 function loginPage(req, res) {
-  if (DEV_NO_AUTH || req.session?.user) return res.redirect('/');
+  if (DEV_NO_AUTH || req.session?.user) return res.redirect(safeNextPath(req.query?.next));
   res.sendFile(path.join(__dirname, 'login.html'));
 }
 

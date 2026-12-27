@@ -53,7 +53,7 @@ function request(method, p, opts) {
       res.on('end', () => {
         let json = null; try { json = JSON.parse(b); } catch (_) { /* non-json */ }
         const sc = res.headers['set-cookie'];
-        resolve({ status: res.statusCode, json, cookie: sc ? sc.map(c => c.split(';')[0]).join('; ') : null });
+        resolve({ status: res.statusCode, json, location: res.headers.location || null, cookie: sc ? sc.map(c => c.split(';')[0]).join('; ') : null });
       });
     });
     r.on('error', reject);
@@ -107,6 +107,24 @@ test('RBAC: viewer NON accede alla gestione utenti (403); admin sì (200) senza 
   assert.equal(ok.status, 200);
   assert.ok(Array.isArray(ok.json));
   assert.ok(ok.json.every(u => !('passwordHash' in u)), 'la lista non espone gli hash');
+});
+
+// ── Dove si torna dopo l'accesso ────────────────────────────────────────────
+test('senza sessione la pagina chiesta viaggia in `next`; la radice no', async () => {
+  const q = await request('GET', '/q/7km2x9pa');
+  assert.deepEqual([q.status, q.location], [302, '/login?next=%2Fq%2F7km2x9pa']);
+  const root = await request('GET', '/');
+  assert.deepEqual([root.status, root.location], [302, '/login']);
+  const apiCall = await request('GET', '/api/auth/me');
+  assert.equal(apiCall.status, 401, 'le API rispondono 401, non rimandano');
+});
+
+test('chi è già entrato e apre la pagina di accesso va dove voleva, mai fuori', async () => {
+  const ck = (await login('viewer', 'viewerpw')).cookie;
+  for (const [next, want] of [['/q/abc', '/q/abc'], ['https://example.com', '/'], ['//example.com', '/'], ['/api/auth/users', '/']]) {
+    const r = await request('GET', '/login?next=' + encodeURIComponent(next), { cookie: ck });
+    assert.deepEqual([r.status, r.location], [302, want], next);
+  }
 });
 
 test('createUser: duplicato → 409, ruolo invalido → 400, valido → 201 (+ login funziona)', async () => {

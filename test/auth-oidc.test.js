@@ -333,3 +333,15 @@ test('unità: verifyIdToken con ES256, ruolo da un claim annidato, indirizzi del
   for (const bad of ['http://idp.example.com', 'ftp://x', 'https://u:p@x.com', 'nonsense', '', null]) assert.equal(parseProviderUrl(bad), null, String(bad));
   assert.ok(parseProviderUrl('http://localhost:8080/realms/x'));
 });
+
+test('⑧ l\'accesso aziendale riporta alla pagina chiesta, e mai fuori da InfraNet', async () => {
+  const go = async (next) => {
+    const st = await request('GET', '/api/auth/oidc/start?provider=oidc&next=' + encodeURIComponent(next));
+    const loc = new URL(st.location);
+    const code = 'code-' + crypto.randomBytes(8).toString('hex');
+    codes.set(code, { nonce: loc.searchParams.get('nonce'), challenge: loc.searchParams.get('code_challenge'), claims: { sub: 'sub-next', preferred_username: 'nina', groups: ['infra-view'] } });
+    return request('GET', '/api/auth/oidc/callback?code=' + code + '&state=' + encodeURIComponent(loc.searchParams.get('state')), { cookie: cookieStr(st.cookies) });
+  };
+  assert.match((await go('/q/abc?x=1&y=2')).text, /content="0;url=\/q\/abc\?x=1&amp;y=2"/);
+  assert.match((await go('https://example.com')).text, /content="0;url=\/"/);
+});

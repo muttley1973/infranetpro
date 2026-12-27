@@ -22,6 +22,7 @@
 const crypto = require('crypto');
 const rateLimit = require('express-rate-limit');
 const providers = require('./oidc-providers');
+const { safeNextPath } = require('../lib/next-path.js');
 
 const PENDING_TTL_MS = 10 * 60 * 1000;
 const PENDING_MAX = 500;
@@ -257,7 +258,7 @@ function createOidc(d) {
       const entry = await discover(pick.rt);
       _prune();
       const state = b64u(crypto.randomBytes(24)), nonce = b64u(crypto.randomBytes(24)), verifier = b64u(crypto.randomBytes(32)), bind = b64u(crypto.randomBytes(24));
-      pending.set(state, { provider: pick.id, nonce, verifier, bind, at: now() });
+      pending.set(state, { provider: pick.id, nonce, verifier, bind, at: now(), next: safeNextPath((req.query || {}).next) });
       res.cookie('infranet.oidc', bind, _cookieOpts(pick.publicUrl));
       const u = new URL(entry.doc.authorization_endpoint);
       u.searchParams.set('response_type', 'code');
@@ -319,7 +320,8 @@ function createOidc(d) {
       if (r.roleChanged) d.log({ by: r.user.username, what: 'access.sso.role', fields: [role], channel: pick.id });
       d.openSession(req, res, r.user, d.epochOf(r.user.id), () => {
         res.set('Cache-Control', 'no-store');
-        res.type('html').send('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=/"><title>InfraNet Pro</title><a href="/">InfraNet Pro</a>');
+        const to = safeNextPath(p.next).replace(/&/g, '&amp;');   // il percorso ammesso non ha virgolette né <>: resta la `&`
+        res.type('html').send('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=' + to + '"><title>InfraNet Pro</title><a href="' + to + '">InfraNet Pro</a>');
       });
     } catch (e) {
       const c = e && e.code && CODES.includes(e.code) ? e.code : code;

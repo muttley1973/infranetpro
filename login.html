@@ -321,6 +321,7 @@
   </div>
 </div>
 
+<script src="/lib/next-path.js"></script>
 <script>
 // --- i18n della pagina di login (autonoma, fuori dal bundle) ---
 // Scrive sulla stessa chiave dell'app (infranet.lang) → la scelta qui si
@@ -392,6 +393,28 @@ function setLang(l) {
 document.querySelectorAll('.lang-switch button').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 applyLang();
 
+// Dove tornare: la pagina chiesta prima dell'accesso (lib/next-path.js ammette solo pagine di InfraNet).
+const NEXT = safeNextPath(new URLSearchParams(location.search).get('next'));
+function goOn() { window.location.replace(NEXT); }
+
+// Arrivando da fuori (QR, link in un messaggio) il browser non presenta il cookie di sessione (SameSite=strict) e il server manda
+// qui anche chi è già entrato. Da questa pagina la richiesta è di casa: se la sessione c'è si prosegue senza chiedere niente.
+(function alreadyIn() {
+  // Freno a un giro senza fine (un browser che il cookie non lo presentasse nemmeno dopo): tre tentativi ravvicinati, poi il modulo.
+  const KEY = 'infranet.forwarded';
+  let tries = 0;
+  try {
+    const last = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+    if (last && last.next === NEXT && Date.now() - last.at < 10000) tries = last.tries || 0;
+  } catch (_) {}
+  if (tries >= 3) return;
+  fetch('/api/auth/me', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (!d || !d.ok) return;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ next: NEXT, at: Date.now(), tries: tries + 1 })); } catch (_) {}
+    goOn();
+  }).catch(() => { /* senza risposta resta il modulo */ });
+})();
+
 // L'accesso con il provider aziendale: il pulsante compare solo se è acceso; un esito negativo torna qui con ?sso=<codice>.
 (function ssoInit() {
   const q = new URLSearchParams(location.search).get('sso');
@@ -410,7 +433,7 @@ applyLang();
     c.providers.forEach((p) => {
       if (!/^[a-z]+$/.test(p.id)) return;
       const a = document.createElement('a');
-      a.className = 'btn-sso'; a.dataset.provider = p.id; a.href = '/api/auth/oidc/start?provider=' + encodeURIComponent(p.id);
+      a.className = 'btn-sso'; a.dataset.provider = p.id; a.href = '/api/auth/oidc/start?provider=' + encodeURIComponent(p.id) + (NEXT === '/' ? '' : '&next=' + encodeURIComponent(NEXT));
       let ic;
       if (LOGO[p.id]) { ic = document.createElement('i'); ic.className = 'sso-ic sso-' + p.id + ' sso-logo'; ic.style.setProperty('--logo', 'url(/vendor/loghi/' + p.id + '.svg)'); }
       else { ic = document.createElement('i'); ic.className = 'sso-ic sso-' + p.id + ' ' + (MARK[p.id] || 'fas fa-key'); }
@@ -452,7 +475,7 @@ async function doMfa(e) {
       body: JSON.stringify({ ticket: mfaTicket, code: document.getElementById('mfa-code').value.trim() }),
     });
     const data = await res.json();
-    if (data.ok) { window.location.href = '/'; return; }
+    if (data.ok) { goOn(); return; }
     errT.textContent = MFA_ERR[data.code] ? t(MFA_ERR[data.code]) : (data.error || t('mfaBad'));
     err.classList.add('visible');
     if (data.code === 'mfa-expired' || data.code === 'mfa-locked') { showMfa(false); err.classList.add('visible'); }
@@ -494,7 +517,7 @@ async function doLogin(e) {
       mfaTicket = data.ticket;
       showMfa(true);
     } else if (data.ok) {
-      window.location.href = '/';
+      goOn();
     } else {
       errT.textContent = data.error || t('badCreds');
       err.classList.add('visible');
