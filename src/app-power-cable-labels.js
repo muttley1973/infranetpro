@@ -47,7 +47,8 @@ export function exportFileStem(){
 const _words = () => ({ outlet: (n) => t('pcab.outletN', { n }), inlet: (n) => t('pcab.inletN', { n }) });
 
 const _powerRows = () => buildPowerCableReport(store.state).rows;
-const _netRows = () => (typeof window._cableLabelRows === 'function' ? window._cableLabelRows() : []);
+// Il numero sulla scheda conta i cavi che si possono etichettare, Dedotti compresi: la scheda non si spegne se ci sono solo quelli.
+const _netRows = () => (typeof window._cableLabelRows === 'function' ? window._cableLabelRows({ all: true }) : []);
 
 function _rows(){
     const all = _powerRows();
@@ -138,6 +139,7 @@ function sync(){
     if(tabs.net){ tabs.net.classList.toggle('active', !power); tabs.net.setAttribute('aria-selected', String(!power)); tabs.net.disabled = !nNet; }
     if(tabs.power){ tabs.power.classList.toggle('active', power); tabs.power.setAttribute('aria-selected', String(power)); tabs.power.disabled = !nPow; }
     _buildScope(nPow);
+    if(power) _show(_el('#lblexp-netscope'), false);   // sulla scheda rete la disegna export.js
     _show(_el('#lblexp-net'), !power, 'flex');
     _show(_el('#lblexp-power'), power && _format() !== 'registry', 'flex');
     // «registro completo dei cavi»: la tabella intera (era la voce «Cavi di alimentazione (CSV)» del menu); solo sulla scheda alimentazione

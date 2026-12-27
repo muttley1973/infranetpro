@@ -21,11 +21,11 @@ import { TYPES } from './app-types.js';   // ritiro ponte fase 1: catalogo tipi 
 import { reconcilePortCount } from '../lib/ports-reconcile.js';   // P5: conteggio porte dichiarato vs misura (manual-first, lib pura)
 import { persistAuditEntries } from './app-history.js';   // la riga del giro va subito su disco (non aspetta il Salva)
 import { describeSnmpSync } from '../lib/snmp-sync-audit.js';   // la riga di Storia dopo un Sync: cosa e' stato LETTO e cosa no (lib pura)
-import { markFromRead, fillFromRead, writeFromRead, confirmFromRead } from '../lib/field-provenance.js';   // la regola: chi scrive per conto di una lettura ne registra la provenienza
+import { markFromRead, fillFromRead, writeFromRead, confirmFromRead, forgetFromRead } from '../lib/field-provenance.js';   // la regola: chi scrive per conto di una lettura ne registra la provenienza
 import { macKey } from '../lib/mac-class.js';   // la chiave MAC del progetto: una definizione sola
 import { answeredByHaPartner, partnerResidue } from '../lib/ha-failover.js'; // la lettura fatta a un indirizzo di cluster e' di un'ALTRA unita'? Allora il suo nome e il suo IPv6 non sono di questo nodo
 import { reconcileInventory, fillIdentityFromRead, noteDeviceMacs } from '../lib/identity-reconcile.js'; // identità hardware misurata: riconferma o «ultimo noto», e la copia nei campi vuoti con la sua provenienza (lib pura)
-import { adoptedDescription } from '../lib/port-descriptions.js';   // l'ifAlias letto diventa la Descrizione della porta (adozione AUTOMATICA, mai sopra a una persona)
+import { adoptedDescription, copiedDescription } from '../lib/port-descriptions.js';   // l'ifAlias letto diventa la Descrizione della porta (adozione AUTOMATICA, mai sopra a una persona)
 import { forgetPortMeasure } from '../lib/port-state.js';   // scadenza delle misure di porta (lib pura): una lettura che questo giro non c'è stata non vale più
 import { _driftBuildDocSnapshot, _driftComputeFromDoc } from './app-drift.js';   // presenza→grigio: ricalcolo Drift dopo il Sync
 import { _ensureVlanColor, toggleAutomationMenu } from './app-vlan-autopoll.js';   // ritiro ponte: funzioni foglia UI/vlan/popup (ex win.*) + ASSE B: chiude il popover Automazioni dopo il sync
@@ -751,6 +751,12 @@ function _applySnmpBasePortFields(pid, iface){
     const adopted = adoptedDescription(p, prevAlias, alias);
     if(adopted !== undefined){ p.desc = adopted; markFromRead(p, 'desc'); }   // copia del dispositivo: registra da dove viene
     else confirmFromRead(p, 'desc', alias);   // gia' uguale a quello che dice l'apparato: confermata, quindi misurata
+    const copied = copiedDescription(p, prevAlias, alias);   // ricorda il testo copiato: se lo switch lo toglie e poi ne scrive un altro, lo segue
+    if(copied) p.descCopied = copied; else delete p.descCopied;
+    // Cavo tolto a mano e lo switch non lo nomina piu': la copia che lo descriveva va via (un testo scritto a mano resta).
+    if(!alias && p.descDismissed && p.desc === p.descDismissed && p.descCopied === p.desc){
+        delete p.desc; delete p.descCopied; forgetFromRead(p, 'desc');
+    }
     p.lagId  = _snmpLagToUi(iface.lagId, p.lagId);
     p.lagIfIndex = _snmpLagToUi(iface.lagIfIndex, p.lagIfIndex);
     const mac = _snmpMacToUi(iface.mac, p.mac);

@@ -102,11 +102,29 @@ function _nodeRoomName(node){
     return '';
 }
 
+// Cosa si stampa: i cavi veri (lib/cable-labels.js, pickCableLabelLinks), di quale scelta lo dice la finestra — solo il cavo
+// selezionato, i cavi di un rack o tutti. I Dedotti solo con la casella accesa. `all` = tutti quelli etichettabili (il numero sulla scheda).
+let _labelCid=null;   // il cavo selezionato quando la finestra si è aperta
+function _scopeOne(){ return !!document.querySelector('#lblexp-netscope [name="netlbl-scope"][value="one"]')?.checked; }
+function _scopeRack(){ return document.getElementById('lblexp-rack')?.value||''; }
+// Un cavo è di un rack se ci arriva con almeno un capo.
+function _onRack(rackId){
+    return l=>[l.src,l.dst].some(pid=>{ const n=getNodeByPortId(pid); return !!n && n.rackId===rackId && !!TYPES[n.type]?.isRack; });
+}
+function _labelPick(opts){
+    if(opts?.all) return pickCableLabelLinks(state.links, { includeInferred:true });
+    if(_scopeOne()) return pickCableLabelLinks(state.links, { only:_labelCid });
+    const rack=_scopeRack();
+    return pickCableLabelLinks(state.links, {
+        includeInferred: !!document.getElementById('lblexp-inferred')?.checked,
+        inScope: rack?_onRack(rack):undefined,
+    });
+}
 // Righe etichetta cavo (unica sorgente per CSV + PDF): inietta i global
 // dell'app nel builder puro lib/cable-labels.js (buildCableLabelRows).
-function _cableLabelRows(){
+function _cableLabelRows(opts){
     return buildCableLabelRows({
-        links: state.links,
+        links: _labelPick(opts).links,
         helpers: {
             nodeByPortId:   getNodeByPortId,
             cableAutoLabel: _cableAutoLabel,
@@ -230,6 +248,13 @@ function openLabelExportOptions(opts){
         ).join('');
         box.dataset.built='1';
     }
+    // I Dedotti restano fuori a ogni apertura: stamparli è una scelta di quella volta.
+    const inferred=document.getElementById('lblexp-inferred');
+    if(inferred) inferred.checked=false;
+    // Con un cavo selezionato la finestra offre «solo questo cavo», come per quelli di alimentazione.
+    _labelCid=window.selType==='link'?window.selId:null;
+    const scope=document.getElementById('lblexp-netscope');
+    if(scope) scope.innerHTML='';
     ov.classList.add('open');
     syncLabelExportUi();
 }
@@ -280,15 +305,66 @@ function _previewLines(r, fields){
     return lines;
 }
 
+// La scelta di quali cavi: si disegna alla prima anteprima di ogni apertura, poi tiene ciò che hai scelto.
+function _syncNetScope(){
+    const box=document.getElementById('lblexp-netscope');
+    if(!box) return;
+    if(!box.childElementCount){
+        const esc=escapeHTML;
+        let html='';
+        if(_labelCid && pickCableLabelLinks(state.links,{only:_labelCid}).links.length){
+            html+=`<label><input type="radio" name="netlbl-scope" value="one" checked data-change="lblexp-update"> ${esc(_t('pcab.lbl.scopeOne','This cable only'))}</label>`+
+                  `<label><input type="radio" name="netlbl-scope" value="all" data-change="lblexp-update"> ${esc(_t('impexp.scopeAll','All cables'))}</label>`;
+        }
+        const racks=state.racks||[];
+        if(racks.length){
+            html+=`<label id="lblexp-rack-row">${esc(_t('impexp.rack','Which rack'))} <select id="lblexp-rack" data-change="lblexp-update">`+
+                  `<option value="">${esc(_t('impexp.rackAll','Whole project'))}</option>`+
+                  racks.map(r=>`<option value="${esc(r.id)}">${esc(r.name||r.id)}</option>`).join('')+`</select></label>`;
+        }
+        box.innerHTML=html;
+    }
+    box.style.display=box.childElementCount?'flex':'none';
+    const rackRow=document.getElementById('lblexp-rack-row');
+    if(rackRow) rackRow.style.display=_scopeOne()?'none':'';
+}
+// La casella dei Dedotti c'è solo se ce ne sono.
+function _syncInferredRow(n){
+    const row=document.getElementById('lblexp-inferred-row');
+    if(row) row.style.display=n?'flex':'none';
+    const txt=document.getElementById('lblexp-inferred-text');
+    if(txt) txt.textContent=_t('impexp.includeInferred',`Also print Derived cables (${n})`,{n:Number(n)});
+}
+// Quello che NON si stampa, detto: un numero che cala senza spiegazione sembra un errore.
+function _leftOutText(pick){
+    const list=[];
+    if(pick.radio) list.push(_t('impexp.leftRadio',`Wi-Fi (no cable): ${pick.radio}`,{n:Number(pick.radio)}));
+    const kept=document.getElementById('lblexp-inferred')?.checked;
+    if(pick.inferred&&!kept) list.push(_t('impexp.leftInferred',`Derived: ${pick.inferred}`,{n:Number(pick.inferred)}));
+    return list.length?_t('impexp.leftOut',`Left out → ${list.join(' · ')}`,{list:list.join(' · ')}):'';
+}
+
 function _renderLabelPreview(){
     const box=document.getElementById('lblexp-preview');
     if(!box) return;
     const fmt=document.getElementById('lblexp-format')?.value||'csv';
     const fields=_selectedLabelFields();
+    _syncNetScope();
     const rows=_cableLabelRows();
     const count=rows.length;
-    const head=`<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px">${escapeHTML(_t('impexp.preview',`Preview — labels: ${count}`,{n:Number(count)}))}</div>`;
-    if(!count){ box.innerHTML=head+`<div style="font-size:0.78rem;color:var(--text-muted)">${_t('impexp.noCables','No cables in the project.')}</div>`; return; }
+    const pick=_labelPick();
+    const one=_scopeOne();
+    _syncInferredRow(one?0:pick.inferred);
+    // Chiesto per nome si stampa anche se Dedotto, ma si dice.
+    const leftOut=one
+        ? (pick.inferred?_t('impexp.oneInferred','This cable is Derived: check it is the one in your hand.'):'')
+        : _leftOutText(pick);
+    const head=`<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px">${escapeHTML(_t('impexp.preview',`Preview — labels: ${count}`,{n:Number(count)}))}</div>`+
+        (leftOut?`<div id="lblexp-leftout" style="font-size:0.72rem;color:var(--text-muted);margin-bottom:6px">${escapeHTML(leftOut)}</div>`:'');
+    if(!count){
+        const none=_scopeRack()?_t('impexp.noCablesHere','No cables in this rack.'):_t('impexp.noCables','No cables in the project.');
+        box.innerHTML=head+(leftOut?'':`<div style="font-size:0.78rem;color:var(--text-muted)">${none}</div>`); return;
+    }
 
     if(fmt==='csv'){
         const cols=_csvColumnsFor(fields);
@@ -352,10 +428,9 @@ async function confirmLabelExport(){
     const fields=_selectedLabelFields();
     if(!fields.size){ _showToast?.(_t('impexp.pickAField','Select at least one field.'),'warn'); return; }
 
-    if(fmt==='csv'){ closeLabelExportOptions(); exportLabelsCSV(fields); return; }
-
     const rows=_cableLabelRows();
     if(!rows.length){ _showToast?.(_t('impexp.noCablesToLabel','No cables to label'),'warn'); return; }
+    if(fmt==='csv'){ closeLabelExportOptions(); exportLabelsCSV(fields); return; }
 
     const payload={
         rows,

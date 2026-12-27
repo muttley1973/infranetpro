@@ -818,7 +818,7 @@ export function _driftRowHtml(cat, r){
         actions = `${upBtn}${ignBtn}${invBtn}`;
     } else if(cat === 'outletMoved' && r.kind === 'chain'){
         const key = {
-            drawn:'drift.chainSub', unknown:'drift.chainUnknownSub', ambiguous:'drift.chainAmbiguousSub',
+            drawn:'drift.chainSub', unknown:'drift.chainUnknownSub', ambiguous:'drift.chainAmbiguousSub', device:'drift.chainDeviceSub', removed:'drift.chainRemovedSub',
             claimed:'drift.chainClaimedSub', room:'drift.chainRoomSub', roomUnmapped:'drift.chainRoomUnmappedSub',
         }[r.reason] || 'drift.chainSub';
         const sub = t(key, {

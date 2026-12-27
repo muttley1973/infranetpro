@@ -579,12 +579,32 @@ function _outletAttachment(swPid, epPid, announced = false){
     return { pid:wp, outlet:true, blocked:false, conflict:false, displaced };
 }
 
+// Has the person taken out the cable that this very text names? Then the text does not draw it again; a new text does.
+function _removedByHand(swPid){
+    const port = store.state.ports[swPid];
+    return !!port?.descDismissed && port.descDismissed === portDescription(port).text;
+}
+
+// Called when a person deletes a cable, before it goes: the switch ports whose description names it remember that text.
+export function noteRemovedCable(link){
+    const g = _runGraph({ described:true });
+    for(const pid of Object.keys(store.state.ports)){
+        const text = portDescription(store.state.ports[pid]).text;
+        if(!text) continue;
+        const d = _describedRun(pid, text);
+        if(!d.panel && !d.outlet) continue;
+        const end = d.outlet ? _runEnd(d.outlet, g) : '';
+        const joins = (a, b) => !!a && !!b && _linkTouchesPort(link, a) && _linkTouchesPort(link, b);
+        if([d.panel, end, d.outlet].some(x => joins(pid, x)) || joins(d.panel, d.outlet)) store.state.ports[pid].descDismissed = text;
+    }
+}
+
 // The description names an outlet nobody cabled to this port: the missing pieces are drawn from it, as inferred
 // (`_dropStaleDescribedRuns` takes them away again). They are the patch cord to the panel port (the end of the drawn
 // wall run, else the one `p=` names) and, when `p=` names a port with no run, the wall run. No panel: port → outlet.
 function _addDescribedRun(swPid, wp, confidence){
     const made = [];
-    const d = wp ? _describedRun(swPid) : null;
+    const d = wp && !_removedByHand(swPid) ? _describedRun(swPid) : null;
     if(!d || d.outlet !== wp || d.blocked) return made;
     const g = _runGraph({ described:true });
     if(walkRun(wp, g).ends.length) return made;
@@ -753,6 +773,20 @@ export function _outletDriftRows(){
     }).concat(_takenOutletRows(findings), _chainRows());
 }
 
+// Does the device's description (`theirs`) name another jack than the document's (`mine`)? A document text that names
+// no jack at all (a free note) hides the device's line: then it is said only if the drawing does not already go there.
+function _deviceSaysOtherwise(swPid, mine, theirs){
+    const jacksOf = r => [r.panel, r.outlet].filter(Boolean);
+    const unknown = theirs.keyed && theirs.missing.length > 0;
+    if(!jacksOf(theirs).length && !unknown) return false;   // the device names no jack: nothing to compare
+    if(!jacksOf(mine).length && !mine.missing.length){
+        if(theirs.outlet) return outletBehind(swPid, _runGraph()) !== theirs.outlet;
+        return !store.state.links.some(l => _linkTouchesPort(l, swPid) && _linkTouchesPort(l, theirs.panel));
+    }
+    if(unknown || mine.missing.length) return true;
+    return ['panel', 'outlet'].some(k => mine[k] && theirs[k] && mine[k] !== theirs[k]);
+}
+
 // What a `p=/w=` line says that the project does not: a name it does not have, or a piece drawn another way. Needs no
 // device on the port: the line is checked against the drawing.
 function _chainRows(){
@@ -778,12 +812,18 @@ function _chainRows(){
                 said:roomRun.room, drawn:roomRun.drawnRoom, outletName:name(roomRun.checkedOutlet),
                 source:roomRun === aliasRun || description.source === 'measured' ? 'snmp' : 'description' });
         }
+        // Removed by hand and still not drawn: the device keeps naming it, so say it, and do not let it claim the jack.
+        const gone = _removedByHand(swPid) && !store.state.links.some(l => _linkTouchesPort(l, swPid)
+            && [d.panel, d.outlet].some(x => x && _linkTouchesPort(l, x)));
+        if(gone && alias === description.text) rows.push({ ...base, reason:'removed', said:alias, drawn:'' });
+        // The document's description is the one followed: say it when the device names another jack.
+        if(aliasRun && _deviceSaysOtherwise(swPid, d, aliasRun)) rows.push({ ...base, reason:'device', said:alias, drawn:description.text });
         if(!d.keyed) continue;
         for(const m of d.missing) rows.push({ ...base, reason: m.found ? 'ambiguous' : 'unknown', said:m.name, drawn:'' });
         if(d.clash) rows.push({ ...base, reason:'drawn', said:[d.panel, d.outlet].filter(Boolean).map(name).join(' → '), drawn:d.clash.map(name).join(' → ') });
         // Two switch ports whose descriptions name the SAME panel port or outlet: a jack takes one cable, so at least one line is wrong
         // (smoke 18/12: a description changed to p=PP1-3; w=WA-03 while SW-ACC3 port 3 already said so, and the Verify said nothing).
-        for(const pid of [d.panel, d.outlet]){
+        for(const pid of gone ? [] : [d.panel, d.outlet]){
             if(!pid) continue;
             const claimants = claims.get(pid) || [];
             if(!claimants.includes(swPid)) claimants.push(swPid);

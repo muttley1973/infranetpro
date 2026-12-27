@@ -1440,6 +1440,7 @@
           <button type="button" class="um-tab" role="tab" id="lblexp-tab-power" data-act="lblexp-target" data-target="power" aria-selected="false"><i class="fas fa-plug"></i> <span data-i18n="lbl.tabPower">Cavi di alimentazione</span> <span class="lblexp-n" id="lblexp-n-power"></span></button>
         </div>
         <div id="lblexp-scope" class="pcab-lbl-row" style="display:none"></div>
+        <div id="lblexp-netscope" class="pcab-lbl-row" style="display:none"></div>
         <label style="display:flex;flex-direction:column;gap:4px">
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.format">Formato</span>
           <select id="lblexp-format" onchange="syncLabelExportUi()" style="padding:6px">
@@ -1458,6 +1459,7 @@
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.fields">Campi da esportare</span>
           <div id="lblexp-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:4px 14px"></div>
         </div>
+        <label id="lblexp-inferred-row" style="display:none;align-items:center;gap:8px"><input type="checkbox" id="lblexp-inferred" data-change="lblexp-update"> <span id="lblexp-inferred-text"></span></label>
 
         </div>
 

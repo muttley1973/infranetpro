@@ -225,6 +225,12 @@ test('CRICCHETTO — la classifica non elenca campi mai visti in nessun progetto
     // In quali VLAN una porta e' bloccata (02/12): `ports[].stpBlockedVlans` lo scrive SOLO il poll di un Aruba CX in RPVST,
     // accanto a `stpBlocked`. Misura: non esce nell'export.
     'stpBlockedVlans',
+    // Il testo di `desc` copiato dall'apparato (26/12): `ports[].descCopied` lo scrive SOLO una lettura SNMP, accanto a
+    // `copiedFromRead`. Misura: non esce nell'export.
+    'descCopied',
+    // Il testo di cui la persona ha tolto il cavo (27/12): `ports[].descDismissed` lo scrive SOLO la cancellazione di una
+    // bretella o di una tratta che una descrizione nomina. Documento.
+    'descDismissed',
     // L'autenticazione PROPRIA di un collegamento radio (21/11): la scrive l'import da NetBox (`auth_type`/`auth_cipher` del
     // wireless link) o una persona dal pannello del collegamento. Esistono solo dopo, quindi nessun progetto di prima li ha.
     // Dichiarazioni: escono nell'export.

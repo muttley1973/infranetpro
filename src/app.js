@@ -976,6 +976,7 @@ function initDraggablePopups(){
 // ETICHETTE CAVI estratte in ./app-cables.js (split app.js #2). Import+re-export:
 // import per la chiamata interna a _cableAutoLabel (logAudit cable-remove) e re-export
 // per i consumatori ESM che importano queste fn da ./app.js.
+import { noteRemovedCable } from './app-autolink.js';
 import { logCable, _patchPanelOffset, _patchPanelChainOptions, _dispName, toggleAbbrevNames, _cableAutoLabel, _promoteLinkToManual, promoteLinkToManual, setCableLabel, setLinkProp } from "./app-cables.js";
 export { _patchPanelOffset, _patchPanelChainOptions, _dispName, toggleAbbrevNames, _cableAutoLabel, _promoteLinkToManual, promoteLinkToManual, setCableLabel, setLinkProp };
 
@@ -2287,6 +2288,7 @@ export function deleteLink(id){
     const lid=id||selId; if(!lid) return;
     const link=state.links.find(x=>x.id===lid);
     pushHistory();
+    if(link) noteRemovedCable(link);   // una descrizione di porta che lo nomina non lo ridisegna al Sync dopo
     // Se il cavo era auto-rilevato (autoLinked), ricorda il rifiuto: signature
     // simmetrica (A||B == B||A) salvata in state.rejectedAutoLinks. Il prossimo
     // _autoDiscoverLinks la consultera' e saltera' la ricreazione. Un Ctrl+Z

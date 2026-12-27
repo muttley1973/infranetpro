@@ -39,6 +39,8 @@
   <h3>Printing cable labels</h3>
   <p>From <strong>Import/Export → Export labels</strong> you generate cable labels ready to print on standard
   market media. The window has <strong>two tabs</strong>: <strong>Network cables</strong> and <strong>Power cables</strong>, each with its number of cables (a tab with no cables stays off); the format, the generic grid, the preview and the hint are shared, the fields change with the tab. With a power cable's card open the window opens on the right tab, with the «only this cable / all» choice: the cable's card no longer shows the label preview or a print button, labels are printed from here.</p>
+  <p>Only real cables are printed: <strong>Wi-Fi associations</strong> never come out. <strong>Derived</strong> cables (MAC table, port description) stay out too, because they may not be the one in your hand: the <em>Also print Derived cables</em> tick includes them for that time, and the preview says how many were left out. A cable you confirmed, or one the switch announces (LLDP/CDP), is always printed.</p>
+  <p>At the top of the tab you choose <strong>which cables</strong>: with the <em>Which rack</em> menu only those reaching one rack (or the whole project); if a cable is selected when you open the window, <em>This cable only</em> is already on. A cable asked for on its own is printed even if it is Derived, and the window says so.</p>
   <figure>
     <div class="fig"><svg viewBox="0 0 760 170">
       <rect x="0" y="0" width="760" height="170" fill="#fff"/>

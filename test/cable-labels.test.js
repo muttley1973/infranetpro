@@ -2,7 +2,7 @@
 const test   = require('node:test');
 const assert = require('node:assert/strict');
 
-const { buildCableLabelRows } = require('../lib/cable-labels.js');
+const { buildCableLabelRows, pickCableLabelLinks } = require('../lib/cable-labels.js');
 
 // Helper di comodo: costruisce un model con nodi indicizzati per id-porta.
 function mkModel(links, nodes = {}, opts = {}) {
@@ -204,4 +204,54 @@ test('alimentazione: non muta le righe del report', () => {
   const copia = JSON.stringify(RIGA);
   buildPowerCableLabelRows([RIGA], WORDS, { copies: 2 });
   assert.equal(JSON.stringify(RIGA), copia);
+});
+
+// ── Quali collegamenti possono avere un'etichetta ───────────────────────────
+const LINKS = [
+  { id: 'mano', src: 'sw1-1', dst: 'pp1-1' },
+  { id: 'lldp', src: 'sw1-2', dst: 'sw2-1', autoLinked: true, protocol: 'LLDP', confidence: 1 },
+  { id: 'mac', src: 'sw1-3', dst: 'pc1-1', autoLinked: true, protocol: 'MAC', confidence: 0.7 },
+  { id: 'desc', src: 'sw1-4', dst: 'pp1-4', autoLinked: true, protocol: 'PORT-DESC', confidence: 0.85 },
+  { id: 'wifi', src: 'ap1-1', dst: 'pc2-1', wireless: true, autoLinked: true, protocol: 'MAC' },
+  { id: 'ponte', src: 'ap1-2', dst: 'ap2-1', wireless: true },
+];
+
+test('etichette: i collegamenti radio non escono mai, i cavi Dedotti solo se chiesti', () => {
+  const base = pickCableLabelLinks(LINKS);
+  assert.deepEqual(base.links.map((l) => l.id), ['mano', 'lldp'], 'resta ciò che è scritto a mano o annunciato dallo switch');
+  assert.equal(base.radio, 2);
+  assert.equal(base.inferred, 2);
+  const all = pickCableLabelLinks(LINKS, { includeInferred: true });
+  assert.deepEqual(all.links.map((l) => l.id), ['mano', 'lldp', 'mac', 'desc']);
+  assert.equal(all.radio, 2, 'la casella dei Dedotti non riporta dentro le radio');
+  assert.equal(all.inferred, 2, 'il conto dei Dedotti non cambia se si stampano: la casella resta');
+});
+
+test('etichette: un cavo confermato a mano non è più Dedotto', () => {
+  const confirmed = { ...LINKS[3] };
+  delete confirmed.autoLinked;
+  delete confirmed.protocol;
+  delete confirmed.confidence;
+  assert.equal(pickCableLabelLinks([confirmed]).links.length, 1);
+});
+
+test('etichette: niente collegamenti, niente errori', () => {
+  assert.deepEqual(pickCableLabelLinks(undefined), { links: [], radio: 0, inferred: 0 });
+  assert.deepEqual(pickCableLabelLinks([null]).links, []);
+});
+
+test('etichette: solo un cavo — chiesto per nome esce anche se Dedotto, la radio no', () => {
+  const one = pickCableLabelLinks(LINKS, { only: 'mac' });
+  assert.deepEqual(one.links.map((l) => l.id), ['mac']);
+  assert.equal(one.inferred, 1, 'si sa che è Dedotto, per dirlo');
+  assert.deepEqual(pickCableLabelLinks(LINKS, { only: 'wifi' }).links, []);
+  assert.deepEqual(pickCableLabelLinks(LINKS, { only: 'non-c-e' }).links, []);
+});
+
+test('etichette: un rack restringe la scelta, e i conti di ciò che resta fuori valgono lì dentro', () => {
+  const inScope = (l) => l.src.startsWith('ap1') || l.id === 'mano';
+  const got = pickCableLabelLinks(LINKS, { inScope });
+  assert.deepEqual(got.links.map((l) => l.id), ['mano']);
+  assert.equal(got.radio, 2);
+  assert.equal(got.inferred, 0);
 });
