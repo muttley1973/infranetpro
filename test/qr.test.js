@@ -14,7 +14,9 @@ test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const { checkQrAddress } = require('../lib/qr-address');
 const settings = require('../server/settings-store');
 const store = require('../server/qr-store');
-const { cableQrRows } = require('../server/qr-cables');
+const { cableQrRows, powerQrRows } = require('../server/qr-cables');
+const { cableList, powerEnds, samePowerEnds } = require('../lib/power-cable');
+const { powerAnswer } = require('../lib/phone-view');
 const draw = require('../server/qr-draw');
 
 const LINKS = [{ id: 'a', src: 'sw1-1', dst: 'pp1-1' }, { id: 'b', src: 'pp1-1', dst: 'w1-1' }];
@@ -76,6 +78,81 @@ test('QR sui cavi: indirizzo dal server, capi dal progetto salvato; una modifica
   assert.equal(rows[0].qr, undefined, 'le righe di partenza non si toccano');
 });
 
+// Un PDU con tre prese e un server a due ingressi: l'ingresso A dal PDU-A, il B dal PDU-B.
+const outlet = (id, name, nodeId, inlet) => Object.assign({ name }, id ? { id } : {},
+  nodeId ? { connectionOvr: { deviceId: nodeId, deviceName: nodeId, portName: inlet } } : {});
+const powerState = (a, b) => ({
+  racks: [{ id: 'r1', name: 'CED' }],
+  nodes: [
+    { id: 'pa', type: 'pdu', name: 'PDU-A', rackId: 'r1', powerOutlets: a },
+    { id: 'pb', type: 'pdu', name: 'PDU-B', rackId: 'r1', powerOutlets: b },
+    { id: 's1', type: 'server', name: 'SRV-01', rackId: 'r1', powerInlets: [{ label: 'A' }, { label: 'B' }] },
+    { id: 's2', type: 'server', name: 'SRV-02', rackId: 'r1', powerInlets: [{ label: 'A' }] },
+  ],
+});
+const WIRED = () => powerState([outlet('', 'P1', 's1', 'A'), outlet('', 'P2'), outlet('', 'P3')], [outlet('', 'P1', 's1', 'B')]);
+const endsOf = (state) => powerEnds(cableList(state).find((c) => c.holderId === 'pa' && c.live));
+
+test('alimentazione: il codice vale per presa e ingresso; il nome della presa di un id che nasce dopo non lo cambia', () => {
+  project(9, WIRED());
+  const printed = endsOf(WIRED());
+  const [code] = store.powerCodes(9, [printed]);
+  const adopted = WIRED();
+  adopted.nodes[0].powerOutlets[0].id = 'po_nuovo';
+  adopted.nodes[2].powerInlets[0].id = 'pi_nuovo';
+  assert.equal(samePowerEnds(printed, endsOf(adopted)), true, 'gli id nati dopo la stampa non cambiano il cavo');
+  assert.deepEqual(store.powerCodes(9, [endsOf(adopted), printed]), [code, code]);
+  const moved = powerState([outlet('', 'P1'), outlet('', 'P2', 's1', 'A')], []);
+  assert.notEqual(store.powerCodes(9, [endsOf(moved)])[0], code, 'altra presa: altro codice');
+  assert.deepEqual(store.resolve(code), { projectId: 9, kind: 'power', ends: printed });
+  // le prese riordinate con il loro id restano quelle
+  const byId = powerEnds(cableList(powerState([outlet('po1', 'P1', 's1', 'A')], []))[0]);
+  const swapped = powerState([outlet('po2', 'P2'), outlet('po1', 'P1', 's1', 'A')], []);
+  assert.equal(samePowerEnds(byId, endsOf(swapped)), true);
+  store.dropProject(9);
+});
+
+test('alimentazione: che cosa dice il telefono, giusta o cambiata, senza mai dire che si può staccare', () => {
+  const printed = endsOf(WIRED());
+  const ok = powerAnswer(WIRED(), printed);
+  assert.equal(ok.same, true);
+  assert.equal(ok.cable.holderName + ' ' + ok.cable.outletNo + ' ' + ok.cable.deviceName, 'PDU-A 1 SRV-01');
+  assert.deepEqual(ok.others.map((r) => r.holderName), ['PDU-B']);
+  // la presa 1 ora alimenta SRV-02, l'ingresso A di SRV-01 arriva dal PDU-B
+  const changed = powerAnswer(powerState([outlet('', 'P1', 's2', 'A')], [outlet('', 'P1', 's1', 'B'), outlet('', 'P2', 's1', 'A')]), printed);
+  assert.equal(changed.same, false);
+  assert.equal(changed.cable, null);
+  assert.equal(changed.atOutlet.deviceName, 'SRV-02');
+  assert.equal(changed.atInlet.holderName + ' ' + changed.atInlet.outletNo, 'PDU-B 2');
+  assert.equal(changed.printed.deviceName, 'SRV-01');
+  const gone = powerState([outlet('', 'P1')], []);
+  gone.nodes = gone.nodes.filter((n) => n.id !== 's1');
+  const nothing = powerAnswer(gone, printed);
+  assert.equal(nothing.same, false);
+  assert.equal(nothing.printed.deviceName, '');
+  assert.equal(nothing.atOutlet, null);
+  assert.deepEqual(nothing.others, []);
+});
+
+test('QR sui cavi di alimentazione: capi dal progetto salvato; uno staccato esce senza QR', () => {
+  settings.setQrAddress('http://infranet.casa.lan:8421', 'admin');
+  const state = WIRED();
+  // un cavo registrato la cui presa non è più collegata: resta nell'elenco, senza QR
+  state.powerCables = [{ id: 'cab_x', a: { nodeId: 'pa', label: 'P3' }, b: { nodeId: 's2', label: 'A' } }];
+  project(10, state);
+  const live = cableList(state).filter((c) => c.live);
+  const rows = live.map((c) => ({ id: c.id })).concat({ id: 'cab_x' });
+  const power = live.map((c) => [c.id, c.holderId, c.outletIndex + 1, c.nodeId, c.inletIndex + 1]).concat([['cab_x', 'pa', 3, 's2', 1]]);
+  const out = powerQrRows(rows, { projectId: 10, power });
+  assert.equal(out.rows.length, 3);
+  assert.match(out.rows[0].qr, /\/q\/[2-9A-Z]{8}$/);
+  assert.notEqual(out.rows[0].qr, out.rows[1].qr);
+  assert.equal(out.rows[2].qr, undefined);
+  assert.equal(powerQrRows(rows, { projectId: 10, power: [[power[0][0], 'pa', 2, 's1', 1], power[1], power[2]] }).error, 'unsaved');
+  assert.equal(powerQrRows([{ id: 'mai-salvato' }], { projectId: 10, power }).error, 'unsaved');
+  store.dropProject(10);
+});
+
 test('disegno del QR e fogli di etichette', () => {
   const svg = draw.svg('http://infranet.casa.lan:8421/q/test');
   assert.match(svg, /^<svg [^>]*viewBox="0 0 (\d+) \1"/);
@@ -89,4 +166,9 @@ test('disegno del QR e fogli di etichette', () => {
   const rows = Array.from({ length: 8 }, (_, i) => ({ id: 'c' + i, label: 'C-' + i, from: 'SW3 Gi1/0/24', to: 'PP1 12', qr: 'http://infranet.casa.lan:8421/q/ABCDEFGH' }));
   assert.equal(pages((d) => addLabelPages(d, rows, { template: 'dymo-11353', fields: ['label', 'da', 'a'] })), 8);
   assert.equal(pages((d) => addLabelPages(d, rows, { template: 'avery-l7651', fields: ['label', 'da', 'a'] })), 1);
+  // alimentazione: col QR ogni riga «nome · posto» va su due, e il posto resta intero
+  const feed = [{ id: 'p', label: 'PDU-A-CED · presa 12', from: '-> SRV-APPLICAZIONI-01 · ingresso 1', qr: 'http://infranet.casa.lan:8421/q/ABCDEFGH' }];
+  const texts = [];
+  assert.equal(pages((d) => { const draw1 = d.text.bind(d); d.text = (s, ...a) => { texts.push(String(s)); return draw1(s, ...a); }; addLabelPages(d, feed, { template: 'avery-l7651', fields: ['label', 'da'] }); }), 1);
+  assert.ok(texts.includes('presa 12') && texts.includes('ingresso 1'), JSON.stringify(texts));
 });

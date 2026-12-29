@@ -6,7 +6,7 @@
 // `/q/<codice>` non dice niente di suo: rimanda alla pagina per telefono, che chiede i dati già ridotti (lib/phone-view.js).
 //
 //    • GET  /q/:code                    → la pagina per telefono su quel codice
-//    • GET  /api/phone/q/:code          → a che cosa porta (progetto, rack o porta; per un cavo, se i due capi sono ancora collegati)
+//    • GET  /api/phone/q/:code          → a che cosa porta (progetto, rack, porta o alimentazione; per un cavo, se i due capi sono ancora collegati)
 //    • GET  /api/qr/address             → l'indirizzo per i QR (chiunque sia entrato: la finestra delle etichette deve saperlo)
 //    • PUT  /api/settings/qr            → lo si scrive (amministratore)
 //    • GET  /api/settings/qr/test.svg   → il QR di prova, sull'indirizzo salvato (amministratore)
@@ -16,7 +16,7 @@ const auth = require('../../auth');
 const store = require('../qr-store');
 const settings = require('../settings-store');
 const { loadProject } = require('../projects-store');
-const { hopsOf } = require('../../lib/phone-view');
+const { hopsOf, powerAnswer } = require('../../lib/phone-view');
 const draw = require('../qr-draw');
 const { addRackLabelPages } = require('../label-sheet');
 const { _loadPdfDeps } = require('../pdf-report');
@@ -39,6 +39,7 @@ router.get('/api/phone/q/:code', (req, res) => {
     const exists = Array.isArray(state.racks) && state.racks.some((r) => r.id === hit.rackId);
     return res.json({ kind: 'rack', projectId: p.id, rackId: hit.rackId, gone: !exists });
   }
+  if (hit.kind === 'power') return res.json(Object.assign({ kind: 'power', projectId: p.id }, powerAnswer(state, hit.ends)));
   // Un cavo: l'etichetta è ancora giusta se i due capi stampati sono ancora uniti da un tratto, in un verso o nell'altro. Non si guarda
   // l'id del cavo: cancellato e ridisegnato uguale, l'adesivo dice il vero.
   const same = hopsOf(Array.isArray(state.links) ? state.links : [])

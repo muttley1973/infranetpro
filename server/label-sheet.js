@@ -187,7 +187,15 @@ function _drawCell(doc, row, x, y, w, h, fields, wrap) {
     return;
   }
 
-  const lines = _cellLines(row, fields);
+  let lines = _cellLines(row, fields);
+  // Col QR resta meta' larghezza: «PDU-A · presa 3» che non ci sta va su due righe, nome sopra e posto sotto, invece di perdere il posto.
+  if (row.qr) {
+    lines = lines.flatMap((l) => {
+      const cut = l.role === 'meta' ? -1 : l.t.lastIndexOf(' · ');
+      if (cut < 0 || doc.font('Helvetica-Bold').fontSize(8).widthOfString(l.t) <= cw) return [l];
+      return [{ t: l.t.slice(0, cut), role: l.role }, { t: l.t.slice(cut + 3), role: l.role }];
+    });
+  }
   const showDot = fields.has('colore') && _isHexColor(row.color) && cw > 40;
 
   // Una sola riga → riempi la cella (comportamento "solo ID").

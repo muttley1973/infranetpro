@@ -8,11 +8,13 @@
 //
 //  · rack  → { <rackId>: <codice> }                        stesso rack, stesso codice (ristampare non cambia l'adesivo);
 //  · cavo  → { <codice>: { linkId, a, b } }                il codice vale per il cavo E i suoi due capi alla stampa: capi nuovi,
-//                                                          codice nuovo (il vecchio adesivo non deve poter dire «ancora giusta»).
+//                                                          codice nuovo (il vecchio adesivo non deve poter dire «ancora giusta»);
+//  · alimentazione → { <codice>: { a, b } }                stessa regola: `a` presa, `b` ingresso (lib/power-cable.js, powerEnds).
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { PROJECTS_DIR, atomicWriteFile, readJsonWithBak, listProjects } = require('./projects-store');
+const { samePowerEnds } = require('../lib/power-cable');
 
 // Senza i segni che si confondono a occhio (0/O, 1/I): il codice si legge anche stampato accanto al QR.
 const ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -24,7 +26,8 @@ const fileOf = (projectId) => path.join(PROJECTS_DIR, `${Number(projectId)}.qr.j
 function _read(projectId) {
   const raw = readJsonWithBak(fileOf(projectId), { shape: 'object' }).value || {};
   const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-  return { version: 1, racks: Object.assign(Object.create(null), obj(raw.racks)), cables: Object.assign(Object.create(null), obj(raw.cables)) };
+  const map = (v) => Object.assign(Object.create(null), obj(v));
+  return { version: 1, racks: map(raw.racks), cables: map(raw.cables), power: map(raw.power) };
 }
 function _write(projectId, data) {
   atomicWriteFile(fileOf(projectId), JSON.stringify(data, null, 2));
@@ -37,7 +40,7 @@ function _taken() {
     if (!fs.existsSync(fileOf(p.id))) continue;
     const data = _read(p.id);
     for (const c of Object.values(data.racks)) out.add(c);
-    for (const c of Object.keys(data.cables)) out.add(c);
+    for (const c of Object.keys(data.cables).concat(Object.keys(data.power))) out.add(c);
   }
   return out;
 }
@@ -80,7 +83,26 @@ function cableCodes(projectId, cables) {
   return out;
 }
 
-/** A che cosa porta un codice: { projectId, kind: 'rack', rackId } · { projectId, kind: 'cable', linkId, a, b } · null. */
+/** I codici di più cavi di alimentazione: `list` = capi (powerEnds). Stessi presa e ingresso → stesso codice. */
+function powerCodes(projectId, list) {
+  const data = _read(projectId);
+  const known = Object.entries(data.power);
+  let changed = false, taken = null;
+  const out = list.map((ends) => {
+    let hit = known.find(([, k]) => samePowerEnds(k, ends));
+    if (!hit) {
+      hit = [_freshCode(taken || (taken = _taken())), ends];
+      data.power[hit[0]] = ends;
+      known.push(hit);
+      changed = true;
+    }
+    return hit[0];
+  });
+  if (changed) _write(projectId, data);
+  return out;
+}
+
+/** A che cosa porta un codice: { projectId, kind: 'rack', rackId } · { …, kind: 'cable', linkId, a, b } · { …, kind: 'power', ends } · null. */
 function resolve(code) {
   if (typeof code !== 'string' || !CODE.test(code)) return null;
   for (const p of listProjects()) {
@@ -90,6 +112,8 @@ function resolve(code) {
     if (rackId) return { projectId: p.id, kind: 'rack', rackId };
     const c = data.cables[code];
     if (c && c.a && c.b) return { projectId: p.id, kind: 'cable', linkId: c.linkId, a: c.a, b: c.b };
+    const w = data.power[code];
+    if (w && w.a && w.b) return { projectId: p.id, kind: 'power', ends: { a: w.a, b: w.b } };
   }
   return null;
 }
@@ -101,4 +125,4 @@ function dropProject(projectId) {
   }
 }
 
-module.exports = { rackCode, cableCodes, resolve, dropProject, fileOf, CODE };
+module.exports = { rackCode, cableCodes, powerCodes, resolve, dropProject, fileOf, CODE };

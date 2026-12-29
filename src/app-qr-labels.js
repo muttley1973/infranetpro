@@ -1,5 +1,5 @@
 // ============================================================
-// QR SULLE ETICHETTE — la parte «QR» della finestra «Esporta etichette»: la casella per i cavi di rete e la scheda «Rack».
+// QR SULLE ETICHETTE — la parte «QR» della finestra «Esporta etichette»: la casella per i cavi (rete e alimentazione) e la scheda «Rack».
 //
 // La finestra è di export.js (rete) e di src/app-power-cable-labels.js (le schede). I codici e l'indirizzo li mette il SERVER
 // (server/routes/qr.js, server/qr-cables.js) leggendo il progetto salvato: qui si sceglie che cosa stampare e si dice perché non si può.
@@ -32,7 +32,7 @@ export async function openQr() {
     if (typeof window.syncLabelExportUi === 'function') window.syncLabelExportUi();
 }
 
-const _errorText = (code) => (code === 'no-address' ? t('lbl.qr.noAddress') : code === 'unsaved' || code === 'project' ? t('lbl.qr.unsaved') : code);
+export const qrErrorText = (code) => (code === 'no-address' ? t('lbl.qr.noAddress') : code === 'unsaved' || code === 'project' ? t('lbl.qr.unsaved') : code);
 
 // «Manca l'indirizzo», con la strada per scriverlo (il bottone è solo dell'amministratore).
 function _noAddress(box) {
@@ -43,12 +43,14 @@ function _noAddress(box) {
     box.appendChild(b);
 }
 
-/** La casella sui cavi di rete: c'è per i PDF; spenta, con il perché, quando non si può. */
-export function syncQrRow({ visible, wrap, small }) {
+/** La casella sui cavi: c'è per i PDF; spenta, con il perché, quando non si può. `power` = scheda alimentazione, `unplugged` = quanti cavi usciranno senza. */
+export function syncQrRow({ visible, wrap, small, power, unplugged }) {
     const row = $('lblexp-qr-row'), check = $('lblexp-qr'), why = $('lblexp-qr-why');
     if (!row || !check || !why) return;
     row.style.display = visible ? 'flex' : 'none';
     why.textContent = '';
+    const word = row.querySelector('span');
+    if (word) { word.dataset.i18n = power ? 'lbl.qr.power' : 'lbl.qr'; word.textContent = t(word.dataset.i18n); }
     check.disabled = !_address || wrap;
     if (check.disabled) check.checked = false;
     if (!visible || _address === null) return;
@@ -56,6 +58,7 @@ export function syncQrRow({ visible, wrap, small }) {
     if (!_address) _noAddress(why);
     else if (wrap) hint('', 'fa-circle-info', t('lbl.qr.noWrap'));
     else if (check.checked && small) hint('warn', 'fa-triangle-exclamation', t('lbl.qr.small'));
+    if (check.checked && unplugged) hint('', 'fa-circle-info', t('lbl.qr.powerOff'));
 }
 
 export const qrCableOn = () => { const c = $('lblexp-qr'); return !!(c && c.checked && !c.disabled && c.closest('#lblexp-qr-row').style.display !== 'none'); };
@@ -112,7 +115,7 @@ export async function goRack(stem) {
         if (!resp.ok) {
             let code = t('impexp.serverError');
             try { code = (await resp.json()).error || code; } catch (_) { /* risposta senza corpo */ }
-            throw new Error(_errorText(code));
+            throw new Error(qrErrorText(code));
         }
         const a = document.createElement('a');
         a.href = URL.createObjectURL(await resp.blob());
@@ -125,7 +128,7 @@ export async function goRack(stem) {
 }
 
 // export.js (script classico) chiede se il QR è acceso e come dire un errore del server.
-expose({ qrCableOn, qrErrorText: _errorText });
+expose({ qrCableOn, qrErrorText });
 
 registerClickActions({
     'lblexp-qr-settings': () => { if (typeof window.closeLabelExportOptions === 'function') window.closeLabelExportOptions(); openSettings('phone'); },

@@ -16,6 +16,9 @@ const STATE = {
     { id: 'sw1', type: 'switch', name: 'SW3', ports: 4, rackId: 'r1', rackU: 10, sizeU: 1 },
     { id: 'pp1', type: 'patchpanel', name: 'PP1', ports: 4, rackId: 'r1', rackU: 8, sizeU: 1 },
     { id: 'wp1', type: 'wallport', portId: 'W12', ports: 1, x: 20, y: 20 },
+    { id: 'pdu1', type: 'pdu', name: 'PDU-A', rackId: 'r1', rackU: 5, sizeU: 1,
+      powerOutlets: [{ name: 'P1', connectionOvr: { deviceId: 'srv1', deviceName: 'SRV-01', portName: 'PSU A' } }, { name: 'P2' }] },
+    { id: 'srv1', type: 'server', name: 'SRV-01', rackId: 'r1', rackU: 2, sizeU: 2, powerInlets: [{ label: 'PSU A' }, { label: 'PSU B' }] },
   ],
   ports: {},
   links: [{ id: 'a', src: 'sw1-1', dst: 'pp1-1', label: 'C-001' }, { id: 'b', src: 'pp1-1', dst: 'wp1-1', label: 'C-002' }],
@@ -88,7 +91,24 @@ test('QR: indirizzo nelle impostazioni, etichette, e il telefono apre rack e cav
     assert.equal((await sent).postDataJSON().qr.ends.length, 2);
     assert.deepEqual(errs, []);
 
+    // cavi di alimentazione: la stessa casella, sulla loro scheda
+    await p.evaluate(() => window.openLabelExportOptions());
+    await p.click('#lblexp-tab-power');
+    await p.selectOption('#lblexp-format', 'avery-l7651');
+    await p.check('#lblexp-qr');
+    assert.match(await p.locator('#lblexp-qr-row').innerText(), /alimentazione|power/);
+    assert.equal(await p.locator('#lblexp-preview .lbl-qr-glyph').count(), 1);
+    if (process.env.QR_SHOTS) await p.locator('#label-export-overlay > div').screenshot({ path: process.env.QR_SHOTS + '/finestra.png' });
+    const sentPower = p.waitForRequest('**/api/export-labels-pdf');
+    const [powerPdf] = await Promise.all([p.waitForEvent('download'), p.click('#label-export-overlay .toolbar-btn.primary')]);
+    assert.match(powerPdf.suggestedFilename(), /_power_labels\.pdf$/);
+    if (process.env.QR_SHOTS) await powerPdf.saveAs(process.env.QR_SHOTS + '/etichette-alimentazione.pdf');
+    assert.equal((await sentPower).postDataJSON().qr.power.length, 1);
+    assert.deepEqual(errs, []);
+
     const codes = JSON.parse(fs.readFileSync(path.join(srv.projectsDir, `${id}.qr.json`), 'utf8'));
+    const powerCode = Object.keys(codes.power)[0];
+    assert.equal(Object.keys(codes.power).length, 1);
     const rackCode = codes.racks.r1;
     const cableCode = Object.keys(codes.cables).find((c) => codes.cables[c].linkId === 'a');
     assert.equal(Object.keys(codes.cables).length, 2);
@@ -114,6 +134,12 @@ test('QR: indirizzo nelle impostazioni, etichette, e il telefono apre rack e cav
     await f.waitForSelector('.search');
     assert.equal(await f.locator('.note').count(), 0, 'l\'avviso resta sulla vista del QR');
 
+    await f.goto(srv.baseURL + '/q/' + powerCode);
+    await f.waitForSelector('.note');
+    assert.equal(await f.locator('.note.bad').count(), 0);
+    assert.match(await f.locator('#view').innerText(), /PDU-A · (presa|outlet) 1[\s\S]*SRV-01 · PSU A/);
+    if (process.env.QR_SHOTS) await f.screenshot({ path: process.env.QR_SHOTS + '/telefono-giusta.png', fullPage: true });
+
     await f.goto(srv.baseURL + '/q/test');
     await f.waitForSelector('.note');
     assert.match(await f.locator('.note').innerText(), /funziona|works/);
@@ -128,6 +154,18 @@ test('QR: indirizzo nelle impostazioni, etichette, e il telefono apre rack e cav
     await f.goto(srv.baseURL + '/q/' + cableCode);
     await f.waitForSelector('.note.bad');
     assert.match(await f.locator('.note').innerText(), /non unisce più|no longer joins/);
+
+    // il cavo di alimentazione passa sulla presa 2: l'adesivo dice che non è più così, e dove sta ora
+    const after = await (await api.get(srv.baseURL + '/api/projects/' + id)).json();
+    const pdu = after.state.nodes.find((n) => n.id === 'pdu1');
+    pdu.powerOutlets[1].connectionOvr = pdu.powerOutlets[0].connectionOvr;
+    delete pdu.powerOutlets[0].connectionOvr;
+    const moved = await api.put(srv.baseURL + '/api/projects/' + id, { data: { name: after.name, state: after.state } });
+    assert.ok(moved.ok(), await moved.text());
+    await f.goto(srv.baseURL + '/q/' + powerCode);
+    await f.waitForSelector('.note.bad');
+    assert.match(await f.locator('#view').innerText(), /(presa|outlet) 2[\s\S]*SRV-01 · PSU A/);
+    if (process.env.QR_SHOTS) await f.screenshot({ path: process.env.QR_SHOTS + '/telefono-cambiata.png', fullPage: true });
   } finally {
     await browser.close();
     await srv.close();

@@ -10,7 +10,7 @@ const { buildInterSiteWanReport } = require('../../lib/inter-site-report.js');
 const { readOrganization } = require('../organization-store');
 const { _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addPowerCablePages, _addAssetRegisterPages, _addRecoveryPages, _addWanPages, _addOverviewPages, _rt } = require('../pdf-report');
 const { addLabelPages } = require('../label-sheet');
-const { cableQrRows } = require('../qr-cables');
+const { cableQrRows, powerQrRows } = require('../qr-cables');
 const { loadProject } = require('../projects-store');
 const { projectToDevices, applyPortMacFallback, applyDeviceNotes, applyDeviceTenant, isStructuralCabling } = require('../../lib/api-shape');
 
@@ -371,7 +371,7 @@ router.post('/api/export-labels-pdf', auth.requireCap('export.pdf'), (req, res) 
   try {
     const doc = new PDFDocument({ margin: 0, autoFirstPage: false });
     if (qr && !wrap) {
-      const out = cableQrRows(list, qr);   // codici e indirizzo (server/qr-cables.js); la bandierina non ha posto per un QR
+      const out = (qr.power ? powerQrRows : cableQrRows)(list, qr);   // codici e indirizzo (server/qr-cables.js); la bandierina non ha posto per un QR
       if (out.error) return res.status(409).json({ error: out.error });
       list = out.rows;
     }

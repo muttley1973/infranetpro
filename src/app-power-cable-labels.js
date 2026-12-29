@@ -16,7 +16,7 @@ import { _showToast } from './app.js';
 import { escapeHTML } from './app-util.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { expose } from './_bridge.js';
-import { openQr, rackCount, syncQrRow, syncRackTab, goRack } from './app-qr-labels.js';   // il QR: casella sui cavi di rete, scheda «Rack»
+import { openQr, rackCount, syncQrRow, syncRackTab, goRack, qrCableOn, qrErrorText } from './app-qr-labels.js';   // il QR: casella sui cavi, scheda «Rack»
 import { powerCablesCsv } from './app-power-cable.js';
 import { buildPowerCableReport } from '../lib/power-cable-report.js';
 import { buildPowerCableLabelRows, powerCableLabelCsv, MAX_COPIES } from '../lib/cable-labels.js';
@@ -119,12 +119,17 @@ function _preview(){
         const half = () => `<div class="pcab-lbl-half"><div class="pcab-lbl-l1">${escapeHTML(lab.label)}</div><div class="pcab-lbl-l2">${escapeHTML(second)}</div></div>`;
         lines.push(half(), `<div class="pcab-lbl-fold"></div>`, half());
     } else {
-        lines.push(`<div class="pcab-lbl-l1">${dot}${escapeHTML(lab.label)}</div>`, `<div class="pcab-lbl-l2">${escapeHTML(second)}</div>`);
+        // col QR, sull'etichetta stretta «nome · posto» va su due righe, come sul foglio (server/label-sheet.js)
+        const cut = (s) => { const i = qrCableOn() && dim && dim[0] <= 48 ? s.lastIndexOf(' · ') : -1; return i < 0 ? [s] : [s.slice(0, i), s.slice(i + 3)]; };
+        cut(lab.label).forEach((s, i) => lines.push('<div class="pcab-lbl-l1">' + (i ? '' : dot) + escapeHTML(s) + '</div>'));
+        cut(second).forEach((s) => lines.push('<div class="pcab-lbl-l2">' + escapeHTML(s) + '</div>'));
         if(chips.length) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(chips.join('  ·  '))}</div>`);
         if(f.has('note') && lab.notes) lines.push(`<div class="pcab-lbl-l3">${escapeHTML(lab.notes)}</div>`);
     }
+    // col QR il testo lascia la destra al quadratino, come sul foglio (server/label-sheet.js)
+    const mock = qrCableOn() && !_wrap();
     box.innerHTML = `<div class="pcab-lbl-count">${escapeHTML(n === 1 ? t('pcab.lbl.count1') : t('pcab.lbl.count', { n }))}</div>`
-        + `<div class="pcab-lbl-sheet${_wrap() ? ' pcab-lbl-wrap' : ''}" style="width:${escapeHTML(String(W))}px;height:${escapeHTML(String(H))}px">${lines.join('')}</div>`
+        + `<div class="pcab-lbl-sheet${_wrap() ? ' pcab-lbl-wrap' : ''}" style="width:${escapeHTML(String(W))}px;height:${escapeHTML(String(H))}px">${mock ? '<div class="lbl-qr-mock"><div>' : ''}${lines.join('')}${mock ? '</div><i class="lbl-qr-glyph" aria-hidden="true"></i></div>' : ''}</div>`
         + (dim ? `<div class="pcab-lbl-count">${escapeHTML(dim[0] + "×" + dim[1])} mm</div>` : '');
 }
 
@@ -161,8 +166,8 @@ function sync(){
     if(reg){ reg.textContent = t('pcab.lbl.fmt.registry'); reg.hidden = !power; reg.disabled = !power; }
     const sel = _el('#lblexp-format');
     if(!power && sel && sel.value === 'registry') sel.value = 'csv';
-    // il QR è dei cavi di rete, e solo dove c'è un disegno (PDF)
-    syncQrRow({ visible: !power && _isPdf(), wrap: _wrap(), small: _format() === 'dymo-11353' });
+    // il QR vale per i cavi di rete e di alimentazione, solo dove c'è un disegno (PDF)
+    syncQrRow({ visible: _isPdf(), wrap: _wrap(), small: _format() === 'dymo-11353', power, unplugged: power && _rows().some((r) => r.status !== 'ok' && r.status !== 'moved') });
     if(!power) return false;
     // La bandierina vale anche qui, come per i cavi di rete: non per il CSV (il foglio non ha forma) ne' per il registro.
     _show(_el('#lblexp-wrap-row'), _isPdf(), 'flex');
@@ -220,6 +225,8 @@ async function go(){
     if(!rows.length){ _showToast(t('pcab.csvEmpty'), 'warn'); return; }
     const copies = _copies(), fmt = _format(), fields = _fields(), wrap = _wrap();
     const labelRows = buildPowerCableLabelRows(rows, _words(), { copies });
+    // letto prima di chiudere la finestra: la casella vale finché è a schermo
+    const qr = fmt !== 'csv' && !wrap && qrCableOn();
     _close();
     if(fmt === 'csv'){
         const table = powerCableLabelCsv(labelRows, fields, { color: (k) => t('pcab.color.' + k) });
@@ -230,6 +237,7 @@ async function go(){
     try{
         const payload = { rows: labelRows, template: fmt, fields: ['label', 'da'].concat(fields) };
         if(wrap) payload.wrap = true;
+        if(qr) payload.qr = { projectId: store.currentProjectId, power: rows.map((r) => [r.id, r.holderId, r.outletNo, r.deviceId, r.inletNo]) };
         if(fmt === 'generic-grid' && typeof window._genericGridFromUi === 'function') payload.grid = window._genericGridFromUi();
         const resp = await fetch('/api/export-labels-pdf', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -237,7 +245,7 @@ async function go(){
         });
         if(!resp.ok){
             let msg = t('impexp.serverError');
-            try{ const j = await resp.json(); msg = j.error || msg; }catch(_){ /* risposta senza corpo */ }
+            try{ const j = await resp.json(); msg = qrErrorText(j.error) || msg; }catch(_){ /* risposta senza corpo */ }
             throw new Error(msg);
         }
         _download(await resp.blob(), exportFileStem() + '_power_labels.pdf');

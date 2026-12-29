@@ -16,6 +16,7 @@
   let depth = 0;           // quante viste si possono chiudere con «indietro»
   let loadedAt = 0;
   let note = null;         // che cosa dice il QR appena inquadrato: { hash, text, bad }, finché si guarda quella vista
+  let power = null;        // la risposta di un QR di alimentazione (vista «w»): non sta nel modello del progetto
 
   // ── piccoli mattoni ────────────────────────────────────────────────────────
   function el(tag, attrs, ...kids) {
@@ -182,6 +183,50 @@
     return { title: tr('phone.freePorts'), sub: model.name, body };
   }
 
+  // ── alimentazione ──────────────────────────────────────────────────────────
+  // I due capi come si leggono sul cavo: «PDU-A · presa 3», «SRV-01 · ingresso 1». Un nome che non c'è più si dice.
+  const outletWord = (r) => (r.outletLabel && !/^P\d+$/i.test(r.outletLabel) ? r.outletLabel : tr('pcab.outletN', { n: r.outletNo }));
+  const inletWord = (r) => r.inletLabel || (r.inletNo ? tr('pcab.inletN', { n: r.inletNo }) : '');
+  const outletEnd = (r) => join(r.holderName || tr('phone.pw.gone'), outletWord(r));
+  const inletEnd = (r) => join(r.deviceName || tr('phone.pw.gone'), inletWord(r));
+
+  function powerHop(nid, text, sub, here) {
+    const n = model.nodes[nid];
+    const body = [el('div', { class: 'ico' }, icon(n ? n.icon : 'fa-plug')), el('div', null, el('b', null, text), sub ? el('small', null, sub) : null)];
+    const cls = here ? 'hop here' : 'hop';
+    return n ? el('button', { type: 'button', class: cls, go: 'd/' + encodeURIComponent(nid) }, body) : el('div', { class: cls }, body);
+  }
+  // Il collegamento di alimentazione sta scritto nel documento (a mano o importato), mai letto dalla rete: «Dichiarato», come un cavo disegnato.
+  const powerPath = (r) => el('div', { class: 'path' },
+    powerHop(r.holderId, outletEnd(r), r.rack),
+    el('div', { class: 'seg' }, el('div', { class: 'w' }, el('em', { class: 'declared' })), sign('declared', certName('declared'))),
+    powerHop(r.deviceId, inletEnd(r), '', true));
+
+  function powerView() {
+    if (!power || power.projectId !== model.id) return homeView();
+    const p = power.printed, body = [];
+    if (power.cable) {
+      const c = power.cable;
+      body.push(el('div', { class: 'answer' }, el('small', null, tr('phone.pw.feeds', { to: inletEnd(c) })), el('b', null, outletEnd(c))), powerPath(c));
+      const facts = [['pcab.type', c.cableType], ['pcab.length', c.lengthM != null ? c.lengthM + ' m' : ''],
+        ['pcab.color', c.color ? tr('pcab.color.' + c.color) : ''], ['pcab.note', c.note]];
+      for (const [key, value] of facts) if (value) body.push(el('div', { class: 'kv' }, el('span', { class: 'k' }, tr(key)), el('b', null, value)));
+    } else {
+      body.push(el('div', { class: 'answer' }, el('small', null, tr('phone.pw.printed')), el('b', null, outletEnd(p)), el('small', null, '→ ' + inletEnd(p))));
+      body.push(el('div', { class: 'lbl' }, tr('phone.pw.now')));
+      body.push(power.atOutlet ? powerPath(power.atOutlet) : el('div', { class: 'msg' }, tr('phone.pw.outletFree', { from: outletEnd(p) })));
+      body.push(power.atInlet ? powerPath(power.atInlet) : el('div', { class: 'msg' }, tr('phone.pw.inletFree', { to: inletEnd(p) })));
+    }
+    // le altre alimentazioni dichiarate dello stesso apparato: ciò che il documento dice, mai un «si può staccare»
+    const shown = new Set([power.atInlet && power.atInlet.id, power.atOutlet && power.atOutlet.id].filter(Boolean));
+    const others = power.others.filter((r) => r && !shown.has(r.id));
+    if (p.deviceName) {
+      body.push(el('div', { class: 'lbl' }, tr('phone.pw.other', { name: p.deviceName })));
+      body.push(...(others.length ? others.map((r) => row('d/' + encodeURIComponent(r.holderId), null, outletEnd(r), inletWord(r), null)) : [el('div', { class: 'msg' }, tr('phone.pw.noOther'))]));
+    }
+    return { title: tr('phone.pw.title'), sub: model.name, body };
+  }
+
   // ── ricerca ────────────────────────────────────────────────────────────────
   const hex = (s) => s.toLowerCase().replace(/[^0-9a-f]/g, '');
   function search(q) {
@@ -240,7 +285,7 @@
     const [kind, raw] = location.hash.slice(1).split('/');
     let id = '';
     try { id = decodeURIComponent(raw || ''); } catch (_) { /* indirizzo storpiato: si torna all'inizio */ }
-    const view = kind === 'd' ? deviceView(id) : kind === 'p' ? portView(id) : kind === 'r' ? rackView(id) : kind === 'free' ? freeView() : homeView();
+    const view = kind === 'd' ? deviceView(id) : kind === 'p' ? portView(id) : kind === 'r' ? rackView(id) : kind === 'free' ? freeView() : kind === 'w' ? powerView() : homeView();
     // all'inizio la testata porta il marchio; dentro, il nome di ciò che si guarda
     $('brand').hidden = !view.home;
     $('titles').hidden = !!view.home;
@@ -314,6 +359,9 @@
       if (hit.gone) return { projectId: hit.projectId, hash: '', text: tr('phone.qrRackGone'), bad: true };
       return { projectId: hit.projectId, hash: 'r/' + encodeURIComponent(hit.rackId) };
     }
+    if (hit.kind === 'power') {
+      return { projectId: hit.projectId, hash: 'w', power: hit, text: tr(hit.same ? 'phone.pw.stillRight' : 'phone.pw.changed'), bad: !hit.same };
+    }
     return {
       projectId: hit.projectId, hash: 'p/' + encodeURIComponent(hit.a), ends: [hit.a, hit.b],
       text: tr(hit.same ? 'phone.qrStillRight' : 'phone.qrChanged'), bad: !hit.same,
@@ -322,6 +370,7 @@
   /** Porta alla vista del QR, a progetto aperto. Un capo di cavo che non c'è più nel progetto lo si dice sulla prima pagina. */
   function showQr(qr) {
     let hash = qr.hash;
+    if (qr.power) power = qr.power;
     if (qr.ends) {
       const here = qr.ends.find((pid) => model.ports[pid]);
       hash = here ? 'p/' + encodeURIComponent(here) : '';
