@@ -36,7 +36,7 @@
     },
     "interfaccia": {
       "num": 3,
-      "stamp": "2c44f9761c",
+      "stamp": "86e3127f1d",
       "it": {
         "title": "L'interfaccia",
         "desc": "La barra strumenti, le tre zone di lavoro e le scorciatoie che fanno volare.",
@@ -260,7 +260,7 @@
     },
     "export": {
       "num": 19,
-      "stamp": "0db353ec00",
+      "stamp": "262e276dbc",
       "it": {
         "title": "Export, etichette e Dossier",
         "desc": "Far uscire la documentazione dall'app: la planimetria vettoriale nel dossier, etichette per i cavi, dossier di consegna.",
