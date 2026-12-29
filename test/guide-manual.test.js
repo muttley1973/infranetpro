@@ -79,7 +79,7 @@ test('tools/guide-stamp.js: --list dice cosa va rivisto; <argomento> riscrive SO
   assert.strictEqual(a.length, b.length);
   const diverse = a.map((x, i) => (x !== b[i] ? i : -1)).filter((i) => i >= 0);
   assert.strictEqual(diverse.length, 1, 'cambia UNA riga sola: ' + diverse.join(','));
-  assert.match(b[diverse[0]], /reviewed: \{ 'rack': 'ffffffffff' \}/);
+  assert.match(b[diverse[0]], /reviewed: \{ 'rack': 'ffffffffff'[ ,]/);
   assert.strictEqual(run('--list').status, 0, 'dopo la conferma e tutto allineato');
   assert.strictEqual(run('rack').stdout.includes('gia allineato'), true, 'timbrare due volte e innocuo');
 

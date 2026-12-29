@@ -1,4 +1,4 @@
-<!-- stamp:0dad5fcaf4 -->
+<!-- stamp:0db353ec00 -->
 <h3>Planimetria e backup</h3>
   <ul>
     <li><strong>Planimetria</strong> — è disegnata in <strong>vettoriale</strong> (cavi colorati per VLAN e icone) e sta <strong>dentro il PDF del Dossier</strong>: è la voce <em>Planimetria</em> di <strong>Esporta PDF</strong>, accesa di base, e non un file a parte. Con un filtro VLAN attivo mostra solo quella VLAN.</li>
@@ -38,7 +38,7 @@
   resa “appiattita” (le forme rack non hanno equivalenti nativi).</div>
   <h3>Stampa etichette per i cavi</h3>
   <p>Dal menu <strong>Importa/Esporta → Esporta etichette</strong> generi le etichette dei cavi, su supporti
-  standard del mercato. La finestra ha <strong>due schede</strong>: <strong>Cavi di rete</strong> e <strong>Cavi di alimentazione</strong>, ciascuna col suo numero di cavi (una scheda senza cavi resta spenta); il formato, la griglia generica, l'anteprima e il suggerimento sono in comune, i campi cambiano con la scheda. Con la scheda di un cavo di alimentazione aperta la finestra si apre già sulla scheda giusta, con la scelta «solo questo cavo / tutti»: la scheda del cavo non mostra più l'anteprima dell'etichetta né un pulsante di stampa, le etichette si stampano da qui.</p>
+  standard del mercato. La finestra ha <strong>tre schede</strong>: <strong>Cavi di rete</strong>, <strong>Cavi di alimentazione</strong> e <strong>QR rack</strong> (più sotto), ciascuna col suo numero (una scheda vuota resta spenta); fra le due dei cavi il formato, la griglia generica, l'anteprima e il suggerimento sono in comune, i campi cambiano con la scheda. Con la scheda di un cavo di alimentazione aperta la finestra si apre già sulla scheda giusta, con la scelta «solo questo cavo / tutti»: la scheda del cavo non mostra più l'anteprima dell'etichetta né un pulsante di stampa, le etichette si stampano da qui.</p>
   <p>Si stampa solo ciò che è un cavo: i <strong>collegamenti Wi-Fi</strong> non escono mai. Anche i cavi <strong>Dedotti</strong> (tabella MAC, descrizione di porta) restano fuori, perché potrebbero non essere quelli che hai in mano: la casella <em>Stampa anche i cavi Dedotti</em> li include per quella volta, e l'anteprima dice quanti sono rimasti fuori. Un cavo confermato a mano, o annunciato dallo switch (LLDP/CDP), si stampa sempre.</p>
   <p>In cima alla scheda scegli <strong>quali cavi</strong>: con il menu <em>Quale rack</em> solo quelli che arrivano a un rack (o tutto il progetto); se hai un cavo selezionato quando apri la finestra, trovi già <em>Solo questo cavo</em>. Il cavo chiesto da solo si stampa anche se è Dedotto, e la finestra te lo dice.</p>
   <figure>
@@ -79,6 +79,21 @@
       bandierina”</strong>: l'ID ripetuto nelle due metà si legge da entrambi i lati del cavo.</li>
     <li>Le geometrie sono nominali: fai una <strong>stampa di prova</strong> e correggi gli scostamenti con la
       “griglia generica”.</li>
+  </ul>
+  <h3>QR: dall'etichetta al telefono</h3>
+  <p>Un QR su un armadio o su un cavo apre sul telefono proprio quello, dopo l'accesso. Prima l'amministratore scrive <strong>una volta</strong> l'<strong>indirizzo per i QR</strong> in <em>Impostazioni → Telefono</em>: quello che il telefono usa per aprire InfraNet nella tua rete, per esempio <span class="mono">http://infranet.azienda.lan:8421</span>.</p>
+  <ul>
+    <li><strong>Un nome è meglio di un IP</strong>: un indirizzo IP va tenuto fisso nel router. <span class="mono">localhost</span> dal telefono non funziona e molti Android non trovano i nomi <span class="mono">.local</span>: InfraNet lo avvisa. Nomi DNS non ne crea.</li>
+    <li><strong>Prova prima di stampare</strong>: salvato l'indirizzo compare un QR di prova; inquadrandolo il telefono deve dire che il QR funziona.</li>
+    <li><strong>Se l'indirizzo cambia</strong>, le etichette già stampate vanno ristampate.</li>
+  </ul>
+  <p><strong>QR dei rack.</strong> La scheda <strong>QR rack</strong> di <em>Esporta etichette</em> stampa un'etichetta per armadio (A4, otto per foglio, 90×62 mm) con il nome e il QR: il telefono apre gli apparati e le porte di quel rack. Ristampare un rack dà lo stesso QR.</p>
+  <p><strong>QR sui cavi.</strong> Nella scheda <strong>Cavi di rete</strong>, con un formato PDF, la casella <em>QR che apre il percorso del cavo sul telefono</em> aggiunge il QR all'etichetta. Inquadrandolo si vede il percorso intero e se l'etichetta è <strong>ancora giusta</strong>, cioè se il documento unisce ancora i due capi per cui è stata stampata. Il confronto è con il documento salvato, non con il cavo vero: se sposti un cavo e non aggiorni il disegno, il telefono non può saperlo.</p>
+  <ul>
+    <li>Il progetto va <strong>salvato</strong> prima di stampare.</li>
+    <li>Si stampa <strong>un'etichetta per cavo</strong>: per metterla ai due capi la stampi due volte. Se il cavo ha un codice tuo si stampa solo quello: spunta anche <em>Da</em> e <em>A</em> per leggere i due capi.</li>
+    <li>Il QR non va sulla bandierina; sulle etichette piccole (25×13 mm) stampane una e prova a leggerla.</li>
+    <li>Nel QR c'è un codice casuale, non nomi né numeri di progetto. Eliminato il progetto, i suoi QR non aprono più niente.</li>
   </ul>
   <h3>Dossier di consegna</h3>
   <div class="note green"><span class="nt">Il dossier sta dentro «Esporta PDF»</span>

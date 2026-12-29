@@ -1,4 +1,4 @@
-<!-- stamp:0dad5fcaf4 -->
+<!-- stamp:0db353ec00 -->
 <h3>Floor plan and backup</h3>
   <ul>
     <li><strong>Floor plan</strong> — it is drawn as <strong>vector</strong> (VLAN-coloured cables and device icons) and sits <strong>inside the dossier PDF</strong>: it is the <em>Floor plan</em> option of <strong>Export PDF</strong>, on by default, not a separate file. With a VLAN filter active it shows only that VLAN.</li>
@@ -38,7 +38,7 @@
   Visio equivalent.</div>
   <h3>Printing cable labels</h3>
   <p>From <strong>Import/Export → Export labels</strong> you generate cable labels ready to print on standard
-  market media. The window has <strong>two tabs</strong>: <strong>Network cables</strong> and <strong>Power cables</strong>, each with its number of cables (a tab with no cables stays off); the format, the generic grid, the preview and the hint are shared, the fields change with the tab. With a power cable's card open the window opens on the right tab, with the «only this cable / all» choice: the cable's card no longer shows the label preview or a print button, labels are printed from here.</p>
+  market media. The window has <strong>three tabs</strong>: <strong>Network cables</strong>, <strong>Power cables</strong> and <strong>Rack QR</strong> (below), each with its number (an empty tab stays off); the two cable tabs share the format, the generic grid, the preview and the hint are shared, the fields change with the tab. With a power cable's card open the window opens on the right tab, with the «only this cable / all» choice: the cable's card no longer shows the label preview or a print button, labels are printed from here.</p>
   <p>Only real cables are printed: <strong>Wi-Fi associations</strong> never come out. <strong>Derived</strong> cables (MAC table, port description) stay out too, because they may not be the one in your hand: the <em>Also print Derived cables</em> tick includes them for that time, and the preview says how many were left out. A cable you confirmed, or one the switch announces (LLDP/CDP), is always printed.</p>
   <p>At the top of the tab you choose <strong>which cables</strong>: with the <em>Which rack</em> menu only those reaching one rack (or the whole project); if a cable is selected when you open the window, <em>This cable only</em> is already on. A cable asked for on its own is printed even if it is Derived, and the window says so.</p>
   <figure>
@@ -79,6 +79,21 @@
       wrap</strong> option, which repeats the ID in both halves so it reads from either side.</li>
     <li>Geometries are nominal: do a <strong>test print</strong> against the label sheet to check alignment; any
       offset can be corrected with the "generic grid".</li>
+  </ul>
+  <h3>QR codes: from the label to the phone</h3>
+  <p>A QR code on a cabinet or on a cable opens exactly that on the phone, after sign-in. First the administrator writes <strong>once</strong> the <strong>address for QR codes</strong> in <em>Settings → Phone</em>: the one the phone uses to open InfraNet on your network, for instance <span class="mono">http://infranet.company.lan:8421</span>.</p>
+  <ul>
+    <li><strong>A name is better than an IP</strong>: an IP address must be kept fixed in the router. <span class="mono">localhost</span> does not work from a phone and many Android phones do not find <span class="mono">.local</span> names: InfraNet warns you. It creates no DNS names.</li>
+    <li><strong>Test before printing</strong>: once the address is saved a test QR code appears; scanning it, the phone must say that the QR works.</li>
+    <li><strong>If the address changes</strong>, the labels already printed must be printed again.</li>
+  </ul>
+  <p><strong>Rack QR codes.</strong> The <strong>Rack QR</strong> tab of <em>Export labels</em> prints one label per cabinet (A4, eight per sheet, 90×62 mm) with the name and the QR code: the phone opens that rack's devices and ports. Printing a rack again gives the same QR code.</p>
+  <p><strong>QR codes on cables.</strong> On the <strong>Network cables</strong> tab, with a PDF format, the tick <em>QR code that opens the cable path on the phone</em> adds the QR code to the label. Scanning it shows the whole path and whether the label is <strong>still right</strong>, that is, whether the document still joins the two ends it was printed for. The comparison is with the saved document, not with the real cable: if you move a cable and do not update the drawing, the phone cannot know.</p>
+  <ul>
+    <li>The project must be <strong>saved</strong> before printing.</li>
+    <li><strong>One label per cable</strong> is printed: to put it on both ends, print it twice. A cable with a code of yours prints only that: tick <em>From</em> and <em>To</em> as well to read the two ends.</li>
+    <li>No QR code on the flag label; on small labels (25×13 mm) print one and try to scan it.</li>
+    <li>The QR code holds a random code, no names and no project number. Once the project is deleted, its QR codes open nothing.</li>
   </ul>
   <h3>Handover dossier</h3>
   <div class="note green"><span class="nt">The dossier lives inside “Export PDF”</span>
