@@ -32,16 +32,19 @@ test('accesso: ritorno alla pagina chiesta, niente secondo login arrivando da fu
     await p.fill('#username', 'mario');
     await p.fill('#password', 'prova-accesso-1');
     await p.click('#btn-login');
-    await at('/q/abc');
+    // `/q/<codice>` porta alla pagina per telefono, che dice che questo codice non e' di qui (anche senza nessun progetto)
+    await at('/m');
+    await p.waitForSelector('.note.bad');
+    assert.ok(seen.includes('/q/abc') && seen.includes('/m?q=abc'), seen.join(' '));
 
     // 2. già entrati, si arriva da un altro sito: niente da digitare
     link = srv.baseURL + '/q/xyz';
     await p.goto(outside);
     seen.length = 0;
     await p.click('#go');
-    await at('/q/xyz');
-    await p.waitForLoadState('load');
-    assert.match(await p.locator('body').innerText(), /Not found/);
+    await at('/m');
+    await p.waitForSelector('.note.bad');
+    assert.ok(seen.includes('/m?q=xyz'), seen.join(' '));
     assert.ok(seen.includes('/login?next=%2Fq%2Fxyz'), 'il browser non ha presentato il cookie alla prima visita: ' + seen.join(' '));
 
     // 3. anche chi arriva alla pagina principale da fuori

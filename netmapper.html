@@ -848,7 +848,7 @@
 
 <!-- ===== MODAL IMPOSTAZIONI (solo amministratore) ===== -->
 <div id="settings-overlay" class="tool-modal-overlay" data-act="settings-backdrop">
-  <div id="settings-modal" class="tool-modal" style="width:780px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div id="settings-modal" class="tool-modal" style="width:880px;max-width:96vw;max-height:88vh" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="tool-modal-header um-header">
       <h3 id="settings-title"><i class="fas fa-gear"></i><span data-i18n="set.title">Impostazioni</span></h3>
       <button class="toolbar-btn" data-act="settings-close" style="padding:4px 8px"><i class="fas fa-times"></i></button>
@@ -869,6 +869,9 @@
       <button class="um-tab" id="set-tab-backup" data-act="settings-tab" data-tab="backup">
         <i class="fas fa-box-archive"></i> <span data-i18n="bk.tab">Backup</span>
       </button>
+      <button class="um-tab" id="set-tab-phone" data-act="settings-tab" data-tab="phone">
+        <i class="fas fa-mobile-screen-button"></i> <span data-i18n="set.tabPhone">Telefono</span>
+      </button>
       <button class="um-tab" id="set-tab-ai" data-act="settings-tab" data-tab="ai">
         <i class="fas fa-robot"></i> <span data-i18n="um.tabAi">Assistente AI</span>
       </button>
@@ -885,6 +888,10 @@
       <!-- ===== Pane BACKUP (src/app-settings-backup.js) ===== -->
       <div class="um-pane" id="set-pane-backup">
         <div id="set-backup-body"></div>
+      </div>
+      <!-- ===== Pane TELEFONO: l'indirizzo dei QR (src/app-settings-phone.js) ===== -->
+      <div class="um-pane" id="set-pane-phone">
+        <div id="set-phone-card"></div>
       </div>
       <!-- ===== Pane NOTIFICHE ===== -->
       <div class="um-pane active" id="set-pane-notif">
@@ -1447,7 +1454,7 @@
 
 <!-- Cable-label export options -->
 <div id="label-export-overlay" class="tool-modal-overlay" onclick="if(event.target===this)closeLabelExportOptions()">
-  <div class="tool-modal" style="width:520px;max-width:96vw" role="dialog" aria-modal="true" aria-labelledby="label-export-title">
+  <div class="tool-modal" style="width:620px;max-width:96vw" role="dialog" aria-modal="true" aria-labelledby="label-export-title">
     <div class="tool-modal-header">
       <h3 id="label-export-title"><i class="fas fa-tags"></i> <span data-i18n="lbl.title">Esporta etichette</span></h3>
       <button class="toolbar-btn" onclick="closeLabelExportOptions()" style="padding:4px 8px"><i class="fas fa-times"></i></button>
@@ -1458,10 +1465,11 @@
         <div class="um-tabs" id="lblexp-target" role="tablist">
           <button type="button" class="um-tab active" role="tab" id="lblexp-tab-net" data-act="lblexp-target" data-target="net" aria-selected="true"><i class="fas fa-network-wired"></i> <span data-i18n="lbl.tabNet">Cavi di rete</span> <span class="lblexp-n" id="lblexp-n-net"></span></button>
           <button type="button" class="um-tab" role="tab" id="lblexp-tab-power" data-act="lblexp-target" data-target="power" aria-selected="false"><i class="fas fa-plug"></i> <span data-i18n="lbl.tabPower">Cavi di alimentazione</span> <span class="lblexp-n" id="lblexp-n-power"></span></button>
+          <button type="button" class="um-tab" role="tab" id="lblexp-tab-rack" data-act="lblexp-target" data-target="rack" aria-selected="false"><i class="fas fa-qrcode"></i> <span data-i18n="lbl.tabRack">QR rack</span> <span class="lblexp-n" id="lblexp-n-rack"></span></button>
         </div>
         <div id="lblexp-scope" class="pcab-lbl-row" style="display:none"></div>
         <div id="lblexp-netscope" class="pcab-lbl-row" style="display:none"></div>
-        <label style="display:flex;flex-direction:column;gap:4px">
+        <label id="lblexp-format-row" style="display:flex;flex-direction:column;gap:4px">
           <span style="font-size:var(--fs-sm);font-weight:600" data-i18n="lbl.format">Formato</span>
           <select id="lblexp-format" onchange="syncLabelExportUi()" style="padding:6px">
             <option value="csv">CSV (mail-merge: Avery Design&amp;Print / Dymo Connect / Word)</option>
@@ -1486,6 +1494,12 @@
         <label id="lblexp-wrap-row" style="display:flex;align-items:center;gap:8px">
           <input type="checkbox" id="lblexp-wrap" onchange="syncLabelExportUi()"> <span data-i18n="lbl.wrap">Etichetta a bandierina (ID ripetuto, leggibile avvolgendo il cavo)</span>
         </label>
+
+        <div id="lblexp-qr-row" style="display:none;flex-direction:column;gap:4px">
+          <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="lblexp-qr" data-change="lblexp-update"> <span data-i18n="lbl.qr">QR che apre il percorso del cavo sul telefono</span></label>
+          <div id="lblexp-qr-why"></div>
+        </div>
+        <div id="lblexp-rackqr" style="display:none;flex-direction:column;gap:10px"></div>
 
         <div id="lblexp-power" class="pcab-lbl-form" style="display:none">
           <label class="pcab-lbl-col"><span data-i18n="pcab.lbl.copies">Copie di ogni etichetta</span>

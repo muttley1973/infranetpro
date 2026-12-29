@@ -23,6 +23,7 @@ const { parseProviderUrl, ROLE_RANK } = require('./oidc');
 const providers = require('./oidc-providers');
 const perms = require('../lib/permissions.js');
 const permOv = require('../lib/permissions-overrides.js');
+const { checkQrAddress } = require('../lib/qr-address.js');
 
 const FILE = process.env.INFRANET_SETTINGS_FILE || path.join(__dirname, '..', 'data', 'settings.json');
 const LOG_FILE = process.env.INFRANET_SETTINGS_LOG_FILE || (process.env.INFRANET_SETTINGS_FILE
@@ -208,10 +209,16 @@ function _maskDeviceBackup(d) {
 }
 function _catalogView(c) { return Object.assign({}, c, { defaultSource: CATALOG_DEFAULT_SOURCE }); }
 
+// L'indirizzo per i QR (lib/qr-address.js): quello che il telefono apre. Un valore non valido su disco si butta.
+function _normalizeQr(raw) {
+  const c = checkQrAddress(raw && typeof raw === 'object' ? raw.address : '');
+  return { address: c.ok ? c.value : '' };
+}
+
 function _read() {
   const raw = readJsonWithBak(FILE, { shape: 'object' }).value || {};
   const n = raw.notifications || {};
-  return { catalog: _normalizeCatalog(raw.catalog), notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES), deviceBackup: _normalizeDeviceBackup(raw.deviceBackup) };
+  return { catalog: _normalizeCatalog(raw.catalog), notifications: { mail: _normalizeMail(n.mail), telegram: _normalizeTelegram(n.telegram), webhook: _normalizeWebhook(n.webhook), rules: normalizeRules(n.rules) }, sso: _normalizeSso(raw.sso), permissions: permOv.normalize(raw.permissions, perms.CAPABILITIES), deviceBackup: _normalizeDeviceBackup(raw.deviceBackup), qr: _normalizeQr(raw.qr) };
 }
 
 function _write(state) {
@@ -654,4 +661,20 @@ function setRules(patch, actor) {
   return { rules: next, changed: fields };
 }
 
-module.exports = { getDeviceBackupRestoreEnabled, setDeviceBackupRestore, getDeviceBackupFolder, setDeviceBackupFolder, getDeviceBackupSemaphore, getDeviceBackupSemaphoreForTest, setDeviceBackupSemaphore, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };
+/** L'indirizzo per i QR, o '' se non è stato scritto. */
+function getQrAddress() { return _read().qr.address; }
+
+/** Salva l'indirizzo per i QR ('' lo toglie). Non valido → error 'address'. Gli avvisi non bloccano: li legge chi salva. */
+function setQrAddress(value, actor) {
+  const c = checkQrAddress(value);
+  if (!c.ok || (value !== undefined && value !== null && typeof value !== 'string')) return { error: 'address' };
+  const state = _read();
+  if (state.qr.address !== c.value) {
+    state.qr = { address: c.value };
+    _write(state);
+    logEvent({ by: actor, what: 'qr.address.save', fields: ['address'] });
+  }
+  return { address: c.value, warnings: c.warnings };
+}
+
+module.exports = { getQrAddress, setQrAddress, getDeviceBackupRestoreEnabled, setDeviceBackupRestore, getDeviceBackupFolder, setDeviceBackupFolder, getDeviceBackupSemaphore, getDeviceBackupSemaphoreForTest, setDeviceBackupSemaphore, getCatalogSource, setCatalogSource, CATALOG_DEFAULT_SOURCE, effectiveRegistry, setPermissions, getSettings, getSsoForUse, getSsoProviderForTest, setSsoShared, setSsoProvider, SSO_ROLES, getRules, setRules, getMailForSend, getChannelForSend, setMail, setTelegram, setWebhook, logEvent, getLog, MAIL_FIELDS, MAIL_SECRETS, SECURITY, FILE, LOG_FILE };

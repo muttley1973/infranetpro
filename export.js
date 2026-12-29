@@ -405,6 +405,8 @@ function _renderLabelPreview(){
             return `<div style="font-size:${fs}px;color:${col};font-weight:${fw};line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(l.t)}</div>`;
         }).join('');
     }
+    if(!wrap && typeof window.qrCableOn==='function' && window.qrCableOn())
+        inner='<div class="lbl-qr-mock"><div>'+inner+'</div><i class="lbl-qr-glyph" aria-hidden="true"></i></div>';
     box.innerHTML=head+
         `<div style="display:inline-flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;`+
         `width:${W}px;height:${H}px;padding:6px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:#111;overflow:hidden">`+
@@ -423,7 +425,8 @@ function _genericGridFromUi(){
 }
 
 async function confirmLabelExport(){
-    if(typeof window.lblexpTarget==='function' && window.lblexpTarget()==='power'){ window.lblexpPowerGo(); return; }
+    // le schede «Alimentazione» e «Rack» sono del modulo (src/app-power-cable-labels.js)
+    if(typeof window.lblexpTarget==='function' && window.lblexpTarget()!=='net'){ window.lblexpPowerGo(); return; }
     const fmt=document.getElementById('lblexp-format')?.value||'csv';
     const fields=_selectedLabelFields();
     if(!fields.size){ _showToast?.(_t('impexp.pickAField','Select at least one field.'),'warn'); return; }
@@ -439,6 +442,11 @@ async function confirmLabelExport(){
         wrap:     !!document.getElementById('lblexp-wrap')?.checked,
     };
     if(fmt==='generic-grid') payload.grid=_genericGridFromUi();
+    // Il QR: il server legge i capi dal progetto salvato; qui si dice quali si stanno stampando, per accorgersi di modifiche non salvate.
+    if(typeof window.qrCableOn==='function' && window.qrCableOn()){
+        const byId=new Map(state.links.map(l=>[l.id,l]));
+        payload.qr={ projectId: currentProjectId, ends: rows.map(r=>{ const l=byId.get(r.id)||{}; return [r.id, l.src, l.dst]; }) };
+    }
 
     closeLabelExportOptions();
     try{
@@ -450,7 +458,7 @@ async function confirmLabelExport(){
         if(!resp.ok){
             let msg=_t('impexp.serverError','Server error');
             try{ const j=await resp.json(); msg=j.error||msg; }catch(_){}
-            throw new Error(msg);
+            throw new Error(typeof window.qrErrorText==='function' ? window.qrErrorText(msg) : msg);
         }
         const blob=await resp.blob();
         const url=URL.createObjectURL(blob);

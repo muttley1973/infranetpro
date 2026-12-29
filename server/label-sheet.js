@@ -17,6 +17,8 @@
 //  'generic-grid' (cfr. caveat nel piano / nota UI).
 // ============================================================
 
+const qrDraw = require('./qr-draw');
+
 const MM = 2.83465;                 // 1 mm in punti PDF
 const A4     = { w: 595.28, h: 841.89 };
 const LETTER = { w: 612,    h: 792   };
@@ -149,8 +151,17 @@ const _ROLE_COLOR = { head: '#111111', sub: '#444444', meta: '#666666' };
 
 function _drawCell(doc, row, x, y, w, h, fields, wrap) {
   const pad = Math.min(4, w * 0.06, h * 0.12);
-  const cx = x + pad, cy = y + pad, cw = w - pad * 2, ch = h - pad * 2;
+  const cx = x + pad, cy = y + pad, ch = h - pad * 2;
+  let cw = w - pad * 2;
   if (cw <= 2 || ch <= 2) return;
+
+  // Il QR del cavo (`row.qr` = l'indirizzo, messo dal server): un quadrato sul lato destro, e il testo nello spazio che resta. Non sulla
+  // bandierina, dove ogni meta' e' troppo bassa. Margine di 2 moduli: attorno c'e' gia' il bianco dell'etichetta.
+  if (row.qr && !wrap) {
+    const side = Math.min(ch, cw * 0.45);
+    qrDraw.drawPdf(doc, row.qr, cx + cw - side, cy + (ch - side) / 2, side, 2);
+    cw -= side + 2;
+  }
 
   const labelTxt = String((row.label || row.id || '')).replace(/→/g, '->');
 
@@ -182,6 +193,14 @@ function _drawCell(doc, row, x, y, w, h, fields, wrap) {
   // Una sola riga → riempi la cella (comportamento "solo ID").
   if (lines.length <= 1) {
     const txt = lines.length ? lines[0].t : labelTxt;
+    // Col QR resta meta' larghezza: un nome «da -> a» che non ci sta va su due righe invece di perdere il secondo capo.
+    const arrow = row.qr ? txt.indexOf(' -> ') : -1;
+    if (arrow > 0 && doc.font('Helvetica-Bold').fontSize(8).widthOfString(txt) > cw) {
+      const two = [txt.slice(0, arrow) + ' ->', txt.slice(arrow + 4)];
+      const size = Math.max(4, Math.min(9, ch * 0.28, ...two.map((s) => _fitFont(doc, s, cw, 9, 4))));
+      two.forEach((s, i) => _line(doc, s, cx, cy + ch / 2 + (i - 1) * size * 1.25, cw, size, { bold: true }));
+      return;
+    }
     const fs = Math.max(5, Math.min(_fitFont(doc, txt, cw, Math.min(13, ch * 0.7), 5), ch * 0.8));
     _line(doc, txt, cx, cy + (ch - fs) / 2, cw, fs, { bold: true });
     return;
@@ -267,4 +286,24 @@ function addLabelPages(doc, rows, opts = {}) {
   }
 }
 
-module.exports = { addLabelPages, TEMPLATES, FIELDS, _resolveTemplate, _normFields, MM };
+// L'etichetta del RACK: un riquadro grande da attaccare sul fianco o sulla porta dell'armadio — QR, nome, una riga che dice cosa fa.
+// A4, due colonne per quattro righe da 90 x 62 mm, col bordo di taglio.
+function addRackLabelPages(doc, labels, opts = {}) {
+  const W = 90 * MM, H = 62 * MM, left = 12 * MM, top = 14 * MM, gapX = 6 * MM, gapY = 6 * MM;
+  labels.forEach((l, i) => {
+    const slot = i % 8;
+    if (slot === 0) doc.addPage({ size: [A4.w, A4.h], margin: 0 });
+    const x = left + (slot % 2) * (W + gapX), y = top + Math.floor(slot / 2) * (H + gapY);
+    doc.rect(x, y, W, H).lineWidth(0.4).strokeColor('#c0c0c0').stroke();
+    const side = 44 * MM;
+    qrDraw.drawPdf(doc, l.url, x + 3 * MM, y + (H - side) / 2, side);
+    const tx = x + side + 6 * MM, tw = W - side - 9 * MM;
+    doc.fillColor('#000000').font('Helvetica-Bold');
+    // Un nome lungo va a capo invece di rimpicciolire: sull'armadio si legge da in piedi.
+    const fs = _fitFont(doc, l.name, tw, 20, 14);
+    doc.fontSize(fs).text(l.name, tx, y + 18 * MM, { width: tw, height: 24 * MM, ellipsis: true });
+    doc.font('Helvetica').fontSize(8.5).fillColor('#444444').text(String(opts.hint || ''), tx, y + H - 16 * MM, { width: tw });
+  });
+}
+
+module.exports = { addLabelPages, addRackLabelPages, TEMPLATES, FIELDS, _resolveTemplate, _normFields, MM };

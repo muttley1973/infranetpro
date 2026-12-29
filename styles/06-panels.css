@@ -1001,6 +1001,17 @@
 .pcab-lbl-col > .pcab-lbl-row, .pcab-lbl-row { display:flex; flex-wrap:wrap; gap:6px 16px; font-weight:400; }
 .pcab-lbl-row label { display:inline-flex; align-items:center; gap:6px; font-weight:400; }
 .pcab-lbl-preview { border-top:1px solid var(--panel-border); padding-top:10px; }
+/* «QR dei rack»: l'etichetta d'esempio (server/label-sheet.js addRackLabelPages) */
+.lbl-rack-card { display:flex; align-items:center; gap:14px; width:240px; height:165px; padding:8px 10px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#111; overflow:hidden; }
+.lbl-rack-card > .lbl-qr-glyph { width:120px; height:120px; }
+/* un QR disegnato, solo per l'anteprima: quello vero lo fa il server */
+.lbl-qr-glyph { display:block; flex:none; width:40px; height:40px; background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 21 21'%3E%3Cpath fill='%23111' fill-rule='evenodd' d='M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2zM14 0h7v7h-7zM15 1v5h5V1zM16 2h3v3h-3zM0 14h7v7H0zM1 15v5h5v-5zM2 16h3v3H2zM9 0h2v3H9zM9 5h3v2H9zM9 9h2v2H9zM13 9h3v2h-3zM18 9h3v3h-3zM0 9h3v2H0zM5 9h2v3H5zM9 13h3v3H9zM14 14h2v2h-2zM18 14h3v4h-3zM9 18h4v3H9zM15 18h2v3h-2z'/%3E%3C/svg%3E") center/contain no-repeat; }
+.lbl-qr-mock { display:flex; align-items:center; gap:10px; max-width:100%; }
+.lbl-qr-mock > div { min-width:0; }
+.lbl-qr-mock > div > div { white-space:normal !important; }   /* col QR un nome lungo va su due righe, come sul foglio */
+.lbl-rack-card > div { min-width:0; overflow-wrap:anywhere; }
+.lbl-rack-card b { display:block; font-size:var(--fs-lg); line-height:1.2; }
+.lbl-rack-card small { display:block; margin-top:8px; color:#555; font-size:var(--fs-2xs); }
 .pcab-lbl-count { font-size:var(--fs-2xs); color:var(--text-muted); margin:4px 0; }
 .pcab-lbl-sheet { display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding:6px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px; background:#fff; color:#111; overflow:hidden; }
 .pcab-lbl-sheet > div { max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.25; }

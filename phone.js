@@ -15,6 +15,7 @@
   let query = '';
   let depth = 0;           // quante viste si possono chiudere con «indietro»
   let loadedAt = 0;
+  let note = null;         // che cosa dice il QR appena inquadrato: { hash, text, bad }, finché si guarda quella vista
 
   // ── piccoli mattoni ────────────────────────────────────────────────────────
   function el(tag, attrs, ...kids) {
@@ -248,6 +249,8 @@
     $('back').hidden = !!view.home;
     $('project').hidden = !view.home || projects.length < 2;
     $('view').textContent = '';
+    if (note && note.hash !== location.hash.slice(1)) note = null;
+    if (note) $('view').append(noteBox(note));
     $('view').append(...view.body);
     window.scrollTo(0, 0);
   }
@@ -264,7 +267,7 @@
   }
   async function api(url) {
     const res = await fetch(url, { cache: 'no-store' });
-    if (res.status === 401) { location.replace('/login?next=%2Fm'); throw new Error('login'); }
+    if (res.status === 401) { location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search)); throw new Error('login'); }
     if (!res.ok) throw new Error(String(res.status));
     return res.json();
   }
@@ -289,6 +292,47 @@
     link.setAttribute('aria-label', tr('hdr.versionTip'));
     link.hidden = false;
   }
+  // ── dal QR ─────────────────────────────────────────────────────────────────
+  // `/q/<codice>` porta qui con ?q=: il server dice a che cosa si riferisce, poi l'indirizzo si ripulisce. Un adesivo che non vale più lo
+  // si dice con parole, invece di mostrare la prima pagina come se niente fosse.
+  async function fromQr() {
+    const code = new URLSearchParams(location.search).get('q');
+    if (!code) return null;
+    const clean = () => history.replaceState(null, '', location.pathname + location.hash);
+    let hit;
+    try { hit = await api('/api/phone/q/' + encodeURIComponent(code)); }
+    catch (e) {
+      if (e.message !== '404') throw e;
+      clean();
+      return { hash: '', text: tr('phone.qrUnknown'), bad: true };
+    }
+    clean();
+    if (hit.kind === 'test') return { hash: '', text: tr('phone.qrTest') };
+    const known = projects.some((p) => String(p.id) === String(hit.projectId));
+    if (!known) return { hash: '', text: tr('phone.qrUnknown'), bad: true };
+    if (hit.kind === 'rack') {
+      if (hit.gone) return { projectId: hit.projectId, hash: '', text: tr('phone.qrRackGone'), bad: true };
+      return { projectId: hit.projectId, hash: 'r/' + encodeURIComponent(hit.rackId) };
+    }
+    return {
+      projectId: hit.projectId, hash: 'p/' + encodeURIComponent(hit.a), ends: [hit.a, hit.b],
+      text: tr(hit.same ? 'phone.qrStillRight' : 'phone.qrChanged'), bad: !hit.same,
+    };
+  }
+  /** Porta alla vista del QR, a progetto aperto. Un capo di cavo che non c'è più nel progetto lo si dice sulla prima pagina. */
+  function showQr(qr) {
+    let hash = qr.hash;
+    if (qr.ends) {
+      const here = qr.ends.find((pid) => model.ports[pid]);
+      hash = here ? 'p/' + encodeURIComponent(here) : '';
+    }
+    if (qr.text) note = { hash, text: qr.text, bad: qr.bad };
+    // l'indirizzo si scrive senza passare da `go`: «indietro» porta alla prima pagina, non a prima del QR
+    history.replaceState(null, '', location.pathname + (hash ? '#' + hash : ''));
+    render();
+  }
+
+  const noteBox = (n) => el('div', { class: n.bad ? 'note bad' : 'note' }, icon(n.bad ? 'fa-triangle-exclamation' : 'fa-qrcode'), el('span', null, n.text));
   async function boot() {
     document.documentElement.lang = window.getLang();
     $('back').setAttribute('aria-label', tr('phone.back'));
@@ -297,9 +341,15 @@
     showVersion().catch(() => { /* senza versione resta il nome */ });
     try {
       projects = await api('/api/phone/projects');
-      if (!projects.length) { message(tr('phone.noProjects')); return; }
+      const qr = await fromQr();
+      if (!projects.length) {
+        message(tr('phone.noProjects'));
+        if (qr && qr.text) $('view').prepend(noteBox(qr));   // il QR di prova su un'installazione nuova dice comunque che arriva
+        return;
+      }
       let wanted = '';
       try { wanted = localStorage.getItem(PROJECT_KEY) || ''; } catch (_) {}
+      if (qr && qr.projectId) wanted = String(qr.projectId);
       const current = projects.find((p) => String(p.id) === wanted) || projects[0];
       const select = $('project');
       select.setAttribute('aria-label', tr('phone.project'));
@@ -310,6 +360,7 @@
         try { await open(select.value); } catch (_) { message(tr('phone.error')); }
       });
       await open(current.id);
+      if (qr) showQr(qr);
     } catch (e) {
       if (e.message !== 'login') message(tr('phone.error'));
     }

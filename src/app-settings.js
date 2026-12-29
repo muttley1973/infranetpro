@@ -18,9 +18,10 @@ import { accEnhance, accSummary } from './app-settings-acc.js';
 import { loadDeadlines } from './app-settings-deadlines.js';   // la scheda «Scadenze»
 import { loadCatalog } from './app-settings-catalog.js';   // la scheda «Cataloghi»
 import { loadBackup } from './app-settings-backup.js';   // la scheda «Backup»
+import { loadPhone } from './app-settings-phone.js';   // la scheda «Telefono»: l'indirizzo dei QR
 import { showConfirm } from './app-core.js';
 
-const TABS = ['notif', 'deadlines', 'catalog', 'tags', 'backup', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
+const TABS = ['notif', 'deadlines', 'catalog', 'tags', 'backup', 'phone', 'ai', 'log'];   // Permessi e Accesso (SSO) stanno in «Utenti e accessi» (src/app-auth.js)
 const OVERLAY = 'settings-overlay';
 
 let _saved = null;            // la posta come l'ha detta il server (senza password)
@@ -557,6 +558,7 @@ export function settingsSwitchTab(name) {
     if (name === 'catalog') loadCatalog();   // stato e sorgente del catalogo: si rileggono a ogni apertura
     if (name === 'tags') renderTagsPane();
     if (name === 'backup') loadBackup();   // cosa c'e' adesso: si rilegge a ogni apertura
+    if (name === 'phone') loadPhone();
     if (name === 'log') loadLog();
 }
 

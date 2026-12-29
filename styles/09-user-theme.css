@@ -1123,6 +1123,18 @@ body.spare-mode .port-led.spare-suspect {
 
 /* ---- Impostazioni: la finestra dei parametri (src/app-settings.js) ---- */
 .set-intro { font-size:var(--fs-sm); color:var(--text-muted); margin:0 0 12px; line-height:1.45; }
+/* Impostazioni › Telefono: gli avvisi sull'indirizzo e il QR di prova (src/app-settings-phone.js) */
+.set-hint { display:flex; align-items:flex-start; gap:8px; margin:8px 0 0; font-size:var(--fs-sm); line-height:1.45; color:var(--text-muted); }
+.set-hint i { margin-top:3px; }
+.set-hint.warn i { color:var(--idle-color); }
+.set-hint.err, .set-hint.err i { color:var(--fault-color); }
+#set-phone-card .dl-actions { margin-top:14px; }
+#set-phone-card .dl-actions .um-msg { margin-top:0; }
+.set-qr-test { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:12px; }
+.set-qr-test img { width:132px; height:132px; flex:none; border-radius:6px; background:#fff; }
+.set-qr-test > div { flex:1; min-width:220px; }
+.set-qr-test .set-intro { margin:4px 0 8px; }
+.set-qr-test code { font-size:var(--fs-sm); overflow-wrap:anywhere; user-select:all; }
 .set-card { border:1px solid var(--panel-border); border-radius:10px; padding:12px 14px; background:rgba(255,255,255,.02); }
 .set-card-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
 .set-card-title { font-weight:600; display:inline-flex; align-items:center; gap:8px; }
@@ -1170,6 +1182,7 @@ button.set-chip:not(:disabled):hover { filter:brightness(1.2); }
 
 /* ---- Impostazioni › Accesso: il provider aziendale (src/app-settings-sso.js) ---- */
 .set-sub { font-size:var(--fs-sm); font-weight:700; margin:14px 0 4px; }
+.dl-badge[hidden] { display:none; }   /* senza, lo «0» resta acceso: display vince sull'attributo */
 .dl-badge { display:inline-block; min-width:16px; padding:0 5px; border-radius:999px; background:var(--fault-color); color:#fff; font-size:var(--fs-2xs); text-align:center; }
 .dl-bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
 .dl-row { border:1px solid var(--panel-border); border-radius:var(--radius-lg); margin-top:8px; overflow:hidden; }

@@ -16,6 +16,7 @@ import { _showToast } from './app.js';
 import { escapeHTML } from './app-util.js';
 import { registerClickActions, registerChangeActions, registerInputActions } from './app-delegation.js';
 import { expose } from './_bridge.js';
+import { openQr, rackCount, syncQrRow, syncRackTab, goRack } from './app-qr-labels.js';   // il QR: casella sui cavi di rete, scheda «Rack»
 import { powerCablesCsv } from './app-power-cable.js';
 import { buildPowerCableReport } from '../lib/power-cable-report.js';
 import { buildPowerCableLabelRows, powerCableLabelCsv, MAX_COPIES } from '../lib/cable-labels.js';
@@ -35,7 +36,7 @@ const FORMATS = [
 const EXTRA = [['tipo_cavo', 'pcab.type'], ['lunghezza', 'pcab.length'], ['colore', 'pcab.color'], ['note', 'pcab.note']];
 
 let _cid = null;      // null = tutti i cavi
-let _target = 'net';  // la scheda aperta: 'net' (cavi di rete) o 'power' (cavi di alimentazione)
+let _target = 'net';  // la scheda aperta: 'net' (cavi di rete), 'power' (cavi di alimentazione) o 'rack' (i QR degli armadi)
 
 /** Il nome del file: il progetto aperto, ripulito (le stesse regole dell'esportazione etichette di rete). */
 export function exportFileStem(){
@@ -67,7 +68,9 @@ function _counts(){
     const nNet = _netRows().length, nPow = _powerRows().length;
     const set = (id, n) => { const e = _el('#' + id); if(e) e.textContent = n ? String(n) : t('lbl.noCables'); };
     set('lblexp-n-net', nNet); set('lblexp-n-power', nPow);
-    return { nNet, nPow };
+    const nRack = rackCount();
+    const r = _el('#lblexp-n-rack'); if(r) r.textContent = nRack ? String(nRack) : t('lbl.noRacks');
+    return { nNet, nPow, nRack };
 }
 
 // La scelta «solo questo cavo / tutti» si offre solo dalla scheda di un cavo (e solo sulla scheda alimentazione).
@@ -133,11 +136,22 @@ const _isPdf = () => _format() !== 'csv' && _format() !== 'registry';
 const _wrap = () => _isPdf() && !!(_el('#lblexp-wrap') && _el('#lblexp-wrap').checked);
 
 function sync(){
-    const { nNet, nPow } = _counts();
-    const power = _target === 'power';
-    const tabs = { net: _el('#lblexp-tab-net'), power: _el('#lblexp-tab-power') };
-    if(tabs.net){ tabs.net.classList.toggle('active', !power); tabs.net.setAttribute('aria-selected', String(!power)); tabs.net.disabled = !nNet; }
-    if(tabs.power){ tabs.power.classList.toggle('active', power); tabs.power.setAttribute('aria-selected', String(power)); tabs.power.disabled = !nPow; }
+    const { nNet, nPow, nRack } = _counts();
+    const power = _target === 'power', rack = _target === 'rack';
+    for(const [key, n] of [['net', nNet], ['power', nPow], ['rack', nRack]]){
+        const tab = _el('#lblexp-tab-' + key);
+        if(tab){ tab.classList.toggle('active', _target === key); tab.setAttribute('aria-selected', String(_target === key)); tab.disabled = !n; }
+    }
+    // la scheda «Rack» ha un formato solo: di quelli dei cavi non resta niente
+    _show(_el('#lblexp-rackqr'), rack, 'flex');
+    _show(_el('#lblexp-format-row'), !rack, 'flex');
+    _show(_el('#lblexp-preview'), true);
+    if(rack){
+        for(const id of ['#lblexp-scope', '#lblexp-netscope', '#lblexp-net', '#lblexp-power', '#lblexp-wrap-row', '#lblexp-grid']) _show(_el(id), false);
+        syncQrRow({ visible: false });
+        syncRackTab();
+        return true;
+    }
     _buildScope(nPow);
     if(power) _show(_el('#lblexp-netscope'), false);   // sulla scheda rete la disegna export.js
     _show(_el('#lblexp-net'), !power, 'flex');
@@ -147,6 +161,8 @@ function sync(){
     if(reg){ reg.textContent = t('pcab.lbl.fmt.registry'); reg.hidden = !power; reg.disabled = !power; }
     const sel = _el('#lblexp-format');
     if(!power && sel && sel.value === 'registry') sel.value = 'csv';
+    // il QR è dei cavi di rete, e solo dove c'è un disegno (PDF)
+    syncQrRow({ visible: !power && _isPdf(), wrap: _wrap(), small: _format() === 'dymo-11353' });
     if(!power) return false;
     // La bandierina vale anche qui, come per i cavi di rete: non per il CSV (il foglio non ha forma) ne' per il registro.
     _show(_el('#lblexp-wrap-row'), _isPdf(), 'flex');
@@ -165,6 +181,8 @@ function open(opts){
     const nNet = _netRows().length, nPow = _powerRows().length;
     if(_target === 'power' && !nPow && nNet) _target = 'net';
     if(_target === 'net' && !nNet && nPow) _target = 'power';
+    if(!nNet && !nPow && rackCount()) _target = 'rack';   // senza cavi restano gli armadi
+    openQr();
     // ogni apertura riparte da zero (come la finestra a parte, che si ricostruiva): una copia, nessun campo in piu', «solo questo cavo»
     const copies = _el('[data-pcab-copies]'); if(copies) copies.value = '1';
     EXTRA.forEach(([k]) => { const c = _el('[data-pcab-field="' + k + '"]'); if(c) c.checked = false; });
@@ -172,7 +190,7 @@ function open(opts){
 }
 
 function setTarget(target){
-    if(target !== 'net' && target !== 'power') return;
+    if(target !== 'net' && target !== 'power' && target !== 'rack') return;
     _target = target;
     if(typeof window.syncLabelExportUi === 'function') window.syncLabelExportUi(); else sync();
 }
@@ -190,6 +208,7 @@ const _cell = (v) => '"' + csvSafe(v).replace(/"/g, '""') + '"';
 function _close(){ if(typeof window.closeLabelExportOptions === 'function') window.closeLabelExportOptions(); }
 
 async function go(){
+    if(_target === 'rack'){ await goRack(exportFileStem()); return; }
     if(_format() === 'registry'){
         const { csv, count } = powerCablesCsv(store.state);
         if(!count){ _showToast(t('pcab.csvEmpty'), 'warn'); return; }

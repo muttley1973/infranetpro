@@ -10,6 +10,7 @@ const { buildInterSiteWanReport } = require('../../lib/inter-site-report.js');
 const { readOrganization } = require('../organization-store');
 const { _loadPdfDeps, _svgImageCallback, _rasterGuard, _addReportPages, _addCoverPage, _addChangelogPages, _addSparePages, _addPduPages, _addPowerCablePages, _addAssetRegisterPages, _addRecoveryPages, _addWanPages, _addOverviewPages, _rt } = require('../pdf-report');
 const { addLabelPages } = require('../label-sheet');
+const { cableQrRows } = require('../qr-cables');
 const { loadProject } = require('../projects-store');
 const { projectToDevices, applyPortMacFallback, applyDeviceNotes, applyDeviceTenant, isStructuralCabling } = require('../../lib/api-shape');
 
@@ -352,11 +353,13 @@ router.post('/api/export-pdf', auth.requireCap('export.pdf'), express.json({ lim
 
 // ---- Export PDF etichette cavo (fogli Avery / rotoli Dymo / generico) -------
 router.post('/api/export-labels-pdf', auth.requireCap('export.pdf'), (req, res) => {
-  const { rows, template, detail, fields, wrap, grid } = req.body ?? {};
+  const { rows, template, detail, fields, wrap, grid, qr } = req.body ?? {};
 
   if (!Array.isArray(rows) || rows.length === 0) {
     return res.status(400).json({ error: 'Nessuna etichetta da esportare (rows vuoto)' });
   }
+  // L'indirizzo del QR lo mette solo il server: uno arrivato dentro la riga si toglie.
+  let list = rows.map((r) => (r && r.qr !== undefined ? Object.assign({}, r, { qr: undefined }) : r));
 
   let PDFDocument;
   try {
@@ -367,7 +370,12 @@ router.post('/api/export-labels-pdf', auth.requireCap('export.pdf'), (req, res) 
 
   try {
     const doc = new PDFDocument({ margin: 0, autoFirstPage: false });
-    addLabelPages(doc, rows, { template, detail, fields, wrap: !!wrap, grid });
+    if (qr && !wrap) {
+      const out = cableQrRows(list, qr);   // codici e indirizzo (server/qr-cables.js); la bandierina non ha posto per un QR
+      if (out.error) return res.status(409).json({ error: out.error });
+      list = out.rows;
+    }
+    addLabelPages(doc, list, { template, detail, fields, wrap: !!wrap, grid });
 
     const chunks = [];
     doc.on('data', c => chunks.push(c));

@@ -174,6 +174,8 @@ app.use(require('./server/routes/manual'));
 // ---- Pagina per telefono, in sola lettura (server/routes/phone.js) ----------
 // Dopo l'accesso: `/m`, il suo script e i dati già ridotti a ciò che la pagina mostra.
 app.use(require('./server/routes/phone'));
+// ---- QR: il collegamento /q/<codice>, l'indirizzo, le etichette dei rack (server/routes/qr.js) ----
+app.use(require('./server/routes/qr'));
 
 // ---- Progetti (server/routes/projects.js) -----------------------------------
 app.use(require('./server/routes/projects'));
@@ -258,6 +260,7 @@ moduleRegistry.loadModules(app, {
   registerProvider: (kind, impl) => { if (kind !== 'device-backup') throw new Error('registerProvider: tipo sconosciuto'); return require('./server/device-backup-providers').register(impl); },
 }, path.join(ROOT, 'modules'));
 moduleRegistry.registerProjectDeleteHook((id) => require('./server/device-backup-store').dropProject(id));   // le osservazioni di un progetto eliminato
+moduleRegistry.registerProjectDeleteHook((id) => require('./server/qr-store').dropProject(id));   // i codici QR di un progetto eliminato
 
 // ---- 404 catch-all ----------------------------------------------------------
 

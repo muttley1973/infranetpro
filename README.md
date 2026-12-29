@@ -199,6 +199,7 @@ Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
 - **Properties as tiles.** A device, a cable, a port, a room or the project opens as a summary with one tile per area; a tile opens its area at full height, with a back button, instead of a stack of accordions.
 - Floor plan with storeys and rooms; cables as bezier curves; labels say what a thing is without ever rewriting the name you declared.
 - Multi-port floor devices; wall sockets and VoIP phones as pass-through.
+- **Phone page and QR labels** — on a phone InfraNet shows a read-only page (search, racks and ports, the whole cable path, free ports). Print a QR label for each rack, or a QR on the network cable labels: scanning it opens that rack or that cable after sign-in, and a cable label says whether the document still joins its two ends.
 - **Device backups** — each device says where its configuration backup is, with which tool, when it was made, how often it should be and when someone last tried to restore it; a printable page lists the network devices with the most exposed first, and a late backup raises one notice. InfraNet keeps the pointer, never the configuration. With **Semaphore** it also runs the backup (and, if the administrator turns it on, a restore with dry run and safety backup) and sees the files appear in a folder it reads — only name, date and size. Short guide: [docs/semaphore-backup.md](docs/semaphore-backup.md) (Italian: [docs/semaphore-backup.it.md](docs/semaphore-backup.it.md)); example playbooks with their proof status: [integrations/ansible/semaphore](integrations/ansible/semaphore/README.md).
 - **Backup and restore from the app** — *Settings → Backup*: download the installation as one file (Full, LAN only, WAN only, or part by part), password-protected when it holds credentials; restore reads the file first, sets the current state aside, and writes only what you ticked.
 - **Tags and one map filter** — give devices your own tags (what they are for, how much they matter), managed in *Settings → Tags*, one list for the installation. The filter bar switches between **VLAN, tag and device type**: the chosen devices stay lit on the floor plan and in the rack, everything else fades, and the header says which filter is on. Tags are written by you only.
@@ -439,6 +440,8 @@ Everything is an **environment variable** — no config file.
 
 The four `*_FILE` paths let a deployment keep every secret on one persistent volume; the Docker image sets them to `/data/…`.
 
+**Address for QR codes.** It is not an environment variable: an administrator writes it once in *Settings › Phone*, as the phone would type it — `http://infranet.home.lan:8421` (a name your router or DNS resolves), `http://192.168.1.50:8421` (keep that IP fixed in the router) or `https://rete.example.com` behind a reverse proxy. `localhost` does not work from a phone, and InfraNet does not create DNS names. Test the QR shown there before printing; if the address changes, print the labels again. Without Docker the server listens on `127.0.0.1` only: start it with `HOST=0.0.0.0` for phones to reach it, on the internal network only.
+
 > ⚠️ InfraNet Pro is designed for **internal, trusted networks**. Do not expose it to the internet without a reverse proxy and TLS (and `INFRANET_TRUST_PROXY=1`).
 
 ---
@@ -612,7 +615,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 - Coverage focuses on the pure logic that has historically broken: SNMP parsing, discovery and classification, the three engines, cable validation, IPAM and LAG audits — plus an app-wide smoke test that loads every script into a DOM stub and asserts rendering never throws.
 
 Current local quality baseline:
-- `npm run check` parses every JS source of the product — **1051** of them.
+- `npm run check` parses every JS source of the product — **1060** of them.
 - `npm test` runs the full regression suite (currently **7,060 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **194 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
