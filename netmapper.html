@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>InfraNet Pro</title>
+    <!-- Dal telefono si apre la pagina fatta per il telefono (/m), a meno che si sia scelta la versione completa. «Telefono» =
+         dito e schermo stretto (in piedi o coricato): un tablet resta qui. -->
+    <script>
+    (function () {
+      try {
+        if (localStorage.getItem('infranet.phone.full') === '1' || /[?&]full=1/.test(location.search)) return;
+        if (window.matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)').matches) location.replace('/m');
+      } catch (_) { /* senza memoria o senza matchMedia si resta sulla versione completa */ }
+    })();
+    </script>
     <!-- Icona della scheda: e' il GLIFO Font Awesome `fa-network-wired` (U+F6FF),
          lo stesso dell'intestazione qui sotto, reso col font vendorizzato su canvas
          e catturato in PNG (64px) — non un disegno rifatto a mano, che divergerebbe
@@ -220,6 +230,9 @@
                 <button class="user-menu-item" data-act="support-sheet-open">
                     <i class="fas fa-phone-volume"></i> <span data-i18n="support.title">Chi chiamare</span>
                 </button>
+                <a class="user-menu-item phone-only" href="/m">
+                    <i class="fas fa-mobile-screen-button"></i> <span data-i18n="phone.menu">Pagina per telefono</span>
+                </a>
                 <div class="header-menu-divider"></div>
                 <div class="user-menu-lang">
                     <span style="font-size:var(--fs-sm);color:var(--text-muted)"><i class="fas fa-language" style="margin-right:6px;opacity:.8"></i><span data-i18n="user.language">Lingua</span></span>

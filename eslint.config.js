@@ -82,6 +82,13 @@ module.exports = [
     rules: { 'no-undef': 'off' },
   },
 
+  // ----- 5b) phone.js — la pagina per telefono, script classico a sé --------
+  // Di fuori usa solo `window.t` / `window.getLang` (lib/i18n.js).
+  {
+    files: ['phone.js'],
+    languageOptions: { ecmaVersion: 2023, sourceType: 'script', globals: { ...browser } },
+  },
+
   // ----- 6) src/ — bundle ESM (ponte window/sloppy) ------------------------
   {
     files: ['src/**/*.js'],

@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>InfraNet Pro</title>
+<!-- la stessa icona della scheda di netmapper.html -->
+<link rel="icon" type="image/png" href="data:image/png;base64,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">
+<link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css">
+<style>
+/* La pagina per telefono: sola lettura. I segni sono quelli di InfraNet (un colore E una forma per grado). */
+:root{--bg:#0d1117;--row:#161b22;--line:#30363d;--text:#c9d1d9;--muted:#8b949e;--accent:#00d4ff;--ok:#39d353;--der:#a371f7;--off:#6e7681;--wait:#f5a623}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--text);font:16px/1.4 "Segoe UI",system-ui,sans-serif;max-width:640px;margin:0 auto;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;background:var(--bg);display:flex;align-items:center;gap:6px;padding:10px 14px 10px 6px;border-bottom:1px solid var(--line);z-index:2}
+header .titles{flex:1;min-width:0}
+header b{display:block;font-size:19px;line-height:1.25;color:#fff;overflow-wrap:anywhere}
+header small{display:block;color:var(--muted);font-size:13px}
+#back{width:44px;height:44px;background:none;border:0;color:var(--text);font-size:18px}
+#back[hidden]~.titles,#back[hidden]~.brand{padding-left:8px}
+/* il marchio, come nella testata dell'app: il riquadro di rete, il nome e sotto la versione */
+.brand{display:flex;flex:1;min-width:0;align-items:center;gap:10px}
+.brand i{color:var(--accent);font-size:24px;filter:drop-shadow(0 0 8px rgba(0,212,255,.35))}
+.brand .name{display:block;font-weight:700;font-size:17px;line-height:1.15;letter-spacing:-.01em;color:#fff;white-space:nowrap}
+.brand .name span{color:var(--accent)}
+.brand a{display:block;font-size:12px;font-weight:600;line-height:1.2;color:var(--muted);text-decoration:none}
+.proj{padding-top:12px;overflow-wrap:anywhere}
+.proj b{display:block;font-size:18px;color:#fff;line-height:1.25}
+.proj small{display:block;color:var(--muted);font-size:13px}
+#project{max-width:45%;background:var(--row);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px}
+main{padding:0 14px 24px}
+.search{width:100%;background:var(--row);border:1px solid var(--line);border-radius:10px;padding:13px 12px;color:#fff;font-size:16px;margin:14px 0 4px}
+.li{display:flex;width:100%;align-items:center;gap:13px;padding:13px 0;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left}
+.li .n{min-width:22px;color:var(--muted);font-weight:700;text-align:right}
+.li .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.li b{display:block;font-size:18px;color:#fff;font-variant-numeric:tabular-nums}
+.li b.dim{color:var(--muted)}
+.li small{display:block;font-size:13px;color:var(--muted)}
+.li .go{color:var(--muted);font-size:13px}
+.lbl{color:var(--muted);font-size:13px;margin:18px 0 2px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);padding:10px 0 2px}
+.legend span,.g{display:inline-flex;align-items:center;gap:7px}
+.m{width:9px;height:9px;display:inline-block;flex:0 0 auto;background:currentColor;border-radius:50%}
+.declared{color:var(--accent)}.m.declared{border-radius:1px}
+.measured{color:var(--ok)}
+.derived{color:var(--der)}.m.derived{background:linear-gradient(90deg,currentColor 50%,transparent 50%);box-shadow:inset 0 0 0 1px currentColor}
+.none{color:var(--muted)}.m.none{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}
+.answer{padding:14px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.answer small{display:block;color:var(--muted);font-size:13px}
+.answer b{font-size:26px;color:#fff;display:block;line-height:1.2}
+.path{padding:12px 0;border-bottom:1px solid var(--line)}
+.hop{display:flex;width:100%;align-items:center;gap:14px;background:none;border:0;color:inherit;font:inherit;text-align:left;min-height:40px}
+.ico{width:34px;height:34px;border-radius:9px;background:var(--row);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;flex:none;font-size:14px}
+.hop b{font-size:16.5px;color:#fff;display:block;line-height:1.25}
+.hop small{display:block;font-size:13px;color:var(--muted)}
+.hop.here .ico{border-color:var(--accent)}
+.seg{display:flex;align-items:center;gap:14px;height:30px}
+.seg .w{width:34px;display:flex;justify-content:center;height:100%}
+.seg .w em{width:0;height:100%;border-left:2px solid var(--accent)}
+.seg .w em.measured{border-left-color:var(--ok)}
+.seg .w em.derived{border-left:2px dashed var(--der)}
+.seg .w em.none,.seg .w em.radio{border-left:2px dashed var(--off)}
+.seg .g{font-size:12.5px}
+.kv{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.kv .k{color:var(--muted);min-width:56px}.kv b{color:#fff;overflow-wrap:anywhere}
+.kv .g{margin-left:auto;font-size:12.5px}
+.btn{display:block;width:100%;margin-top:22px;border-radius:12px;padding:13px;text-align:center;font:inherit;font-weight:700;background:transparent;border:1px solid var(--line);color:var(--text)}
+.msg{padding:28px 0;color:var(--muted);text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <button type="button" id="back" hidden><i class="fas fa-arrow-left" aria-hidden="true"></i></button>
+  <div class="brand" id="brand"><i class="fas fa-network-wired" aria-hidden="true"></i><div><span class="name">Infra<span>Net</span> Pro</span><a id="version" target="_blank" rel="noopener noreferrer" hidden></a></div></div>
+  <div class="titles" id="titles" hidden><b id="title"></b><small id="sub"></small></div>
+  <select id="project" hidden></select>
+</header>
+<main id="view"></main>
+<script src="/lib/i18n.js"></script>
+<script src="/lib/app-version.js"></script>
+<script src="/phone.js"></script>
+</body>
+</html>

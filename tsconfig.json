@@ -64,6 +64,7 @@
     "lib/mac-class.js",
     "lib/netnames.js",
     "lib/next-path.js",
+    "lib/phone-view.js",
     "lib/onboarding.js",
     "lib/os-hint.js",
     "lib/os-icon.js",

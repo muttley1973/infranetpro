@@ -171,6 +171,10 @@ app.get('/', (_, res) => res.sendFile(path.join(ROOT, 'netmapper.html')));
 // Dopo l'auth di sessione: due PDF fissi scelti dalla lingua (server/routes/manual.js).
 app.use(require('./server/routes/manual'));
 
+// ---- Pagina per telefono, in sola lettura (server/routes/phone.js) ----------
+// Dopo l'accesso: `/m`, il suo script e i dati già ridotti a ciò che la pagina mostra.
+app.use(require('./server/routes/phone'));
+
 // ---- Progetti (server/routes/projects.js) -----------------------------------
 app.use(require('./server/routes/projects'));
 

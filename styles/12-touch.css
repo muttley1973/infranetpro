@@ -63,3 +63,9 @@ html, body { overscroll-behavior: none; }
     [data-tip]:hover:not(:focus-visible)::after { animation: tip-touch-fade 2.4s ease-out forwards; }
 }
 @keyframes tip-touch-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* «Pagina per telefono» nel menu utente: la voce c'è solo su un telefono (dito e schermo stretto). */
+a.user-menu-item.phone-only { display:none; text-decoration:none; box-sizing:border-box; }
+@media (pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+    a.user-menu-item.phone-only { display:flex; }
+}
