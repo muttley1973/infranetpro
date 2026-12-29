@@ -26,8 +26,8 @@ are no long-term branches.
 
 | Version | Security fixes |
 |---|---|
-| 2.20.x | yes |
-| 2.19.x and older | no — upgrade |
+| 2.21.x | yes |
+| 2.20.x and older | no — upgrade |
 
 ## What the threat model already assumes
 

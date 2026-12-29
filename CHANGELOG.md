@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [2.21.0] — 2026-12-29
+
+A page for the phone and QR labels that open it, device backups you can follow and run, your own tags, and cabling that reads more of what is written on the switch ports.
+
 ### Added
 
 - **QR labels that open the phone page.** *Export labels* has a new tab, **Rack QR**: one label per cabinet (A4, eight per sheet) whose QR shows that rack's devices and ports on the phone. On network cable labels in PDF a tick adds a QR that opens that cable's path and says whether the document **still joins the two ends** the label was printed for. First an administrator writes the **address for QR codes** in *Settings › Phone* (the one the phone can open), with warnings for `localhost`, `.local` names and bare IPs, and a test QR to scan before printing. The QR holds a random code, never the project number or a name; you sign in before seeing anything. Codes are kept beside the project (they are in the backup, and go away with the project). Printing cable QRs needs the project saved. **Power cables** have the same tick: scanning shows which outlet feeds which inlet, the data written on the cable, the other feeds of that device, and whether the document still connects the two ends of the label (if not, what each end is connected to now; it never says that something can be unplugged). A cable that is not plugged into an outlet prints without a QR; on a small label each line goes on two so the socket stays readable.

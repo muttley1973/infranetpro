@@ -10,8 +10,8 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="7,060 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C060%20%C2%B7%200%20failing-3fb950"></a>
-  <a href="#testing"><img alt="194 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-194%20real--browser%20flows-3fb950"></a>
+  <a href="#testing"><img alt="7,308 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C308%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="195 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-195%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
   <img alt="No database" src="https://img.shields.io/badge/database-none-8b949e">
@@ -99,10 +99,10 @@ Open **http://localhost:8421**. An **admin** account is created on first start w
 - 🖥️ **Windows:** double-click `avvia.bat`. Details in [Installation](#installation) and [Configuration](#configuration).
 - **Your first five minutes:** *New project* → **Add device** → give it an IP → **Properties → Integration** → community → **Poll**. Then **Discover subnet** on your LAN, and press **Verify** to see your document compared against the live network, row by row.
 
-📰 **What's new (v2.20.0)**
+📰 **What's new (v2.21.0)**
 
 <p align="center">
-  <img src="GitHub%20Images/whats-new.png" width="880" alt="InfraNet Pro 2.20.0: it reads your devices, then it draws the network. It draws the cables from what is written on the switch ports; it reads room, rack and unit straight from the device; it notices moves and asks you before changing anything. Also: the server keeps checking by itself, company login and two factors, power cables with labels, one list for VLANs and networks.">
+  <img src="GitHub%20Images/whats-new.png" width="880" alt="InfraNet Pro 2.21.0: scan the label and see where the cable goes. QR labels for racks, network cables and power cables; a read-only page for your phone; device backups that say which are late and run through Semaphore. Also: your own tags, an operating system on every device, a printable Who to call sheet, the manual read in the Guide. Coming soon: Oxidized.">
 </p>
 
 Every release, in detail: [CHANGELOG.md](CHANGELOG.md).
@@ -401,7 +401,7 @@ Open `http://<host-ip>:8421`. The generated **admin** password is in the contain
 
 The names `notify-state.json` and `deadlines.json` become `settings-notify.json` and `settings-deadlines.json` in Docker: rename them when you move from one to the other.
 
-**Upgrade (native):** stop the server, `git pull`, `npm install`, start it. **Upgrade (Docker):** see [Docker](#docker). Your data is not touched by either; open the new version on a copy first if you want to be sure.
+**Upgrade (native):** stop the server, `git pull`, `npm install`, start it. **Upgrade (Docker):** see [Docker](#docker). Neither step touches your data. **From 2.21**, a project moves to a new format when you open and save it, and an older version warns when it opens it: take a backup first, or try the new version on a copy.
 
 **Restore by hand:** stop the server, put the files back where they were, start it. The saved projects open as they were.
 
@@ -616,7 +616,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **1060** of them.
-- `npm test` runs the full regression suite (currently **7,060 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **194 flows**).
+- `npm test` runs the full regression suite (currently **7,308 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **195 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.
