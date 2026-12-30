@@ -50,7 +50,7 @@ const DEFAULT_DECISION_THRESHOLD = 30;
 // (B3). Extraction is behavior-preserving; test/classify-behaviour-freeze.test.js proves it.
 const {
   SWITCH_WORDS_RE, NOT_A_NET_SWITCH_RE, ROUTER_WORDS_RE, NET_VENDOR_GW_RE, PRINTER_RE, WEBCAM_RE, NAS_RE,
-  FIREWALL_RE, AP_RE, WLANCTRL_RE, PDU_RE, UPS_RE, VOIP_RE, IOT_EMBED_RE,
+  STORAGE_ARRAY_RE, FIREWALL_RE, AP_RE, WLANCTRL_RE, PDU_RE, UPS_RE, VOIP_RE, IOT_EMBED_RE,
   ATS_RE, NVR_RE, VPNCON_RE, PBX_RE, CONSOLESVR_RE, PROJECTOR_RE, KVM_RE, DOORCTRL_RE,
   ROUTER_VENDOR_RE, SWITCH_VENDOR_RE, SRX_FIREWALL_RE, CARRIER_ROUTER_RE,
   HYPERVISOR_RE, SERVER_VIRT_RE, SERVER_LINUX_RE, BMC_RE, APPLIANCE_RE, SMART_HOME_RE,
@@ -295,6 +295,7 @@ class FusionScorer {
     if (NVR_RE.test(fullText))       bump('nvr', 90, 'regex-nvr');
     else if (WEBCAM_RE.test(fullText)) bump('webcam', 90, 'regex-webcam');
     if (NAS_RE.test(fullText))       bump('nas', 90, 'regex-nas');
+    else if (STORAGE_ARRAY_RE.test(descr.trim())) bump('nas', 90, 'regex-storage-array');
     if (FIREWALL_RE.test(fullText))  bump('firewall', 90, 'regex-firewall');
     if (WLANCTRL_RE.test(fullText))  bump('wlanctrl', 90, 'regex-wlanctrl');
     else if (AP_RE.test(fullText))   bump('ap', 80, 'regex-ap');
@@ -461,6 +462,14 @@ class FusionScorer {
     }
     if ((row?.httpTitle || row?.httpsTitle) && !score.router && !score.switch && !score.server && !score.nas && !score.printer && !score.webcam && !score.tv) {
       bump('iot', 20, 'http-baseline-iot');
+    }
+
+    // A catalog fallback (`guessed`: nothing named a function) is not a measure. If it is the only thing backing
+    // its type and another type has a declared function (>=78), the fallback is withdrawn.
+    const guess = sysObjectInfo?.infranet?.guessed ? sysObjectInfo.deviceType : '';
+    const guessPoints = evidences.find(e => e.source === 'sysobject')?.points;
+    if (guess && score[guess] === guessPoints && Object.entries(score).some(([t, p]) => t !== guess && p >= 78)) {
+      delete score[guess];
     }
 
     // ---------- Aggregation ----------
