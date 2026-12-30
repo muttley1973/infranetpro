@@ -45,10 +45,11 @@ jobs:
         if: failure()
         run: |
           [ -f "$RUNNER_TEMP/test.log" ] || exit 0
-          grep -E '^[[:space:]]*not ok' "$RUNNER_TEMP/test.log" | head -10 | while IFS= read -r l; do
+          # Node 22 writes TAP ("not ok") when piped, Node 24 the spec reporter (a cross): look for both.
+          grep -E '^[[:space:]]*(not ok|✖)' "$RUNNER_TEMP/test.log" | head -10 | while IFS= read -r l; do
             echo "::error title=failing test::${l}"
           done
-          detail=$(grep -E -A18 '^[[:space:]]*not ok' "$RUNNER_TEMP/test.log" | head -90 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+          detail=$(grep -E -A18 '^[[:space:]]*(not ok|✖)' "$RUNNER_TEMP/test.log" | head -90 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
           if [ -n "$detail" ]; then echo "::error title=failing tests, with details::${detail}"; fi
 
       - name: E2E — migrated modules in a real browser (headless Chrome)

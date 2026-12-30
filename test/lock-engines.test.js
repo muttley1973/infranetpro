@@ -90,6 +90,15 @@ test('il valutatore: legge le forme vere di engines.node, e rifiuta quelle che n
   assert.throws(() => soddisfa(n18, '>=abc'), /non riconosciuta/);
 });
 
+// Le due versioni scrivono un test caduto in due modi (Node 22 in pipe: «not ok»; Node 24: una croce). Il passo che ne scrive i nomi
+// nelle annotazioni li deve cercare entrambi: con uno solo la CI diventa rossa senza dire QUALE test (successo il 30/12/2026).
+test('la CI nomina i test caduti con entrambi i formati: «not ok» (Node 22) e la croce (Node 24)', () => {
+  const ci = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+  const ricerche = ci.split('\n').filter((r) => /grep -E/.test(r) && /\.log"/.test(r));
+  assert.equal(ricerche.length, 4, 'due ricerche per i test e due per gli e2e');
+  for (const r of ricerche) assert.ok(r.includes('(not ok|✖)'), 'questa ricerca vede un formato solo: ' + r.trim());
+});
+
 test('ogni pacchetto del lockfile accetta il Node più basso che la CI prova', () => {
   const minimo = nodeMinimoDellaCI();
   const nodo = minimo + '.99.99';

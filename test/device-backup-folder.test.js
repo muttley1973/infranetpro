@@ -129,7 +129,7 @@ test('l\'elenco delle versioni: i file dell\'apparato dal piu\' recente; mai il 
   put(d, 'sw-a_2026-12-15 copia.cfg', 'nome con spazio', day(7));      // fuori dal charset: non si elenca
   put(d, 'sw-a-lab_2026-12-21.cfg', 'di un altro', day(1));
   put(d, 'sw-b.cfg', 'x', day(3));
-  put(d, 'sw-a_2027-01-01.cfg', 'dal futuro', -30);
+  put(d, 'sw-a_2027-01-01.cfg', 'dal futuro', day(-30));                // un numero nudo (-30) era un istante del 1969: su Linux si elencava
   put(d, 'sw-a/config', 'in sottocartella', day(2));                    // solo direttamente nella cartella
   const list = F.list({ config: { path: d }, now: NOW }, { key: 'SW-A' });
   assert.deepEqual(list.map((v) => v.name), ['sw-a_2026-12-21.cfg', 'sw-a_2026-12-10.cfg']);
