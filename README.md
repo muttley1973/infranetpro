@@ -10,7 +10,7 @@
   <a href="#docker"><img alt="Docker ready" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white"></a>
 </p>
 <p>
-  <a href="#testing"><img alt="7,308 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C308%20%C2%B7%200%20failing-3fb950"></a>
+  <a href="#testing"><img alt="7,314 tests, 0 failing" src="https://img.shields.io/badge/tests-7%2C314%20%C2%B7%200%20failing-3fb950"></a>
   <a href="#testing"><img alt="195 real-browser end-to-end flows" src="https://img.shields.io/badge/e2e-195%20real--browser%20flows-3fb950"></a>
   <a href="#snmp-integration"><img alt="SNMP v1, v2c and v3" src="https://img.shields.io/badge/SNMP-v1%20%C2%B7%20v2c%20%C2%B7%20v3-00b3d6"></a>
   <a href="#discovery--classification-engines"><img alt="About 59,000 IEEE OUI entries" src="https://img.shields.io/badge/IEEE%20OUI-~59k-8957e5"></a>
@@ -616,7 +616,7 @@ RUN_E2E=1 npm run e2e # headless end-to-end in a real Chrome — off by default
 
 Current local quality baseline:
 - `npm run check` parses every JS source of the product — **1061** of them.
-- `npm test` runs the full regression suite (currently **7,308 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **195 flows**).
+- `npm test` runs the full regression suite (currently **7,314 tests, 0 failing**) plus a real‑browser E2E suite (`RUN_E2E=1`, **195 flows**).
 - `npm run release -- check` is the gate before a tag: the version in its four places, a CHANGELOG section that lists something, and the test count measured against what the suite really prints.
 
 **CI** ([GitHub Actions](.github/workflows/ci.yml)) runs `npm run check`, `npm run lint`, `npm run typecheck`, `npm test` and the browser end-to-end suite (`npm run e2e`) on every push and pull request to `main`, on Node 22 and 24.

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [2.21.0] — 2026-12-29
+## [2.21.0] — 2026-12-30
 
 A page for the phone and QR labels that open it, device backups you can follow and run, your own tags, and cabling that reads more of what is written on the switch ports.
 
@@ -45,6 +45,7 @@ A page for the phone and QR labels that open it, device backups you can follow a
 - **A switch or router in another room can be documented behind a wall outlet** (switch → patch panel → outlet → switch), drawn by hand or with “Route through pass-through”. The outlet's refusal messages are now translated.
 - **Two outlets bridged on the patch panel** (device → outlet → panel → panel → outlet → device) are no longer flagged as an abnormal path.
 - **A jumper between two panels is no longer called a permanent link.** “Route through pass-through” now writes “patch cord” between two panel ports in the same rack, and leaves the type unspecified between two racks, where it can be a flying patch cord or a cable in a tray. Runs to a wall outlet are still permanent links.
+- **Device type: what a device says it is now beats its brand.** A TP-Link “Omada” switch or gateway was recognised as an access point, any HP device that is not a printer as a switch, and a storage array that describes itself as one was not recognised. The function named in the description now decides, a type that only comes from the brand gives way to a declared one, and a storage array is a NAS.
 
 ### Changed
 
