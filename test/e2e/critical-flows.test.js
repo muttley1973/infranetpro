@@ -9765,26 +9765,40 @@ test('E2E flussi critici nel browser reale (Chrome headless)', { skip: SKIP }, a
         assert.match(idle.txt, /^\d+[ms]$/, 'a riposo il controllo conta alla rovescia (senza la parola «Auto»: l\'icona dice il tipo): ' + idle.txt);
         assert.equal(await p.evaluate(() => !!document.querySelector('#autopoll-badge .fa-wave-square')), true, 'il monitoraggio LEGGERO ha l\'icona dell\'onda');
         assert.equal(idle.spin, false, 'a riposo non gira');
-        await p.waitForFunction(() => !!document.querySelector('#autopoll-badge .fa-spin'), null, { timeout: 12000 });
-        const run = await badge();
+        // ⚠️ I giri si ripetono ogni pochi secondi: ciò che si controlla «durante» e «a giro finito» si legge e si fa NELLO STESSO
+        // istante della pagina. In più passaggi, a macchina carica, il giro finiva (o ne partiva un altro) fra un controllo e l'altro.
+        const during = await (await p.waitForFunction(() => {
+          const b = document.getElementById('autopoll-badge');
+          if (!b.querySelector('.fa-spin')) return false;
+          const messages = () => [...document.querySelectorAll('.toast .toast-msg')].map((e) => e.textContent);
+          const run = { txt: b.textContent.trim(), w: Math.round(b.getBoundingClientRect().width), tip: b.getAttribute('data-tip') || '' };
+          const prima = document.querySelectorAll('.toast').length;
+          document.getElementById('btn-drift').click();
+          window.pollAllSNMP();   // «Sincronizza ora» passa di qui
+          return { run, prima, toasts: messages() };
+        }, null, { timeout: 12000 })).jsonValue();
+        const { run, prima, toasts } = during;
         assert.equal(run.txt, '', 'durante il giro l\'icona del tipo gira e non c\'e\' nessun numero: ' + run.txt);
         assert.match(run.tip, /in corso|in progress/, 'il tooltip dice che sta leggendo la rete: ' + run.tip);
         assert.ok(run.w <= idle.w, `il badge in corso NON è più largo di quello a riposo (${run.w} > ${idle.w}px: budget dell'header)`);
-        const prima = await p.evaluate(() => document.querySelectorAll('.toast').length);
-        await p.click('#btn-drift');
-        await p.evaluate(() => window.pollAllSNMP());   // «Sincronizza ora» passa di qui
-        const toasts = await p.evaluate(() => [...document.querySelectorAll('.toast .toast-msg')].map((e) => e.textContent));
         assert.equal(toasts.length - prima, 2, 'Verifica e Sincronizza ora avvisano entrambi: ' + toasts.join(' | '));
         assert.ok(toasts.slice(prima).every((x) => /verifica live|live check/i.test(x)), 'e dicono che è la verifica live: ' + toasts.join(' | '));
-        await p.waitForFunction(() => !document.querySelector('#autopoll-badge .fa-spin'), null, { timeout: 12000 });
-        const fine = await badge();
+        const fine = await (await p.waitForFunction(() => {
+          const b = document.getElementById('autopoll-badge');
+          if (b.querySelector('.fa-spin')) return false;
+          return { txt: b.textContent.trim(), syncing: !!window._snmpSyncing, saveDisabled: document.getElementById('btn-save').disabled };
+        }, null, { timeout: 12000 })).jsonValue();
         assert.match(fine.txt, /^\d+[ms]$/, 'a giro finito il conto alla rovescia RIPARTE: ' + fine.txt);
-        assert.equal(await p.evaluate(() => !!window._snmpSyncing), false, 'il campo è libero');
-        assert.equal(await p.evaluate(() => document.getElementById('btn-save').disabled), false, 'Salva è acceso');
+        assert.equal(fine.syncing, false, 'il campo è libero');
+        assert.equal(fine.saveDisabled, false, 'Salva è acceso');
         // …e una lettura lanciata A CAMPO LIBERO non dice «occupato».
-        const n0 = await p.evaluate(() => document.querySelectorAll('.toast').length);
-        await p.evaluate(() => window.pollAllSNMP({ dataOnly: true }));
-        assert.equal(await p.evaluate(() => document.querySelectorAll('.toast').length), n0, 'a campo libero nessun avviso di «occupato»');
+        const libero = await (await p.waitForFunction(() => {
+          if (window._snmpSyncing) return false;
+          const prima = document.querySelectorAll('.toast').length;
+          window.pollAllSNMP({ dataOnly: true });
+          return { prima, dopo: document.querySelectorAll('.toast').length };
+        }, null, { timeout: 12000 })).jsonValue();
+        assert.equal(libero.dopo, libero.prima, 'a campo libero nessun avviso di «occupato»');
       } finally {
         await p.close();
       }

@@ -56,9 +56,11 @@ test('Guida · Primi passi: i tasti «Mostrami» accendono il comando giusto e n
 
     // «Contesto progetto»: toglie la selezione, passa a Proprietà, alone sul titolo
     await page.click('.guide-show[data-show="context"]');
-    await page.waitForSelector('#props-panel-wrap .show-halo');
+    // Il testo si legge nell'istante in cui l'alone c'e': il pannello Proprieta' puo' ridisegnarsi poco dopo (arriva un dato in
+    // ritardo) e l'alone se ne va col vecchio titolo; letto in un secondo passaggio, a macchina carica non c'era piu'.
+    const titolo = await (await page.waitForFunction(() => { const e = document.querySelector('#props-panel-wrap .show-halo'); return e && e.textContent; })).jsonValue();
     assert.equal(await page.evaluate(() => document.getElementById('tab-props').classList.contains('active')), true);
-    assert.match(await page.textContent('#props-panel-wrap .show-halo'), /contesto progetto/i);
+    assert.match(titolo, /contesto progetto/i);
     await page.keyboard.press('Escape');
 
     // «Applica modello»: con un apparato selezionato il tasto si accende (alla riapertura della Guida) e porta al campo
